@@ -1,0 +1,106 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://jefes/sapo/sapo.gd" id="1"]
+[ext_resource type="Script" path="res://jefes/sapo/modelo_sapo.gd" id="2"]
+[ext_resource type="PackedScene" path="res://jefes/sapo/sapo.glb" id="3"]
+[ext_resource type="Script" path="res://combate/vida.gd" id="4"]
+[ext_resource type="Script" path="res://combate/zona_golpeable.gd" id="5"]
+
+[sub_resource type="SphereShape3D" id="Panza"]
+radius = 2.75
+
+[sub_resource type="CapsuleShape3D" id="Cabeza"]
+radius = 1.4
+height = 4.3
+
+[sub_resource type="CapsuleShape3D" id="PataIzquierda"]
+radius = 1.25
+height = 4.9
+
+[sub_resource type="CapsuleShape3D" id="PataDerecha"]
+radius = 1.25
+height = 4.9
+
+[sub_resource type="CylinderShape3D" id="Tambor"]
+radius = 1.5
+height = 2.2
+
+[node name="Sapo" type="CharacterBody3D"]
+collision_layer = 8
+collision_mask = 0
+motion_mode = 1
+script = ExtResource("1")
+
+[node name="Vida" type="Node" parent="."]
+script = ExtResource("4")
+maxima = 800.0
+
+[node name="Pecho" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 0)
+
+[node name="Modelo" type="Node3D" parent="."]
+script = ExtResource("2")
+
+[node name="Malla" parent="Modelo" instance=ExtResource("3")]
+
+[node name="ChoquePanza" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, -0.1)
+shape = SubResource("Panza")
+
+[node name="ChoqueCabeza" type="CollisionShape3D" parent="."]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 4.25, 0.6)
+shape = SubResource("Cabeza")
+
+[node name="ChoquePataIzquierda" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 2.95, 1.2, 0.5)
+shape = SubResource("PataIzquierda")
+
+[node name="ChoquePataDerecha" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -2.95, 1.2, 0.5)
+shape = SubResource("PataDerecha")
+
+[node name="ChoqueTambor" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 3.95)
+shape = SubResource("Tambor")
+
+[node name="Zonas" type="Node3D" parent="."]
+
+[node name="Panza" type="Area3D" parent="Zonas" node_paths=PackedStringArray("vida")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, -0.1)
+script = ExtResource("5")
+vida = NodePath("../../Vida")
+
+[node name="Forma" type="CollisionShape3D" parent="Zonas/Panza"]
+shape = SubResource("Panza")
+
+[node name="Cabeza" type="Area3D" parent="Zonas" node_paths=PackedStringArray("vida")]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 4.25, 0.6)
+script = ExtResource("5")
+vida = NodePath("../../Vida")
+
+[node name="Forma" type="CollisionShape3D" parent="Zonas/Cabeza"]
+shape = SubResource("Cabeza")
+
+[node name="PataIzquierda" type="Area3D" parent="Zonas" node_paths=PackedStringArray("vida")]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 2.95, 1.2, 0.5)
+script = ExtResource("5")
+vida = NodePath("../../Vida")
+
+[node name="Forma" type="CollisionShape3D" parent="Zonas/PataIzquierda"]
+shape = SubResource("PataIzquierda")
+
+[node name="PataDerecha" type="Area3D" parent="Zonas" node_paths=PackedStringArray("vida")]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -2.95, 1.2, 0.5)
+script = ExtResource("5")
+vida = NodePath("../../Vida")
+
+[node name="Forma" type="CollisionShape3D" parent="Zonas/PataDerecha"]
+shape = SubResource("PataDerecha")
+
+[node name="Tambor" type="Area3D" parent="Zonas" node_paths=PackedStringArray("vida")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 3.95)
+script = ExtResource("5")
+vida = NodePath("../../Vida")
+
+[node name="Forma" type="CollisionShape3D" parent="Zonas/Tambor"]
+shape = SubResource("Tambor")

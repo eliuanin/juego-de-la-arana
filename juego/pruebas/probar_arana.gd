@@ -32,10 +32,10 @@ func _ir(dir: Vector2, pasos: int, correr := false) -> void:
 
 func _medir() -> void:
 	var p := arana.global_position
-	if absf(p.x) > 6.6 or absf(p.z) > 3.6 or p.y < -0.2 or p.y > 0.7 or not p.is_finite():
+	if absf(p.x) > 9.6 or absf(p.z) > 5.6 or p.y < -0.2 or p.y > 0.7 or not p.is_finite():
 		fuera += 1
 	for pata in arana.patas.patas:
-		if absf(pata.pos.x) > 8.02 or absf(pata.pos.z) > 5.02:
+		if absf(pata.pos.x) > 11.02 or absf(pata.pos.z) > 7.02:
 			puntas_afuera += 1
 		var estirada := arana.patas._estirada(pata)
 		if estirada > 1.0:
@@ -55,6 +55,8 @@ func _probar() -> void:
 	arana = casa.get_node("Arana")
 	arana.controlada = false
 	arana.trepa_caminando = false  # acá se prueba caminar por el piso; trepar está en probar_trepar.gd
+	for nombre: String in ["EntradaEscorpion", "EntradaSapo"]:  # si se para en un círculo, se va a la pelea
+		casa.get_node(nombre).free()
 	casa.get_node("Muneco").free()  # el muñeco se prueba aparte, en probar_combate.gd
 	await _ir(Vector2.ZERO, 60)
 

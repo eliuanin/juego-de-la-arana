@@ -7,11 +7,11 @@
 ## Medidas internas (en unidades de Godot)
 | | Desde | Hasta |
 |---|---|---|
-| Ancho (X) | -8 | 8 |
-| Fondo (Z) | -5 | 5 |
+| Ancho (X) | -11 | 11 |
+| Fondo (Z) | -7 | 7 |
 | Alto (Y) | 0 | 7,2 (choque del techo) |
 
-La zona plana llega hasta X ±5,9 y Z ±3,3. De ahí a los vidrios el suelo sube en lomitas de hasta 0,56.
+La zona plana llega hasta X ±8,9 y Z ±5,3. De ahí a los vidrios el suelo sube en lomitas de hasta 0,56.
 
 ## Piezas
 | Objeto | Qué es |

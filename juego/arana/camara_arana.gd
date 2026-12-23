@@ -21,7 +21,7 @@ const ALCANCE_FIJAR := 45.0
 ## Más cerca que esto casi no gira, para no dar latigazos si la araña le pasa por encima.
 const CERCA := Vector2(0.8, 2.5)
 const GIRO_MAX := 260.0
-## A qué altura del enemigo mira, y dónde va la marca.
+## A qué altura del enemigo mira, y dónde va la marca. Un jefe más alto trae su propio nodo "Pecho".
 const PECHO := Vector3(0, 1.3, 0)
 const SENSIBILIDAD_MOUSE := 0.2
 ## Cuánto se puede mirar para arriba (negativo: la cámara baja y mira hacia arriba) y para abajo.
@@ -191,7 +191,7 @@ func _process(delta: float) -> void:
 	if fijado:
 		_centro_meta += _adelanto()
 		_girar_alrededor(delta)
-		_marca.global_position = fijado.global_position + PECHO
+		_marca.global_position = _pecho()
 	centro = centro.lerp(_centro_meta, 1.0 - exp(-9.0 * delta))
 	super(delta)
 	_sacudon = _sacudon * exp(-11.0 * delta)
@@ -203,8 +203,13 @@ func _process(delta: float) -> void:
 
 # ---- fijada
 
+func _pecho() -> Vector3:
+	var propio := fijado.get_node_or_null("Pecho") as Node3D
+	return propio.global_position if propio else fijado.global_position + PECHO
+
+
 func _hacia_fijado() -> Vector3:
-	return fijado.global_position + PECHO - objetivo.global_position - VISTA_ARANA.centro
+	return _pecho() - objetivo.global_position - VISTA_ARANA.centro
 
 
 ## Cuánto se corre la mirada desde la araña hacia el enemigo.

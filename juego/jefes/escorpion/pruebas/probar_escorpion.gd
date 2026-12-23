@@ -39,7 +39,7 @@ func _vigilar() -> void:
 	for n in ["pinza_L", "pinza_R", "dedo_R", "cola2", "cola3", "aguijon", "pie_1_L", "pie_1_R", "pie_2_L", "pie_2_R", "pie_3_L", "pie_3_R", "pie_4_L", "pie_4_R"]:
 		var largo: float = {"pinza_L": 1.33, "pinza_R": 1.63, "aguijon": 1.1, "pie_2_L": 0.3, "pie_2_R": 0.3, "pie_3_L": 0.3, "pie_3_R": 0.3}.get(n, 0.0)
 		var p := sk.global_transform * (sk.get_bone_global_pose(sk.find_bone(n)) * Vector3(0, largo, 0))
-		peor_afuera = maxf(peor_afuera, maxf(absf(p.x) - 8.0, absf(p.z) - 5.0))
+		peor_afuera = maxf(peor_afuera, maxf(absf(p.x) - 11.0, absf(p.z) - 7.0))
 	peor_encimado = maxf(peor_encimado, _hundida())
 	desvio_suma += _mirando()
 	desvio_n += 1
@@ -202,7 +202,7 @@ func _tela() -> void:
 func _muerte() -> void:
 	var muertes := [0]
 	esc.murio.connect(func() -> void: muertes[0] += 1)
-	await _enfrentar(Vector3(-3.5, 0, 0), Vector3(5.2, 0, 0))
+	await _enfrentar(Vector3(-6.5, 0, 0), Vector3(2.2, 0, 0))
 	esc.objetivo = arana
 	var cortes := 0
 	while esc.estado != esc.Estado.MUERTO and cortes < 60:
