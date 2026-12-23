@@ -406,6 +406,8 @@ func _punto_apuntado() -> Vector3:
 	if _con_mando or not terrario or not cam:
 		return global_position + global_basis * Vector3(0, 6, 8)
 	var mouse := get_viewport().get_mouse_position()
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:  # sin flecha: hacia la mira
+		mouse = get_viewport().get_visible_rect().size * CamaraArana.MIRA
 	return terrario.punto_apuntado(cam.project_ray_origin(mouse), cam.project_ray_normal(mouse))
 
 

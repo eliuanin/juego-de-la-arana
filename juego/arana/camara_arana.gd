@@ -3,6 +3,9 @@ extends CamaraTerrario
 ## Cámara que sigue a la araña. Con C se alterna con la vista de todo el terrario.
 ## Si queda del otro lado de un vidrio, esconde ese vidrio para que no tape.
 ##
+## El mouse queda atrapado (sin flecha) y moverlo gira la cámara, sin apretar nada. Esc lo suelta;
+## un clic en la ventana lo vuelve a atrapar. En la vista de todo el terrario se arrastra con clic derecho.
+##
 ## Con Q se fija en el enemigo: queda siempre detrás de la araña mirándolo a él, así que al caminar
 ## para los costados gira a su alrededor. Se puede fijar a cualquiera que tenga zonas golpeables.
 
@@ -20,6 +23,10 @@ const CERCA := Vector2(0.8, 2.5)
 const GIRO_MAX := 260.0
 ## A qué altura del enemigo mira, y dónde va la marca.
 const PECHO := Vector3(0, 1.3, 0)
+const SENSIBILIDAD_MOUSE := 0.15
+## Con el mouse atrapado, la telaraña sale hacia este punto de la pantalla (el centro, un poco arriba).
+## Ahí se dibuja la mira.
+const MIRA := Vector2(0.5, 0.42)
 
 var siguiendo := true
 ## A quién mira. null = cámara libre.
@@ -29,6 +36,7 @@ var _marca := Label3D.new()
 var _guardada: Dictionary
 var _centro_meta: Vector3
 var _sacudon := 0.0
+var _mira := Control.new()
 
 
 func _ready() -> void:
@@ -39,12 +47,26 @@ func _ready() -> void:
 	arrastre = MOUSE_BUTTON_MASK_RIGHT  # el izquierdo es para atacar
 	add_to_group("camara_accion")
 	_armar_marca()
+	_armar_mira()
+	_atrapar(true)
 	super()
 	make_current()
 
 
 func _unhandled_input(evento: InputEvent) -> void:
+	if evento.is_action_pressed("ui_cancel"):
+		_atrapar(false)
+		return
+	if evento is InputEventMouseButton and evento.pressed and siguiendo and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
+			and evento.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		_atrapar(true)
+	if evento is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		if not fijado:  # fijada, el costado lo maneja sola; el mouse sigue subiendo y bajando
+			giro -= evento.relative.x * SENSIBILIDAD_MOUSE
+		altura = clampf(altura + evento.relative.y * SENSIBILIDAD_MOUSE, 3.0, 80.0)
+		return
 	if evento.is_action_pressed("cambiar_camara"):
+		_atrapar(not siguiendo)
 		if siguiendo:
 			soltar()
 			siguiendo = false
@@ -167,6 +189,25 @@ func _meta() -> Vector3:
 	var d := _hacia_fijado()
 	var bajada := rad_to_deg(atan2(-d.y, maxf(Vector2(d.x, d.z).length(), 1.0)))
 	return Vector3(giro, clampf(maxf(altura, bajada + 8.0), 3.0, 70.0), distancia + _adelanto().length())
+
+
+func _atrapar(si: bool) -> void:
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if si else Input.MOUSE_MODE_VISIBLE
+	_mira.visible = si
+
+
+## Un circulito de tinta y papel donde apunta la telaraña.
+func _armar_mira() -> void:
+	var capa := CanvasLayer.new()
+	_mira.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mira.draw.connect(func() -> void:
+		var donde := _mira.get_viewport_rect().size * MIRA
+		_mira.draw_arc(donde, 5.0, 0.0, TAU, 20, Color("1b1218"), 4.0, true)
+		_mira.draw_arc(donde, 5.0, 0.0, TAU, 20, Color("fffaf0"), 1.6, true))
+	get_viewport().size_changed.connect(_mira.queue_redraw)
+	capa.add_child(_mira)
+	add_child(capa)
 
 
 func _armar_marca() -> void:
