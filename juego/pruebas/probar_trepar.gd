@@ -35,6 +35,13 @@ func _probar() -> void:
 	await _esperar(1.2)
 	var n := arana._normal_pared
 	_comprobar(arana.pegada and n.x < -0.9, "caminando contra la pared se trepa (normal %s)" % n)
+	var cam: CamaraArana = casa.get_node("CamaraArana")
+	cam.giro = 0.0  # mirando para otro lado
+	arana.direccion = Vector2.ZERO
+	await _esperar(2.5)
+	var mira := -cam.global_basis.z
+	_comprobar(Vector2(mira.x, mira.z).normalized().dot(-Vector2(n.x, n.z)) > 0.85, "sin tocar la cámara, se da vuelta sola mirando la pared")
+	arana.direccion = Vector2(1, 0)
 	var y0 := arana._punto_pared.y
 	await _esperar(0.4)
 	_comprobar(arana._punto_pared.y > y0 + 0.5, "empujando hacia la pared sube (%.1f a %.1f)" % [y0, arana._punto_pared.y])

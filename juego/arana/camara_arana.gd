@@ -38,7 +38,17 @@ const MIRA_LISTA := Color("9fd6ff")
 const MIRA_NO := Color("fffaf0")
 ## Con el mouse atrapado, la telaraña sale hacia este punto de la pantalla (el centro, un poco arriba).
 ## Ahí se dibuja la mira.
-const MIRA := Vector2(0.5, 0.42)
+const MIRA := Vector2(0.5, 0.45)
+## Como en los juegos del Hombre Araña: la cámara va un poco al costado (sobre el hombro), así la araña
+## queda a la izquierda y la mira del centro no la tapa.
+const HOMBRO := 0.9
+## "Seguir a la araña": si no se toca la cámara un rato, gira sola para quedar detrás de hacia donde
+## camina (si ya va más o menos para adelante); pegada a una pared, de frente a la pared. Grados por segundo.
+const SIGUE_DESPUES := 0.8
+const SIGUE_RAPIDEZ := 100.0
+## Campo de visión: más abierto que antes, y se abre un poco más volando con la telaraña o corriendo.
+const FOV_BASE := 58.0
+const FOV_RAPIDA := 70.0
 
 var siguiendo := true
 ## A quién mira. null = cámara libre.
@@ -49,6 +59,7 @@ var _guardada: Dictionary
 var _centro_meta: Vector3
 var _sacudon := 0.0
 var _mira := Control.new()
+var _sin_tocar := 0.0
 var _mira_color := MIRA_NO
 
 
@@ -74,6 +85,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 		if not fijado:  # fijada, el costado lo maneja sola; el mouse sigue subiendo y bajando
 			giro -= evento.relative.x * SENSIBILIDAD_MOUSE
 		altura = clampf(altura + evento.relative.y * SENSIBILIDAD_MOUSE, ALTURA_MIN, ALTURA_MAX)
+		_sin_tocar = 0.0
 		_al_instante()
 		return
 	if evento.is_action_pressed("cambiar_camara"):
@@ -163,7 +175,10 @@ func _seguir() -> void:
 
 func _process(delta: float) -> void:
 	var palanca := Input.get_vector("mirar_izquierda", "mirar_derecha", "mirar_arriba", "mirar_abajo")
+	_sin_tocar += delta
+	_seguir_sola(delta)
 	if siguiendo and palanca != Vector2.ZERO:
+		_sin_tocar = 0.0
 		if not fijado:
 			giro -= palanca.x * PALANCA.x * delta
 		altura = clampf(altura + palanca.y * PALANCA.y * delta, ALTURA_MIN, ALTURA_MAX)
@@ -234,6 +249,34 @@ func _ubicar() -> void:
 	look_at(centro)
 	if orbita > _actual.y:
 		rotate_object_local(Vector3.RIGHT, deg_to_rad(orbita - _actual.y))
+	if siguiendo:
+		position += global_basis.x * HOMBRO
+
+
+## Gira sola detrás de la araña cuando no se toca la cámara, y abre el campo de visión con la velocidad.
+func _seguir_sola(delta: float) -> void:
+	var arana := objetivo as Arana
+	if not arana or not siguiendo:
+		fov = lerpf(fov, FOV_BASE, 1.0 - exp(-4.0 * delta))
+		return
+	var v := arana.get_real_velocity()
+	var rapida := v.length() > 7.0 and not arana.pegada
+	fov = lerpf(fov, FOV_RAPIDA if rapida else FOV_BASE, 1.0 - exp(-4.0 * delta))
+	if fijado or _sin_tocar < SIGUE_DESPUES:
+		return
+	var hacia := Vector3.ZERO
+	if arana.pegada and absf(arana._normal_pared.y) < 0.5:
+		hacia = arana._normal_pared  # pegada a la pared: la cámara de este lado, mirando la pared
+	elif Vector2(v.x, v.z).length() > 1.5:
+		hacia = -Vector3(v.x, 0, v.z)  # detrás de hacia donde va
+	if hacia == Vector3.ZERO:
+		return
+	var meta := rad_to_deg(atan2(hacia.x, hacia.z))
+	var falta := wrapf(meta - giro, -180.0, 180.0)
+	if not arana.pegada and absf(falta) > 70.0:
+		return  # caminando de costado o hacia la cámara no la da vuelta: solo corrige de a poco
+	var paso := SIGUE_RAPIDEZ * delta * smoothstep(SIGUE_DESPUES, SIGUE_DESPUES + 0.6, _sin_tocar)
+	giro += clampf(falta, -paso, paso)
 
 
 func _piso_bajo(punto: Vector3) -> float:
