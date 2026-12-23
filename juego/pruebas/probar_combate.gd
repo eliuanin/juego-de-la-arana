@@ -139,7 +139,7 @@ func _probar() -> void:
 	_comprobar(danos[80][0] == [KatanaArana.CARGADO] and danos[80][2] > 20.0 and danos[80][2] < 60.0, "a media carga pega intermedio (%.0f)" % danos[80][2])
 	_comprobar(danos[200] == [[KatanaArana.CARGADO], 1, 60.0] and danos[400] == danos[200], "cargado del todo pega 60, y aguantarlo más no cambia nada")
 
-	_comprobar(not arana.katana.filo.brillando and arana.katana.filo.carga == 0.0, "después de pegar, la hoja deja de brillar")
+	_comprobar(not arana.katana.aura.encendida() and arana.katana.filo.carga == 0.0, "después de pegar, la hoja deja de brillar")
 
 	await _ubicar(2.4)
 	orden.clear()

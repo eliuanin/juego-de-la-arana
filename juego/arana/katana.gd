@@ -4,6 +4,9 @@ extends Node
 ## Mueve la katana, y los brazos la siguen.
 
 signal cortando
+## La carga llegó a lo máximo; y salió el corte cargado, con cuánta fuerza de 0 a 1.
+signal carga_llena
+signal carga_soltada(fuerza: float)
 
 ## Cada pose: dónde está la mano, hacia dónde apunta la hoja y hacia dónde mira el filo.
 ## Ejes de la araña: +Z adelante, +X su izquierda.
@@ -120,6 +123,7 @@ var _rebote := 0.0
 var _medio := Vector3.ZERO
 var _sonido := AudioStreamPlayer.new()
 var _aviso := AudioStreamPlayer.new()
+var aura := AuraCarga.new()
 
 @onready var filo: Filo = $Filo
 @onready var arana: Node3D = get_parent()
@@ -132,6 +136,8 @@ func _ready() -> void:
 	_aviso.stream = SONIDO_CARGADA
 	_aviso.volume_db = -8.0
 	add_child(_aviso)
+	aura.katana = self
+	add_child(aura)
 	filo.impacto.connect(func(_z: ZonaGolpeable, g: Golpe) -> void: Impacto.mostrar(arana.get_parent(), g))
 
 
@@ -262,15 +268,13 @@ func _cargar(delta: float) -> void:
 			estamina.esperar()  # aguantando cargada no se recupera
 	elif not estamina or estamina.gastar(ESTAMINA_CARGA * delta):
 		_carga += delta
-	filo.brillando = true
 	filo.carga = clampf((_carga - CARGA_MINIMA) / (CARGA_LLENA - CARGA_MINIMA), 0.0, 1.0)
 	if antes < CARGA_LLENA and _carga >= CARGA_LLENA:
 		_aviso.play()
-		filo.destellar()
+		carga_llena.emit()
 	if apretado:
 		return
 	cargando = false
-	filo.brillando = false
 	if _carga >= CARGA_MINIMA:
 		_t = GOLPES[CARGADO].prep
 		return
@@ -285,7 +289,6 @@ func _soltar_carga() -> void:
 	cargando = false
 	_carga = 0.0
 	filo.carga = 0.0
-	filo.brillando = false
 
 
 ## Cuánto pega: en el aire según la altura, y el cargado según cuánto se aguantó.
@@ -359,7 +362,8 @@ func _animar() -> void:
 			var extra := _multiplicador()
 			filo.empezar(Golpe.new(g.dano * extra, g.fuerza * sqrt(extra), arana))
 			if golpe == CARGADO:
-				get_tree().call_group("camara_accion", "sacudir", 0.15 * extra)
+				get_tree().call_group("camara_accion", "sacudir", 0.22 * extra)
+				carga_soltada.emit(filo.carga)
 			elif extra > 1.5:
 				var cam := get_tree().get_first_node_in_group("camara_accion")
 				if cam:
@@ -374,7 +378,7 @@ func _animar() -> void:
 	else:
 		filo.terminar()
 		var s: float = (_t - g.prep - g.corte) / g.vuelta
-		s = smoothstep(0.25, 1.0, s)
+		s = smoothstep(0.55 if golpe == CARGADO else 0.25, 1.0, s)  # el cargado se queda un momento en la pose
 		_mezclar(p[2][0], _orientar(p[2]), MANO, Quaternion.IDENTITY, s)
 		_torso = lerpf(g.torso[1], 0.0, s)
 
