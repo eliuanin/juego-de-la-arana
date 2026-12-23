@@ -104,9 +104,23 @@ func _probar() -> void:
 	arana.colocar(Vector3(0, 0, 6.0))
 	await _pasar(360)
 	_comprobar(golpes >= 2, "las crías corren hacia ella y la muerden (%d mordidas)" % golpes)
+	var peor := 99.0
+	for i in esc.crias.size():
+		for j in range(i + 1, esc.crias.size()):
+			peor = minf(peor, esc.crias[i].global_position.distance_to(esc.crias[j].global_position))
+	_comprobar(peor > 1.0, "no se apilan: entre crías hay al menos %.2f" % peor)
+	# un espadazo de verdad, de frente, la mata
 	var cria: Node3D = esc.crias[0]
-	cria.vida.recibir(Golpe.new(15.0, 1.0, arana))
-	_comprobar(cria.muerta(), "un corte mata a una cría")
+	for c in esc.crias:
+		c.objetivo = null  # quietas, para apuntarle a una
+	arana.colocar(cria.global_position + Vector3(0, 0, -1.6))
+	arana.rotation.y = 0.0
+	await _pasar(90)
+	arana.katana.atacar()
+	var crias_antes: Array[Node3D] = esc.crias.duplicate()
+	await _pasar(90)
+	var muertas: int = crias_antes.filter(func(c: Node3D) -> bool: return not is_instance_valid(c) or c.muerta()).size()
+	_comprobar(muertas >= 1, "un espadazo mata a una cría (%d)" % muertas)
 	for c in esc.crias:
 		c.vida.recibir(Golpe.new(15.0))
 	await _pasar(150)
