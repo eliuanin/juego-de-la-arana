@@ -5,8 +5,10 @@ extends Node3D
 const TAMANO := 0.24
 const VELOCIDAD := 4.1
 const DANO := 7.0
-const ALCANCE := 1.05
+const ALCANCE := 1.3
 const ENTRE_MORDIDAS := 1.1
+## Entre ellas se mantienen a esta distancia: no se apilan, la rodean.
+const SEPARACION := 1.4
 
 var objetivo: Node3D
 var vida := Vida.new()
@@ -16,17 +18,20 @@ var _animacion: AnimationPlayer
 var _espera := 0.6           # aterrizando: todavía no corre
 var _mordida := 0.0
 var _muerta := false
+var _lado := randf_range(-PI, PI)   # desde qué lado de la araña la encara
 
 
 func _ready() -> void:
+	add_to_group("crias_escorpion")
 	vida.maxima = 1.0
 	add_child(vida)
 	vida.agotada.connect(_morir)
 	var zona := ZonaGolpeable.new()
 	zona.vida = vida
-	zona.position = Vector3(0, 0.35, 0.1)
+	# más grande que la cría, y alto: así la katana, que corta a la altura de la araña, la alcanza
+	zona.position = Vector3(0, 0.75, 0.1)
 	var caja := BoxShape3D.new()
-	caja.size = Vector3(1.0, 0.7, 1.3)
+	caja.size = Vector3(1.5, 1.5, 1.7)
 	var forma := CollisionShape3D.new()
 	forma.shape = caja
 	zona.add_child(forma)
@@ -67,9 +72,22 @@ func _physics_process(delta: float) -> void:
 	if lejos > 0.01:
 		rotation.y = lerp_angle(rotation.y, atan2(d.x, d.z), 1.0 - exp(-10.0 * delta))
 	var arriba: bool = objetivo.get("pegada") or objetivo.global_position.y - global_position.y > 1.2
-	if lejos > ALCANCE * 0.8:
-		var paso := d.normalized() * minf(VELOCIDAD * delta, lejos - ALCANCE * 0.8)
-		global_position += paso
+	# va a un lugar al lado de la araña, cada una desde su lado, y se aparta de las otras
+	var meta := objetivo.global_position + Vector3(sin(_lado), 0, cos(_lado)) * ALCANCE * 0.85
+	var hacia := meta - global_position
+	hacia.y = 0.0
+	var paso := hacia.normalized() * minf(VELOCIDAD * delta, hacia.length()) if lejos > ALCANCE * 0.8 or hacia.length() > 0.3 else Vector3.ZERO
+	for otra: Node3D in get_tree().get_nodes_in_group("crias_escorpion"):
+		if otra == self or otra.muerta():
+			continue
+		var lejos_otra := global_position - otra.global_position
+		lejos_otra.y = 0.0
+		if lejos_otra.length() < SEPARACION:
+			var afuera := lejos_otra.normalized() if lejos_otra.length() > 0.01 else Vector3(cos(_lado), 0, sin(_lado))
+			paso += afuera * (SEPARACION - lejos_otra.length()) * 12.0 * delta
+	if lejos < ALCANCE * 0.7 and lejos > 0.01:  # no se le mete encima
+		paso += -d.normalized() * (ALCANCE * 0.7 - lejos) * 6.0 * delta
+	global_position += paso
 	if limites.size != Vector3.ZERO:
 		global_position.x = clampf(global_position.x, limites.position.x, limites.end.x)
 		global_position.z = clampf(global_position.z, limites.position.z, limites.end.z)
@@ -103,6 +121,7 @@ func _morir() -> void:
 	if _muerta:
 		return
 	_muerta = true
+	remove_from_group("crias_escorpion")
 	for z in find_children("*", "ZonaGolpeable", true, false):
 		z.collision_layer = 0
 		z.remove_from_group("objetivos")

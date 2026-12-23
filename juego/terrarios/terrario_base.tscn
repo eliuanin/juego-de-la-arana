@@ -13,8 +13,8 @@ ambient_light_color = Color(0.6431, 0.5608, 0.8078, 1)
 ambient_light_energy = 0.57
 
 [sub_resource type="CylinderMesh" id="mesa"]
-top_radius = 16.0
-bottom_radius = 16.0
+top_radius = 20.0
+bottom_radius = 20.0
 height = 0.4
 radial_segments = 96
 
@@ -23,8 +23,8 @@ shading_mode = 0
 albedo_color = Color(0.1059, 0.0706, 0.0941, 1)
 
 [sub_resource type="CylinderMesh" id="borde"]
-top_radius = 16.1
-bottom_radius = 16.1
+top_radius = 20.1
+bottom_radius = 20.1
 height = 0.4
 radial_segments = 96
 
@@ -54,7 +54,7 @@ light_energy = 1.11
 shadow_enabled = true
 shadow_blur = 0.0
 directional_shadow_mode = 0
-directional_shadow_max_distance = 70.0
+directional_shadow_max_distance = 90.0
 
 [node name="Camara" type="Camera3D" parent="."]
 fov = 32.0

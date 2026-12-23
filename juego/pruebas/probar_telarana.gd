@@ -31,8 +31,8 @@ func _probar() -> void:
 	await _esperar(30)
 
 	var destinos := {
-		"pared del fondo": [Vector3(1, 3, -9), 2, -5.17], "frente": [Vector3(1, 3, 9), 2, 5.17],
-		"pared izquierda": [Vector3(-12, 3, 0), 0, -8.17], "pared derecha": [Vector3(12, 3, 0), 0, 8.17],
+		"pared del fondo": [Vector3(1, 3, -11), 2, -7.17], "frente": [Vector3(1, 3, 11), 2, 7.17],
+		"pared izquierda": [Vector3(-15, 3, 0), 0, -11.17], "pared derecha": [Vector3(15, 3, 0), 0, 11.17],
 		"techo": [Vector3(0.5, 12, 0.5), 1, 7.17], "piso": [Vector3(2.5, 0, 2.5), 1, 0.0]}
 	for nombre: String in destinos:
 		ultima = []
@@ -51,13 +51,13 @@ func _probar() -> void:
 	arana.colocar(Vector3.ZERO)
 	var antes := arana.telarana.telas.size()
 	for i in 10:
-		arana.tirar_telarana(Vector3(8, 3, 0))
+		arana.tirar_telarana(Vector3(11, 3, 0))
 	await _esperar(80)
 	_comprobar(arana.telarana.telas.size() == antes + 1, "hay que esperar entre una y otra")
 
 	for i in 20:
 		arana.colocar(Vector3.ZERO)
-		arana.tirar_telarana(Vector3(8, 2 + i * 0.2, 0))
+		arana.tirar_telarana(Vector3(11, 2 + i * 0.2, 0))
 		await _esperar(50)
 	await _esperar(200)
 	_comprobar(arana.telarana.telas.size() == TelaranaArana.MAXIMAS and arana.telarana._hilos.is_empty(), "las viejas desaparecen (quedan %d)" % arana.telarana.telas.size())
@@ -83,9 +83,9 @@ func _probar() -> void:
 
 	# la puntería no se confunde con el vidrio que está pegado a la cámara
 	var afuera := terrario.punto_apuntado(Vector3(0, 3, 20), Vector3(0, 0, -1))
-	_comprobar(absf(afuera.z + 5.0) < 0.1, "apuntando desde afuera llega a la pared de enfrente %s" % afuera)
+	_comprobar(absf(afuera.z + 7.0) < 0.1, "apuntando desde afuera llega a la pared de enfrente %s" % afuera)
 	var adentro := terrario.punto_apuntado(Vector3(0, 3, 0), Vector3(1, 0, 0))
-	_comprobar(absf(adentro.x - 8.0) < 0.1, "apuntando desde adentro también %s" % adentro)
+	_comprobar(absf(adentro.x - 11.0) < 0.1, "apuntando desde adentro también %s" % adentro)
 	var vacio := terrario.punto_apuntado(Vector3(0, 3, 20), Vector3(0, 1, -0.1).normalized())
 	_comprobar(Terrario.INTERIOR.grow(0.1).has_point(vacio), "apuntando al vacío elige un lugar del terrario")
 
@@ -104,7 +104,7 @@ func _aterrizar(arana: Arana) -> int:
 		await physics_frame
 		var p := arana.global_position
 		# pegada en lo alto puede llegar casi hasta el techo; al soltarse de la pared puede rozarla
-		if absf(p.x) > 6.7 or absf(p.z) > 3.7 or p.y < -0.1 or p.y > 6.3 or not p.is_finite():
+		if absf(p.x) > 9.7 or absf(p.z) > 5.7 or p.y < -0.1 or p.y > 6.3 or not p.is_finite():
 			_fuera += 1
 			if _fuera == 1:
 				print("  dato: afuera en ", p, " pegada ", arana.pegada)
@@ -117,9 +117,9 @@ func _aterrizar(arana: Arana) -> int:
 func _enganches(arana: Arana, casa: Node3D) -> void:
 	# [destino, dónde tiene que terminar, desde dónde]
 	var casos := {
-		"una pared baja": [Vector3(8, 1.5, 0), Vector2(6.4, 0)], "una pared alta": [Vector3(-8, 5.5, 0), Vector2(-6.4, 0)],
-		"el fondo": [Vector3(2, 3, -5), Vector2(2, -3.4)], "el techo": [Vector3(1, 7.2, 1), Vector2(1, 1)],
-		"el piso": [Vector3(4, 0, -1.5), Vector2(4, -1.5)], "una esquina": [Vector3(8, 2, -5), Vector2(6.3, -3.3)]}
+		"una pared baja": [Vector3(11, 1.5, 0), Vector2(9.4, 0)], "una pared alta": [Vector3(-11, 5.5, 0), Vector2(-9.4, 0)],
+		"el fondo": [Vector3(2, 3, -7), Vector2(2, -5.4)], "el techo": [Vector3(1, 7.2, 1), Vector2(1, 1)],
+		"el piso": [Vector3(4, 0, -1.5), Vector2(4, -1.5)], "una esquina": [Vector3(11, 2, -7), Vector2(9.3, -5.3)]}
 	for nombre: String in casos:
 		arana.colocar(Vector3.ZERO)
 		await _esperar(50)
@@ -147,10 +147,10 @@ func _enganches(arana: Arana, casa: Node3D) -> void:
 
 	arana.colocar(Vector3.ZERO)
 	await _esperar(50)
-	arana.tirar_telarana(Vector3(8, 5, 0))
+	arana.tirar_telarana(Vector3(11, 5, 0))
 	await _esperar(48)
 	var en_vuelo := arana.en_aire
-	arana.tirar_telarana(Vector3(-8, 5, 0))
+	arana.tirar_telarana(Vector3(-11, 5, 0))
 	await _esperar(300)  # puede quedar pegada un momento a la primera pared antes de que llegue el hilo nuevo
 	_comprobar(en_vuelo and arana.position.x < -4.0, "puede tirar otra en el aire y cambiar de rumbo (x = %.1f)" % arana.position.x)
 	arana.soltarse()

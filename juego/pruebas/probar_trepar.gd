@@ -29,7 +29,7 @@ func _probar() -> void:
 	arana.vida.inmortal = true
 
 	# caminando contra la pared de la derecha se trepa
-	arana.colocar(Vector3(4, 0, -1))
+	arana.colocar(Vector3(7, 0, -1))
 	await _esperar(0.5)
 	arana.direccion = Vector2(1, 0)
 	await _esperar(1.2)
@@ -99,7 +99,7 @@ func _probar() -> void:
 	await _esperar(2.0)
 	_comprobar(not arana.en_aire and not arana.pegada and arana.global_position.y < 0.2, "al soltarse cae al piso")
 	# subir y bajar la pared: alejándose de la pared baja hasta el piso
-	arana.colocar(Vector3(-4, 0, 1))
+	arana.colocar(Vector3(-7, 0, 1))
 	await _esperar(0.5)
 	arana.direccion = Vector2(-1, 0)
 	await _esperar(1.5)

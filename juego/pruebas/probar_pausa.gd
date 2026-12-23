@@ -25,7 +25,7 @@ func _apretar(evento: InputEvent) -> void:
 
 
 func _probar() -> void:
-	for escena: String in ["casa", "pelea_escorpion"]:
+	for escena: String in ["casa", "pelea_escorpion", "pelea_sapo"]:
 		var e: Node3D = load("res://terrarios/%s.tscn" % escena).instantiate()
 		root.add_child(e)
 		for i in 10:

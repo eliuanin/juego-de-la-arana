@@ -1,5 +1,5 @@
 extends SceneTree
-## Va del terrario a la pelea y vuelve, caminando hasta cada círculo.
+## Va del terrario a cada pelea y vuelve, caminando hasta cada círculo.
 ## godot --headless --path juego --script res://pruebas/probar_circulo.gd
 
 var fallas := 0
@@ -56,6 +56,13 @@ func _probar() -> void:
 	await _ir(current_scene.get_node("Salida").position)
 	await _esperar(1.5)
 	_ver("el otro círculo vuelve al terrario", current_scene.name == "Casa", current_scene.name)
-	_ver("el terrario recupera su tamaño", Terrario.INTERIOR.size.x == 16.0)
+	_ver("el terrario recupera su tamaño", Terrario.INTERIOR.size.x == 22.0)
+	await _ir(current_scene.get_node("EntradaSapo").position)
+	await _esperar(1.5)
+	_ver("el círculo del sapo lleva al sapo", current_scene.name == "PeleaSapo", current_scene.name)
+	_ver("el terrario del sapo usa su tamaño", Terrario.INTERIOR.size == Vector3(48, 12, 32))
+	await _ir(current_scene.get_node("Salida").position)
+	await _esperar(1.5)
+	_ver("y también se vuelve", current_scene.name == "Casa", current_scene.name)
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
 	quit(mini(fallas, 1))
