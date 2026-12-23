@@ -32,10 +32,10 @@ func _ir(dir: Vector2, pasos: int, correr := false) -> void:
 
 func _medir() -> void:
 	var p := arana.global_position
-	if absf(p.x) > 9.6 or absf(p.z) > 5.6 or p.y < -0.2 or p.y > 0.7 or not p.is_finite():
+	if absf(p.x) > 11.6 or absf(p.z) > 7.1 or p.y < -0.2 or p.y > 0.7 or not p.is_finite():
 		fuera += 1
 	for pata in arana.patas.patas:
-		if absf(pata.pos.x) > 11.02 or absf(pata.pos.z) > 7.02:
+		if absf(pata.pos.x) > 13.02 or absf(pata.pos.z) > 8.52:
 			puntas_afuera += 1
 		var estirada := arana.patas._estirada(pata)
 		if estirada > 1.0:

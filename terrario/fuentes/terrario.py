@@ -3,7 +3,7 @@ Medidas: 1 unidad = la misma escala que arana.glb. El piso esta en z=0 y el fren
 import bpy, sys, numpy as np
 from math import pi, sin, cos
 out = sys.argv[1]
-X, Y, H, B = 11., 7., 7., -1.3         # medio ancho, medio fondo, alto, base del suelo
+X, Y, H, B = 13., 8.5, 7., -1.3        # medio ancho, medio fondo, alto, base del suelo
 P = .38                                # grosor de los postes
 rng = np.random.default_rng(5)
 bpy.ops.wm.read_factory_settings(use_empty=True)

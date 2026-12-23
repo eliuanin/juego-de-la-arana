@@ -169,6 +169,6 @@ func _probar() -> void:
 	var casa: Node3D = load("res://terrarios/casa.tscn").instantiate()
 	root.add_child(casa)
 	await process_frame
-	_ver("la casa conserva su tamaño", Terrario.INTERIOR.size == Vector3(22, 7.2, 14), Terrario.INTERIOR)
+	_ver("la casa conserva su tamaño", Terrario.INTERIOR.size == Vector3(26, 7.2, 17), Terrario.INTERIOR)
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
 	quit(mini(fallas, 1))

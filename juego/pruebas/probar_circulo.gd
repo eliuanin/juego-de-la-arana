@@ -56,11 +56,12 @@ func _probar() -> void:
 	await _ir(current_scene.get_node("Salida").position)
 	await _esperar(1.5)
 	_ver("el otro círculo vuelve al terrario", current_scene.name == "Casa", current_scene.name)
-	_ver("el terrario recupera su tamaño", Terrario.INTERIOR.size.x == 22.0)
+	_ver("el terrario recupera su tamaño", Terrario.INTERIOR.size.x == 26.0)
 	await _ir(current_scene.get_node("EntradaSapo").position)
 	await _esperar(1.5)
 	_ver("el círculo del sapo lleva al sapo", current_scene.name == "PeleaSapo", current_scene.name)
 	_ver("el terrario del sapo usa su tamaño", Terrario.INTERIOR.size == Vector3(96, 16, 64))
+	current_scene.get_node("Sapo").ataca = false  # que la deje irse
 	await _ir(current_scene.get_node("Salida").position, 20.0)
 	await _esperar(1.5)
 	_ver("y también se vuelve", current_scene.name == "Casa", current_scene.name)
