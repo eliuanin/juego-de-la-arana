@@ -90,9 +90,14 @@ func _probar() -> void:
 	arana.direccion = Vector2(1, 0)
 	await _esperar(0.5)
 	_comprobar(arana.pegada and arana._punto_pared.y < y1 - 0.5 and arana._pared.basis.z.y < -0.9, "y apretando adelante sigue bajando (%.1f a %.1f)" % [y1, arana._punto_pared.y])
-	arana.direccion = Vector2(-1, 0)
-	await _esperar(0.4)
-	arana.direccion = Vector2(-1, 0)
+	# atacando pegada a la pared se despega y el golpe sale en caída, cargado por la altura
+	arana.direccion = Vector2.ZERO
+	var alto := arana._punto_pared.y
+	arana.pedir_ataque()
+	await _esperar(0.15)
+	_comprobar(not arana.pegada and arana.katana.atacando() and arana.katana._cayendo and arana.fuerza_de_caida() > 1.0,
+		"atacando trepada se despega y el golpe sale en caída (desde %.1f, fuerza %.2f)" % [alto, arana.fuerza_de_caida()])
+	await _esperar(1.5)
 	# se suelta y cae
 	arana.direccion = Vector2.ZERO
 	arana.soltarse()
