@@ -15,7 +15,7 @@ var _barras := {}   # vida -> barra
 
 
 func _ready() -> void:
-	texto.text = "R: empezar de nuevo   Esc o Menú: pausa"
+	texto.text = "G: comer una mosca (cura)   R: empezar de nuevo   Esc o Menú: pausa"
 	texto.position = Vector2(24, 62)
 	texto.add_theme_font_size_override("font_size", 16)
 	_barra(arana.vida, "Araña", Color("5fbf6a"), 0.0, 24.0, 344.0)

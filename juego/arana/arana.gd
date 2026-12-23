@@ -4,7 +4,7 @@ extends CharacterBody3D
 ## El choque del cuerpo no toca el piso: la altura sale de medir el suelo, así las lomitas no la traban.
 
 @export var velocidad := 4.5
-@export var velocidad_correr := 6.0
+@export var velocidad_correr := 7.5
 @export var aceleracion := 22.0
 @export var giro := 8.0
 ## Si es falso, no lee el teclado: la mueve otro código escribiendo en "direccion".
@@ -16,6 +16,7 @@ extends CharacterBody3D
 
 ## Hacia dónde ir en el mundo (x, z), largo de 0 a 1.
 var direccion := Vector2.ZERO
+## Quiere correr (Shift). Corre de verdad mientras le quede estamina: ver _corre().
 var corriendo := false
 ## El enemigo que tiene fijado la cámara, o null. Lo pone camara_arana.gd.
 ## Mientras haya uno, camina mirándolo; si corre, mira hacia donde corre.
@@ -36,6 +37,13 @@ const ATURDIDA := 0.5
 const PASO_EN_GUARDIA := 0.3
 ## Lo mismo mientras carga el ataque.
 const PASO_CARGANDO := 0.35
+## Comiendo una mosca camina lento y torpe: a esta parte de su velocidad, y arranca, frena y gira a esta otra.
+const PASO_COMIENDO := 0.28
+const TORPE_COMIENDO := 0.25
+## Lo que gasta correr, por segundo: con la barra llena corre unos cinco segundos y medio.
+const ESTAMINA_CORRER := 18.0
+## Con menos que esto no arranca a correr.
+const ESTAMINA_ARRANCAR := 10.0
 ## Radio y alto del choque del cuerpo, para frenar justo antes de la pared o el techo.
 const RADIO := 1.55
 const ALTO := 2.35
@@ -106,10 +114,13 @@ var _cabeza_abajo := false
 @onready var vida: Vida = $Vida
 @onready var estamina: EstaminaArana = $Estamina
 @onready var seda: SedaArana = $Seda
+@onready var moscas: MoscasArana = $Moscas
 
 var _mira := Vector2.ZERO      # hacia dónde sale el golpe o la telaraña
 var _mirando := 0.0            # cuánto falta para volver a mirar hacia donde camina
 var _aturdida := 0.0
+var _corriendo := false        # está corriendo de verdad
+var _sin_aire := false         # se quedó sin estamina corriendo: hasta que suelte no vuelve a correr
 
 
 func _ready() -> void:
@@ -134,16 +145,18 @@ func _physics_process(delta: float) -> void:
 	_aturdida -= delta
 	if pegada and not aturdida():
 		_trepar(delta, d)
-	elif trepa_caminando and not en_aire and not aturdida() and not salto.esquivando() and not katana.atacando():
+	elif trepa_caminando and not en_aire and not aturdida() and not salto.esquivando() and not katana.atacando() and not moscas.comiendo():
 		_probar_trepar(delta, d)
 	else:
 		_empuje = 0.0
 	estamina.actualizar(delta)
 	seda.actualizar(delta)
-	salto.actualizar(delta, not aturdida() and not en_aire and not katana.en_corte())
+	salto.actualizar(delta, not aturdida() and not en_aire and not katana.en_corte() and not moscas.comiendo())
 	var esquivando := salto.esquivando()
-	desvio.actualizar(delta, not aturdida() and not en_aire and not esquivando)
-	katana.bloqueada = desvio.ocupado() or aturdida() or esquivando or pegada
+	desvio.actualizar(delta, not aturdida() and not en_aire and not esquivando and not moscas.comiendo())
+	moscas.actualizar(delta, not aturdida() and not en_aire and not esquivando and not katana.atacando() and not desvio.ocupado())
+	var comiendo := moscas.comiendo()
+	katana.bloqueada = desvio.ocupado() or aturdida() or esquivando or pegada or comiendo
 	katana.en_aire = en_aire
 	_cima = maxf(_cima, global_position.y) if en_aire and not pegada else global_position.y
 	katana.fuerza_caida = fuerza_de_caida()
@@ -160,9 +173,12 @@ func _physics_process(delta: float) -> void:
 			patas.enderezar()
 	elif aturdida() or esquivando or pegada:
 		d = Vector2.ZERO
+	elif comiendo:
+		d *= PASO_COMIENDO
 	elif desvio.activo():
 		d *= PASO_EN_GUARDIA
-	var meta := Vector3(d.x, 0, d.y) * (velocidad_correr if corriendo else velocidad)
+	_corriendo = _corre(delta, d)
+	var meta := Vector3(d.x, 0, d.y) * (velocidad_correr if _corriendo else velocidad)
 	if pegada:
 		velocity = Vector3.ZERO
 	elif en_aire:
@@ -170,18 +186,18 @@ func _physics_process(delta: float) -> void:
 	elif esquivando:
 		velocity = salto.velocidad()
 	else:
-		velocity = Vector3(velocity.x, 0, velocity.z).move_toward(meta, aceleracion * delta)
+		velocity = Vector3(velocity.x, 0, velocity.z).move_toward(meta, aceleracion * (TORPE_COMIENDO if comiendo else 1.0) * delta)
 	_mirando -= delta
 	if (not katana.atacando() or katana.cargando) and _mirando <= 0.0:
 		_mira = Vector2.ZERO
-		if is_instance_valid(fijado) and vida.actual > 0.0 and not (corriendo and d.length() > 0.05):
+		if is_instance_valid(fijado) and vida.actual > 0.0 and not (_corriendo and d.length() > 0.05):
 			var f := fijado.global_position - global_position
 			if Vector2(f.x, f.z).length() > 0.8:
 				_mira = Vector2(f.x, f.z).normalized()
 	if _mira != Vector2.ZERO:
 		d = _mira
 	if d.length() > 0.05 and katana.puede_girar():
-		var rapidez := giro * (2.0 if _mira != Vector2.ZERO else 1.0)
+		var rapidez := giro * (2.0 if _mira != Vector2.ZERO else 1.0) * (TORPE_COMIENDO if comiendo else 1.0)
 		rotation.y = lerp_angle(rotation.y, atan2(d.x, d.y), 1.0 - exp(-rapidez * delta))
 	move_and_slide()
 	var suelo := patas.altura_del_suelo()
@@ -200,6 +216,23 @@ func _physics_process(delta: float) -> void:
 	patas.pared = _pared
 	patas.actualizar(delta, get_real_velocity(), katana.pose(), katana.torso())
 	katana.despues_de_mover(patas.katana_en_mundo)
+	moscas.despues_de_mover(patas.mano_en_mundo)
+
+
+## Si en este paso corre, y gasta la estamina. Quieta, defendiendo, atacando o comiendo no corre.
+## En el aire no gasta: con Shift apretado salta más lejos, como siempre, salvo que se haya quedado sin aire.
+func _corre(delta: float, d: Vector2) -> bool:
+	if not corriendo:
+		_sin_aire = false
+		return false
+	if en_aire:
+		return not _sin_aire
+	if _sin_aire or d.length() < 0.05 or katana.atacando() or desvio.activo() or moscas.comiendo():
+		return false
+	if not _corriendo and not estamina.alcanza(ESTAMINA_ARRANCAR):
+		return false
+	_sin_aire = not estamina.gastar(ESTAMINA_CORRER * delta)
+	return not _sin_aire
 
 
 func _poner_barra() -> void:
@@ -209,6 +242,9 @@ func _poner_barra() -> void:
 	barra.agregar(estamina, Color(0.96, 0.78, 0.26), EstaminaArana.DASH)
 	barra.agregar(seda, Color(0.62, 0.84, 1.0), SedaArana.TELARANA)
 	capa.add_child(barra)
+	var quedan := MoscasPantalla.new()
+	quedan.moscas = moscas
+	capa.add_child(quedan)
 	var version := Label.new()
 	version.text = Version.TEXTO
 	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
@@ -252,6 +288,7 @@ func _al_golpear(golpe: Golpe) -> void:
 	if frenado:
 		return
 	katana.cancelar()
+	moscas.cortar()
 	desvio.perder()
 	salto.cortar()
 	_aturdida = ATURDIDA
@@ -270,6 +307,7 @@ func colocar(lugar: Vector3) -> void:
 	patas.pegada = false
 	salto.cortar()
 	telarana.cortar()
+	moscas.cortar()
 	estamina.llenar()
 	seda.llenar()
 	patas.apoyar()
@@ -634,7 +672,7 @@ func _revisar_llegada(delta: float, suelo: float) -> void:
 
 ## Tira una telaraña a un punto del mundo y gira hacia ahí.
 func tirar_telarana(destino: Vector3) -> void:
-	if katana.atacando() or aturdida() or not seda.alcanza(SedaArana.TELARANA) or not telarana.tirar(destino):
+	if katana.atacando() or aturdida() or moscas.comiendo() or not seda.alcanza(SedaArana.TELARANA) or not telarana.tirar(destino):
 		return
 	seda.gastar(SedaArana.TELARANA)
 	desvio.bajar()
@@ -703,6 +741,8 @@ func _leer_controles() -> void:
 			soltarse()
 		else:
 			salto.pedir(_lado_del_dash(e, cam))
+	if Input.is_action_just_pressed("comer"):
+		moscas.pedir()
 	if Input.is_action_just_pressed("desviar"):
 		desvio.pedir()
 	if Input.is_action_just_pressed("telarana"):

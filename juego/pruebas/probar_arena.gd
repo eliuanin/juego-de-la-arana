@@ -112,7 +112,7 @@ func _probar() -> void:
 		for paso in 2:
 			arana.salto.pedir()
 			arana.direccion = Vector2(0, -lado)
-			await _esperar(1.0)
+			await _esperar(0.9)  # a 7,5 de velocidad, un segundo ya se pasa de la punta de la rama
 			arana.direccion = Vector2.ZERO
 			await _esperar(0.3)
 		_ver("trepa saltando hasta la rama", absf(arana.global_position.y - 6.0) < 0.3, arana.global_position)

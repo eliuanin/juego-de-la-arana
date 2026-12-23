@@ -43,6 +43,12 @@ var patas: Array[Pata] = []
 var brazos: Array[Pata] = []
 ## Lleva puntos del modelo en descanso a donde está la katana ahora.
 var katana_en_mundo := Transform3D.IDENTITY
+## La mano izquierda suelta la katana y va a "mano_libre" (ejes del modelo). "suelta" va de 0 (en la
+## katana) a 1. Se pone en cada paso; la usa moscas.gd para comer.
+var suelta := 0.0
+var mano_libre := Vector3.ZERO
+## Dónde quedó esa mano en el mundo, con los ejes del cuerpo.
+var mano_en_mundo := Transform3D.IDENTITY
 var _cuerpo: int
 var _abdomen: int
 var _katana: int
@@ -382,6 +388,10 @@ func _empunar(katana: Transform3D) -> void:
 	katana_en_mundo = esqueleto.global_transform * cuerpo * descanso * katana
 	for p in brazos:
 		p.pos = katana_en_mundo * p.punta
+	var torso := esqueleto.global_transform * cuerpo * descanso
+	brazos[1].pos = brazos[1].pos.lerp(torso * mano_libre, suelta)
+	mano_en_mundo = Transform3D(torso.basis, brazos[1].pos)
+	for p in brazos:
 		_doblar(p)
 
 
