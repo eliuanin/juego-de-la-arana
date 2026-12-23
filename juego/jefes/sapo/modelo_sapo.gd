@@ -8,7 +8,7 @@ const TINTA := {"piel": 3.2, "tambor": 2.6, "adornos": 2.0, "ojos": 2.0}
 ## Cuánto baja la mandíbula con la boca abierta del todo.
 const MANDIBULA := 0.55
 ## Cuánto se agranda inflado, y de qué color se tiñe enojado.
-const INFLADO := 0.36
+const INFLADO := 0.24
 const ENOJADO := Color(1.0, 0.70, 0.62)
 
 ## De 0 (cerrada) a 1. La persigue despacio, no salta.
@@ -58,7 +58,7 @@ func _physics_process(delta: float) -> void:
 	_vueltas += delta
 	scale = Vector3(ancho * panza, _estirado * lerpf(1.0, panza, 0.5), ancho * panza)
 	_paso = _paso + delta if girando or fmod(_paso, 0.3) > 0.02 else 0.0
-	position.y = 0.28 * absf(sin(_paso * PI / 0.3))
+	position.y = 0.4 * absf(sin(_paso * PI / 0.3))
 
 
 ## Un golpe entero, y vuelve solo a respirar.
@@ -93,7 +93,7 @@ func duracion(nombre: String) -> float:
 
 ## Dónde nace la lengua, en el mundo.
 func lugar_boca() -> Vector3:
-	return _huesos.global_transform * _huesos.get_bone_global_pose(_lengua).origin + Vector3.UP * 0.3
+	return _huesos.global_transform * _huesos.get_bone_global_pose(_lengua).origin + Vector3.UP * 0.45
 
 
 func _vestir(malla: MeshInstance3D) -> void:

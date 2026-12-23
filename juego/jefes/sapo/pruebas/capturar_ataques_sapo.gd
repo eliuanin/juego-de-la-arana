@@ -17,7 +17,7 @@ func _capturar(destino: String) -> void:
 	sapo.ataca = false
 	e.get_node("CamaraArana").fijar(sapo)
 	for c: Array in [["golpe_tambor", [0.8, 1.15, 1.3]], ["golpe_doble", [1.25, 1.6]], ["lengua", [0.6, 0.85, 1.05]], ["salto", [0.7, 1.4, 1.95, 2.0]]]:
-		arana.colocar(Vector3(3, 0, -9))
+		arana.colocar(Vector3(3, 0, -13))
 		for i in 60:
 			await physics_frame
 		sapo.atacar(c[0])

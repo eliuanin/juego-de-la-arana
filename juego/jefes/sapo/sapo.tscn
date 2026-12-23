@@ -7,23 +7,23 @@
 [ext_resource type="Script" path="res://combate/zona_golpeable.gd" id="5"]
 
 [sub_resource type="SphereShape3D" id="Panza"]
-radius = 2.75
+radius = 4.125
 
 [sub_resource type="CapsuleShape3D" id="Cabeza"]
-radius = 1.4
-height = 4.3
+radius = 2.1
+height = 6.45
 
 [sub_resource type="CapsuleShape3D" id="PataIzquierda"]
-radius = 1.25
-height = 4.9
+radius = 1.875
+height = 7.35
 
 [sub_resource type="CapsuleShape3D" id="PataDerecha"]
-radius = 1.25
-height = 4.9
+radius = 1.875
+height = 7.35
 
 [sub_resource type="CylinderShape3D" id="Tambor"]
-radius = 1.5
-height = 2.2
+radius = 2.25
+height = 3.3
 
 [node name="Sapo" type="CharacterBody3D"]
 collision_layer = 8
@@ -36,37 +36,38 @@ script = ExtResource("4")
 maxima = 800.0
 
 [node name="Pecho" type="Marker3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.9, 0)
 
 [node name="Modelo" type="Node3D" parent="."]
 script = ExtResource("2")
 
 [node name="Malla" parent="Modelo" instance=ExtResource("3")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 0, 0, 0)
 
 [node name="ChoquePanza" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, -0.1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.9, -0.15)
 shape = SubResource("Panza")
 
 [node name="ChoqueCabeza" type="CollisionShape3D" parent="."]
-transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 4.25, 0.6)
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 6.375, 0.9)
 shape = SubResource("Cabeza")
 
 [node name="ChoquePataIzquierda" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 2.95, 1.2, 0.5)
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 4.425, 1.8, 0.75)
 shape = SubResource("PataIzquierda")
 
 [node name="ChoquePataDerecha" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -2.95, 1.2, 0.5)
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -4.425, 1.8, 0.75)
 shape = SubResource("PataDerecha")
 
 [node name="ChoqueTambor" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 3.95)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 5.925)
 shape = SubResource("Tambor")
 
 [node name="Zonas" type="Node3D" parent="."]
 
 [node name="Panza" type="Area3D" parent="Zonas" node_paths=PackedStringArray("vida")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, -0.1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.9, -0.15)
 script = ExtResource("5")
 vida = NodePath("../../Vida")
 
@@ -74,7 +75,7 @@ vida = NodePath("../../Vida")
 shape = SubResource("Panza")
 
 [node name="Cabeza" type="Area3D" parent="Zonas" node_paths=PackedStringArray("vida")]
-transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 4.25, 0.6)
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 6.375, 0.9)
 script = ExtResource("5")
 vida = NodePath("../../Vida")
 
@@ -82,7 +83,7 @@ vida = NodePath("../../Vida")
 shape = SubResource("Cabeza")
 
 [node name="PataIzquierda" type="Area3D" parent="Zonas" node_paths=PackedStringArray("vida")]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 2.95, 1.2, 0.5)
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 4.425, 1.8, 0.75)
 script = ExtResource("5")
 vida = NodePath("../../Vida")
 
@@ -90,7 +91,7 @@ vida = NodePath("../../Vida")
 shape = SubResource("PataIzquierda")
 
 [node name="PataDerecha" type="Area3D" parent="Zonas" node_paths=PackedStringArray("vida")]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -2.95, 1.2, 0.5)
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -4.425, 1.8, 0.75)
 script = ExtResource("5")
 vida = NodePath("../../Vida")
 
@@ -98,7 +99,7 @@ vida = NodePath("../../Vida")
 shape = SubResource("PataDerecha")
 
 [node name="Tambor" type="Area3D" parent="Zonas" node_paths=PackedStringArray("vida")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 3.95)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 5.925)
 script = ExtResource("5")
 vida = NodePath("../../Vida")
 

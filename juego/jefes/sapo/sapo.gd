@@ -23,35 +23,35 @@ const SONIDO_LENGUA := preload("res://combate/sonidos/corte.wav")
 ## Cuánto antes del golpe deja de apuntar: lo que se mueva después, ya no lo sigue.
 const APUNTA_HASTA := 0.25
 ## Dónde nace la onda, en el piso o a la altura del parche si la araña está arriba.
-const TAMBOR := Vector3(0, 0, 3.95)
-const PARCHE := Vector3(0, 1.6, 3.95)
+const TAMBOR := Vector3(0, 0, 5.9)
+const PARCHE := Vector3(0, 2.4, 5.9)
 
 ## Descanso antes del primer ataque, y después de cada uno. Ahí es cuando se le puede pegar tranquilo.
 const ARRANQUE := 2.0
 const DESCANSO := {"golpe_tambor": 0.7, "golpe_doble": 1.0, "salto": 1.6, "lengua": 1.0,
 	"inflar": 1.4, "redoble": 1.8, "tragar": 2.6}
 ## Cuánto gira por segundo, en radianes, y con cuánto error se conforma para atacar.
-const GIRO := 2.2
+const GIRO := 1.9
 const DE_FRENTE := 0.3
 
 ## Salto: se agacha, vuela y cae.
 const SALTO_AVISO := 0.75
-const SALTO_VUELO := 1.1
+const SALTO_VUELO := 1.3
 const SALTO_ALTO := 6.0
-const SALTO_LEJOS := 26.0
+const SALTO_LEJOS := 28.0
 ## A quien esté a esta distancia cuando cae lo aplasta, y lo saca para el costado.
-const SALTO_APLASTA := 4.6
+const SALTO_APLASTA := 6.2
 const SALTO_DANO := 24.0
 ## Dónde puede caer: lejos de los faroles, el torii y las paredes.
-const ZONA_SALTO := Rect2(-34, -20, 68, 34)
+const ZONA_SALTO := Rect2(-32, -17, 64, 29)
 
 const LENGUA_AVISO := 0.7
 const LENGUA_APUNTA_HASTA := 0.15
-const LENGUA_ALCANCE := 17.0
+const LENGUA_ALCANCE := 21.0
 const LENGUA_RADIO := 1.5
 const LENGUA_DANO := 12.0
 ## Hasta dónde arrastra a la araña: justo delante del tambor.
-const LENGUA_TRAE := 6.8
+const LENGUA_TRAE := 10.0
 const MAREADO := 1.6
 ## Tragarla: como mucho una vez cada tantos segundos; las otras veces solo la arrastra.
 const TRAGA_CADA := 25.0
@@ -168,15 +168,15 @@ func _descansar(delta: float) -> void:
 func _elegir(arana: Arana) -> String:
 	var lejos := _plano(arana.global_position - global_position).length()
 	var pesos := {"golpe_tambor": 3.0, "golpe_doble": 2.0, "salto": 1.6}
-	if lejos < 8.0:
+	if lejos < 11.0:
 		pesos.golpe_tambor = 1.5
 		pesos.golpe_doble = 1.0
 		pesos.salto = 2.5
 	elif lejos > 28.0:
 		pesos.salto = 4.0
-	if lejos > 6.0 and lejos < LENGUA_ALCANCE - 1.0 and arana.global_position.y < 6.0:
+	if lejos > 10.5 and lejos < LENGUA_ALCANCE - 1.0 and arana.global_position.y < 6.0:
 		pesos.lengua = 2.5
-	if lejos < 9.0 and _espera_inflar <= 0.0:
+	if lejos < 12.0 and _espera_inflar <= 0.0:
 		pesos.inflar = 1.5
 		if _hartos.filter(func(t: float) -> bool: return _reloj - t < HARTO_RATO).size() >= HARTO_GOLPES:
 			return "inflar"
@@ -335,18 +335,18 @@ func _hacer_lugar() -> void:
 	if not arana:
 		return
 	var d := _plano(arana.global_position - global_position)
-	if d.length() > SALTO_APLASTA or arana.global_position.y > 3.0:
+	# al costado que tenga más cerca; el tambor sobresale por delante
+	var lado := d.normalized() if d.length() > 0.3 else _plano(global_basis.x)
+	var libre := 10.0 if lado.dot(_plano(global_basis.z)) > 0.5 else 8.0
+	if d.length() > libre or arana.global_position.y > 4.0:
 		return
-	if vida.actual > 0.0:
+	if vida.actual > 0.0 and d.length() <= SALTO_APLASTA:
 		var golpe := Golpe.new(SALTO_DANO, 1.6, self)
 		golpe.desviable = false
 		golpe.direccion = Vector3.DOWN
 		golpe.punto = arana.global_position + Vector3.UP * 0.6
 		arana.vida.recibir(golpe)
 		Impacto.mostrar(get_parent(), golpe)
-	# al costado que tenga más cerca; el tambor sobresale por delante
-	var lado := d.normalized() if d.length() > 0.3 else _plano(global_basis.x)
-	var libre := 7.2 if lado.dot(_plano(global_basis.z)) > 0.5 else 5.6
 	arana.global_position = global_position + Vector3(lado.x * libre, arana.global_position.y - global_position.y, lado.y * libre)
 
 
@@ -467,7 +467,7 @@ func _tragar() -> void:
 func _escupir() -> void:
 	if not estomago.adentro:
 		return
-	var lugar := to_global(Vector3(0, 0, 8.5))
+	var lugar := to_global(Vector3(0, 0, 11))
 	lugar.y = 0.0
 	_tapar()
 	_consejo.hide()
@@ -478,7 +478,7 @@ func _escupir() -> void:
 	modelo.estirado = 0.86
 	_enderezarse(DESCANSO.tragar * 0.8)
 	var golpe := Golpe.new(TRAGA_DUELE, 2.0)
-	golpe.punto = to_global(Vector3(0, 2.6, 2.4))
+	golpe.punto = to_global(Vector3(0, 3.9, 3.6))
 	vida.recibir(golpe)
 	Impacto.mostrar(get_parent(), golpe)
 
