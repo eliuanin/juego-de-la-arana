@@ -82,6 +82,9 @@ var _saltando := false
 var _meta_vuelo := Vector3.ZERO
 var _arriba := Vector3.INF      # a dónde pasa después de llegar al borde
 var _t_vuelo := 0.0
+## Enganchada a un bicho: cuál, y dónde estaba al engancharlo. Si se mueve, la tela se suelta sola.
+var _contra: Node3D
+var _contra_desde := Vector3.ZERO
 var _hueco := Vector3.ZERO      # para qué lado se cae del borde
 var _frenada := 0.0
 var _pegable := false           # este enganche termina pegada a la superficie
@@ -317,6 +320,9 @@ func _enganchar(punto: Vector3, normal: Vector3, contra: Node3D) -> void:
 		_normal_pared = normal.normalized()
 		_cabeza_abajo = false
 		_armar_pared(Vector3.UP if _normal_pared.y > -0.5 else global_basis.z)  # en la pared, la cabeza para arriba
+	_contra = contra if contra is CharacterBody3D else null
+	if _contra:
+		_contra_desde = _contra.global_position
 	salto.cortar()
 	_saltando = false
 	_enganchada = true
@@ -565,6 +571,21 @@ func _volar(delta: float, meta: Vector3) -> void:
 		velocity = Vector3(plano.x, velocity.y - (SaltoArana.GRAVEDAD if _saltando else GRAVEDAD) * delta, plano.z)
 
 
+## Enganchada a un bicho, la tela se suelta sola si ya lo tocó, si ya está cerca, o si él se movió:
+## así no queda empujando contra él, temblando.
+func _suelta_del_bicho() -> bool:
+	if not _contra:
+		return false
+	if not is_instance_valid(_contra):
+		return true
+	if _contra.global_position.distance_to(_contra_desde) > 0.8 or global_position.distance_to(_meta_vuelo) < 1.3 or _t_vuelo > 1.2:
+		return true
+	for i in get_slide_collision_count():
+		if get_slide_collision(i).get_collider() == _contra:
+			return true
+	return false
+
+
 func _revisar_llegada(delta: float, suelo: float) -> void:
 	if pegada:
 		return
@@ -577,7 +598,7 @@ func _revisar_llegada(delta: float, suelo: float) -> void:
 			return
 		# llega, o algo no la deja avanzar más
 		_frenada = _frenada + delta if _t_vuelo > 0.1 and get_real_velocity().length() < 4.0 else 0.0
-		if global_position.distance_to(_meta_vuelo) < 0.35 or _frenada > 0.06 or _t_vuelo > 2.0:
+		if global_position.distance_to(_meta_vuelo) < 0.35 or _frenada > 0.06 or _t_vuelo > 2.0 or _suelta_del_bicho():
 			_enganchada = false
 			telarana.soltar()
 			if _pegable and global_position.distance_to(_meta_vuelo) < 1.0:
@@ -661,11 +682,21 @@ func _impulsar() -> void:
 	velocity += global_basis.z * KatanaArana.GOLPES[katana.golpe].impulso
 
 
+## Atacar. Trepada a una pared o al techo, se despega y el golpe sale en caída: cuanto más alto, más fuerte.
+## Sin estamina para ese golpe se queda pegada.
+func pedir_ataque() -> void:
+	if pegada:
+		if not estamina.alcanza(KatanaArana.GOLPES[KatanaArana.EN_CAIDA].estamina):
+			return
+		soltarse()
+	katana.atacar()
+
+
 func _leer_controles() -> void:
 	var e := Input.get_vector("mover_izquierda", "mover_derecha", "mover_adelante", "mover_atras")
 	var cam := get_viewport().get_camera_3d()
 	if Input.is_action_just_pressed("atacar"):
-		katana.atacar()
+		pedir_ataque()
 	katana.apretado = Input.is_action_pressed("atacar")
 	if Input.is_action_just_pressed("saltar"):
 		if pegada:

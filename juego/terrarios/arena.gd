@@ -21,6 +21,19 @@ func _ready() -> void:
 	add_to_group("terrario")
 	for nombre in altas:
 		_sombras[nombre] = (modelo.get_node(NodePath(nombre)) as CSGShape3D).cast_shadow
+	if OS.has_feature("web"):
+		_aliviar()
+
+
+## En el navegador cada luz vuelve a dibujar todo lo que alumbra: la de la lámpara es decorado y se
+## apaga, y la sombra del sol cubre solo la zona de la pelea (con menos resolución alcanza igual).
+func _aliviar() -> void:
+	var lampara := get_node_or_null("LuzLampara") as Light3D
+	if lampara:
+		lampara.visible = false
+	var sol := get_node_or_null("Sol") as DirectionalLight3D
+	if sol:
+		sol.directional_shadow_max_distance = 45.0
 
 
 ## Esconde lo que queda entre la cámara y la pelea. El choque sigue estando.
