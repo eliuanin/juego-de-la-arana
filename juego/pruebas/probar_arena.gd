@@ -32,6 +32,7 @@ func _probar() -> void:
 	var zona := Terrario.INTERIOR
 	arana.controlada = false
 	arana.corriendo = true
+	arana.vida.inmortal = true  # vencida ya no se engancha
 
 	# la araña empuja contra las paredes y las esquinas
 	var adentro := true
@@ -58,9 +59,10 @@ func _probar() -> void:
 	_ver("el escorpión llega cerca de una esquina", esc.global_position.distance_to(arana.global_position) < 6.5, esc.global_position)
 
 	# telaraña a paredes, roca y a cada cosa donde se puede enganchar
+	esc.ataca = false  # un golpe en el medio la suelta
 	esc.colocar(Vector3(0, 0, 6))
-	for meta: Vector3 in [Vector3(26, 7, -6.5), Vector3(-26, 7, -8), Vector3(22.5, 3, -17.5), Vector3(0, 5.5, 0), Vector3(0, 8.0, 10), Vector3(0, 4.0, -18.2)]:
-		arana.colocar(Vector3(4, 0, 4) if meta.y == 8.0 else Vector3(0, 0, -6))
+	for meta: Vector3 in [Vector3(26, 7, -6.5), Vector3(-26, 7, -8), Vector3(22.5, 3, -17.5), Vector3(0, 5.5, 0), Vector3(0, 8.6, 10), Vector3(0, 4.0, -18.2)]:
+		arana.colocar(Vector3(4, 0, 4) if meta.y == 8.6 else Vector3(0, 0, -6))
 		await _esperar(0.6)
 		arana.tirar_telarana(meta)
 		var volo := false
@@ -76,6 +78,8 @@ func _probar() -> void:
 		if meta.y >= 7.0:
 			_ver("se queda pegada en %s" % meta, pego)
 		_ver("engancha en %s" % meta, volo and minimo < 3.2 and not arana.en_aire and zona.grow(0.2).has_point(arana.global_position), arana.global_position)
+
+	esc.ataca = true
 
 	# subir: tela a la pared, encima de cada saliente, y queda parada arriba.
 	# A los bajos se llega con la cámara como viene (hasta 3,7 de alto); a los otros, apuntando más arriba.

@@ -61,6 +61,7 @@ func _probar() -> void:
 	await _esperar(1.5)
 	_ver("el círculo del sapo lleva al sapo", current_scene.name == "PeleaSapo", current_scene.name)
 	_ver("el terrario del sapo usa su tamaño", Terrario.INTERIOR.size == Vector3(96, 16, 64))
+	current_scene.get_node("Sapo").ataca = false  # un golpe en el camino la saca del círculo
 	await _ir(current_scene.get_node("Salida").position, 20.0)
 	await _esperar(1.5)
 	_ver("y también se vuelve", current_scene.name == "Casa", current_scene.name)
