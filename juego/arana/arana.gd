@@ -683,8 +683,11 @@ func _impulsar() -> void:
 
 
 ## Atacar. Trepada a una pared o al techo, se despega y el golpe sale en caída: cuanto más alto, más fuerte.
+## Sin estamina para ese golpe se queda pegada.
 func pedir_ataque() -> void:
 	if pegada:
+		if not estamina.alcanza(KatanaArana.GOLPES[KatanaArana.EN_CAIDA].estamina):
+			return
 		soltarse()
 	katana.atacar()
 
