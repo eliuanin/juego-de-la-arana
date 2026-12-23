@@ -21,6 +21,7 @@ Hecho en Godot 4.8. Para jugar: en Godot, **Import**, elegir `project.godot` de 
 Los valores que se mueven con Tab se guardan solos en esa computadora. Los originales están en `scripts/arana.gd` y `scripts/camara.gd`.
 
 ## Dónde está cada cosa
+- `sonido/sonidos.gd`: todos los sonidos salen de acá, con el volumen de cada uno. `sonido/ambiente.gd`: el fondo de cada terrario. Los `.wav` los hace desde cero `sonido/generar.py`; no hay grabaciones de terceros.
 - `escenas/principal.tscn`: junta el terrario, la araña, la cámara y los textos.
 - `scripts/arana.gd`: controles. `scripts/katana.gd`: posturas y tiempos de cada corte.
 - `scripts/cuerpo_arana.gd`: animación por código. Las patas buscan el suelo solas y los brazos siguen a la katana, así que no hay animaciones de Blender.

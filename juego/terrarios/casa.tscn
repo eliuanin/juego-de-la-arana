@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://arana/camara_arana.gd" id="3"]
 [ext_resource type="PackedScene" path="res://combate/muneco/muneco.tscn" id="4"]
 [ext_resource type="Script" path="res://terrarios/circulo.gd" id="circulo"]
+[ext_resource type="Script" path="res://sonido/ambiente.gd" id="ambiente"]
 
 [node name="Casa" type="Node3D"]
 
@@ -37,3 +38,10 @@ script = ExtResource("circulo")
 destino = "res://terrarios/pelea_sapo.tscn"
 texto = "Sapo"
 color = Color(0.56, 0.8, 0.25, 1)
+
+[node name="Ambiente" type="Node" parent="."]
+script = ExtResource("ambiente")
+fondo = "casa"
+sueltos = Array[String](["madera_cruje"])
+cada = Vector2(9, 20)
+pasos = "paso_tierra"

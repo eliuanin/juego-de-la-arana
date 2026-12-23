@@ -136,7 +136,9 @@ func _ready() -> void:
 	if controlada:
 		_poner_barra()
 	vida.inmortal = practica
+	vida.suena = "golpe_arana"
 	vida.golpeada.connect(_al_golpear)
+	vida.agotada.connect(func() -> void: Sonidos.tocar(self, "muerte_arana"))
 
 
 func _physics_process(delta: float) -> void:
@@ -288,6 +290,8 @@ func _al_golpear(golpe: Golpe) -> void:
 	velocity += empuje.normalized() * (3.0 if frenado else 6.0) * golpe.fuerza
 	if frenado:
 		return
+	if vida.actual > 0.0:
+		Sonidos.tocar(self, "herida")
 	katana.cancelar()
 	moscas.cortar()
 	desvio.perder()
@@ -317,6 +321,7 @@ func colocar(lugar: Vector3) -> void:
 # ---- saltar y esquivar
 
 func _saltar() -> void:
+	Sonidos.tocar(self, "salto")
 	katana.cancelar()
 	desvio.bajar()
 	en_aire = true
@@ -327,6 +332,7 @@ func _saltar() -> void:
 
 ## Sigue mirando a quien tiene cerca, así cae lista para pegar.
 func _esquivar() -> void:
+	Sonidos.tocar(self, "dash")
 	katana.cancelar()
 	desvio.bajar()
 	katana.apuntar()

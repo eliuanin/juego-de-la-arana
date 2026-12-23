@@ -14,6 +14,9 @@ const DANO_EN_GUARDIA := 0.30
 ## Recibe golpes pero no pierde vida (el muñeco).
 @export var inmortal := false
 
+## De qué está hecho: el sonido que hace cuando le entra un golpe.
+@export var suena := "golpe_carne"
+
 ## Quien se sabe defender pone acá su función: recibe el golpe y devuelve un Golpe.Resultado.
 var defensa: Callable
 
@@ -32,6 +35,7 @@ func curar(cuanto: float) -> void:
 func recibir(golpe: Golpe) -> void:
 	if actual <= 0.0:
 		return
+	golpe.suena = suena
 	if defensa.is_valid():
 		golpe.resultado = defensa.call(golpe)
 	match golpe.resultado:

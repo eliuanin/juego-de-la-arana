@@ -15,11 +15,10 @@ extends CharacterBody3D
 ## Los golpes de tambor: hacia dónde sale cada onda (en grados), cuándo pega la mano y cómo son.
 const TAMBORES := {
 	"golpe_tambor": {"pega": 1.0, "abanico": [0.0], "dano": 10.0, "fuerza": 0.8, "color": Color("5ab8bd"),
-		"sonido": preload("res://jefes/sapo/sonidos/tambor.wav")},
+		"sonido": "tambor"},
 	"golpe_doble": {"pega": 1.4, "abanico": [-36.0, 0.0, 36.0], "dano": 12.0, "fuerza": 1.0, "color": Color("e39a35"),
-		"sonido": preload("res://jefes/sapo/sonidos/tambor_doble.wav")},
+		"sonido": "tambor_doble"},
 }
-const SONIDO_LENGUA := preload("res://combate/sonidos/corte.wav")
 ## Cuánto antes del golpe deja de apuntar: lo que se mueva después, ya no lo sigue.
 const APUNTA_HASTA := 0.25
 ## Dónde nace la onda, en el piso o a la altura del parche si la araña está arriba.
@@ -102,7 +101,6 @@ var _consejo := Label.new()
 var estomago := EstomagoSapo.new()
 var _golpe_lengua: Golpe
 var _anteriores: Array[String] = []
-var _audio := AudioStreamPlayer.new()
 var _lengua := LenguaSapo.new()
 var _sombra := MeshInstance3D.new()
 
@@ -114,8 +112,6 @@ func _ready() -> void:
 	vida.agotada.connect(_vencido)
 	vida.golpeada.connect(_al_golpear)
 	vida.defensa = _defender
-	_audio.max_polyphony = 3
-	add_child(_audio)
 	add_child(_lengua)
 	_armar_sombra()
 	estomago.top_level = true
@@ -209,6 +205,8 @@ func atacar(nombre: String) -> void:
 	modelo.girando = false
 	var arana := _rival()
 	_meta = arana.global_position if arana else to_global(Vector3(0, 0, 10))
+	if nombre == "lengua" or (nombre != "inflar" and randf() < 0.5):  # croa antes, pero no siempre
+		Sonidos.tocar(self, "sapo_croa", 0.0, 1.12 if enojado else 1.0)
 	if TAMBORES.has(nombre):
 		_ritmo = _rapidez()
 		modelo.golpear(nombre, _ritmo)
@@ -231,7 +229,7 @@ func _tocar(delta: float) -> void:
 		_hecho = true
 		for grados: float in a.abanico:
 			_largar(a, deg_to_rad(grados))
-		_sonar(a.sonido)
+		Sonidos.tocar(self, a.sonido)
 		get_tree().call_group("camara_accion", "sacudir", 0.10 * a.fuerza)
 	if _t >= modelo.duracion(ataque) / _ritmo:
 		_terminar()
@@ -252,7 +250,7 @@ func _redoblar(delta: float) -> void:
 		_apuntar(delta)
 	if _t >= a.pega / ritmo:
 		_largar(a, 0.0)
-		_sonar(a.sonido, 1.0 + 0.06 * _numero)
+		Sonidos.tocar(self, a.sonido, 0.0, 1.0 + 0.06 * _numero)
 		get_tree().call_group("camara_accion", "sacudir", 0.08)
 		_numero += 1
 		_hecho = false
@@ -308,7 +306,7 @@ func _despegar() -> void:
 	_chocar(false)
 	_sombra.global_position = _meta + Vector3.UP * 0.07
 	_sombra.show()
-	_sonar(SONIDO_LENGUA, 0.45)
+	Sonidos.tocar(self, "sapo_salta")
 
 
 func _caer() -> void:
@@ -317,7 +315,7 @@ func _caer() -> void:
 	_chocar(true)
 	_sombra.hide()
 	modelo.estirado = 0.72
-	_sonar(TAMBORES.golpe_doble.sonido, 0.7)
+	Sonidos.tocar(self, "sapo_cae")
 	get_tree().call_group("camara_accion", "sacudir", 0.45)
 	_hacer_lugar()
 	if vida.actual <= 0.0:  # lo vencieron en el aire
@@ -385,7 +383,7 @@ func _tirar_lengua() -> void:
 	var q := PhysicsRayQueryParameters3D.create(boca, hasta, 1)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	_lengua.tirar(boca, r.position if r else hasta)
-	_sonar(SONIDO_LENGUA, 0.7)
+	Sonidos.tocar(self, "sapo_lengua")
 
 
 func _probar_agarrar(arana: Arana) -> void:
@@ -400,6 +398,7 @@ func _probar_agarrar(arana: Arana) -> void:
 	Impacto.mostrar(get_parent(), _golpe_lengua)
 	if _golpe_lengua.resultado == Golpe.Resultado.RECIBIDO:
 		_agarrada = true
+		Sonidos.tocar(self, "sapo_agarra")
 	if _golpe_lengua.resultado != Golpe.Resultado.IGNORADO:
 		_lengua.volver()
 
@@ -459,7 +458,7 @@ func _tragar() -> void:
 	if s >= 1.0:
 		_quitar_ondas()
 		_tapar()
-		_sonar(SONIDO_LENGUA, 0.4)
+		Sonidos.tocar(self, "sapo_traga")
 		estomago.entrar(arana)
 		_consejo.show()
 
@@ -472,7 +471,7 @@ func _escupir() -> void:
 	_tapar()
 	_consejo.hide()
 	estomago.salir(lugar, rotation.y + PI, self)
-	_sonar(TAMBORES.golpe_doble.sonido, 0.8)
+	Sonidos.tocar(self, "sapo_escupe")
 	get_tree().call_group("camara_accion", "sacudir", 0.35)
 	_terminar(DESCANSO.tragar)
 	modelo.estirado = 0.86
@@ -518,9 +517,10 @@ func _inflar() -> void:
 		_hecho = true
 		_espera_inflar = INFLAR_CADA
 		_hartos.clear()
-		_sonar(SONIDO_LENGUA, 0.35)
+		Sonidos.tocar(self, "sapo_infla")
 	if _t >= INFLAR_AVISO + INFLAR_AGUANTA:
 		modelo.inflado = 0.0
+		Sonidos.tocar(self, "sapo_desinfla")
 		_terminar()
 
 
@@ -528,6 +528,7 @@ func _inflar() -> void:
 func _defender(golpe: Golpe) -> Golpe.Resultado:
 	if not inflado or not golpe.autor is Arana:
 		return Golpe.Resultado.RECIBIDO
+	golpe.suena_desviado = "sapo_rebota"
 	_rebotar.call_deferred(golpe.autor, minf(golpe.dano * REBOTE_PARTE, REBOTE_TOPE))
 	return Golpe.Resultado.DESVIADO
 
@@ -551,7 +552,7 @@ func _al_golpear(_golpe: Golpe) -> void:
 	if not enojado and vida.actual > 0.0 and vida.actual <= vida.maxima * FURIA_DESDE:
 		enojado = true
 		modelo.enojarse()
-		_sonar(TAMBORES.golpe_doble.sonido, 0.55)
+		Sonidos.tocar(self, "sapo_furia")
 		get_tree().call_group("camara_accion", "sacudir", 0.3)
 
 
@@ -592,12 +593,6 @@ func _girar(delta: float, hacia: Vector3) -> float:
 	return absf(angle_difference(rotation.y, atan2(d.x, d.y)))
 
 
-func _sonar(sonido: AudioStream, tono := 1.0) -> void:
-	_audio.stream = sonido
-	_audio.pitch_scale = tono
-	_audio.play()
-
-
 func _armar_sombra() -> void:
 	var plano := PlaneMesh.new()
 	plano.size = Vector2.ONE * SALTO_APLASTA * 2.0
@@ -622,5 +617,6 @@ func _vencido() -> void:
 	if _volando:
 		return
 	ataque = ""
+	Sonidos.tocar(self, "sapo_muerte")
 	_lengua.guardar()
 	modelo.descansar()

@@ -47,6 +47,8 @@ func _terminar(mensaje: String) -> void:
 		return
 	cartel.text = mensaje + "\nR: empezar de nuevo"
 	cartel.show()
+	# después de que se oiga cómo cae el vencido
+	create_tween().tween_callback(Sonidos.tocar.bind(self, "derrota" if arana.vida.actual <= 0.0 else "victoria")).set_delay(1.2)
 	if arana.vida.actual <= 0.0:  # vencida: no responde más
 		arana.controlada = false
 		arana.direccion = Vector2.ZERO

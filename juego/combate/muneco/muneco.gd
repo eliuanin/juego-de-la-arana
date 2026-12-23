@@ -18,6 +18,7 @@ var _aplaste := 0.0
 
 func _ready() -> void:
 	_armar()
+	vida.suena = "golpe_paja"
 	vida.golpeada.connect(_al_golpear)
 
 

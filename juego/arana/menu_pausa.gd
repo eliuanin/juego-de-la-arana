@@ -54,7 +54,9 @@ func _boton(caja: Control, b: Button, texto: String, al_apretar: Callable) -> vo
 	b.text = texto
 	b.custom_minimum_size = Vector2(320, 64)
 	b.add_theme_font_size_override("font_size", 30)
+	b.pressed.connect(func() -> void: Sonidos.tocar(self, "boton", 3.0, 0.8))
 	b.pressed.connect(al_apretar)
+	b.focus_entered.connect(func() -> void: Sonidos.tocar(self, "boton"))
 	caja.add_child(b)
 
 

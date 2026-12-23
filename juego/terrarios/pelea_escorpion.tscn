@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://jefes/escorpion/escorpion.tscn" id="4"]
 [ext_resource type="Script" path="res://terrarios/pelea.gd" id="5"]
 [ext_resource type="Script" path="res://terrarios/circulo.gd" id="circulo"]
+[ext_resource type="Script" path="res://sonido/ambiente.gd" id="ambiente"]
 
 [node name="PeleaEscorpion" type="Node3D" node_paths=PackedStringArray("jefe")]
 script = ExtResource("5")
@@ -48,3 +49,10 @@ script = ExtResource("circulo")
 destino = "res://terrarios/casa.tscn"
 texto = "Volver"
 color = Color(0.3, 0.9, 1, 1)
+
+[node name="Ambiente" type="Node" parent="."]
+script = ExtResource("ambiente")
+fondo = "desierto"
+sueltos = Array[String](["rafaga"])
+cada = Vector2(7, 15)
+pasos = "paso_arena"

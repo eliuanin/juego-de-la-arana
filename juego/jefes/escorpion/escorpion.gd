@@ -10,8 +10,8 @@ const Destello := preload("res://jefes/escorpion/destello.gd")
 const Veneno := preload("res://jefes/escorpion/veneno_escorpion.gd")
 const ColasLatigo := preload("res://jefes/escorpion/colas_latigo.gd")
 const Cria := preload("res://jefes/escorpion/cria_escorpion.gd")
-const SONIDO := preload("res://combate/sonidos/corte.wav")
-const CHASQUIDO := preload("res://jefes/escorpion/sonidos/chasquido.wav")
+## Qué suena cuando sale cada golpe (ver sonido/sonidos.gd).
+const SUENA := {"pinzazo": "escorpion_pinza", "tenaza": "escorpion_tenaza", "aguijonazo": "escorpion_cola", "coletazo": "escorpion_cola"}
 
 enum Estado { REPOSO, SIGUIENDO, GOLPEADO, ATACANDO, DESVIADO, MUERTO, ENTERRANDO, ESCUPIENDO, LATIGANDO, AMENAZANDO }
 
@@ -132,7 +132,6 @@ var _pego := false             # el último ataque le pegó
 var _t_vida := 0.0
 var _proximo_chasquido := 2.0
 var _chasquido := -1.0
-var _clac := AudioStreamPlayer.new()
 var crias: Array[Node3D] = []
 
 @onready var vida: Vida = $Vida
@@ -158,7 +157,6 @@ var _t_desviado := 0.0
 var _dura_desviado := 1.0
 var _filos: Array[Filo] = []
 var _destellos: Array[MeshInstance3D] = []
-var _sonido := AudioStreamPlayer.new()
 
 
 func _ready() -> void:
@@ -173,12 +171,7 @@ func _ready() -> void:
 	for i in 2:
 		_destellos.append(Destello.new())
 		add_child(_destellos[i])
-	_sonido.stream = SONIDO
-	_sonido.pitch_scale = 0.6
-	add_child(_sonido)
-	_clac.stream = CHASQUIDO
-	_clac.volume_db = -4.0
-	add_child(_clac)
+	vida.suena = "golpe_caparazon"
 	_preparar.call_deferred()
 
 
@@ -344,6 +337,7 @@ func atacar(nombre: String) -> void:
 	modelo.reproducir(nombre, 0.12, true)
 	if Ataques.LISTA[nombre].acercar > 0.0:
 		$ChoquePinzas.disabled = true  # las pinzas pasan por al lado de la araña
+	Sonidos.tocar(self, "escorpion_amenaza")
 	ataco.emit(nombre)
 
 
@@ -372,7 +366,7 @@ func _atacar(delta: float) -> float:
 			var golpe := Golpe.new(a.dano, a.fuerza, self)
 			golpe.desviable = a.desviable
 			_filos[i].empezar(golpe)
-		_sonido.play()
+		Sonidos.tocar(self, SUENA.get(ataque, "escorpion_cola"))
 	elif not pega and cuadro >= a.pega.y:
 		_terminar_filos()
 	if cuadro >= _largo(ataque) * Ataques.CUADROS:
@@ -604,6 +598,7 @@ func _al_golpear(_golpe: Golpe) -> void:
 		_fase_tres()
 		cambia = true
 	if cambia:  # le duele: se sacude un rato, pase lo que pase
+		Sonidos.tocar(self, "escorpion_chillido", 0.0, 1.0 if fase == 2 else 0.85)
 		_terminar_enterrar()
 		_soltar_ataque()
 		if colas:
@@ -621,6 +616,7 @@ func _al_golpear(_golpe: Golpe) -> void:
 		return
 	_sin_reaccion = Ataques.ENTRE_REACCIONES * REACCION_FASE[fase - 1]
 	estado = Estado.GOLPEADO
+	Sonidos.tocar(self, "escorpion_amenaza", 2.0, 1.3)
 	_t_golpe = modelo.animacion.get_animation("golpe_recibido").length
 	modelo.reproducir("golpe_recibido", 0.05, true)
 
@@ -637,6 +633,7 @@ func _morir() -> void:
 	_soltar_ataque()
 	modelo.quitar_zonas()
 	modelo.reproducir("muerte", 0.1, true)
+	Sonidos.tocar(self, "escorpion_muerte")
 	murio.emit()
 
 
@@ -708,6 +705,7 @@ func _empezar_enterrar() -> void:
 	_t_enterrar = 0.0
 	_pego_enterrado = false
 	_espera_enterrar = ENTERRAR_CADA
+	Sonidos.tocar(self, "escorpion_escarba")
 	modelo.reproducir("reposo", 0.2)
 
 
@@ -732,7 +730,7 @@ func _enterrar(delta: float) -> void:
 	if t >= sale and not _pua:
 		_pua = _crear_pua()
 		_pua.global_position = _donde_sale
-		_sonido.play()
+		Sonidos.tocar(self, "escorpion_pua")
 		_pinchar()
 	if _pua:
 		var alto := clampf((t - sale) / ENTERRAR_SALE, 0.0, 1.0) if t < baja else clampf(1.0 - (t - baja) / 0.15, 0.0, 1.0)
@@ -820,6 +818,7 @@ func _crear_pua() -> MeshInstance3D:
 
 ## Suelta una copia del pedazo que pierde: cae al piso dando tumbos y al rato se hunde en la arena.
 func _soltar_pedazo(hueso: String) -> void:
+	Sonidos.tocar(self, "escorpion_quiebra")
 	var sk: Skeleton3D = modelo.esqueleto
 	var corte := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(hueso)).origin
 	var p: Node3D = modelo.pedazo(hueso, get_parent())
@@ -973,7 +972,7 @@ func _latiguear(delta: float) -> float:
 		var g := Golpe.new(LATIGO_DANO, 1.3, self)
 		g.desviable = true
 		colas.latigazo(_hechos % 2, meta + Vector3.UP * 0.4, g)
-		_sonido.play()
+		Sonidos.tocar(self, "escorpion_latigo")
 		_hechos += 1
 	if _t_accion >= _cuando_pega(_cuantos - 1) + 0.6:
 		colas.soltar_todo()
@@ -1068,7 +1067,7 @@ func _largar_chorro(i: int) -> void:
 		var lado := (meta - desde).cross(Vector3.UP).normalized()
 		meta += lado * [0.0, 1.4, -1.4][i % 3]
 	Veneno.lanzar(get_parent(), desde, meta, tiempo, VENENO_DANO, self, a)
-	_sonido.play()
+	Sonidos.tocar(self, "veneno_escupe")
 
 
 ## Las estrellitas de aviso del veneno y de los latigazos, en la punta que va a pegar.
@@ -1143,6 +1142,7 @@ func _empezar_amenaza() -> void:
 	estado = Estado.AMENAZANDO
 	_t_amenaza = 0.0
 	modelo.reproducir("amenaza", 0.15, true)
+	Sonidos.tocar(self, "escorpion_amenaza", 3.0, 0.85)  # un siseo más grave y fuerte que el de cada ataque
 	if colas:
 		colas.alzar(0)
 		colas.alzar(1)
@@ -1154,7 +1154,7 @@ func _amenazar(delta: float) -> void:
 	# las pinzas chasquean tres veces mientras está alzado
 	var antes := fmod(_t_amenaza - delta, 0.42)
 	if _t_amenaza > 0.3 and _t_amenaza < AMENAZA_DURA - 0.3 and fmod(_t_amenaza, 0.42) < antes:
-		_clac.play()
+		Sonidos.tocar(self, "escorpion_chasquido")
 	if _t_amenaza >= AMENAZA_DURA:
 		if colas:
 			colas.soltar_todo()
@@ -1176,7 +1176,7 @@ func _gesticular(delta: float) -> void:
 		if _proximo_chasquido <= 0.0:
 			_proximo_chasquido = azar.randf_range(CHASQUIDO_CADA.x, CHASQUIDO_CADA.y)
 			_chasquido = 0.0
-			_clac.play()
+			Sonidos.tocar(self, "escorpion_chasquido")
 	var abre := 0.0
 	if _chasquido >= 0.0:  # dos chasquidos rápidos
 		_chasquido += delta

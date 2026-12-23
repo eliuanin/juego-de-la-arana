@@ -24,6 +24,7 @@ var _lado := randf_range(-PI, PI)   # desde qué lado de la araña la encara
 func _ready() -> void:
 	add_to_group("crias_escorpion")
 	vida.maxima = 1.0
+	vida.suena = "cria_muere"
 	add_child(vida)
 	vida.agotada.connect(_morir)
 	var zona := ZonaGolpeable.new()
@@ -53,6 +54,7 @@ func vestir(modelo: Node3D) -> void:
 
 ## Salta del lomo hasta el piso, en "donde".
 func saltar_a(donde: Vector3) -> void:
+	Sonidos.tocar(self, "cria")
 	var desde := global_position
 	var t := create_tween()
 	t.tween_method(func(s: float) -> void:
@@ -104,6 +106,7 @@ func _suelo() -> float:
 
 func _morder() -> void:
 	_mordida = ENTRE_MORDIDAS
+	Sonidos.tocar(self, "cria")
 	var v := objetivo.get("vida") as Vida
 	if not v:
 		return
