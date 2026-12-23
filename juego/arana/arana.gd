@@ -34,6 +34,8 @@ const GRAVEDAD := 26.0
 const ATURDIDA := 0.5
 ## Con la katana levantada camina a esta parte de su velocidad.
 const PASO_EN_GUARDIA := 0.3
+## Lo mismo mientras carga el ataque.
+const PASO_CARGANDO := 0.35
 ## Radio y alto del choque del cuerpo, para frenar justo antes de la pared o el techo.
 const RADIO := 1.55
 const ALTO := 2.35
@@ -146,9 +148,12 @@ func _physics_process(delta: float) -> void:
 	katana.actualizar(delta)
 	if katana.atacando():
 		if not en_aire:
-			d *= 0.2
+			d *= PASO_CARGANDO if katana.cargando else 0.2
 		desvio.bajar()
-		patas.enderezar()
+		if katana.cargando:  # se agazapa a medida que junta fuerza
+			patas.perfilar(0.0, 0.10 * katana.carga(), 0.05 + 0.13 * katana.carga())
+		else:
+			patas.enderezar()
 	elif aturdida() or esquivando or pegada:
 		d = Vector2.ZERO
 	elif desvio.activo():
@@ -163,7 +168,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity = Vector3(velocity.x, 0, velocity.z).move_toward(meta, aceleracion * delta)
 	_mirando -= delta
-	if not katana.atacando() and _mirando <= 0.0:
+	if (not katana.atacando() or katana.cargando) and _mirando <= 0.0:
 		_mira = Vector2.ZERO
 		if is_instance_valid(fijado) and vida.actual > 0.0 and not (corriendo and d.length() > 0.05):
 			var f := fijado.global_position - global_position
@@ -660,6 +665,7 @@ func _leer_controles() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if Input.is_action_just_pressed("atacar"):
 		katana.atacar()
+	katana.apretado = Input.is_action_pressed("atacar")
 	if Input.is_action_just_pressed("saltar"):
 		if pegada:
 			soltarse()

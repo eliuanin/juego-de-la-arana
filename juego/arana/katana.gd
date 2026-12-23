@@ -1,6 +1,7 @@
 class_name KatanaArana
 extends Node
-## Los golpes de la araña: tres cortes que se encadenan. Mueve la katana, y los brazos la siguen.
+## Los golpes de la araña: un combo de cuatro cortes, y uno cargado si se mantiene apretado.
+## Mueve la katana, y los brazos la siguen.
 
 signal cortando
 
@@ -19,7 +20,7 @@ const GOLPES := [
 			[Vector3(0.0, 0.90, 1.18), Vector3(0.0, 0.08, 1.0), Vector3(1, 0, 0)],
 			[Vector3(0.28, 0.95, 0.92), Vector3(0.95, 0.15, 0.20), Vector3(0.2, 0, -1)]],
 	},
-	{ # de arriba hacia abajo, pesado
+	{ # de arriba hacia abajo, pesado: el cierre del combo
 		"dano": 25.0, "fuerza": 1.7, "prep": 0.27, "corte": 0.10, "vuelta": 0.45, "impulso": 5.0, "torso": [0.0, 0.0],
 		"poses": [[Vector3(0.0, 1.55, 0.70), Vector3(0.05, 0.75, -0.65), Vector3(0, 0.65, 0.75)],
 			[Vector3(0.0, 1.35, 1.10), Vector3(0.0, 0.70, 0.72), Vector3(0, -0.72, 0.70)],
@@ -31,27 +32,55 @@ const GOLPES := [
 			[Vector3(0.0, 1.10, 1.15), Vector3(0.0, 0.0, 1.0), Vector3(0, -1, 0)],
 			[Vector3(0.0, 0.65, 1.00), Vector3(0.0, -1.0, -0.15), Vector3(0, 0.15, -1)]],
 	},
+	{ # sube en diagonal, de abajo a la izquierda hacia arriba a la derecha: deja la katana lista para el cierre
+		"dano": 12.0, "fuerza": 1.2, "prep": 0.14, "corte": 0.11, "vuelta": 0.32, "impulso": 4.0, "torso": [0.40, -0.35],
+		"poses": [[Vector3(0.28, 0.72, 0.88), Vector3(0.80, -0.35, 0.30), Vector3(-0.4, 0.4, 0.9)],
+			[Vector3(0.02, 0.95, 1.15), Vector3(0.10, 0.20, 1.0), Vector3(-0.7, 0.7, 0.0)],
+			[Vector3(-0.20, 1.28, 0.92), Vector3(-0.50, 0.85, 0.25), Vector3(-0.5, -0.1, -0.8)]],
+	},
+	{ # el cargado: junta fuerza con la katana en alto a la derecha y barre todo el frente. Daño y fuerza salen de CARGA_*
+		"dano": 60.0, "fuerza": 2.6, "prep": 0.20, "corte": 0.13, "vuelta": 0.50, "impulso": 9.0, "torso": [-0.85, 0.75],
+		"poses": [[Vector3(-0.26, 1.22, 0.78), Vector3(-0.60, 0.80, -0.35), Vector3(-0.2, 0.3, 0.9)],
+			[Vector3(0.0, 0.92, 1.18), Vector3(0.0, 0.05, 1.0), Vector3(1, 0.1, 0)],
+			[Vector3(0.28, 1.05, 0.90), Vector3(0.95, 0.35, 0.05), Vector3(0.1, 0, -1)]],
+	},
 ]
-## Los que se encadenan en el piso son los primeros. Los otros dos salen en el aire.
-const CADENA := 3
+## El orden del combo en el piso. En el aire sale EN_CAIDA o CLAVADA.
+const COMBO := [0, 1, 4, 2]
 const EN_CAIDA := 2
 const CLAVADA := 3
+const CARGADO := 5
 const MANO := Vector3(0.14, 0.66, 1.06)
 const HOJA := Vector3(0.50, 0.86, 0.12)
 const FILO := Vector3(0.86, -0.50, 0.0)
 ## Desde qué momento de la vuelta se puede encadenar el golpe siguiente.
 const ENLACE := 0.06
+## Lo mismo después del cierre: una pausa corta que marca que el combo terminó.
+const ENLACE_CIERRE := 0.16
+## Después de terminar un corte, cuánto se espera el toque siguiente antes de volver a empezar el combo.
+const GRACIA := 0.35
+
+## Mantener apretado: si se suelta antes de CARGA_MINIMA sale el corte común; en CARGA_LLENA pega lo máximo.
+## Se puede aguantar cargada todo lo que se quiera.
+const CARGA_MINIMA := 0.35
+const CARGA_LLENA := 1.0
+## Con la carga mínima, qué parte del daño y de la fuerza del cargado tiene.
+const PARTE_MINIMA := 0.40
 ## Un toque hecho un poco antes de tiempo igual cuenta.
 const MEMORIA := 0.35
 const ALCANCE_AYUDA := 4.6
 
 const SONIDO := preload("res://combate/sonidos/corte.wav")
+const SONIDO_CARGADA := preload("res://combate/sonidos/cargada.wav")
 
 ## Qué tan rápido vuelve la katana a su lugar cuando no corta, y cuando se levanta para defender.
 const RAPIDEZ_VOLVER := 12.0
 const RAPIDEZ_DEFENSA := 60.0
 
 var golpe := -1            ## -1 = sin atacar
+## El botón de atacar sigue apretado. Lo pone arana.gd.
+var apretado := false
+var cargando := false      ## junta fuerza para el cargado, hasta que se suelte
 var bloqueada := false     ## mientras defiende o está aturdida, no arranca ningún corte
 var en_aire := false
 ## Si el corte salió en el aire, la katana queda en alto mientras esto sea verdadero.
@@ -66,10 +95,14 @@ var fuerza_caida := 1.0
 const PREP_CAYENDO := 0.55
 var _cayendo := false
 var _t := 0.0
+var _paso := 0             # por qué corte del combo va
+var _gracia := 0.0
+var _carga := 0.0          # segundos cargando
 var _pedido := 0.0
 var _desde_mano := MANO
 var _desde_giro := Quaternion.IDENTITY
 var _desde_torso := 0.0
+var _desde_t := 0.0
 var _mano := MANO
 var _giro := Quaternion.IDENTITY
 var _torso := 0.0
@@ -80,6 +113,7 @@ var _rapidez := RAPIDEZ_VOLVER
 var _rebote := 0.0
 var _medio := Vector3.ZERO
 var _sonido := AudioStreamPlayer.new()
+var _aviso := AudioStreamPlayer.new()
 
 @onready var filo: Filo = $Filo
 @onready var arana: Node3D = get_parent()
@@ -89,6 +123,9 @@ func _ready() -> void:
 	_sonido.stream = SONIDO
 	_sonido.volume_db = -6.0
 	add_child(_sonido)
+	_aviso.stream = SONIDO_CARGADA
+	_aviso.volume_db = -8.0
+	add_child(_aviso)
 	filo.impacto.connect(func(_z: ZonaGolpeable, g: Golpe) -> void: Impacto.mostrar(arana.get_parent(), g))
 
 
@@ -102,13 +139,21 @@ func atacando() -> bool:
 
 ## La hoja ya salió y todavía no terminó de cortar.
 func en_corte() -> bool:
-	return golpe >= 0 and _t >= GOLPES[golpe].prep and _t < GOLPES[golpe].prep + GOLPES[golpe].corte
+	return golpe >= 0 and not cargando and _t >= GOLPES[golpe].prep and _t < GOLPES[golpe].prep + GOLPES[golpe].corte
+
+
+## De 0 a 1: cuánto lleva cargado.
+func carga() -> float:
+	return clampf(_carga / CARGA_LLENA, 0.0, 1.0)
 
 
 ## Corta el golpe por la mitad. La katana vuelve sola a su lugar.
 func cancelar() -> void:
 	golpe = -1
 	_pedido = 0.0
+	_paso = 0
+	_gracia = 0.0
+	_soltar_carga()
 	filo.terminar()
 
 
@@ -132,34 +177,107 @@ func medio_de_la_hoja() -> Vector3:
 
 ## En la preparación todavía se puede girar; después el golpe ya salió.
 func puede_girar() -> bool:
-	return golpe < 0 or _t < GOLPES[golpe].prep
+	return golpe < 0 or cargando or _t < GOLPES[golpe].prep
 
 
 func actualizar(delta: float) -> void:
-	_pedido -= delta
+	# un toque que sigue apretado espera a que termine el corte en curso, así se puede cargar en medio del combo
+	if golpe < 0 or not apretado:
+		_pedido -= delta
+	_gracia -= delta
 	if golpe >= 0:
-		_t += delta
-		var g: Dictionary = GOLPES[golpe]
-		if _cayendo and esperar and fuerza_caida <= 1.0 and _t >= g.prep and not _cortando:
-			_t = g.prep - 0.001
-		elif _cayendo and not _cortando and golpe == EN_CAIDA and (hacia_abajo or fuerza_caida > 1.0) and _t >= g.prep * PREP_CAYENDO:
-			golpe = CLAVADA
-			g = GOLPES[golpe]
-		elif golpe == CLAVADA and en_aire:  # sigue clavando hasta tocar el piso
-			_t = minf(_t, g.prep + g.corte - 0.001)
-		if _pedido > 0.0 and _t >= g.prep + g.corte + ENLACE:
-			_empezar((golpe + 1) % CADENA)
-		elif _t >= g.prep + g.corte + g.vuelta:
-			golpe = -1
-			_mano = MANO
-			_giro = Quaternion.IDENTITY
-			_torso = 0.0
+		_avanzar(delta)
 	elif _pedido > 0.0 and not bloqueada:
-		_empezar(0)
+		if _gracia <= 0.0:
+			_paso = 0
+		_empezar(COMBO[_paso])
 	if golpe >= 0:
 		_animar()
 	else:
 		_descansar(delta)
+
+
+func _avanzar(delta: float) -> void:
+	var antes := _t
+	_t += delta
+	var g: Dictionary = GOLPES[golpe]
+	if cargando:
+		_cargar(delta)
+		return
+	if golpe in COMBO and not _cayendo and not en_aire and apretado and _pedido <= 0.0 and antes < g.prep and _t >= g.prep:
+		_empezar_a_cargar()
+		return
+	if _cayendo and esperar and fuerza_caida <= 1.0 and _t >= g.prep and not _cortando:
+		_t = g.prep - 0.001
+	elif _cayendo and not _cortando and golpe == EN_CAIDA and (hacia_abajo or fuerza_caida > 1.0) and _t >= g.prep * PREP_CAYENDO:
+		golpe = CLAVADA
+		g = GOLPES[golpe]
+	elif golpe == CLAVADA and en_aire:  # sigue clavando hasta tocar el piso
+		_t = minf(_t, g.prep + g.corte - 0.001)
+	var cierre: bool = _cayendo or golpe == CARGADO or golpe == COMBO[-1]
+	if _pedido > 0.0 and _t >= g.prep + g.corte + (ENLACE_CIERRE if cierre else ENLACE):
+		_paso = 0 if cierre else _paso + 1
+		_empezar(COMBO[_paso])
+	elif _t >= g.prep + g.corte + g.vuelta:
+		_paso = 0 if cierre else _paso + 1
+		_gracia = GRACIA
+		golpe = -1
+		_soltar_carga()
+		_mano = MANO
+		_giro = Quaternion.IDENTITY
+		_torso = 0.0
+
+
+# ---- el cargado
+
+func _empezar_a_cargar() -> void:
+	cargando = true
+	golpe = CARGADO
+	_t = 0.0
+	_carga = 0.0
+	_partir_de_aca()
+
+
+func _cargar(delta: float) -> void:
+	if en_aire:  # se quedó sin piso, o la enganchó la telaraña
+		cancelar()
+		return
+	apuntar()  # sigue al que tiene cerca hasta que suelta
+	var antes := _carga
+	_carga += delta
+	filo.brillando = true
+	filo.carga = clampf((_carga - CARGA_MINIMA) / (CARGA_LLENA - CARGA_MINIMA), 0.0, 1.0)
+	if antes < CARGA_LLENA and _carga >= CARGA_LLENA:
+		_aviso.play()
+		filo.destellar()
+	if apretado:
+		return
+	cargando = false
+	filo.brillando = false
+	if _carga >= CARGA_MINIMA:
+		_t = GOLPES[CARGADO].prep
+		return
+	# fue un clic largo: sale el corte que tocaba, desde donde quedó la katana
+	_soltar_carga()
+	golpe = COMBO[_paso]
+	_t = GOLPES[golpe].prep * 0.6
+	_partir_de_aca()
+
+
+func _soltar_carga() -> void:
+	cargando = false
+	_carga = 0.0
+	filo.carga = 0.0
+	filo.brillando = false
+
+
+## Cuánto pega: en el aire según la altura, y el cargado según cuánto se aguantó.
+func _multiplicador() -> float:
+	if _cayendo:
+		return fuerza_caida
+	if golpe == CARGADO:
+		return lerpf(PARTE_MINIMA, 1.0, filo.carga)
+	return 1.0
 
 
 ## Cómo se movió la katana respecto de su lugar de descanso.
@@ -184,11 +302,18 @@ func _empezar(n: int) -> void:
 	_t = 0.0
 	_pedido = 0.0
 	_cortando = false
+	_soltar_carga()
 	filo.terminar()
+	_partir_de_aca()
+	apuntar()
+
+
+## La preparación arranca desde donde esté la katana ahora.
+func _partir_de_aca() -> void:
 	_desde_mano = _mano
 	_desde_giro = _giro
 	_desde_torso = _torso
-	apuntar()
+	_desde_t = _t
 
 
 ## Sin cortar: va hacia la postura pedida, o hacia su lugar de descanso.
@@ -205,16 +330,20 @@ func _descansar(delta: float) -> void:
 func _animar() -> void:
 	var g: Dictionary = GOLPES[golpe]
 	var p: Array = g.poses
-	if _t < g.prep:
-		var s := ease(_t / g.prep, 0.4)
+	if cargando or _t < g.prep:
+		var s := ease(clampf((_t - _desde_t) / (g.prep - _desde_t), 0.0, 1.0), 0.4)
 		_mezclar(_desde_mano, _desde_giro, p[0][0], _orientar(p[0]), s)
 		_torso = lerpf(_desde_torso, g.torso[0], s)
+		if cargando:  # tiembla cada vez más
+			_mano += Vector3(sin(_t * 71.0), sin(_t * 93.0), 0.0) * 0.012 * filo.carga
 	elif _t < g.prep + g.corte:
 		if not _cortando:
 			_cortando = true
-			var extra := fuerza_caida if _cayendo else 1.0
+			var extra := _multiplicador()
 			filo.empezar(Golpe.new(g.dano * extra, g.fuerza * sqrt(extra), arana))
-			if extra > 1.5:
+			if golpe == CARGADO:
+				get_tree().call_group("camara_accion", "sacudir", 0.15 * extra)
+			elif extra > 1.5:
 				var cam := get_tree().get_first_node_in_group("camara_accion")
 				if cam:
 					cam.sacudir(0.12 * extra)
