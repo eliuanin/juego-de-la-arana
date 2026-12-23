@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://arana/arana.gd" id="1"]
 [ext_resource type="Script" path="res://arana/patas.gd" id="2"]
@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://combate/vida.gd" id="8"]
 [ext_resource type="Script" path="res://combate/zona_golpeable.gd" id="9"]
 [ext_resource type="Script" path="res://arana/salto.gd" id="10"]
+[ext_resource type="Script" path="res://arana/estamina.gd" id="11"]
 
 [sub_resource type="CylinderShape3D" id="choque"]
 height = 1.4
@@ -51,6 +52,9 @@ script = ExtResource("7")
 
 [node name="Salto" type="Node" parent="."]
 script = ExtResource("10")
+
+[node name="Estamina" type="Node" parent="."]
+script = ExtResource("11")
 
 [node name="Vida" type="Node" parent="."]
 script = ExtResource("8")

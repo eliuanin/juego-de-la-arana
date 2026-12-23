@@ -3,7 +3,7 @@ extends CharacterBody3D
 ## La araña: recibe hacia dónde ir, se mueve y gira. Las patas se resuelven solas en patas.gd.
 ## El choque del cuerpo no toca el piso: la altura sale de medir el suelo, así las lomitas no la traban.
 
-@export var velocidad := 3.4
+@export var velocidad := 4.0
 @export var velocidad_correr := 6.0
 @export var aceleracion := 22.0
 @export var giro := 8.0
@@ -62,6 +62,7 @@ var _frenada := 0.0
 @onready var desvio: DesvioArana = $Desvio
 @onready var salto: SaltoArana = $Salto
 @onready var vida: Vida = $Vida
+@onready var estamina: EstaminaArana = $Estamina
 
 var _mira := Vector2.ZERO      # hacia dónde sale el golpe o la telaraña
 var _mirando := 0.0            # cuánto falta para volver a mirar hacia donde camina
@@ -75,6 +76,9 @@ func _ready() -> void:
 	vida.defensa = _defender
 	salto.salto.connect(_saltar)
 	salto.esquive.connect(_esquivar)
+	salto.estamina = estamina
+	if controlada:
+		_poner_barra()
 	vida.inmortal = practica
 	vida.golpeada.connect(_al_golpear)
 
@@ -84,6 +88,7 @@ func _physics_process(delta: float) -> void:
 		_leer_controles()
 	var d := direccion.limit_length(1.0)
 	_aturdida -= delta
+	estamina.actualizar(delta)
 	salto.actualizar(delta, not aturdida() and not en_aire and not katana.en_corte())
 	var esquivando := salto.esquivando()
 	desvio.actualizar(delta, not aturdida() and not en_aire and not esquivando)
@@ -137,6 +142,15 @@ func _physics_process(delta: float) -> void:
 	katana.despues_de_mover(patas.katana_en_mundo)
 
 
+func _poner_barra() -> void:
+	var capa := CanvasLayer.new()
+	capa.name = "Pantalla"
+	var barra := BarraEstamina.new()
+	barra.estamina = estamina
+	capa.add_child(barra)
+	add_child(capa)
+
+
 func mirar_hacia(d: Vector2) -> void:
 	_mira = d.normalized()
 	_mirando = 0.3
@@ -173,6 +187,7 @@ func colocar(lugar: Vector3) -> void:
 	patas.en_aire = false
 	salto.cortar()
 	telarana.cortar()
+	estamina.llenar()
 	patas.apoyar()
 
 
@@ -354,13 +369,25 @@ func _leer_controles() -> void:
 	if Input.is_action_just_pressed("atacar"):
 		katana.atacar()
 	if Input.is_action_just_pressed("saltar"):
-		salto.pedir(Vector3.RIGHT.rotated(Vector3.UP, _frente(cam)) * signf(e.x) if cam and absf(e.x) > 0.5 else Vector3.ZERO)
+		salto.pedir(_lado_del_dash(e, cam))
 	if Input.is_action_just_pressed("desviar"):
 		desvio.pedir()
 	if Input.is_action_just_pressed("telarana"):
 		tirar_telarana(_punto_apuntado())
 	corriendo = Input.is_action_pressed("correr")
 	direccion = e.rotated(-_frente(cam)) if cam else e
+
+
+## Espacio con una dirección apretada hace el dash para ese lado de la pantalla (adelante, atrás,
+## los costados o en diagonal). Sin dirección salta para arriba. Corriendo para adelante también
+## salta, así se puede saltar lejos.
+func _lado_del_dash(e: Vector2, cam: Camera3D) -> Vector3:
+	if not cam or e.length() < 0.5:
+		return Vector3.ZERO
+	if Input.is_action_pressed("correr") and -e.y > absf(e.x):
+		return Vector3.ZERO
+	var hacia := e.rotated(-_frente(cam))
+	return Vector3(hacia.x, 0, hacia.y)
 
 
 ## Para qué lado es "adelante" al mover: el de la cámara. Con un enemigo fijado, hacia él,

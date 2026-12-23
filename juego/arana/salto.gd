@@ -1,6 +1,6 @@
 class_name SaltoArana
 extends Node
-## El salto para arriba y el esquive: un salto rápido al costado, casi al ras del piso.
+## El salto para arriba y el esquive (el dash): un salto rápido para cualquier lado, casi al ras del piso.
 ## Acá están los tiempos; quien mueve el cuerpo es arana.gd. Los números son para ajustar jugando.
 
 signal salto
@@ -23,6 +23,9 @@ const ENTRE := 0.04
 const ESPERA := 0.45
 ## Un toque hecho un poco antes de tiempo igual cuenta.
 const MEMORIA := 0.15
+
+## Si está, cada esquive gasta estamina y sin estamina no sale.
+var estamina: EstaminaArana
 
 var _t := INF
 var _lado := Vector3.ZERO
@@ -69,7 +72,7 @@ func actualizar(delta: float, puede: bool) -> void:
 	if _pedido_lado == Vector3.ZERO:
 		_pedido = 0.0
 		salto.emit()
-	elif _espera <= 0.0 and _cuantos < SEGUIDOS:
+	elif _espera <= 0.0 and _cuantos < SEGUIDOS and (not estamina or estamina.gastar(EstaminaArana.DASH)):
 		_pedido = 0.0
 		_lado = _pedido_lado
 		_t = 0.0

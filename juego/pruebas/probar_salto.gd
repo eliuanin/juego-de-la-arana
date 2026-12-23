@@ -1,5 +1,5 @@
 extends SceneTree
-## Salto para arriba y esquive al costado: medidas, cortes, golpes y teclas.
+## Salto para arriba y esquive (dash) para cualquier lado, con su estamina: medidas, cortes, golpes y teclas.
 ## godot --headless --path juego --fixed-fps 120 --script res://pruebas/probar_salto.gd
 
 const R := Golpe.Resultado
@@ -210,6 +210,50 @@ func _probar() -> void:
 		_tecla(KEY_SPACE, false)
 		_tecla(tecla, false)
 		await _esperar(0.8)
+
+	for tecla: Key in [KEY_W, KEY_S]:
+		await _ubicar()
+		var adelante := -root.get_camera_3d().global_basis.z
+		adelante = Vector3(adelante.x, 0, adelante.z).normalized()
+		_tecla(tecla, true)
+		await physics_frame
+		await physics_frame
+		_tecla(KEY_SPACE, true)
+		await _esperar(0.1)
+		var va := arana.velocity.normalized().dot(adelante)
+		_comprobar(arana.salto.esquivando() and not arana.en_aire and va * (1 if tecla == KEY_W else -1) > 0.95, "Espacio con %s esquiva para ese lado de la pantalla" % OS.get_keycode_string(tecla))
+		_tecla(KEY_SPACE, false)
+		_tecla(tecla, false)
+		await _esperar(0.8)
+	await _ubicar()
+	_tecla(KEY_SHIFT, true)
+	_tecla(KEY_W, true)
+	await _esperar(0.3)
+	_tecla(KEY_SPACE, true)
+	await _esperar(0.1)
+	_comprobar(arana.en_aire and not arana.salto.esquivando(), "corriendo para adelante, Espacio salta lejos")
+	_tecla(KEY_SPACE, false)
+	_tecla(KEY_W, false)
+	_tecla(KEY_SHIFT, false)
+	await _esperar(1.0)
+
+	# estamina
+	arana.controlada = false
+	await _ubicar()
+	arana.salto.pedir(Vector3.RIGHT)
+	await _esperar(0.1)
+	_comprobar(is_equal_approx(arana.estamina.actual, EstaminaArana.MAXIMO - EstaminaArana.DASH), "el dash gasta estamina (queda %.0f)" % arana.estamina.actual)
+	await _esperar(3.0)
+	_comprobar(is_equal_approx(arana.estamina.actual, EstaminaArana.MAXIMO), "y se recarga sola")
+	arana.estamina.actual = EstaminaArana.DASH - 5.0
+	arana.salto.pedir(Vector3.RIGHT)
+	await _esperar(0.05)
+	_comprobar(not arana.salto.esquivando(), "sin estamina no sale el dash")
+	await _ubicar()
+	arana.salto.pedir()
+	await _esperar(0.1)
+	_comprobar(arana.en_aire and is_equal_approx(arana.estamina.actual, EstaminaArana.MAXIMO), "saltar no gasta")
+	await _esperar(1.0)
 
 	print("OK" if fallas == 0 else "FALLAS: %d" % fallas)
 	quit(fallas)
