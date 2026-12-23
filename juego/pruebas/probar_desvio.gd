@@ -58,6 +58,7 @@ func _ubicar(distancia := 2.4, giro := 0.0) -> void:
 func _tocar_antes(antes: float) -> int:
 	await _ubicar()
 	await _esperar(contacto - antes)
+	arana.estamina.actual = 20.0  # para ver si el desvío le devuelve
 	arana.desvio.pedir()
 	await _esperar(antes + 0.25)
 	return ultimo.resultado if ultimo else -1
@@ -92,8 +93,14 @@ func _probar() -> void:
 	_comprobar(arana.global_position.distance_to(lugar) > 0.3, "el golpe la empuja (%.2f)" % arana.global_position.distance_to(lugar))
 
 	for caso: Array in [[0.03, R.DESVIADO], [0.10, R.DESVIADO], [0.17, R.DESVIADO], [0.24, R.GUARDIA], [0.40, R.GUARDIA], [0.52, R.RECIBIDO]]:
+		arana.estamina.recarga = 0.0  # que no se recargue sola mientras tanto
 		var r := await _tocar_antes(caso[0])
 		_comprobar(r == caso[1] and cuantos == 1, "tocando %.2f s antes: %s, vida %.1f" % [caso[0], R.keys()[r] if r >= 0 else "nada", arana.vida.actual])
+		if caso[1] == R.DESVIADO:
+			_comprobar(is_equal_approx(arana.estamina.actual, 20.0 + EstaminaArana.DESVIO), "  y el desvío le devuelve estamina (de 20 a %.0f)" % arana.estamina.actual)
+		elif caso[1] == R.GUARDIA:
+			_comprobar(is_equal_approx(arana.estamina.actual, 20.0), "  frenarlo a medias no devuelve nada (%.0f)" % arana.estamina.actual)
+	arana.estamina.recarga = 30.0
 
 	# después de desviar queda libre y el muñeco, descubierto
 	await _ubicar()
