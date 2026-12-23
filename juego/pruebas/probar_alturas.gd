@@ -38,11 +38,18 @@ func _colocar(lugar: Vector3, mirando := Vector3.ZERO) -> void:
 	await _esperar(0.1)
 
 
+var pegada := false
+
+
 func _tirar(desde: Vector3, meta: Vector3) -> void:
 	await _colocar(desde)
 	await _esperar(0.6)
 	arana.tirar_telarana(meta)
 	await _esperar(2.0)
+	pegada = arana.pegada
+	if pegada:  # en paredes altas se queda pegada: se suelta para ver dónde cae
+		arana.soltarse()
+		await _esperar(1.5)
 
 
 func _probar() -> void:
@@ -76,8 +83,10 @@ func _probar() -> void:
 			await _tirar(Vector3(x, 0, 6.5 * lado), Vector3(x, 5.6, -x * 0.104 + 1.45 * lado))
 			_comprobar(absf(arana.global_position.y - 6.0) < 0.3, "sube a la rama: %s" % arana.global_position)
 	await _tirar(Vector3(-14, 0, -12), Vector3(-21.5, 2.2, -16.5))
-	_comprobar(absf(arana.global_position.y) < 0.1 and not arana.en_aire, "en una roca sin lugar arriba, cae al pie: %s" % arana.global_position)
+	_comprobar(pegada, "en una roca sin lugar arriba, se queda pegada al costado")
+	_comprobar(absf(arana.global_position.y) < 0.1 and not arana.en_aire, "y al soltarse cae al pie: %s" % arana.global_position)
 	await _tirar(Vector3(13, 0, 11), Vector3(24, 5.0, 17.0))
+	_comprobar(pegada, "contra la pared lisa se queda pegada")
 	_comprobar(arana.global_position.y < 3.0 and Terrario.INTERIOR.grow(0.2).has_point(arana.global_position), "contra la pared lisa no se sale: %s" % arana.global_position)
 
 	# corte cayendo de la rama sobre el escorpión

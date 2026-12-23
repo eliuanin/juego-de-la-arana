@@ -61,9 +61,17 @@ var _aplaste := 0.0
 var _perfil := Vector3.ZERO
 var _meta_perfil := Vector3.ZERO
 var _rapidez_perfil := RAPIDEZ_ENDEREZAR
+## Pegada a una pared o al techo: las patas se agarran de la superficie y el cuerpo queda con la panza
+## contra ella. "pared" es dónde va este nodo en el mundo; lo pone arana.gd.
+var pegada := false
+var pared := Transform3D.IDENTITY
+var _pegado := 0.0              # de 0 (parada normal) a 1 (pegada), para darse vuelta de a poco
+var _base := Transform3D.IDENTITY
+const RAPIDEZ_PEGARSE := 6.0
 
 
 func _ready() -> void:
+	_base = transform
 	for malla: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		_vestir(malla)
 	_cuerpo = esqueleto.find_bone("cuerpo")
@@ -119,11 +127,19 @@ func actualizar(delta: float, velocidad: Vector3, katana := Transform3D.IDENTITY
 	_perfil = _perfil.lerp(_meta_perfil, 1.0 - exp(-_rapidez_perfil * delta))
 	_meta_perfil = Vector3.ZERO
 	_rapidez_perfil = RAPIDEZ_ENDEREZAR
-	rotation.y = _perfil.x
+	_pegado = move_toward(_pegado, 1.0 if pegada else 0.0, RAPIDEZ_PEGARSE * delta)
+	var parada := Transform3D(Basis(Vector3.UP, _perfil.x), _base.origin)
+	if _pegado > 0.0:
+		var arriba := (get_parent() as Node3D).global_transform * parada
+		global_transform = arriba.interpolate_with(pared, smoothstep(0.0, 1.0, _pegado))
+	else:
+		transform = parada
 	var rapidez := velocidad.length()
 	_marcha = lerpf(_marcha, clampf(rapidez / 3.0, 0.0, 1.0), 1.0 - exp(-8.0 * delta))
 	_vuelo = lerpf(_vuelo, clampf(velocidad.y * 0.045, -0.45, 0.6) if en_aire else 0.0, 1.0 - exp(-9.0 * delta))
-	if en_aire:
+	if pegada:
+		_agarrarse(delta)
+	elif en_aire:
 		_recoger(delta, velocidad)
 	else:
 		_dar_pasos(delta, velocidad, rapidez)
@@ -140,14 +156,21 @@ func _rayo(desde: Vector3, hasta: Vector3, capas: int) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(q)
 
 
+## Dónde estaría este nodo parado normal. Pegada a una pared el nodo se va a la pared, pero el piso
+## se sigue midiendo desde donde está el cuerpo de la araña.
+func _de_pie() -> Transform3D:
+	return (get_parent() as Node3D).global_transform * Transform3D(Basis(Vector3.UP, _perfil.x), _base.origin)
+
+
 func _suelo_en(punto: Vector3) -> Vector3:
-	var r := _rayo(Vector3(punto.x, global_position.y + 1.5, punto.z), Vector3(punto.x, global_position.y - 12.0, punto.z), capas_suelo)
-	return r.position if r else Vector3(punto.x, global_position.y, punto.z)
+	var alto := _de_pie().origin.y
+	var r := _rayo(Vector3(punto.x, alto + 1.5, punto.z), Vector3(punto.x, alto - 12.0, punto.z), capas_suelo)
+	return r.position if r else Vector3(punto.x, alto, punto.z)
 
 
 ## Altura del suelo justo en el centro.
 func suelo_debajo() -> float:
-	return _suelo_en(global_position).y
+	return _suelo_en(_de_pie().origin).y
 
 
 ## Parada a medias en un borde: para qué lado está el vacío. Cero si está todo alrededor.
@@ -155,7 +178,8 @@ func hacia_el_hueco() -> Vector3:
 	var suma := Vector3.ZERO
 	for i in 16:  # apenas más ancho que el choque del cuerpo
 		var d := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 16.0) * 1.6
-		if global_position.y - _suelo_en(global_position + d).y > 0.0:
+		var centro := _de_pie().origin
+		if centro.y - _suelo_en(centro + d).y > 0.0:
 			suma += d
 	return suma.normalized() if suma.length() > 0.5 else Vector3.ZERO
 
@@ -165,7 +189,7 @@ func altura_del_suelo() -> float:
 	var centro := suelo_debajo()
 	var suma := centro
 	for d: Vector3 in [Vector3(0.8, 0, 0.8), Vector3(-0.8, 0, 0.8), Vector3(0.8, 0, -0.8), Vector3(-0.8, 0, -0.8)]:
-		var y := _suelo_en(global_transform * d).y
+		var y := _suelo_en(_de_pie() * d).y
 		suma += y if centro - y < BORDE else centro
 	return suma / 5.0
 
@@ -194,6 +218,14 @@ func _recoger(delta: float, velocidad: Vector3) -> void:
 		ideal.y = maxf(ideal.y, piso)
 		p.pos = ideal + (p.pos + velocidad * delta - ideal) * exp(-16.0 * delta)
 		p.pos.y = maxf(p.pos.y, piso)
+		p.t = 1.0
+
+
+## Pegada: cada pata va a su lugar de descanso, que con el cuerpo dado vuelta queda sobre la superficie.
+func _agarrarse(delta: float) -> void:
+	for p in patas:
+		var meta := esqueleto.global_transform * p.punta
+		p.pos = meta + (p.pos - meta) * exp(-14.0 * delta)
 		p.t = 1.0
 
 
@@ -274,7 +306,10 @@ func _acomodar_cuerpo(delta: float, torso: float) -> void:
 	var n := largo.cross(ancho).normalized()
 	if n.y < 0.5:
 		n = Vector3.UP
-	_normal = _normal.lerp(n, 1.0 - exp(-8.0 * delta)).normalized()
+	if _pegado > 0.0:  # pegada o dándose vuelta: el "arriba" es el del cuerpo, no el del piso
+		_normal = esqueleto.global_transform.basis.y.normalized()
+	else:
+		_normal = _normal.lerp(n, 1.0 - exp(-8.0 * delta)).normalized()
 
 	var local := (esqueleto.global_transform.basis.inverse() * _normal).normalized()
 	var inclinar := Basis(Quaternion(Vector3.UP, local)) * Basis(Vector3.UP, torso) * Basis(Vector3.RIGHT, -_cabeceo - _vuelo - _perfil.y)
@@ -286,7 +321,7 @@ func _acomodar_cuerpo(delta: float, torso: float) -> void:
 	esqueleto.set_bone_pose(_cuerpo, Transform3D(inclinar * descanso.basis, descanso.origin + Vector3.UP * (rebote - _aplaste - _perfil.z)))
 
 	# el abdomen se queda un poco atrás al girar
-	var giro := angle_difference(_giro_previo, global_rotation.y) / delta
+	var giro := 0.0 if _pegado > 0.0 else angle_difference(_giro_previo, global_rotation.y) / delta
 	_giro_previo = global_rotation.y
 	_cola = lerpf(_cola, clampf(-giro * 0.06, -0.25, 0.25), 1.0 - exp(-7.0 * delta))
 	_girar(_abdomen, Basis(Vector3.UP, _cola) * Basis(Vector3.RIGHT, respira * 0.02))

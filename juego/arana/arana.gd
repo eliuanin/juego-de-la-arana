@@ -20,6 +20,9 @@ var corriendo := false
 var fijado: Node3D
 ## Volando enganchada de una telaraña, o cayendo.
 var en_aire := false
+## Pegada a una pared o al techo, con las patas contra la superficie, después de una telaraña.
+## Se suelta con Espacio, con otra telaraña o si la golpean.
+var pegada := false
 var _con_mando := false
 
 const VELOCIDAD_ENGANCHE := 18.0
@@ -47,6 +50,11 @@ const ALCANCE_CAIDA := 1.3
 ## Lo mismo para clavar al que está abajo: qué tan al costado y qué tan abajo puede estar.
 const ANCHO_CLAVADA := 1.5
 const ALTO_CLAVADA := 1.2
+## Se queda pegada a paredes y techos si el punto de la telaraña está al menos así de alto sobre el piso.
+## Más abajo, llega y cae al piso como antes.
+const ALTURA_PEGARSE := 2.0
+## Con qué velocidad se despega al soltarse.
+const DESPEGUE := 3.0
 
 var _enganchada := false
 var _saltando := false
@@ -55,6 +63,8 @@ var _arriba := Vector3.INF      # a dónde pasa después de llegar al borde
 var _t_vuelo := 0.0
 var _hueco := Vector3.ZERO      # para qué lado se cae del borde
 var _frenada := 0.0
+var _pegable := false           # este enganche termina pegada a la superficie
+var _pared := Transform3D.IDENTITY  # dónde quedan las patas: el medio del cuerpo en el punto, panza contra la superficie
 
 @onready var patas: PatasArana = $Patas
 @onready var katana: KatanaArana = $Katana
@@ -94,7 +104,7 @@ func _physics_process(delta: float) -> void:
 	salto.actualizar(delta, not aturdida() and not en_aire and not katana.en_corte())
 	var esquivando := salto.esquivando()
 	desvio.actualizar(delta, not aturdida() and not en_aire and not esquivando)
-	katana.bloqueada = desvio.ocupado() or aturdida() or esquivando
+	katana.bloqueada = desvio.ocupado() or aturdida() or esquivando or pegada
 	katana.en_aire = en_aire
 	katana.hacia_abajo = en_aire and katana.atacando() and _alguien_abajo()
 	katana.esperar = en_aire and not katana.hacia_abajo and not _llega_el_corte()
@@ -104,12 +114,14 @@ func _physics_process(delta: float) -> void:
 			d *= 0.2
 		desvio.bajar()
 		patas.enderezar()
-	elif aturdida() or esquivando:
+	elif aturdida() or esquivando or pegada:
 		d = Vector2.ZERO
 	elif desvio.activo():
 		d *= PASO_EN_GUARDIA
 	var meta := Vector3(d.x, 0, d.y) * (velocidad_correr if corriendo else velocidad)
-	if en_aire:
+	if pegada:
+		velocity = Vector3.ZERO
+	elif en_aire:
 		_volar(delta, meta)
 	elif esquivando:
 		velocity = salto.velocidad()
@@ -140,6 +152,8 @@ func _physics_process(delta: float) -> void:
 	if patas.en_aire and not en_aire and not esquivando:
 		patas.aterrizar(0.35)
 	patas.en_aire = en_aire or esquivando
+	patas.pegada = pegada
+	patas.pared = _pared
 	patas.actualizar(delta, get_real_velocity(), katana.pose(), katana.torso())
 	katana.despues_de_mover(patas.katana_en_mundo)
 
@@ -170,6 +184,7 @@ func _al_golpear(golpe: Golpe) -> void:
 	if golpe.autor is Node3D:
 		empuje = global_position - (golpe.autor as Node3D).global_position
 	empuje.y = 0.0
+	soltarse()
 	velocity += empuje.normalized() * (3.0 if frenado else 6.0) * golpe.fuerza
 	if frenado:
 		return
@@ -187,7 +202,9 @@ func colocar(lugar: Vector3) -> void:
 	en_aire = false
 	_enganchada = false
 	_saltando = false
+	pegada = false
 	patas.en_aire = false
+	patas.pegada = false
 	salto.cortar()
 	telarana.cortar()
 	estamina.llenar()
@@ -221,7 +238,8 @@ func _defender(golpe: Golpe) -> Golpe.Resultado:
 
 # ---- telaraña: engancharse, volar y caer
 
-func _enganchar(punto: Vector3, normal: Vector3, _contra: Node3D) -> void:
+func _enganchar(punto: Vector3, normal: Vector3, contra: Node3D) -> void:
+	pegada = false
 	_arriba = Vector3.INF
 	if normal.y > 0.5:
 		_meta_vuelo = punto
@@ -232,12 +250,41 @@ func _enganchar(punto: Vector3, normal: Vector3, _contra: Node3D) -> void:
 		_arriba = _lugar_arriba(punto, normal)
 		if _arriba.is_finite():
 			_meta_vuelo = Vector3(punto.x, _arriba.y, punto.z) + Vector3(normal.x, 0, normal.z).normalized() * (RADIO + 0.1)
+	_pegable = normal.y < 0.5 and not _arriba.is_finite() and not contra is CharacterBody3D \
+			and punto.y - _piso_bajo(punto + normal * 0.3) >= ALTURA_PEGARSE
+	if _pegable:
+		var arriba := normal.normalized()
+		var frente := Vector3.UP if arriba.y > -0.5 else global_basis.z  # en la pared, la cabeza para arriba
+		frente = (frente - arriba * arriba.dot(frente)).normalized()
+		_pared = Transform3D(Basis(arriba.cross(frente), arriba, frente), punto + arriba * 0.05)
 	salto.cortar()
 	_saltando = false
 	_enganchada = true
 	en_aire = true
 	_t_vuelo = 0.0
 	_frenada = 0.0
+
+
+## Altura del piso debajo de un punto.
+func _piso_bajo(punto: Vector3) -> float:
+	var q := PhysicsRayQueryParameters3D.create(punto, punto + Vector3.DOWN * 40.0, patas.capas_suelo)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	return r.position.y if r else punto.y - 40.0
+
+
+func _pegarse() -> void:
+	pegada = true
+	velocity = Vector3.ZERO
+	katana.cancelar()
+	desvio.bajar()
+
+
+## Se despega de la pared o del techo y cae.
+func soltarse() -> void:
+	if not pegada:
+		return
+	pegada = false
+	velocity = _pared.basis.y * DESPEGUE
 
 
 ## Dónde queda parada encima de lo que tocó de costado, o INF si arriba no hay lugar.
@@ -295,6 +342,8 @@ func _volar(delta: float, meta: Vector3) -> void:
 
 
 func _revisar_llegada(delta: float, suelo: float) -> void:
+	if pegada:
+		return
 	if position.y < suelo:
 		position.y = suelo
 	if _enganchada:
@@ -306,8 +355,11 @@ func _revisar_llegada(delta: float, suelo: float) -> void:
 		_frenada = _frenada + delta if _t_vuelo > 0.1 and get_real_velocity().length() < 4.0 else 0.0
 		if global_position.distance_to(_meta_vuelo) < 0.35 or _frenada > 0.06 or _t_vuelo > 2.0:
 			_enganchada = false
-			velocity *= 0.25
 			telarana.soltar()
+			if _pegable and global_position.distance_to(_meta_vuelo) < 1.0:
+				_pegarse()
+			else:
+				velocity *= 0.25
 		return
 	if position.y <= suelo + 0.02 and velocity.y <= 0.0:
 		en_aire = false
@@ -374,7 +426,10 @@ func _leer_controles() -> void:
 	if Input.is_action_just_pressed("atacar"):
 		katana.atacar()
 	if Input.is_action_just_pressed("saltar"):
-		salto.pedir(_lado_del_dash(e, cam))
+		if pegada:
+			soltarse()
+		else:
+			salto.pedir(_lado_del_dash(e, cam))
 	if Input.is_action_just_pressed("desviar"):
 		desvio.pedir()
 	if Input.is_action_just_pressed("telarana"):

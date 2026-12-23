@@ -147,6 +147,8 @@ func _hay_a_quien() -> bool:
 func _esta_arriba() -> bool:
 	if not is_instance_valid(objetivo):
 		return false
+	if objetivo.get("pegada"):  # pegada a una pared o al techo: no la alcanza, la espera abajo
+		return true
 	var p := objetivo.global_position
 	if p.y - global_position.y > ALTO_FUERA:
 		return true

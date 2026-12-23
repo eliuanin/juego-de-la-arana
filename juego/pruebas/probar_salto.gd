@@ -97,7 +97,10 @@ func _probar() -> void:
 	await _esperar(0.3)
 	_comprobar(enganches[0] == 1, "en pleno salto puede tirar la telaraña")
 	await _esperar(2.5)
-	_comprobar(not arana.en_aire, "y termina en el piso")
+	_comprobar(arana.pegada, "y queda pegada al techo")
+	arana.soltarse()
+	await _esperar(2.0)
+	_comprobar(not arana.en_aire, "al soltarse termina en el piso")
 
 	# esquive para los dos lados
 	for lado: float in [-1.0, 1.0]:

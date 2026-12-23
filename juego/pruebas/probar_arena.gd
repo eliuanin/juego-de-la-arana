@@ -65,10 +65,16 @@ func _probar() -> void:
 		arana.tirar_telarana(meta)
 		var volo := false
 		var minimo := INF
+		var pego := false
 		for i in 400:
 			await physics_frame
 			volo = volo or arana.en_aire
 			minimo = minf(minimo, arana.global_position.distance_to(meta))
+			if arana.pegada:  # en lo alto se queda pegada: se suelta para ver dónde cae
+				pego = true
+				arana.soltarse()
+		if meta.y >= 7.0:
+			_ver("se queda pegada en %s" % meta, pego)
 		_ver("engancha en %s" % meta, volo and minimo < 3.2 and not arana.en_aire and zona.grow(0.2).has_point(arana.global_position), arana.global_position)
 
 	# subir: tela a la pared, encima de cada saliente, y queda parada arriba.
@@ -90,6 +96,9 @@ func _probar() -> void:
 			await _esperar(0.6)
 			arana.tirar_telarana(pared)
 			await _esperar(2.0)
+			if arana.pegada:  # queda pegada a la pared, arriba del saliente: se suelta y cae encima
+				arana.soltarse()
+				await _esperar(1.5)
 			_ver("sube a %s/%s" % [grupo, s.name], not arana.en_aire and absf(arana.global_position.y - techo) < 0.3, arana.global_position)
 
 	# trepar saltando de un saliente al siguiente, cruzar la rama y dejarse caer

@@ -94,18 +94,22 @@ func _probar() -> void:
 
 
 var _fuera := 0
+var _pegadas: Array[String] = []
 
 
-## Espera a que la araña esté en el piso. Devuelve cuántos pasos tardó, o -1.
+## Espera a que la araña esté en el piso, o pegada a una pared o al techo. Devuelve cuántos pasos tardó, o -1.
 func _aterrizar(arana: Arana) -> int:
 	var volo := false
 	for i in 480:
 		await physics_frame
 		var p := arana.global_position
-		if absf(p.x) > 6.6 or absf(p.z) > 3.6 or p.y < -0.1 or p.y > 5.1 or not p.is_finite():
+		# pegada en lo alto puede llegar casi hasta el techo; al soltarse de la pared puede rozarla
+		if absf(p.x) > 6.7 or absf(p.z) > 3.7 or p.y < -0.1 or p.y > 6.3 or not p.is_finite():
 			_fuera += 1
+			if _fuera == 1:
+				print("  dato: afuera en ", p, " pegada ", arana.pegada)
 		volo = volo or arana.en_aire
-		if volo and not arana.en_aire:
+		if arana.pegada or (volo and not arana.en_aire):
 			return i
 	return -1
 
@@ -123,6 +127,10 @@ func _enganches(arana: Arana, casa: Node3D) -> void:
 		var n: int = await _aterrizar(arana)
 		var error := Vector2(arana.position.x, arana.position.z).distance_to(casos[nombre][1])
 		_comprobar(n > 0 and error < 1.0, "se engancha en %s y llega (%.2f s, a %.2f del lugar)" % [nombre, n / 120.0, error])
+		if arana.pegada:
+			_pegadas.append(nombre)
+			arana.soltarse()
+			_comprobar(await _aterrizar(arana) > 0, "se suelta de %s y cae al piso" % nombre)
 
 	var muneco: Node3D = casa.get_node("Muneco")
 	arana.colocar(Vector3(4, 0, 0))
@@ -143,8 +151,10 @@ func _enganches(arana: Arana, casa: Node3D) -> void:
 	await _esperar(48)
 	var en_vuelo := arana.en_aire
 	arana.tirar_telarana(Vector3(-8, 5, 0))
-	tardo = await _aterrizar(arana)
+	await _esperar(300)  # puede quedar pegada un momento a la primera pared antes de que llegue el hilo nuevo
 	_comprobar(en_vuelo and arana.position.x < -4.0, "puede tirar otra en el aire y cambiar de rumbo (x = %.1f)" % arana.position.x)
+	arana.soltarse()
+	await _aterrizar(arana)
 
 	var azar := RandomNumberGenerator.new()
 	azar.seed = 9
@@ -156,7 +166,9 @@ func _enganches(arana: Arana, casa: Node3D) -> void:
 		await _esperar(azar.randi_range(20, 90))
 		if i % 6 == 5 and arana.en_aire:
 			trabada += int(await _aterrizar(arana) < 0)
+			arana.soltarse()
 	arana.direccion = Vector2.ZERO
+	arana.soltarse()
 	await _esperar(200)
 	_comprobar(trabada == 0 and not arana.en_aire, "60 enganches al azar sin quedar trabada en el aire")
 	var antes := arana.global_position
@@ -165,3 +177,4 @@ func _enganches(arana: Arana, casa: Node3D) -> void:
 	_comprobar(arana.global_position.distance_to(antes) > 0.8, "después sigue caminando normal")
 	arana.direccion = Vector2.ZERO
 	_comprobar(_fuera == 0, "nunca se sale del terrario (%d)" % _fuera)
+	_comprobar(_pegadas == ["una pared alta", "el fondo", "el techo"], "se queda pegada en lo alto y no en lo bajo: %s" % [_pegadas])
