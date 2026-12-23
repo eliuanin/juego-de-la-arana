@@ -43,6 +43,7 @@ func _probar() -> void:
 	await _esperar(0.5)
 	arana = e.get_node("Arana")
 	otro = e.get_node("Sapo")
+	otro.ataca = false
 	arana.controlada = false
 	_comprobar(arana.moscas.quedan == 3, "la pelea empieza con tres moscas")
 
