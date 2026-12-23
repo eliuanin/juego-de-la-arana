@@ -123,7 +123,7 @@ func _probar() -> void:
 
 	# corriendo mira hacia donde corre; al atacar o desviar se da vuelta
 	for que: String in ["atacar", "desviar"]:
-		arana.colocar(Vector3(4.2, 0, 3))
+		arana.colocar(Vector3(6.5, 0, 4.5))
 		await _esperar(1.0)
 		_tecla(KEY_SHIFT, true)
 		_tecla(KEY_S, true)

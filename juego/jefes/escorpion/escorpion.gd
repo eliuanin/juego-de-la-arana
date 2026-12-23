@@ -13,23 +13,25 @@ const Cria := preload("res://jefes/escorpion/cria_escorpion.gd")
 ## Qué suena cuando sale cada golpe (ver sonido/sonidos.gd).
 const SUENA := {"pinzazo": "escorpion_pinza", "tenaza": "escorpion_tenaza", "aguijonazo": "escorpion_cola", "coletazo": "escorpion_cola"}
 
+const TAMANO := Ataques.TAMANO
+
 enum Estado { REPOSO, SIGUIENDO, GOLPEADO, ATACANDO, DESVIADO, MUERTO, ENTERRANDO, ESCUPIENDO, LATIGANDO }
 
 @export var objetivo: Node3D
 @export var velocidad := 4.6
 ## Si la araña está más lejos que "lejos", corre.
 @export var velocidad_correr := 6.4
-@export var lejos_para_correr := 6.5
+@export var lejos_para_correr := Ataques.ARANA + 5.0 * TAMANO
 ## Cuánto gira por segundo, en radianes.
 @export var giro := 3.4
 ## Distancias entre centros: a la primera frena, pasada la segunda vuelve a seguir.
-@export var distancia_frenar := 5.2
-@export var distancia_seguir := 5.6
+@export var distancia_frenar := Ataques.ARANA + 3.8 * TAMANO
+@export var distancia_seguir := Ataques.ARANA + 4.2 * TAMANO
 @export var ataca := true
 ## Los ataques que usa. Una fase nueva puede cambiar esta lista.
 @export var ataques: Array[String] = ["pinzazo", "aguijonazo", "tenaza", "coletazo"]
 
-## Contorno del modelo visto de arriba (x, z), para no meter pinzas ni cola en el vidrio.
+## Contorno del modelo visto de arriba (x, z), en su tamaño original, para no meter pinzas ni cola en el vidrio.
 const CONTORNO: Array[Vector2] = [
 	Vector2(-1.3, 3.85), Vector2(-1.7, 2.9), Vector2(1.3, 3.6), Vector2(1.6, 2.7), Vector2(-1.9, 2.2), Vector2(1.9, 2.2),
 	Vector2(-2.3, 0.0), Vector2(2.3, 0.0), Vector2(-2.1, -1.5), Vector2(2.1, -1.5), Vector2(-0.6, -4.4), Vector2(0.6, -4.4)]  # atrás: la cola larga
@@ -37,11 +39,15 @@ const MARGEN := 0.1
 const CAPAS_ESTORBO := 2 | 8
 ## Más arriba que esto la araña está fuera de alcance. Saltando desde el piso no llega.
 const ALTO_FUERA := 2.2
+## Qué tan rápido recula mientras avisa, si tiene a la araña demasiado cerca para ese ataque.
+const RECULA := 4.0
+## Cuánto se le vencen las patas cuando le desvían un golpe: baja a donde llega la katana de la araña.
+const SE_VENCE := 0.6 * TAMANO
 ## Cuando baja, le da este respiro antes de atacar.
 const AL_BAJAR := 0.5
 ## Si la araña está trepada justo encima, se aleja hasta que su aguijón quede así de lejos de ella
 ## (de costado), para poder escupirle en globo.
-const ALEJARSE_DE_ARRIBA := 4.5
+const ALEJARSE_DE_ARRIBA := 6.5
 
 var estado := Estado.REPOSO
 
@@ -70,7 +76,7 @@ const VENENO_AVISO := 0.55
 const VENENO_ENTRE := 0.14
 const VENENO_ARRIBA := 0.9         # la araña trepada este tiempo: le escupe
 const VENENO_CADA := 4.0
-const VENENO_LEJOS := 8.5
+const VENENO_LEJOS := Ataques.ARANA + 7.0 * TAMANO
 const VENENO_PROBABILIDAD := 0.35
 const VENENO_VELOCIDAD := 17.0
 ## La pinza nueva tarda esto en crecer entera, y queda así de grande.
@@ -80,14 +86,14 @@ const PINZA_NUEVA := 1.3
 const LATIGO_AVISO := 0.5
 const LATIGO_ENTRE := 0.32
 const LATIGO_DANO := 16.0
-const LATIGO_ALCANCE := 9.0
+const LATIGO_ALCANCE := Ataques.ARANA + 7.5 * TAMANO
 ## Crías: cuántas bajan al empezar la tercera fase, cada cuánto bajan más y cuántas puede haber.
 const CRIAS_AL_EMPEZAR := 3
 const CRIAS_CADA := 12.0
 const CRIAS_MAXIMO := 4
 const ENTERRAR_PROBABILIDAD := 0.3
 const ENTERRAR_CADA := 7.0         # como mucho una vez cada tantos segundos
-const ENTERRAR_DESDE := 3.5        # la araña tiene que estar al menos así de lejos
+const ENTERRAR_DESDE := Ataques.ARANA + 2.0 * TAMANO        # la araña tiene que estar al menos así de lejos
 ## Tiempos de la cola enterrada, desde que empieza: baja la cola, aviso (grieta), sale el aguijón,
 ## se queda clavado y queda trabado (ahí se le puede pegar), y vuelve.
 const ENTERRAR_BAJA := 0.35
@@ -97,8 +103,8 @@ const ENTERRAR_ARRIBA := 0.35
 const ENTERRAR_TRABADO := 1.1
 const ENTERRAR_VUELVE := 0.35
 const ENTERRAR_DANO := 24.0
-const ENTERRAR_RADIO := 1.5
-const ENTERRAR_ALTO := 3.2
+const ENTERRAR_RADIO := 1.8
+const ENTERRAR_ALTO := 3.2 * TAMANO
 var fase := 1
 var _t_enterrar := 0.0
 var _espera_enterrar := 0.0
@@ -228,6 +234,10 @@ func _physics_process(delta: float) -> void:
 			_rapidez = 0.0
 			ritmo = _latiguear(delta)
 	position.y = lerpf(position.y, _altura_del_suelo(), 1.0 - exp(-10.0 * delta))
+	var vencido := SE_VENCE if estado == Estado.DESVIADO else 0.0
+	modelo.position.y = lerpf(modelo.position.y, -vencido, 1.0 - exp(-9.0 * delta))
+	var agacha: bool = estado in [Estado.REPOSO, Estado.SIGUIENDO, Estado.GOLPEADO] and modelo.techo_bajo()
+	modelo.cola_baja = move_toward(modelo.cola_baja, 1.0 if agacha else 0.0, delta * (2.5 if agacha else 6.0))
 	modelo.actualizar(delta, ritmo, estado != Estado.MUERTO)
 	_mover_armas()
 	_mover_colas(delta)
@@ -317,7 +327,7 @@ func _atacar(delta: float) -> float:
 	var a: Dictionary = Ataques.LISTA[ataque]
 	var ritmo: float = a.ritmo_aviso if cuadro < a.fija else (1.0 if cuadro < a.pega.y else Ataques.RITMO_VUELTA)
 	cuadro += ritmo * delta * Ataques.CUADROS
-	var paso := (_lugar_para(a) - global_position).limit_length(1.5 * delta)
+	var paso := (_lugar_para(a) - global_position).limit_length(1.5 * TAMANO * delta)
 	var vuelta := 0.0
 	if cuadro < a.fija and is_instance_valid(objetivo):
 		var d := objetivo.global_position - global_position
@@ -326,11 +336,12 @@ func _atacar(delta: float) -> float:
 		d.y = 0.0
 		vuelta = clampf(angle_difference(rotation.y, atan2(d.x, d.z) - deg_to_rad(a.apunta)) * 9.0, -a.giro, a.giro) * delta
 		paso += global_basis.z * minf(maxf(d.length() - a.acercar, 0.0), a.avance * delta)
+		paso -= global_basis.z * minf(maxf(a.get("aparte", 0.0) - d.length(), 0.0), RECULA * delta)
 	if (paso != Vector3.ZERO or vuelta != 0.0) and not _mover(paso, vuelta):
 		if not _mover(Vector3.ZERO, vuelta) and is_instance_valid(objetivo):
 			# no puede girar porque la tiene pegada: se abre
 			var lejos := global_position - objetivo.global_position
-			_mover(Vector3(lejos.x, 0, lejos.z).normalized() * velocidad * delta, 0.0)
+			_mover(Vector3(lejos.x, 0, lejos.z).normalized() * velocidad * TAMANO * delta, 0.0)
 	var pega: bool = cuadro >= a.pega.x and cuadro < a.pega.y
 	if pega and not _pegando and not _perdido:
 		_pegando = true
@@ -353,7 +364,7 @@ func _largo(nombre: String) -> float:
 ## El lugar más cercano donde el ataque entra sin atravesar las paredes.
 func _lugar_para(a: Dictionary) -> Vector3:
 	var c: Vector3 = a.contorno
-	var puntos: Array[Vector2] = [Vector2(-c.z, 0), Vector2(c.z, 0), Vector2(-1.8, c.x), Vector2(1.8, c.x),
+	var puntos: Array[Vector2] = [Vector2(-c.z, 0), Vector2(c.z, 0), Vector2(-1.8 * TAMANO, c.x), Vector2(1.8 * TAMANO, c.x),
 		Vector2(-c.z * 0.7, -c.y * 0.7), Vector2(c.z * 0.7, -c.y * 0.7), Vector2(0, -c.y)]
 	return _adentro(global_position, rotation.y, puntos)
 
@@ -439,7 +450,7 @@ func al_ser_desviado(_golpe: Golpe) -> void:
 func _tambalear(delta: float) -> float:
 	const REBOTE := 0.23  # hasta acá la animación va para atrás
 	_t_desviado += delta
-	_mover(-global_basis.z * maxf(1.0 - _t_desviado / REBOTE, 0.0) * 2.5 * delta, 0.0)
+	_mover(-global_basis.z * maxf(1.0 - _t_desviado / REBOTE, 0.0) * 0.8 * delta, 0.0)
 	if _t_desviado >= _dura_desviado:
 		_descansar()
 	if _t_desviado < REBOTE:
@@ -488,16 +499,16 @@ func _seguir(delta: float) -> float:
 			var vuelta := clampf(falta * 6.0, -giro, giro) * delta
 			_rapidez = move_toward(_rapidez, meta, 16.0 * delta)
 			var paso := global_basis.z * _rapidez * delta
-			if not _mover(paso, vuelta) and not _mover(paso, 0.0) and not _mover(Vector3.ZERO, vuelta):
+			if not _mover(paso, vuelta) and not (_rapidez > 0.1 and _mover(paso, 0.0)) and not _mover(Vector3.ZERO, vuelta):
 				# la tiene pegada al costado y no puede girar: se abre para hacer lugar
 				_mover(-d.normalized() * velocidad * 0.6 * delta, 0.0)
 		else:
 			_rapidez = 0.0
 	# el andar acompaña lo que se movió de verdad, no lo que quiso moverse
-	var real := antes.distance_to(global_position) / delta + absf(angle_difference(angulo_antes, rotation.y)) / delta * 1.3
+	var real := antes.distance_to(global_position) / delta + absf(angle_difference(angulo_antes, rotation.y)) / delta * 1.3 * TAMANO
 	if real > 0.2:
 		modelo.reproducir("caminar")
-		return clampf(real / 2.0, 0.5, 3.4)
+		return clampf(real / (2.0 * TAMANO), 0.5, 3.4)
 	modelo.reproducir("reposo", 0.3)
 	return 1.0
 
@@ -533,12 +544,16 @@ func _estorba(lugar: Vector3, angulo: float) -> bool:
 
 
 ## El lugar más cercano donde el escorpión entero queda dentro del terrario.
-func _adentro(lugar: Vector3, angulo: float, contorno := CONTORNO) -> Vector3:
+func _adentro(lugar: Vector3, angulo: float, contorno: Array[Vector2] = []) -> Vector3:
 	if not _terrario:
 		return lugar
 	var caja := Rect2()
+	var escala := 1.0
+	if contorno.is_empty():
+		contorno = CONTORNO
+		escala = TAMANO
 	for i in contorno.size():
-		var p := contorno[i].rotated(-angulo)
+		var p := contorno[i].rotated(-angulo) * escala
 		caja = Rect2(p, Vector2.ZERO) if i == 0 else caja.expand(p)
 	var a := _terrario.global_position + Terrario.INTERIOR.position
 	var b := a + Terrario.INTERIOR.size
@@ -550,7 +565,7 @@ func _adentro(lugar: Vector3, angulo: float, contorno := CONTORNO) -> Vector3:
 func _altura_del_suelo() -> float:
 	var suma := 0.0
 	for d: Vector3 in [Vector3.ZERO, Vector3(1.2, 0, 1.2), Vector3(-1.2, 0, 1.2), Vector3(1.2, 0, -1.2), Vector3(-1.2, 0, -1.2)]:
-		suma += modelo._suelo_en(global_transform * d)
+		suma += modelo._suelo_en(global_transform * (d * TAMANO))
 	return suma / 5.0
 
 
@@ -646,7 +661,7 @@ func _tirar_sombrero() -> void:
 	get_parent().add_child(sombrero)
 	sombrero.global_transform = donde
 	var piso := donde.origin
-	piso.y = _altura_del_suelo() + 0.15
+	piso.y = _altura_del_suelo() + 0.15 * TAMANO
 	piso += Vector3(azar.randf_range(-1.5, 1.5), 0, azar.randf_range(-1.5, 1.5))
 	var t := sombrero.create_tween()
 	t.set_parallel()
@@ -763,7 +778,7 @@ func _crear_grieta() -> MeshInstance3D:
 func _crear_pua() -> MeshInstance3D:
 	var cono := CylinderMesh.new()
 	cono.top_radius = 0.02
-	cono.bottom_radius = 0.55
+	cono.bottom_radius = 0.5 * TAMANO
 	cono.height = ENTERRAR_ALTO
 	cono.radial_segments = 10
 	var color := StandardMaterial3D.new()
@@ -789,7 +804,7 @@ func _soltar_pedazo(hueso: String) -> void:
 	var sk: Skeleton3D = modelo.esqueleto
 	var corte := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(hueso)).origin
 	var p: Node3D = modelo.pedazo(hueso, get_parent())
-	var cae := corte.y - _suelo_bajo(corte) - 0.25  # el pedazo está a esta altura: lo baja eso
+	var cae := corte.y - _suelo_bajo(corte) - 0.25 * TAMANO  # el pedazo está a esta altura: lo baja eso
 	var t := p.create_tween()
 	t.set_parallel()
 	t.tween_property(p, "global_position:y", p.global_position.y - cae, 0.6).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
@@ -797,7 +812,7 @@ func _soltar_pedazo(hueso: String) -> void:
 	t.tween_property(p, "global_position:z", p.global_position.z + azar.randf_range(-1.2, 1.2), 0.6)
 	t.tween_property(p, "rotation:y", p.rotation.y + azar.randf_range(-1.0, 1.0), 0.6)
 	t.chain().tween_interval(8.0)
-	t.chain().tween_property(p, "global_position:y", p.global_position.y - cae - 3.0, 2.0)
+	t.chain().tween_property(p, "global_position:y", p.global_position.y - cae - 3.0 * TAMANO, 2.0)
 	t.chain().tween_callback(p.queue_free)
 	_chorrear(corte)
 
@@ -806,8 +821,8 @@ func _soltar_pedazo(hueso: String) -> void:
 func _chorrear(donde: Vector3) -> void:
 	var gotas := CPUParticles3D.new()
 	var bola := SphereMesh.new()
-	bola.radius = 0.09
-	bola.height = 0.18
+	bola.radius = 0.09 * TAMANO
+	bola.height = 0.18 * TAMANO
 	bola.radial_segments = 6
 	bola.rings = 3
 	var verde := StandardMaterial3D.new()
@@ -1028,6 +1043,8 @@ func _largar_chorro(i: int) -> void:
 	if _arriba and not a.get("pegada"):  # parada arriba de algo: se la tira en globo, que suba más que ella y le caiga encima
 		var g := Veneno.GRAVEDAD
 		var cima := maxf(centro.y, desde.y) + 2.2
+		if modelo.limites.size != Vector3.ZERO:  # que no choque con la tapa del terrario
+			cima = maxf(minf(cima, modelo.limites.end.y - 0.6), maxf(centro.y, desde.y) + 0.3)
 		tiempo = (sqrt(2.0 * g * (cima - desde.y)) + sqrt(2.0 * g * (cima - centro.y))) / g
 	var meta := centro + corre * tiempo
 	if _cuantos > 1:  # en abanico: uno a donde va, y los otros a los costados
@@ -1079,10 +1096,10 @@ func _bajar_cria() -> void:
 	c.vestir(modelo.cria())
 	c.objetivo = objetivo
 	c.limites = modelo.limites
-	var lomo := global_transform * Vector3(0, 2.2, -1.0)
+	var lomo := global_transform * (Vector3(0, 2.2, -1.0) * TAMANO)
 	c.global_position = lomo
 	var lado := 1.0 if crias.size() % 2 == 0 else -1.0
-	var donde := global_transform * Vector3(lado * azar.randf_range(2.2, 3.2), 0, azar.randf_range(-2.0, 1.0))
+	var donde := global_transform * (Vector3(lado * azar.randf_range(2.2, 3.2), 0, azar.randf_range(-2.0, 1.0)) * TAMANO)
 	donde = modelo.limites.get_center() if modelo.limites.size != Vector3.ZERO and not modelo.limites.has_point(Vector3(donde.x, modelo.limites.get_center().y, donde.z)) else donde
 	donde.y = _suelo_bajo(donde)
 	c.saltar_a(donde)

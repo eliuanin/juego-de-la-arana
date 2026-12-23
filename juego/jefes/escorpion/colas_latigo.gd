@@ -3,10 +3,12 @@ extends Node3D
 ## que pegan como látigos, una atrás de la otra. Se arman con cilindros; las mueve el escorpión.
 
 const SEGMENTOS := 12
-const LARGO := 6.0
+const TAMANO: float = preload("res://jefes/escorpion/ataques_escorpion.gd").TAMANO
+const LARGO := 6.0 * TAMANO
 ## Al latigazo se estiran hasta esto, como un látigo de verdad.
-const LARGO_MAX := 8.6
-const GROSOR := Vector2(0.27, 0.08)    # en la base y en la punta
+const LARGO_MAX := 8.6 * TAMANO
+const GROSOR := Vector2(0.27, 0.08) * TAMANO    # en la base y en la punta
+const LARGO_AGUIJON := 0.7 * TAMANO
 
 enum Modo { QUIETA, ALZADA, LATIGO, VUELVE }
 
@@ -58,8 +60,8 @@ func _ready() -> void:
 			l.mallas.append(m)
 		var cono := CylinderMesh.new()
 		cono.top_radius = 0.0
-		cono.bottom_radius = 0.17
-		cono.height = 0.7
+		cono.bottom_radius = 0.17 * TAMANO
+		cono.height = LARGO_AGUIJON
 		cono.radial_segments = 8
 		cono.material = punta
 		l.aguijon = MeshInstance3D.new()
@@ -88,7 +90,7 @@ func actualizar(delta: float, base: Transform3D, objetivo: Vector3) -> void:
 				l.t += delta
 				var s := clampf(l.t / 0.16, 0.0, 1.0)
 				# baja en arco: primero sube un poco y después cae de golpe
-				l.punta = l.desde.lerp(l.hacia, smoothstep(0.0, 1.0, s)) + Vector3.UP * sin(s * PI) * 1.2
+				l.punta = l.desde.lerp(l.hacia, smoothstep(0.0, 1.0, s)) + Vector3.UP * sin(s * PI) * 1.2 * TAMANO
 				if s >= 1.0:
 					l.filo.terminar()
 					l.modo = Modo.VUELVE
@@ -110,10 +112,10 @@ func _quieta(l: Latigo) -> Vector3:
 	var lado := arriba.cross(atras).normalized() * l.lado
 	var meceo := sin(_tiempo * 2.3 + l.lado) * 0.35
 	# como una cola de escorpión: arriba y con la punta curvada hacia adelante
-	var p := _base.origin + arriba * (1.7 + meceo * 0.5) - atras * 1.9 + lado * (1.0 + meceo)
+	var p := _base.origin + (arriba * (1.7 + meceo * 0.5) - atras * 1.9 + lado * (1.0 + meceo)) * TAMANO
 	if enterrada > 0.0:
-		var piso := _base.origin + atras * 1.5 + lado * 0.8
-		piso.y = _base.origin.y - 5.0
+		var piso := _base.origin + (atras * 1.5 + lado * 0.8) * TAMANO
+		piso.y = _base.origin.y - 5.0 * TAMANO
 		p = p.lerp(piso, enterrada)
 	return _base.origin.lerp(p, crecida)
 
@@ -124,7 +126,7 @@ func _alzada(l: Latigo, objetivo: Vector3) -> Vector3:
 	var lado := Vector3.UP.cross(atras).normalized() * l.lado
 	var hacia := objetivo - _base.origin
 	hacia.y = 0.0
-	return _base.origin + Vector3.UP * 3.3 + atras * 0.7 + lado * 0.8 - hacia.normalized() * 0.2
+	return _base.origin + (Vector3.UP * 3.3 + atras * 0.7 + lado * 0.8 - hacia.normalized() * 0.2) * TAMANO
 
 
 func _cuerpo_adelante() -> Vector3:
@@ -143,7 +145,7 @@ func _armar(l: Latigo) -> void:
 	var p2 := l.punta
 	# el medio sube por encima de los dos extremos: queda en gancho, como la cola de verdad
 	var plano := Vector3(lejos.x, 0, lejos.z)
-	var p1 := p0 + Vector3.UP * (maxf(lejos.y, 0.0) + 1.6) + plano * 0.25
+	var p1 := p0 + Vector3.UP * (maxf(lejos.y, 0.0) + 1.6 * TAMANO) + plano * 0.25
 	l.puntos = PackedVector3Array()
 	for i in SEGMENTOS + 1:
 		var s := float(i) / SEGMENTOS
@@ -151,7 +153,7 @@ func _armar(l: Latigo) -> void:
 	for i in SEGMENTOS:
 		_estirar(l.mallas[i], l.puntos[i], l.puntos[i + 1])
 	var ultimo := (l.puntos[SEGMENTOS] - l.puntos[SEGMENTOS - 1]).normalized()
-	_estirar(l.aguijon, l.puntos[SEGMENTOS], l.puntos[SEGMENTOS] + ultimo * 0.7 * maxf(crecida, 0.05))
+	_estirar(l.aguijon, l.puntos[SEGMENTOS], l.puntos[SEGMENTOS] + ultimo * LARGO_AGUIJON * maxf(crecida, 0.05))
 	var visible_ := crecida > 0.02
 	for m in l.mallas:
 		m.visible = visible_
@@ -173,13 +175,13 @@ func mover_filos() -> void:
 	for l in latigos:
 		if l.puntos.size() > SEGMENTOS:
 			var ultimo := (l.puntos[SEGMENTOS] - l.puntos[SEGMENTOS - 1]).normalized()
-			l.filo.mover(l.puntos[SEGMENTOS - 3], l.puntos[SEGMENTOS] + ultimo * 0.7)
+			l.filo.mover(l.puntos[SEGMENTOS - 3], l.puntos[SEGMENTOS] + ultimo * LARGO_AGUIJON)
 
 
 func punta(i: int) -> Vector3:
 	var l := latigos[i]
 	if l.puntos.size() > SEGMENTOS:
-		return l.puntos[SEGMENTOS] + (l.puntos[SEGMENTOS] - l.puntos[SEGMENTOS - 1]).normalized() * 0.7
+		return l.puntos[SEGMENTOS] + (l.puntos[SEGMENTOS] - l.puntos[SEGMENTOS - 1]).normalized() * LARGO_AGUIJON
 	return l.punta
 
 

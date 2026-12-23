@@ -3,6 +3,8 @@ extends SceneTree
 ## godot --headless --path juego --fixed-fps 120 --script res://jefes/escorpion/pruebas/probar_escorpion.gd -- [andar|golpes|tela|muerte]
 ## Sin parte, las corre todas. Son independientes: se pueden correr a la vez.
 
+const Ataques := preload("res://jefes/escorpion/ataques_escorpion.gd")
+
 var arana: Arana
 var esc: CharacterBody3D
 var escena: Node3D
@@ -39,7 +41,7 @@ func _vigilar() -> void:
 	for n in ["pinza_L", "pinza_R", "dedo_R", "cola2", "cola3", "aguijon", "pie_1_L", "pie_1_R", "pie_2_L", "pie_2_R", "pie_3_L", "pie_3_R", "pie_4_L", "pie_4_R"]:
 		var largo: float = {"pinza_L": 1.33, "pinza_R": 1.63, "aguijon": 1.1, "pie_2_L": 0.3, "pie_2_R": 0.3, "pie_3_L": 0.3, "pie_3_R": 0.3}.get(n, 0.0)
 		var p := sk.global_transform * (sk.get_bone_global_pose(sk.find_bone(n)) * Vector3(0, largo, 0))
-		peor_afuera = maxf(peor_afuera, maxf(absf(p.x) - 11.0, absf(p.z) - 7.0))
+		peor_afuera = maxf(peor_afuera, maxf(absf(p.x) - Terrario.INTERIOR.end.x, absf(p.z) - Terrario.INTERIOR.end.z))
 	peor_encimado = maxf(peor_encimado, _hundida())
 	desvio_suma += _mirando()
 	desvio_n += 1
@@ -77,11 +79,17 @@ func _dist() -> float:
 	return Vector2(d.x, d.z).length()
 
 
+## Las distancias están pensadas con el escorpión del tamaño original: acá crecen con él.
+func _a(lejos: float) -> float:
+	return Ataques.ARANA + (lejos - Ataques.ARANA) * Ataques.TAMANO
+
+
 ## Pone a la araña a cierta distancia, mirando al escorpión.
 func _enfrentar(desde: Vector3, separacion: Vector3) -> void:
 	esc.objetivo = null
 	esc.vida.actual = esc.vida.maxima
 	esc.colocar(desde, PI / 2)
+	separacion = separacion.normalized() * _a(separacion.length())
 	arana.colocar(esc.global_position + separacion)
 	arana.rotation.y = atan2(-separacion.x, -separacion.z)
 	arana.patas.apoyar()
@@ -120,7 +128,7 @@ func _andar() -> void:
 		while n < 1200 and not (n > 60 and esc.estado == esc.Estado.REPOSO):
 			await _esperar(10)
 			n += 10
-		_comprobar(n < 1200 and _mirando() < 10 and _dist() < 6.3, "desde %s mirando a %d llega a %s: %.1f s, queda a %.2f, desvío %.0f°" % [c[0], c[1], c[2], n / 120.0, _dist(), _mirando()])
+		_comprobar(n < 1200 and _mirando() < 10 and _dist() < _a(6.3), "desde %s mirando a %d llega a %s: %.1f s, queda a %.2f, desvío %.0f°" % [c[0], c[1], c[2], n / 120.0, _dist(), _mirando()])
 	print("  patas apoyadas: patinan %.3f u/s de promedio, %.2f máximo; error máximo del pie %.3f" % [patina_suma / maxi(patina_n, 1), patina_max, pie_lejos])
 	_comprobar(patina_suma / maxi(patina_n, 1) < 0.05 and patina_max < 0.6, "las patas no patinan")
 
@@ -145,14 +153,14 @@ func _andar() -> void:
 	print("  durante el paseo mira con %.0f° de desvío promedio" % (desvio_suma / desvio_n))
 	await _esperar(900)
 	print("  tras el paseo: recorrió %.1f, distancia %.2f, desvío %.0f°, estado %d" % [recorrido, _dist(), _mirando(), esc.estado])
-	_comprobar(_mirando() < 31 and _dist() < 6.4, "después de 50 cambios de rumbo de la araña, termina de frente a ella")
+	_comprobar(_mirando() < 31 and _dist() < _a(6.4), "después de 50 cambios de rumbo de la araña, termina de frente a ella")
 	_comprobar(peor_encimado < 0.06, "no se atraviesan (se tocan %.3f como mucho)" % peor_encimado)
 	_comprobar(peor_afuera < 0.17, "ninguna parte cruza el vidrio (sobresale %.2f; el vidrio está a 0.17)" % peor_afuera)
 	print("  patas apoyadas: %.3f promedio, %.2f máximo; error máximo %.3f" % [patina_suma / patina_n, patina_max, pie_lejos])
 
 
 func _golpes() -> void:
-	for lado: Array in [["de frente", Vector3(-1, 0, 0), Vector3(5.2, 0, 0)], ["de costado", Vector3(0, 0, 1.5), Vector3(0, 0, -3.4)], ["por detrás", Vector3(1.5, 0, 0), Vector3(-4.6, 0, 0)]]:
+	for lado: Array in [["de frente", Vector3(-3, 0, 0), Vector3(5.2, 0, 0)], ["de costado", Vector3(0, 0, 1.5), Vector3(0, 0, -3.4)], ["por detrás", Vector3(2.5, 0, 0), Vector3(-4.9, 0, 0)]]:
 		await _enfrentar(lado[1], lado[2])
 		var total: float = esc.vida.actual
 		arana.katana.atacar()
@@ -185,7 +193,7 @@ func _tela() -> void:
 	if tela:
 		var a := tela.global_position
 		esc.objetivo = arana
-		arana.colocar(Vector3(4, 0, 3.3))
+		arana.colocar(Vector3(8, 0, 4))
 		await _esperar(240)
 		_comprobar(tela.global_position.distance_to(a) > 0.1, "la tela se mueve con él (%.2f)" % tela.global_position.distance_to(a))
 	esc.objetivo = null
@@ -202,7 +210,7 @@ func _tela() -> void:
 func _muerte() -> void:
 	var muertes := [0]
 	esc.murio.connect(func() -> void: muertes[0] += 1)
-	await _enfrentar(Vector3(-6.5, 0, 0), Vector3(2.2, 0, 0))
+	await _enfrentar(Vector3(-6.5, 0, 0), Vector3(5.0, 0, 0))
 	esc.objetivo = arana
 	var cortes := 0
 	while esc.estado != esc.Estado.MUERTO and cortes < 60:

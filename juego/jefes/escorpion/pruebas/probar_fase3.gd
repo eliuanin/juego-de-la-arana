@@ -3,6 +3,8 @@ extends SceneTree
 ## le vuelve a crecer, y la tercera fase con la cola partida en dos látigos y las crías.
 ## godot --headless --path juego --fixed-fps 120 --script res://jefes/escorpion/pruebas/probar_fase3.gd
 
+const Ataques := preload("res://jefes/escorpion/ataques_escorpion.gd")
+
 var arana: Arana
 var esc: CharacterBody3D
 var fallas := 0
@@ -23,10 +25,15 @@ func _pasar(pasos: int) -> void:
 		await physics_frame
 
 
+## Las distancias de estas pruebas están pensadas con el escorpión del tamaño original: acá crecen con él.
+func _a(lejos: float) -> float:
+	return Ataques.ARANA + (lejos - Ataques.ARANA) * Ataques.TAMANO
+
+
 func _acomodar(lejos: float) -> void:
 	esc.objetivo = null
 	esc.colocar(Vector3.ZERO, 0.0)
-	arana.colocar(Vector3(0, 0, lejos))
+	arana.colocar(Vector3(0, 0, _a(lejos)))
 	arana.vida.actual = arana.vida.maxima
 	await _pasar(60)
 	golpes = 0
@@ -101,8 +108,8 @@ func _probar() -> void:
 	esc.objetivo = null
 	for c in esc.crias:
 		c.objetivo = arana
-	arana.colocar(Vector3(0, 0, 6.0))
-	await _pasar(360)
+	arana.colocar(Vector3(0, 0, _a(6.0)))
+	await _pasar(540)  # bajan de más lejos que con el tamaño original
 	_comprobar(golpes >= 2, "las crías corren hacia ella y la muerden (%d mordidas)" % golpes)
 	var peor := 99.0
 	for i in esc.crias.size():
@@ -135,7 +142,7 @@ func _probar() -> void:
 	await _pasar(roundi((esc._cuando_pega(1) + 0.5) * 120))
 	_comprobar(golpes >= 1, "quieta enfrente, el latigazo le pega (%d)" % golpes)
 	var p0: Vector3 = esc.colas.punta(0)
-	_comprobar(p0.is_finite() and p0.distance_to(esc.global_position) < 12.0, "las colas látigo quedan pegadas al escorpión")
+	_comprobar(p0.is_finite() and p0.distance_to(esc.global_position) < 12.0 * Ataques.TAMANO, "las colas látigo quedan pegadas al escorpión")
 
 	print("OK" if fallas == 0 else "%d FALLAS" % fallas)
 	quit(mini(fallas, 1))

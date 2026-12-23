@@ -4,6 +4,13 @@ extends RefCounted
 
 const CUADROS := 30.0
 
+## Qué tan grande es, contra el modelo original: los jefes son bastante más grandes que la araña.
+## De acá salen sus alcances, choques, pasos y colas. Lo único que hay que cambiar además es la escala
+## del Modelo, los choques y el nodo "Pecho" en escorpion.tscn.
+const TAMANO := 1.5
+## Lo que mide la araña del centro al borde: en una distancia de centro a centro, esa parte no crece.
+const ARANA := 1.5
+
 ## Segundos entre un ataque y el siguiente, al azar entre estos dos.
 const PAUSA := Vector2(0.2, 0.55)
 ## Al terminar un ataque, probabilidad de enganchar otro casi enseguida, y esa pausa corta.
@@ -12,7 +19,7 @@ const PAUSA_CADENA := 0.06
 ## Velocidad de la animación después de pegar. Más = se recupera antes.
 const RITMO_VUELTA := 1.7
 ## Cuánto más queda descubierto si se lo desvían.
-const DESCUBIERTO := 0.45
+const DESCUBIERTO := 0.55
 ## Apunta a donde va a estar la araña dentro de estos segundos, contando hasta esta velocidad (caminando).
 ## Con un dash o corriendo se le escapa.
 const ANTICIPA := 0.18
@@ -30,36 +37,37 @@ const COLOR_NO_DESVIABLE := Color("ff3b2f")
 ## fija: desde ese cuadro ya no gira ni avanza. pega: entre qué cuadros lastima.
 ## distancia y angulo (grados desde su frente): cuándo lo puede elegir. peso: qué tan seguido.
 ## acercar: hasta qué distancia de la araña avanza durante el aviso (0 = no avanza).
+## aparte: si la tiene más cerca que esto, durante el aviso recula (el arma le pasaría por encima).
 ## apunta: hacia dónde pone a la araña mientras avisa, en grados desde su frente (180 = la cola). giro: radianes por segundo.
 ## contorno: cuánto ocupa (adelante, atrás, a los costados), para no atravesar paredes.
 ## armas: hueso, principio y final de lo que lastima, en ejes del hueso.
 const LISTA := {
 	"pinzazo": {
 		"dano": 14.0, "fuerza": 1.0, "desviable": true,
-		"ritmo_aviso": 1.85, "fija": 18, "pega": Vector2(21, 27),
-		"distancia": Vector2(0, 6.8), "angulo": Vector2(0, 65), "peso": 5.0,
-		"acercar": 4.4, "avance": 5.2, "contorno": Vector3(4.6, 4.0, 2.45),
+		"ritmo_aviso": 1.75, "fija": 16, "pega": Vector2(21, 27),
+		"distancia": Vector2(0, ARANA + 5.3 * TAMANO), "angulo": Vector2(0, 65), "peso": 5.0,
+		"acercar": ARANA + 2.9 * TAMANO, "avance": 5.2 * TAMANO, "contorno": Vector3(4.6, 4.0, 2.45) * TAMANO,
 		"apunta": -11.0, "giro": 3.4,
-		"armas": [["pinza_R", Vector3(-0.6, 0.1, 0), Vector3(-0.5, 1.85, 0)], ["pinza_R", Vector3(0.6, 0.1, 0), Vector3(0.5, 1.85, 0)], ["pinza_R", Vector3(0, 0, 0), Vector3(0, 1.9, 0)]]},
+		"armas": [["pinza_R", Vector3(-0.45, 0.1, 0), Vector3(-0.4, 1.85, 0)], ["pinza_R", Vector3(0.45, 0.1, 0), Vector3(0.4, 1.85, 0)], ["pinza_R", Vector3(0, 0, 0), Vector3(0, 1.9, 0)]]},
 	"aguijonazo": {
 		"dano": 26.0, "fuerza": 1.6, "desviable": true,
-		"ritmo_aviso": 1.8, "fija": 24, "pega": Vector2(28, 33),
-		"distancia": Vector2(0, 8.2), "angulo": Vector2(0, 55), "peso": 3.0,
-		"acercar": 3.7, "avance": 6.5, "contorno": Vector3(6.8, 3.6, 2.5),
+		"ritmo_aviso": 1.7, "fija": 21, "pega": Vector2(28, 33),
+		"distancia": Vector2(0, ARANA + 6.7 * TAMANO), "angulo": Vector2(0, 55), "peso": 3.0,
+		"acercar": 6.0, "aparte": 5.8, "avance": 6.5 * TAMANO, "contorno": Vector3(6.8, 3.6, 2.5) * TAMANO,
 		"apunta": 0.0, "giro": 3.2,
 		"armas": [["aguijon", Vector3(0, 0, 0), Vector3(0, 1.35, 0.32)], ["aguijon", Vector3(-0.5, 0, 0), Vector3(-0.4, 1.2, 0.28)], ["aguijon", Vector3(0.5, 0, 0), Vector3(0.4, 1.2, 0.28)]]},
 	"tenaza": {
 		"dano": 22.0, "fuerza": 1.3, "desviable": false,
-		"ritmo_aviso": 0.95, "fija": 17, "pega": Vector2(19, 25),
-		"distancia": Vector2(0, 6.4), "angulo": Vector2(0, 55), "peso": 2.5,
-		"acercar": 4.7, "avance": 1.9, "contorno": Vector3(4.6, 3.7, 3.0),
+		"ritmo_aviso": 0.85, "fija": 16, "pega": Vector2(19, 25),
+		"distancia": Vector2(0, ARANA + 4.9 * TAMANO), "angulo": Vector2(0, 55), "peso": 2.5,
+		"acercar": 6.7, "aparte": 6.1, "avance": 1.7, "contorno": Vector3(4.6, 3.7, 3.0) * TAMANO,
 		"apunta": 0.0, "giro": 2.8,
 		"armas": [["pinza_L", Vector3(0, 0, 0), Vector3(0, 1.45, 0)], ["pinza_R", Vector3(0, 0, 0), Vector3(0, 1.75, 0)]]},
 	"coletazo": {
 		"dano": 16.0, "fuerza": 1.4, "desviable": true,
 		"ritmo_aviso": 1.45, "fija": 18, "pega": Vector2(19, 30),
-		"distancia": Vector2(0, 7.0), "angulo": Vector2(45, 180), "peso": 6.0,
-		"acercar": 0.0, "avance": 0.0, "contorno": Vector3(9.5, 10.9, 10.2),  # la cola larga barre en redondo
+		"distancia": Vector2(0, ARANA + 5.5 * TAMANO), "angulo": Vector2(45, 180), "peso": 6.0,
+		"acercar": 0.0, "avance": 0.0, "contorno": Vector3(9.5, 10.9, 10.2) * TAMANO,  # la cola larga barre en redondo
 		"apunta": 180.0, "giro": 3.4,
 		"armas": [["cola2", Vector3.ZERO, Vector3(0, 0.8, 0)], ["cola3", Vector3.ZERO, Vector3(0, 0.85, 0)], ["cola4", Vector3.ZERO, Vector3(0, 0.9, 0)],
 			["cola5", Vector3.ZERO, Vector3(0, 0.95, 0)], ["aguijon", Vector3.ZERO, Vector3(0, 1.4, 0.33)]]},
