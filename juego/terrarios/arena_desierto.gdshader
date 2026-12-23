@@ -1,10 +1,15 @@
 shader_type spatial;
-// Arena del terrario de desierto: ondas que deja el viento y granitos sueltos, en dos o tres tonos planos.
-// Misma luz plana que comic.gdshader.
-uniform vec3 color_arena : source_color = vec3(0.89, 0.76, 0.53);
-uniform vec3 color_onda : source_color = vec3(0.82, 0.67, 0.44);
-uniform vec3 color_grano : source_color = vec3(0.70, 0.55, 0.36);
-uniform float separacion = 1.6;
+// Arena de noche: manchas grandes barridas por el viento, ondas que nacen y se pierden, el rastro que
+// dejó el escorpión al salir de la cueva y sombra contra los vidrios. Tonos planos, mismos cortes que comic.gdshader.
+uniform sampler2D campos : filter_linear_mipmap, repeat_enable;
+uniform vec3 color_clara : source_color = vec3(0.74, 0.62, 0.44);
+uniform vec3 color_arena : source_color = vec3(0.62, 0.50, 0.35);
+uniform vec3 color_onda : source_color = vec3(0.38, 0.29, 0.23);
+uniform vec3 color_borde : source_color = vec3(0.31, 0.24, 0.22);
+uniform vec2 mitad = vec2(26.0, 21.0);
+// El charco de luz de la lámpara de calor va pintado: no gasta una luz de verdad.
+uniform vec2 lampara = vec2(0.0, 10.0);
+uniform vec3 color_lampara : source_color = vec3(0.69, 0.51, 0.34);
 varying vec3 lugar;
 
 void vertex() {
@@ -15,16 +20,52 @@ float azar(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
+// corte duro pero sin dientes, de cerca y de lejos
+float corte(float v, float ancho) {
+	return smoothstep(-ancho, ancho, v);
+}
+
 void fragment() {
 	vec2 p = lugar.xz;
-	// ondas que serpentean un poco, cortadas en franjas finas
-	float onda = sin((p.x + sin(p.y * 0.21) * 2.4 + sin(p.y * 0.07 + p.x * 0.05) * 4.0) * 6.2831 / separacion);
-	vec3 c = mix(color_arena, color_onda, step(0.82, onda));
-	// granitos: uno cada tanto en una grilla chica
-	vec2 celda = floor(p * 3.0);
-	vec2 dentro = fract(p * 3.0) - 0.5;
-	float hay = step(0.93, azar(celda)) * step(length(dentro), 0.14);
-	ALBEDO = mix(c, color_grano, hay);
+	vec3 grande = texture(campos, p * vec2(0.018, 0.022)).rgb;
+	vec3 medio = texture(campos, p * vec2(0.05, 0.061) + 0.37).rgb;
+	float px = max(length(dFdx(p)), length(dFdy(p)));
+
+	float mancha = grande.g + (medio.r - 0.5) * 0.5;
+	vec3 c = mix(color_arena, color_clara, corte(mancha - 0.53, 0.004 + px * 0.05));
+
+	// ondas del viento: solo donde sopla, y ahí se afinan hasta desaparecer
+	float fase = p.y * 0.95 + p.x * 0.22 + sin(p.x * 0.17 + sin(p.y * 0.11) * 1.7) * 1.3
+			+ sin(p.y * 0.23 - p.x * 0.09 + 2.0) * 0.8 + sin(p.x * 0.61 + p.y * 0.3) * 0.16;
+	float f = abs(fract(fase) - 0.5);
+	float sopla = clamp((grande.b * 0.35 + medio.g * 0.65 - 0.47) * 3.2, 0.0, 1.0);
+	float onda = corte(sopla * 0.11 - f, 0.004 + px * 0.9) * step(0.001, sopla);
+	c = mix(c, color_onda, onda * (1.0 - smoothstep(0.12, 0.4, px)));
+
+	// rastro: la panza arrastrada y las patas a los dos lados
+	float z = p.y + mitad.y - 3.2;
+	float centro = sin(z * 0.42) * 1.3 * smoothstep(0.0, 5.0, z);
+	float lejos = abs(p.x - centro);
+	float hay = step(0.0, z) * (1.0 - smoothstep(9.0, 17.0, z + medio.b * 3.0));
+	float panza = corte(0.13 * hay * (0.5 + medio.b) - lejos, 0.01 + px);
+	vec2 pie = vec2(lejos - 1.15 - 0.35 * step(0.5, fract(z * 0.5)), fract(z + step(centro, p.x) * 0.5) - 0.5);
+	float patas = corte(0.13 * hay - length(pie * vec2(0.8, 0.5)), 0.01 + px) * step(0.01, hay);
+	c = mix(c, color_onda, max(panza * step(0.01, hay), patas));
+
+	// granitos: uno cada tanto
+	vec2 celda = floor(p * 2.0);
+	vec2 dentro = fract(p * 2.0) - 0.5 - (vec2(azar(celda + 3.1), azar(celda + 7.7)) - 0.5) * 0.6;
+	float grano = step(0.90, azar(celda)) * corte(0.05 + 0.07 * azar(celda + 1.3) - length(dentro * vec2(1.0, 1.5)), 0.01 + px);
+	c = mix(c, color_borde, grano * (1.0 - smoothstep(0.05, 0.2, px)));
+
+	// contra los vidrios se oscurece, con un borde irregular
+	vec2 d = mitad - abs(p);
+	float orilla = min(d.x, d.y) - 0.5 - medio.r * 2.6;
+	c = mix(color_borde, c, corte(orilla, 0.02 + px));
+	ALBEDO = c;
+
+	float al_foco = length(p - lampara);
+	EMISSION = c * color_lampara * 0.55 * (corte(8.9 - al_foco, 0.01 + px) + corte(4.6 - al_foco, 0.01 + px));
 }
 
 void light() {

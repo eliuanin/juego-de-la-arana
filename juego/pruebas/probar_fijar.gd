@@ -157,13 +157,13 @@ func _probar() -> void:
 	_comprobar(_desvio_camara() < 5.0, "y después se acomoda (a %.1f grados)" % _desvio_camara())
 
 	# trepada
-	arana.colocar(Vector3(22.6, 6, -2.5))
+	arana.colocar(Vector3(24.6, 6, -2.5))
 	await _esperar(2.0)
 	_comprobar(arana.global_position.y > 5.0 and _en_pantalla(esc.global_position + Vector3.UP) and _en_pantalla(arana.global_position), "trepada al saliente alto se ven los dos")
 
 	# de espaldas a la cueva
 	var techo: Node3D = e.get_node("Terrario/Modelo/SalientesFondo/CuevaTecho")
-	arana.colocar(Vector3(1, 0, -11))
+	arana.colocar(Vector3(1, 0, -13))
 	await _esperar(1.5)
 	_comprobar(not techo.visible, "el techo de la cueva no tapa a la araña")
 	arana.colocar(Vector3(1, 0, 9))
