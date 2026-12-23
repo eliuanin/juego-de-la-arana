@@ -61,8 +61,8 @@ func _probar() -> void:
 	# telaraña a paredes, roca y a cada cosa donde se puede enganchar
 	esc.ataca = false  # un golpe en el medio la suelta
 	esc.colocar(Vector3(0, 0, 6))
-	for meta: Vector3 in [Vector3(26, 7, -6.5), Vector3(-26, 7, -8), Vector3(22.5, 3, -17.5), Vector3(0, 5.5, 0), Vector3(0, 8.6, 10), Vector3(0, 4.0, -18.2)]:
-		arana.colocar(Vector3(4, 0, 4) if meta.y == 8.6 else Vector3(0, 0, -6))
+	for meta: Vector3 in [Vector3(26, 7, -6.5), Vector3(-26, 7, -8), Vector3(22.5, 3, -17.5), Vector3(0, 5.5, 0), Vector3(0.35, 8.0, 10.2), Vector3(0, 4.0, -18.2)]:
+		arana.colocar(Vector3(4, 0, 4) if meta.y > 7.5 else Vector3(0, 0, -6))
 		await _esperar(0.6)
 		arana.tirar_telarana(meta)
 		var volo := false
