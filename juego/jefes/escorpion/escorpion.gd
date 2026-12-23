@@ -9,7 +9,7 @@ const Ataques := preload("res://jefes/escorpion/ataques_escorpion.gd")
 const Destello := preload("res://jefes/escorpion/destello.gd")
 const SONIDO := preload("res://combate/sonidos/corte.wav")
 
-enum Estado { REPOSO, SIGUIENDO, GOLPEADO, ATACANDO, DESVIADO, MUERTO }
+enum Estado { REPOSO, SIGUIENDO, GOLPEADO, ATACANDO, DESVIADO, MUERTO, ENTERRANDO }
 
 @export var objetivo: Node3D
 @export var velocidad := 4.6
@@ -37,6 +37,34 @@ const ALTO_FUERA := 2.2
 const AL_BAJAR := 0.5
 
 var estado := Estado.REPOSO
+
+## Segunda fase: a la mitad de la vida se le cae el sombrero, se pone más agresivo y suma la cola
+## enterrada. El aguijón sale del piso debajo de la araña, con una grieta de aviso que dura siempre lo
+## mismo. Pegada a una pared o al techo no la alcanza.
+const MITAD := 0.5
+const FASE2_RAPIDEZ := 1.15        # camina y gira un 15% más rápido
+const FASE2_PAUSA := 0.6           # y descansa un 40% menos entre ataques
+const ENTERRAR_PROBABILIDAD := 0.3
+const ENTERRAR_CADA := 7.0         # como mucho una vez cada tantos segundos
+const ENTERRAR_DESDE := 3.5        # la araña tiene que estar al menos así de lejos
+## Tiempos de la cola enterrada, desde que empieza: baja la cola, aviso (grieta), sale el aguijón,
+## se queda clavado y queda trabado (ahí se le puede pegar), y vuelve.
+const ENTERRAR_BAJA := 0.35
+const ENTERRAR_AVISO := 0.65
+const ENTERRAR_SALE := 0.12
+const ENTERRAR_ARRIBA := 0.35
+const ENTERRAR_TRABADO := 1.1
+const ENTERRAR_VUELVE := 0.35
+const ENTERRAR_DANO := 24.0
+const ENTERRAR_RADIO := 1.5
+const ENTERRAR_ALTO := 3.2
+var fase := 1
+var _t_enterrar := 0.0
+var _espera_enterrar := 0.0
+var _donde_sale := Vector3.ZERO
+var _pego_enterrado := false
+var _grieta: MeshInstance3D
+var _pua: MeshInstance3D
 
 @onready var vida: Vida = $Vida
 @onready var modelo := $Modelo
@@ -108,6 +136,7 @@ func colocar(lugar: Vector3, angulo := 0.0) -> void:
 func _physics_process(delta: float) -> void:
 	var ritmo := 1.0
 	_sin_reaccion -= delta
+	_espera_enterrar -= delta
 	match estado:
 		Estado.REPOSO, Estado.SIGUIENDO:
 			_pausa -= delta
@@ -115,7 +144,9 @@ func _physics_process(delta: float) -> void:
 			if _arriba:
 				_pausa = maxf(_pausa, AL_BAJAR)
 			_acomodar_pinzas(delta)
-			if _pausa <= 0.0 and _elegir():
+			if _pausa <= 0.0 and _quiere_enterrar():
+				_empezar_enterrar()
+			elif _pausa <= 0.0 and _elegir():
 				ritmo = _atacar(delta)
 			else:
 				ritmo = _seguir(delta)
@@ -129,6 +160,9 @@ func _physics_process(delta: float) -> void:
 			ritmo = _atacar(delta)
 		Estado.DESVIADO:
 			ritmo = _tambalear(delta)
+		Estado.ENTERRANDO:
+			_rapidez = 0.0
+			_enterrar(delta)
 	position.y = lerpf(position.y, _altura_del_suelo(), 1.0 - exp(-10.0 * delta))
 	modelo.actualizar(delta, ritmo, estado != Estado.MUERTO)
 	_mover_armas()
@@ -258,7 +292,7 @@ func _lugar_para(a: Dictionary) -> Vector3:
 func _descansar() -> void:
 	_soltar_ataque()
 	estado = Estado.REPOSO
-	_pausa = azar.randf_range(Ataques.PAUSA.x, Ataques.PAUSA.y)
+	_pausa = azar.randf_range(Ataques.PAUSA.x, Ataques.PAUSA.y) * (FASE2_PAUSA if fase == 2 else 1.0)
 
 
 ## Terminó un ataque entero: a veces engancha el siguiente casi sin pausa.
@@ -451,6 +485,10 @@ func _altura_del_suelo() -> float:
 func _al_golpear(_golpe: Golpe) -> void:
 	if vida.actual <= 0.0 or estado == Estado.MUERTO:
 		return
+	if fase == 1 and vida.actual <= vida.maxima * MITAD:
+		_fase_dos()
+	if estado == Estado.ENTERRANDO:  # con la cola clavada no se encoge: es el momento de pegarle
+		return
 	# mientras ataca o está tambaleando, los cortes no lo interrumpen
 	if estado == Estado.ATACANDO or estado == Estado.DESVIADO or _sin_reaccion > 0.0:
 		return
@@ -461,6 +499,7 @@ func _al_golpear(_golpe: Golpe) -> void:
 
 
 func _morir() -> void:
+	_terminar_enterrar()
 	estado = Estado.MUERTO
 	_soltar_ataque()
 	modelo.quitar_zonas()
@@ -486,3 +525,158 @@ func _al_pegar_tela(punto: Vector3, normal: Vector3, contra: Node3D) -> void:
 		lugar = r.collider
 		tela.global_position = r.position + normal * 0.05
 	tela.reparent(lugar)
+
+
+# ---- segunda fase
+
+func _fase_dos() -> void:
+	fase = 2
+	velocidad *= FASE2_RAPIDEZ
+	velocidad_correr *= FASE2_RAPIDEZ
+	giro *= FASE2_RAPIDEZ
+	_espera_enterrar = 1.5
+	_tirar_sombrero()
+
+
+## El sombrero se suelta, cae dando vueltas al piso y al rato desaparece.
+func _tirar_sombrero() -> void:
+	var sombrero: Node3D = modelo.sombrero_nodo
+	if not is_instance_valid(sombrero):
+		return
+	var donde := sombrero.global_transform
+	sombrero.get_parent().remove_child(sombrero)
+	get_parent().add_child(sombrero)
+	sombrero.global_transform = donde
+	var piso := donde.origin
+	piso.y = _altura_del_suelo() + 0.15
+	piso += Vector3(azar.randf_range(-1.5, 1.5), 0, azar.randf_range(-1.5, 1.5))
+	var t := sombrero.create_tween()
+	t.set_parallel()
+	t.tween_property(sombrero, "global_position", piso, 0.55).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	t.tween_property(sombrero, "rotation", sombrero.rotation + Vector3(2.6, azar.randf_range(-2, 2), 0.8), 0.55)
+	t.chain().tween_interval(4.0)
+	t.chain().tween_property(sombrero, "scale", Vector3.ONE * 0.01, 0.5)
+	t.chain().tween_callback(sombrero.queue_free)
+
+
+func _quiere_enterrar() -> bool:
+	if fase < 2 or _espera_enterrar > 0.0 or _arriba or not _hay_a_quien():
+		return false
+	var d := objetivo.global_position - global_position
+	if Vector2(d.x, d.z).length() < ENTERRAR_DESDE:
+		return false
+	_espera_enterrar = ENTERRAR_CADA * 0.3  # si esta vez no sale, prueba de nuevo en un rato
+	return azar.randf() < ENTERRAR_PROBABILIDAD
+
+
+func _empezar_enterrar() -> void:
+	estado = Estado.ENTERRANDO
+	_t_enterrar = 0.0
+	_pego_enterrado = false
+	_espera_enterrar = ENTERRAR_CADA
+	modelo.reproducir("reposo", 0.2)
+
+
+func _enterrar(delta: float) -> void:
+	_t_enterrar += delta
+	var t := _t_enterrar
+	var aviso := ENTERRAR_BAJA
+	var sale := aviso + ENTERRAR_AVISO
+	var arriba := sale + ENTERRAR_SALE
+	var baja := arriba + ENTERRAR_ARRIBA
+	var suelta := baja + ENTERRAR_TRABADO
+	var fin := suelta + ENTERRAR_VUELVE
+	modelo.enterrada = clampf(t / ENTERRAR_BAJA, 0.0, 1.0) if t < suelta else clampf(1.0 - (t - suelta) / ENTERRAR_VUELVE, 0.0, 1.0)
+	if t >= aviso and not _grieta:
+		_donde_sale = objetivo.global_position if is_instance_valid(objetivo) else global_position
+		_donde_sale.y = _suelo_bajo(_donde_sale)
+		_grieta = _crear_grieta()
+		_grieta.global_position = _donde_sale + Vector3.UP * 0.08
+	if _grieta and t < sale:
+		var s := 0.25 + 0.75 * clampf((t - aviso) / ENTERRAR_AVISO, 0.0, 1.0)
+		_grieta.scale = Vector3(s, 1, s)
+	if t >= sale and not _pua:
+		_pua = _crear_pua()
+		_pua.global_position = _donde_sale
+		_sonido.play()
+		_pinchar()
+	if _pua:
+		var alto := clampf((t - sale) / ENTERRAR_SALE, 0.0, 1.0) if t < baja else clampf(1.0 - (t - baja) / 0.15, 0.0, 1.0)
+		_pua.scale = Vector3(1, maxf(alto, 0.001), 1)
+		_pua.visible = alto > 0.01
+	if t >= fin:
+		_terminar_enterrar()
+		_descansar()
+
+
+## El aguijón sale: pega una vez a la araña si está encima de la grieta y en el piso.
+func _pinchar() -> void:
+	if _pego_enterrado or not is_instance_valid(objetivo):
+		return
+	var d := objetivo.global_position - _donde_sale
+	if Vector2(d.x, d.z).length() > ENTERRAR_RADIO or d.y > 1.5 or objetivo.get("pegada"):
+		return
+	var v := objetivo.get("vida") as Vida
+	if not v:
+		return
+	_pego_enterrado = true
+	var g := Golpe.new(ENTERRAR_DANO, 1.5, self)
+	g.desviable = false
+	v.recibir(g)
+
+
+func _terminar_enterrar() -> void:
+	modelo.enterrada = 0.0
+	if _grieta:
+		_grieta.queue_free()
+		_grieta = null
+	if _pua:
+		_pua.queue_free()
+		_pua = null
+
+
+func _suelo_bajo(punto: Vector3) -> float:
+	var q := PhysicsRayQueryParameters3D.create(punto + Vector3.UP * 0.5, punto + Vector3.DOWN * 30.0, 1)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	return r.position.y if r else 0.0
+
+
+## La grieta del aviso: un disco oscuro con borde de tierra que crece debajo de la araña.
+func _crear_grieta() -> MeshInstance3D:
+	var disco := CylinderMesh.new()
+	disco.top_radius = ENTERRAR_RADIO
+	disco.bottom_radius = ENTERRAR_RADIO
+	disco.height = 0.02
+	disco.radial_segments = 9
+	var tierra := StandardMaterial3D.new()
+	tierra.albedo_color = Color("3b2418")
+	tierra.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	disco.material = tierra
+	var m := MeshInstance3D.new()
+	m.mesh = disco
+	m.top_level = true
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+	return m
+
+
+## La púa: un aguijón enorme que sale del piso.
+func _crear_pua() -> MeshInstance3D:
+	var cono := CylinderMesh.new()
+	cono.top_radius = 0.02
+	cono.bottom_radius = 0.55
+	cono.height = ENTERRAR_ALTO
+	cono.radial_segments = 10
+	var color := StandardMaterial3D.new()
+	color.albedo_color = Color("b8c23a")
+	color.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	cono.material = color
+	var malla := MeshInstance3D.new()
+	malla.mesh = cono
+	malla.position.y = ENTERRAR_ALTO / 2.0
+	var base := MeshInstance3D.new()
+	base.top_level = true
+	base.add_child(malla)
+	add_child(base)
+	EstiloComic.agregar_tinta(malla, 0, 2.6, 5.6)
+	return base

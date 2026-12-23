@@ -61,6 +61,10 @@ class Pata:
 var patas: Array[Pata] = []
 var zonas: Array[ZonaGolpeable] = []
 var sombrero_nodo: MeshInstance3D
+## De 0 a 1: cuánto tiene la cola enterrada en el piso (la segunda fase del escorpión).
+var enterrada := 0.0
+## Cuánto gira la base de la cola hacia abajo para clavarla detrás de él.
+const GIRO_ENTERRADA := 2.2
 var esqueleto: Skeleton3D
 var animacion: AnimationPlayer
 ## Zona de la que no puede salir un pie, en el mundo. Sin tamaño = sin límite.
@@ -173,7 +177,12 @@ func _estirar_cola() -> void:
 	for i in _cola.size():
 		var pose := esqueleto.get_bone_pose(_cola[i])
 		var estirada: Vector3 = COLA_ESTIRADA[i]
-		esqueleto.set_bone_pose(_cola[i], Transform3D(Basis.from_scale(Vector3.ONE / previo) * pose.basis.orthonormalized() * Basis.from_scale(estirada), pose.origin))
+		var giro := pose.basis.orthonormalized()
+		if i == 0 and enterrada > 0.0:
+			giro = giro * Basis(Vector3.RIGHT, -GIRO_ENTERRADA * smoothstep(0.0, 1.0, enterrada))
+		elif i > 0 and enterrada > 0.0:  # el resto se estira derecho para meterse en el piso
+			giro = giro.slerp(Basis.IDENTITY, enterrada * 0.8)
+		esqueleto.set_bone_pose(_cola[i], Transform3D(Basis.from_scale(Vector3.ONE / previo) * giro * Basis.from_scale(estirada), pose.origin))
 		previo = estirada
 
 
