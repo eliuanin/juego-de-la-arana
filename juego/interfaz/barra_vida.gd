@@ -12,6 +12,7 @@ var _espera := 0.0
 var _tiembla := 0.0
 var _antes := 1.0
 var _reloj := 0.0
+var _visto := []
 
 
 func _ready() -> void:
@@ -37,7 +38,16 @@ func _process(delta: float) -> void:
 		_atras = ahora
 	elif _espera <= 0.0:
 		_atras = move_toward(_atras, ahora, 0.7 * delta)
-	queue_redraw()
+	# se vuelve a dibujar solo si algo cambió: así casi no cuesta
+	var ve := [ahora, _atras, vida.maxima, get_viewport_rect().size, _tiembla, _reloj if late() else 0.0]
+	if ve != _visto:
+		_visto = ve
+		queue_redraw()
+
+
+## Si se está moviendo sola, aunque la vida no cambie.
+func late() -> bool:
+	return false
 
 
 func sacudida() -> Vector2:

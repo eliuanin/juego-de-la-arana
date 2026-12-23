@@ -95,7 +95,7 @@ func _tambor(c: Vector2) -> void:
 	draw_colored_polygon(Trazo.ovalo(c, Vector2(15, 15)), Trazo.PAPEL)
 	Trazo.contorno(self, Trazo.ovalo(c, Vector2(15, 15)))
 	for i in 3:  # las tres comas del parche
-		var a := TAU * i / 3.0 - _reloj * 0.25
+		var a := TAU * i / 3.0
 		var coma := PackedVector2Array()
 		for j in 7:
 			coma.append(c + Vector2.from_angle(a + j * 0.26) * (6.0 + j * 0.8))

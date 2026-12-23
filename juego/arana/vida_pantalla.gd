@@ -11,6 +11,10 @@ const MANGO := Color(0.42, 0.10, 0.12)
 const POCA := 0.3
 
 
+func late() -> bool:
+	return parte() <= POCA
+
+
 func _draw() -> void:
 	draw_set_transform(sacudida())
 	_mango()
@@ -19,7 +23,7 @@ func _draw() -> void:
 	var queda := parte()
 	Trazo.llenar(self, Trazo.tira(HOJA, LARGO, _borde, 0.0, _atras, 7.0), Trazo.PAPEL)
 	var rojo := Trazo.ROJO
-	if queda <= POCA:
+	if late():
 		rojo = rojo.lerp(Color(1.0, 0.50, 0.30), 0.5 + 0.5 * sin(_reloj * 9.0))
 	Trazo.llenar(self, Trazo.tira(HOJA, LARGO, _borde, 0.0, queda, 7.0), rojo)
 	Trazo.llenar(self, Trazo.tira(HOJA, LARGO, _lomo, 0.0, queda, 2.0), rojo.darkened(0.35))

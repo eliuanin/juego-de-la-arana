@@ -16,6 +16,7 @@ const POCA := Color(0.86, 0.32, 0.24)
 ## [reserva, color, lo que cuesta usarla, dibujo], de arriba para abajo.
 var barras: Array = []
 var _atras: Array[float] = []
+var _visto := []
 
 
 func _ready() -> void:
@@ -28,10 +29,19 @@ func agregar(reserva: EstaminaArana, color: Color, costo: float, dibujo: Dibujo)
 
 
 func _process(delta: float) -> void:
+	var ve := []
 	for i in barras.size():
-		var parte: float = (barras[i][0] as EstaminaArana).parte()
+		var reserva: EstaminaArana = barras[i][0]
+		var parte := reserva.parte()
 		_atras[i] = parte if parte > _atras[i] else move_toward(_atras[i], parte, 0.6 * delta)
-	queue_redraw()
+		ve.append_array([parte, _atras[i], _avisa(reserva)])
+	if ve != _visto:  # se vuelve a dibujar solo si algo cambió
+		_visto = ve
+		queue_redraw()
+
+
+func _avisa(reserva: EstaminaArana) -> bool:
+	return fmod(maxf(reserva.falta, 0.0), 0.12) > 0.06
 
 
 func _draw() -> void:
@@ -50,7 +60,7 @@ func _draw() -> void:
 			var x: float = barras[i][2] * n / EstaminaArana.MAXIMO
 			var b := _borde(x)
 			draw_line(donde + Vector2(x * LARGO + 2.0, b.x), donde + Vector2(x * LARGO - 2.0, b.y), Color(Trazo.TINTA, 0.75), 2.0, true)
-		var avisa := fmod(maxf(reserva.falta, 0.0), 0.12) > 0.06
+		var avisa := _avisa(reserva)
 		Trazo.contorno(self, entera, 4.0 if avisa else 2.0, Trazo.PAPEL if avisa else Trazo.TINTA)
 		var c := donde + Vector2(-16, 0)
 		if barras[i][3] == Dibujo.RAYO:
