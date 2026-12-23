@@ -50,7 +50,7 @@ func _probar() -> void:
 	await _ir(c)
 	await _esperar(1.5)
 	_ver("el círculo lleva a la pelea", current_scene.name == "PeleaEscorpion", current_scene.name)
-	_ver("la arena usa su tamaño", Terrario.INTERIOR.size.x == 48.0)
+	_ver("la arena usa su tamaño", Terrario.INTERIOR.size.x == 52.0)
 	await _esperar(1.5)
 	_ver("en la pelea no sale sola", current_scene.name == "PeleaEscorpion")
 	await _ir(current_scene.get_node("Salida").position)

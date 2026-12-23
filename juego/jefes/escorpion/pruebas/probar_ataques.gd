@@ -140,7 +140,8 @@ func _esquive() -> void:
 
 func _tenaza() -> void:
 	var b := await _barrido("tenaza", 4.9, 0, func() -> void: arana.tirar_telarana(Vector3(0, 6, Terrario.INTERIOR.end.z)), func() -> bool: return golpes.is_empty())
-	_comprobar(b.size() >= 5, "la telaraña hacia atrás saca de la tenaza tirándola %s s antes" % [b])
+	# la pared queda a 21: la tela tarda un poco más en llegar que con la arena de antes
+	_comprobar(b.size() >= 4, "la telaraña hacia atrás saca de la tenaza tirándola %s s antes" % [b])
 	b = await _barrido("tenaza", 4.9, 0, func() -> void: arana.direccion = Vector2(0, 1), func() -> bool: return golpes.is_empty())
 	_comprobar(b.size() >= 5, "caminando para atrás se sale saliendo %s s antes" % [b])
 

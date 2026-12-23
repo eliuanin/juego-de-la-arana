@@ -36,8 +36,8 @@ const LARGO_AGUIJON := 1.1
 ## Como los filos y las zonas golpeables se miden en ejes de cada hueso, también llegan más lejos.
 const COLA_ESTIRADA := [Vector3(1.1, 1.2, 1.1), Vector3(1.15, 1.3, 1.15), Vector3(1.2, 1.4, 1.2),
 		Vector3(1.25, 1.5, 1.25), Vector3(1.3, 1.6, 1.3), Vector3(1.45, 1.9, 1.45)]
-## El sombrero de paja de ronin, en ejes del hueso "cuerpo" (Y va hacia adelante, Z hacia arriba).
-const SOMBRERO := Transform3D(Basis(Vector3.RIGHT, PI / 2.0) * Basis(Vector3.RIGHT, -0.18) * Basis(Vector3.BACK, 0.12), Vector3(0, 1.25, 0.82))
+## El sombrero de paja de ronin, torcido y echado para atrás para que se le vea la cara, en ejes del hueso "cuerpo" (Y va hacia adelante, Z hacia arriba).
+const SOMBRERO := Transform3D(Basis(Vector3.RIGHT, PI / 2.0) * Basis(Vector3.RIGHT, 0.30) * Basis(Vector3.BACK, 0.30) * Basis(Vector3(0.9, 0, 0), Vector3(0, 0.9, 0), Vector3(0, 0, 0.9)), Vector3(0.1, 0.62, 0.74))
 
 const GRUPOS := [["1_L", "2_R", "3_L", "4_R"], ["1_R", "2_L", "3_R", "4_L"]]
 const ALTURA_PASO := 0.28
@@ -66,6 +66,7 @@ var pinza_derecha := 1.0
 ## La cola desde cola4: 1 entera, casi 0 cuando se le parte (tercera fase).
 var cola_entera := 1.0
 const MALLA := preload("res://jefes/escorpion/escorpion.glb")
+const MALLA_SOMBRERO := preload("res://jefes/escorpion/sombrero.glb")
 var zonas: Array[ZonaGolpeable] = []
 var sombrero_nodo: MeshInstance3D
 ## De 0 a 1: cuánto tiene la cola enterrada en el piso (la segunda fase del escorpión).
@@ -240,45 +241,20 @@ func _estirar_cola() -> void:
 		previo = estirada
 
 
-## Sombrero de paja cónico, ancho y chato, un poco ladeado y con el borde mordido.
+## Sombrero de paja gastado, echado para atrás y torcido: deja la cara a la vista.
 func _poner_sombrero() -> void:
 	var union := BoneAttachment3D.new()
 	union.bone_name = "cuerpo"
 	esqueleto.add_child(union)
-	var paja := StandardMaterial3D.new()
-	paja.albedo_color = Color("a8783a")
-	paja.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-	paja.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	paja.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var cono := CylinderMesh.new()
-	cono.top_radius = 0.04
-	cono.bottom_radius = 1.0
-	cono.height = 0.7
-	cono.radial_segments = 11  # pocas caras: se ve tejido a mano
-	cono.rings = 1
-	cono.cap_bottom = false
-	cono.material = paja
-	var sombrero := MeshInstance3D.new()
-	sombrero.name = "Sombrero"
-	sombrero.mesh = cono
-	sombrero.transform = SOMBRERO
-	union.add_child(sombrero)
-	EstiloComic.agregar_tinta(sombrero, 0, 2.6, 5.6)
-	# la cinta oscura y un pedazo roto del ala
-	var cinta := MeshInstance3D.new()
-	var anillo := CylinderMesh.new()
-	anillo.top_radius = 0.38
-	anillo.bottom_radius = 0.43
-	anillo.height = 0.08
-	anillo.radial_segments = 11
-	var tela := StandardMaterial3D.new()
-	tela.albedo_color = Color("3a2430")
-	tela.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-	anillo.material = tela
-	cinta.mesh = anillo
-	cinta.position = Vector3(0, -0.12, 0)
-	sombrero.add_child(cinta)
-	sombrero_nodo = sombrero
+	var modelo: Node3D = MALLA_SOMBRERO.instantiate()
+	EstiloMundo.vestir(modelo)
+	sombrero_nodo = modelo.find_children("*", "MeshInstance3D", true, false)[0]
+	sombrero_nodo.owner = null
+	sombrero_nodo.get_parent().remove_child(sombrero_nodo)
+	modelo.free()
+	sombrero_nodo.name = "Sombrero"
+	sombrero_nodo.transform = SOMBRERO
+	union.add_child(sombrero_nodo)
 
 
 func _guardar_cola() -> void:

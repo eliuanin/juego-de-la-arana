@@ -82,10 +82,10 @@ func _probar() -> void:
 		for lado: float in [-1.0, 1.0]:
 			await _tirar(Vector3(x, 0, 6.5 * lado), Vector3(x, 5.6, -x * 0.104 + 1.45 * lado))
 			_comprobar(absf(arana.global_position.y - 6.0) < 0.3, "sube a la rama: %s" % arana.global_position)
-	await _tirar(Vector3(-14, 0, -12), Vector3(-21.5, 2.2, -16.5))
+	await _tirar(Vector3(-16, 0, -14), Vector3(-23.5, 2.2, -18.5))
 	_comprobar(pegada, "en una roca sin lugar arriba, se queda pegada al costado")
 	_comprobar(absf(arana.global_position.y) < 0.1 and not arana.en_aire, "y al soltarse cae al pie: %s" % arana.global_position)
-	await _tirar(Vector3(13, 0, 11), Vector3(24, 5.0, 17.0))
+	await _tirar(Vector3(15, 0, 13), Vector3(26, 5.0, 19.0))
 	_comprobar(pegada, "contra la pared lisa se queda pegada")
 	_comprobar(arana.global_position.y < 3.0 and Terrario.INTERIOR.grow(0.2).has_point(arana.global_position), "contra la pared lisa no se sale: %s" % arana.global_position)
 

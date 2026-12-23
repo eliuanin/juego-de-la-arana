@@ -53,13 +53,13 @@ func _probar() -> void:
 	await _esperar(17.0)
 	_ver("el escorpión cruza la arena", esc.global_position.x > 12.0, esc.global_position)
 	esc.colocar(Vector3(0, 0, 0))
-	arana.colocar(Vector3(16, 0, 16))
+	arana.colocar(Vector3(18, 0, 18))
 	await _esperar(12.0)
 	_ver("el escorpión llega cerca de una esquina", esc.global_position.distance_to(arana.global_position) < 6.5, esc.global_position)
 
 	# telaraña a paredes, roca y a cada cosa donde se puede enganchar
 	esc.colocar(Vector3(0, 0, 6))
-	for meta: Vector3 in [Vector3(24, 7, -6.5), Vector3(-24, 7, -8), Vector3(20.5, 3, -15.5), Vector3(0, 5.5, 0), Vector3(0, 8.0, 10), Vector3(0, 4.0, -16.2)]:
+	for meta: Vector3 in [Vector3(26, 7, -6.5), Vector3(-26, 7, -8), Vector3(22.5, 3, -17.5), Vector3(0, 5.5, 0), Vector3(0, 8.0, 10), Vector3(0, 4.0, -18.2)]:
 		arana.colocar(Vector3(4, 0, 4) if meta.y == 8.0 else Vector3(0, 0, -6))
 		await _esperar(0.6)
 		arana.tirar_telarana(meta)
@@ -104,7 +104,7 @@ func _probar() -> void:
 	# trepar saltando de un saliente al siguiente, cruzar la rama y dejarse caer
 	esc.colocar(Vector3(0, 0, 8))
 	for lado: float in [-1.0, 1.0]:
-		arana.colocar(Vector3(22.5 * lado, 2.8, 6 * lado))
+		arana.colocar(Vector3(24.5 * lado, 2.8, 6 * lado))
 		for paso in 2:
 			arana.salto.pedir()
 			arana.direccion = Vector2(0, -lado)
@@ -112,10 +112,10 @@ func _probar() -> void:
 			arana.direccion = Vector2.ZERO
 			await _esperar(0.3)
 		_ver("trepa saltando hasta la rama", absf(arana.global_position.y - 6.0) < 0.3, arana.global_position)
-	arana.colocar(Vector3(-22, 6, 2.2))
+	arana.colocar(Vector3(-24, 6, 2.4))
 	arana.direccion = Vector2(48, -5).normalized()
 	var bajo := INF
-	for i in int(7.0 * 120):
+	for i in int(7.6 * 120):
 		await physics_frame
 		bajo = minf(bajo, arana.global_position.y)
 	_ver("cruza la rama entera", bajo > 5.7 and arana.global_position.x > 18.0, "%s, mínimo %.2f" % [arana.global_position, bajo])
@@ -130,7 +130,7 @@ func _probar() -> void:
 	var trabado := 0
 	arana.colocar(Vector3(19, 0, 0))
 	esc.colocar(Vector3(0, 0, 0))
-	for meta: Vector3 in [Vector3(22, 0, 0), Vector3(14, 0, 17), Vector3(-10, 0, 17), Vector3(-22, 0, 0), Vector3(-13, 0, -17), Vector3(0, 0, -14), Vector3(13, 0, -17)]:
+	for meta: Vector3 in [Vector3(24, 0, 0), Vector3(16, 0, 19), Vector3(-12, 0, 19), Vector3(-24, 0, 0), Vector3(-15, 0, -19), Vector3(0, 0, -16), Vector3(15, 0, -19)]:
 		arana.colocar(meta)
 		for i in 20 * 120:
 			await physics_frame
@@ -144,13 +144,13 @@ func _probar() -> void:
 	# paredes que tapan: se esconden, pero siguen frenando
 	var a := arena(e)
 	e.get_node("CamaraArana").set_process(false)
-	a.despejar_vista(Vector3(0, 5, 26))
+	a.despejar_vista(Vector3(0, 5, 28))
 	await _esperar(0.1)
-	arana.colocar(Vector3(0, 0, 14))
+	arana.colocar(Vector3(0, 0, 16))
 	esc.colocar(Vector3(0, 0, -6))
 	arana.direccion = Vector2(0, 1)
 	await _esperar(2.0)
-	_ver("una pared escondida frena igual", not a.get_node("Modelo/ParedFrente").visible and arana.global_position.z < 19.0, arana.global_position)
+	_ver("una pared escondida frena igual", not a.get_node("Modelo/ParedFrente").visible and arana.global_position.z < 21.0, arana.global_position)
 
 	# la rama no tapa: se esconde si está en el medio, y se ve si no molesta o si la araña está arriba
 	var rama: CSGShape3D = a.get_node("Modelo/Rama")

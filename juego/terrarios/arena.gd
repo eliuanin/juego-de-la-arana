@@ -4,6 +4,7 @@ extends Terrario
 ## se mueven y se agrandan desde el editor. Si cambia el tamaño, cambiar también "interior".
 ##
 ## Para subir: telaraña a la pared, por encima de un saliente, y la araña cae parada arriba.
+## Las cajas son los choques. Si una tiene un modelo colgado, la caja no se dibuja (layers = 0) y se ve el modelo.
 ## Los salientes, la rama y la cueva están solo en la capa 1: frenan a la araña y no al escorpión.
 
 ## Desde cuánto por debajo de un saliente la araña cuenta como parada arriba.
@@ -19,6 +20,12 @@ var _sombras := {}
 
 func _ready() -> void:
 	add_to_group("terrario")
+	for parte: String in ["Modelo", "Decorado", "Afuera"]:
+		if has_node(parte):
+			EstiloMundo.vestir(get_node(parte))
+	if has_node("Afuera"):
+		for malla: MeshInstance3D in $Afuera.find_children("*", "MeshInstance3D", true, false):
+			malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for nombre in altas:
 		_sombras[nombre] = (modelo.get_node(NodePath(nombre)) as CSGShape3D).cast_shadow
 
@@ -32,6 +39,9 @@ func despejar_vista(camara: Vector3, _activo := true) -> void:
 	_despejar("Izquierda", p.x < INTERIOR.position.x, camara)
 	_despejar("Derecha", p.x > INTERIOR.end.x, camara)
 	_despejar_lo_alto(camara)
+	var tapa := modelo.get_node_or_null("Tapa") as Node3D
+	if tapa:  # mirando desde arriba del terrario, el tejido no molesta
+		tapa.visible = p.y < INTERIOR.end.y
 
 
 ## Los salientes se esconden solo si la araña está más abajo: nunca queda parada en el aire.
@@ -68,3 +78,5 @@ func _despejar_lo_alto(camara: Vector3) -> void:
 				if not tapa and is_instance_valid(fijado):
 					tapa = caja.intersects_segment(pieza.to_local(camara), pieza.to_local(fijado.global_position + Vector3.UP)) != null
 		pieza.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if tapa else _sombras[pieza.name]
+		for vista: GeometryInstance3D in pieza.find_children("*", "MeshInstance3D", true, false):
+			vista.cast_shadow = pieza.cast_shadow
