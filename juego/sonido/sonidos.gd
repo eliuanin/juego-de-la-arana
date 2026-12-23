@@ -13,7 +13,7 @@ const NIVEL := {
 	"corte": -7.0, "corte_fuerte": -5.0, "corte_cargado": -2.0, "cargada": -4.0, "carga": -12.0, "chispazo": -13.0,
 	"desvio": -2.0, "guardia": -4.0, "golpe_arana": -4.0,
 	"escorpion_paso": -13.0, "escorpion_amenaza": -7.0, "escorpion_pua": -3.0, "escorpion_chillido": -4.0,
-	"escorpion_muerte": -3.0, "cria": -9.0, "cria_muere": -6.0,
+	"escorpion_muerte": -3.0, "escorpion_chasquido": -8.0, "cria": -9.0, "cria_muere": -6.0,
 	"tambor": -4.0, "tambor_doble": -3.0, "sapo_croa": -7.0, "sapo_cae": -2.0, "sapo_furia": -3.0, "sapo_muerte": -3.0,
 	"estomago": -8.0, "boton": -8.0, "portal": -7.0, "victoria": -5.0, "derrota": -5.0,
 	"desierto": -11.0, "estanque": -8.0, "casa": -9.0, "rafaga": -13.0, "gota": -13.0, "bambu": -13.0, "madera_cruje": -16.0,

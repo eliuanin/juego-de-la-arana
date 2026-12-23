@@ -38,8 +38,9 @@ const LARGO_AGUIJON := 1.1
 ## Como los filos y las zonas golpeables se miden en ejes de cada hueso, también llegan más lejos.
 const COLA_ESTIRADA := [Vector3(1.1, 1.2, 1.1), Vector3(1.15, 1.3, 1.15), Vector3(1.2, 1.4, 1.2),
 		Vector3(1.25, 1.5, 1.25), Vector3(1.3, 1.6, 1.3), Vector3(1.45, 1.9, 1.45)]
-## El sombrero de paja de ronin, torcido y echado para atrás para que se le vea la cara, en ejes del hueso "cuerpo" (Y va hacia adelante, Z hacia arriba).
-const SOMBRERO := Transform3D(Basis(Vector3.RIGHT, PI / 2.0) * Basis(Vector3.RIGHT, 0.30) * Basis(Vector3.BACK, 0.30) * Basis(Vector3(0.9, 0, 0), Vector3(0, 0.9, 0), Vector3(0, 0, 0.9)), Vector3(0.1, 0.62, 0.74))
+## El sombrero de paja de ronin, apoyado en la cabeza, apenas torcido y echado para atrás para que se le vea la cara. En ejes del
+## hueso "cuerpo" (Y va hacia adelante, Z hacia arriba). La vincha y el barbijo están hechos para este lugar: si cambia, cambiar también modelos.py.
+const SOMBRERO := Transform3D(Basis(Vector3.RIGHT, PI / 2.0 + 0.27) * Basis(Vector3.BACK, 0.17) * Basis(Vector3(0.74, 0, 0), Vector3(0, 0.74, 0), Vector3(0, 0, 0.74)), Vector3(0.04, 0.82, 0.50))
 
 const GRUPOS := [["1_L", "2_R", "3_L", "4_R"], ["1_R", "2_L", "3_R", "4_L"]]
 const ALTURA_PASO := 0.28 * TAMANO
@@ -68,9 +69,14 @@ var pinza_derecha := 1.0
 ## La cola desde cola4: 1 entera, casi 0 cuando se le parte (tercera fase).
 var cola_entera := 1.0
 const MALLA := preload("res://jefes/escorpion/escorpion.glb")
+## Gestos por encima de la animación: hueso -> giro extra (en ejes del hueso). Los pone escorpion.gd.
+var gestos := {}
 const MALLA_SOMBRERO := preload("res://jefes/escorpion/sombrero.glb")
+const MALLA_BARBIJO := preload("res://jefes/escorpion/barbijo.glb")
 var zonas: Array[ZonaGolpeable] = []
 var sombrero_nodo: MeshInstance3D
+## Los cordones que lo atan a la cabeza. Se cortan cuando se le vuela.
+var barbijo: Node3D
 ## De 0 a 1: cuánto tiene la cola enterrada en el piso (la segunda fase del escorpión).
 var enterrada := 0.0
 ## Cuánto gira la base de la cola hacia abajo para clavarla detrás de él.
@@ -173,9 +179,13 @@ func actualizar(delta: float, ritmo := 1.0, pisar := true) -> void:
 	for h in _cola:
 		esqueleto.reset_bone_pose(h)
 	esqueleto.reset_bone_pose(esqueleto.find_bone("pinza_R"))
+	for hueso: String in gestos:  # sin esto los gestos se sumarían cuadro a cuadro donde no hay animación
+		if hueso not in COLA:
+			esqueleto.reset_bone_pose(esqueleto.find_bone(hueso))
 	animacion.speed_scale = ritmo
 	animacion.advance(delta)
 	_estirar_cola()
+	_gesticular()
 	_achicar("pinza_R", pinza_derecha)
 	_achicar("cola4", cola_entera)
 	_peso_patas = move_toward(_peso_patas, 1.0 if pisar else 0.0, delta * 3.0)
@@ -186,6 +196,16 @@ func actualizar(delta: float, ritmo := 1.0, pisar := true) -> void:
 	if not pisar and limites.size != Vector3.ZERO:
 		_guardar_cola()
 	_previo = global_transform
+
+
+func _gesticular() -> void:
+	for hueso: String in gestos:
+		var h := esqueleto.find_bone(hueso)
+		if h < 0:
+			continue
+		var pose := esqueleto.get_bone_pose(h)
+		pose.basis = pose.basis * (gestos[hueso] as Basis)
+		esqueleto.set_bone_pose(h, pose)
 
 
 func _achicar(hueso: String, cuanto: float) -> void:
@@ -228,7 +248,7 @@ func _cuelga_de(h: int, raiz: int) -> bool:
 func cria() -> Node3D:
 	var nueva: Node3D = MALLA.instantiate()
 	for m: MeshInstance3D in nueva.find_children("*", "MeshInstance3D", true, false):
-		_vestir(m)
+		_vestir(m, 0.45, Color(1.0, 0.93, 0.72))  # tinta más fina (si no, de chiquita es un borrón negro) y más clarita, de cría
 	return nueva
 
 
@@ -274,6 +294,10 @@ func _poner_sombrero() -> void:
 	sombrero_nodo.name = "Sombrero"
 	sombrero_nodo.transform = SOMBRERO
 	union.add_child(sombrero_nodo)
+	barbijo = MALLA_BARBIJO.instantiate()
+	EstiloMundo.vestir(barbijo)
+	barbijo.transform = SOMBRERO
+	union.add_child(barbijo)
 
 
 func _guardar_cola() -> void:
@@ -404,9 +428,9 @@ func _giro(dir0: Vector3, n0: Vector3, dir1: Vector3, n1: Vector3) -> Basis:
 
 # ---- aspecto
 
-func _vestir(malla: MeshInstance3D) -> void:
+func _vestir(malla: MeshInstance3D, tinta := 1.0, color := Color.WHITE) -> void:
 	var original := malla.mesh.surface_get_material(0) as BaseMaterial3D
 	var tipo := original.resource_name.get_slice(".", 0)
 	var b: Vector2 = BRILLO.get(tipo, Vector2(0.0, 0.95))
-	malla.material_override = EstiloComic.pintura(original.albedo_texture, Color.WHITE, b.x, b.y)
-	EstiloComic.agregar_tinta_animada(malla, TINTA.get(tipo, 2.5), 5.6)
+	malla.material_override = EstiloComic.pintura(original.albedo_texture, color, b.x, b.y)
+	EstiloComic.agregar_tinta_animada(malla, TINTA.get(tipo, 2.5) * tinta, 5.6)
