@@ -29,6 +29,7 @@ func _probar() -> void:
 	arana = e.get_node("Arana")
 	arana.controlada = false
 	var sapo: Sapo = e.get_node("Sapo")
+	sapo.ataca = false  # las ondas se prueban en jefes/sapo/pruebas/probar_ataques_sapo.gd
 	var cam: CamaraArana = e.get_node("CamaraArana")
 	sapo.vida.golpeada.connect(func(_g: Golpe) -> void: golpes += 1)
 
@@ -59,7 +60,7 @@ func _probar() -> void:
 	_ver("si le cae encima, resbala al piso", resbala)
 
 	# fijar
-	arana.colocar(Vector3(0, 0, -9))
+	arana.colocar(Vector3(0, 0, -10))
 	cam.fijar(cam._mas_cercano())
 	await _esperar(1.0)
 	_ver("la cámara lo fija", cam.fijado == sapo and arana.fijado == sapo)
@@ -70,9 +71,9 @@ func _probar() -> void:
 	arana.corriendo = true
 	for i in 12:  # las últimas cuatro, derecho a trepar las rocas de las esquinas
 		var esquina := Vector2(1 if i % 2 else -1, 1 if i % 4 > 1 else -1)
-		arana.colocar(Vector3(0, 0, -5) if i < 8 else Vector3(14 * esquina.x, 0, 8 * esquina.y))
+		arana.colocar(Vector3(0, 0, -5) if i < 8 else Vector3(36 * esquina.x, 0, 22 * esquina.y))
 		arana.direccion = Vector2.from_angle(TAU * i / 8.0 + 0.2) if i < 8 else esquina.normalized()
-		await _esperar(6.0)
+		await _esperar(9.0)
 		if not Terrario.INTERIOR.grow(0.1).has_point(arana.global_position):
 			adentro = false
 			print("  araña en ", arana.global_position)
@@ -80,8 +81,8 @@ func _probar() -> void:
 	_ver("la araña no se escapa del terrario", adentro)
 
 	# telaraña a paredes, techo, viga del torii y rama
-	for c: Array in [[Vector3(24, 8, 6), Vector3(9, 0, 4)], [Vector3(-24, 8, -10), Vector3(-8, 0, -8)], [Vector3(0, 9, -16), Vector3(0, 0, -8)],
-			[Vector3(0, 10, 16), Vector3(3, 0, 9)], [Vector3(10, 12, 3), Vector3(10, 0, 1)], [Vector3(4, 6.7, 10.6), Vector3(7, 0, 1)], [Vector3(0, 5.5, -6), Vector3(0, 0, -13)]]:
+	for c: Array in [[Vector3(48, 9, 1), Vector3(33, 0, 1)], [Vector3(-48, 9, 0), Vector3(-34, 0, 0)], [Vector3(-10, 9, -32), Vector3(-10, 0, -20)],
+			[Vector3(0, 12, 32), Vector3(3, 0, 26)], [Vector3(10, 16, 3), Vector3(10, 0, 1)], [Vector3(4, 6.7, 23.6), Vector3(7, 0, 14)], [Vector3(-40, 5.5, -24), Vector3(-33, 0, -17)]]:
 		arana.colocar(c[1])
 		await _esperar(0.6)
 		arana.tirar_telarana(c[0])
@@ -102,8 +103,8 @@ func _probar() -> void:
 			var pared := s.global_position + afuera * 1.4
 			pared.y = 3.65 if techo < 3.0 else techo + 3.5
 			var salida := s.global_position - afuera * 7.0
-			if s.name == "Alto":  # de frente lo tapa la rama: se le tira desde el costado
-				salida.z += 6.0
+			if String(s.name).ends_with("Alto"):  # de frente lo tapa la rama: se le tira desde el costado
+				salida += Vector3.BACK * 6.0 if absf(afuera.x) > 0.5 else Vector3.LEFT * 6.0 * signf(s.position.x)
 			salida.y = 0.0
 			arana.colocar(salida)
 			await _esperar(0.6)
