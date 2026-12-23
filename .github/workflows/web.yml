@@ -1,0 +1,55 @@
+# Exporta el juego para el navegador y lo publica en GitHub Pages (rama gh-pages).
+# Corre solo cada vez que se sube algo a la rama de pruebas, o a mano desde la pestaña Actions.
+name: Juego en el navegador
+
+on:
+  push:
+    branches: [claude/project-thread-twauxu]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: juego-web
+  cancel-in-progress: true
+
+env:
+  GODOT: "4.8-stable"
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bajar Godot y la plantilla para web
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT}"
+          wget -q "$base/Godot_v${GODOT}_linux.x86_64.zip"
+          unzip -q "Godot_v${GODOT}_linux.x86_64.zip"
+          mv "Godot_v${GODOT}_linux.x86_64" godot
+          wget -q "$base/Godot_v${GODOT}_export_templates.tpz"
+          unzip -q "Godot_v${GODOT}_export_templates.tpz" "templates/version.txt" "templates/web_nothreads_*"
+          destino="$HOME/.local/share/godot/export_templates/$(cat templates/version.txt)"
+          mkdir -p "$destino"
+          mv templates/web_nothreads_* "$destino/"
+          rm -f *.tpz *.zip
+
+      - name: Exportar
+        run: |
+          mkdir -p build/web
+          cd juego
+          ../godot --headless --import || true
+          ../godot --headless --export-release "Web" ../build/web/index.html
+          test -f ../build/web/index.pck
+          touch ../build/web/.nojekyll
+
+      - name: Publicar en gh-pages
+        run: |
+          cd build/web
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Juego para el navegador (${GITHUB_SHA::7})"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages

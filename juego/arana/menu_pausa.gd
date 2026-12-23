@@ -32,8 +32,22 @@ func _ready() -> void:
 	caja.add_child(titulo)
 	_boton(caja, _continuar, "Continuar", cerrar)
 	_boton(caja, Button.new(), "Reiniciar", _reiniciar)
-	_boton(caja, Button.new(), "Salir", func() -> void: get_tree().quit())
+	if not OS.has_feature("web"):  # en el navegador no hay de dónde salir: se cierra la pestaña
+		_boton(caja, Button.new(), "Salir", func() -> void: get_tree().quit())
 	_fondo.hide()
+
+
+var _atrapado := false
+
+
+## En el navegador, Esc suelta el mouse antes de que el juego se entere: si se soltó solo, pausa.
+func _process(_delta: float) -> void:
+	if not OS.has_feature("web"):
+		return
+	var ahora := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if _atrapado and not ahora and not abierto():
+		abrir()
+	_atrapado = ahora
 
 
 func _boton(caja: Control, b: Button, texto: String, al_apretar: Callable) -> void:
