@@ -12,15 +12,15 @@ const SONIDO := preload("res://combate/sonidos/corte.wav")
 enum Estado { REPOSO, SIGUIENDO, GOLPEADO, ATACANDO, DESVIADO, MUERTO }
 
 @export var objetivo: Node3D
-@export var velocidad := 3.6
+@export var velocidad := 4.6
 ## Si la araña está más lejos que "lejos", corre.
-@export var velocidad_correr := 5.2
-@export var lejos_para_correr := 8.0
+@export var velocidad_correr := 6.4
+@export var lejos_para_correr := 6.5
 ## Cuánto gira por segundo, en radianes.
-@export var giro := 2.2
+@export var giro := 3.4
 ## Distancias entre centros: a la primera frena, pasada la segunda vuelve a seguir.
 @export var distancia_frenar := 5.2
-@export var distancia_seguir := 6.0
+@export var distancia_seguir := 5.6
 @export var ataca := true
 ## Los ataques que usa. Una fase nueva puede cambiar esta lista.
 @export var ataques: Array[String] = ["pinzazo", "aguijonazo", "tenaza", "coletazo"]
@@ -237,7 +237,7 @@ func _atacar(delta: float) -> float:
 	elif not pega and cuadro >= a.pega.y:
 		_terminar_filos()
 	if cuadro >= _largo(ataque) * Ataques.CUADROS:
-		_descansar()
+		_encadenar()
 	return ritmo
 
 
@@ -257,6 +257,13 @@ func _descansar() -> void:
 	_soltar_ataque()
 	estado = Estado.REPOSO
 	_pausa = azar.randf_range(Ataques.PAUSA.x, Ataques.PAUSA.y)
+
+
+## Terminó un ataque entero: a veces engancha el siguiente casi sin pausa.
+func _encadenar() -> void:
+	_descansar()
+	if azar.randf() < Ataques.ENCADENA:
+		_pausa = Ataques.PAUSA_CADENA
 
 
 func _terminar_filos() -> void:
@@ -367,9 +374,9 @@ func _seguir(delta: float) -> float:
 		if estado == Estado.SIGUIENDO:
 			# mira primero; camina cuando ya la tiene más o menos adelante
 			if lejos > distancia_frenar:
-				meta = (velocidad_correr if lejos > lejos_para_correr else velocidad) * clampf(remap(absf(falta), deg_to_rad(20), deg_to_rad(60), 1.0, 0.0), 0.0, 1.0)
-			var vuelta := clampf(falta * 4.0, -giro, giro) * delta
-			_rapidez = move_toward(_rapidez, meta, 9.0 * delta)
+				meta = (velocidad_correr if lejos > lejos_para_correr else velocidad) * clampf(remap(absf(falta), deg_to_rad(35), deg_to_rad(90), 1.0, 0.0), 0.0, 1.0)
+			var vuelta := clampf(falta * 6.0, -giro, giro) * delta
+			_rapidez = move_toward(_rapidez, meta, 16.0 * delta)
 			var paso := global_basis.z * _rapidez * delta
 			if not _mover(paso, vuelta) and not _mover(paso, 0.0) and not _mover(Vector3.ZERO, vuelta):
 				# la tiene pegada al costado y no puede girar: se abre para hacer lugar
@@ -380,7 +387,7 @@ func _seguir(delta: float) -> float:
 	var real := antes.distance_to(global_position) / delta + absf(angle_difference(angulo_antes, rotation.y)) / delta * 1.3
 	if real > 0.2:
 		modelo.reproducir("caminar")
-		return clampf(real / 2.0, 0.5, 2.4)
+		return clampf(real / 2.0, 0.5, 3.4)
 	modelo.reproducir("reposo", 0.3)
 	return 1.0
 
