@@ -45,7 +45,7 @@ const LISTA := {
 		"dano": 26.0, "fuerza": 1.6, "desviable": true,
 		"ritmo_aviso": 1.8, "fija": 24, "pega": Vector2(28, 33),
 		"distancia": Vector2(0, 7.0), "angulo": Vector2(0, 55), "peso": 3.0,
-		"acercar": 3.7, "avance": 5.6, "contorno": Vector3(4.7, 3.6, 2.5),
+		"acercar": 3.7, "avance": 6.5, "contorno": Vector3(4.7, 3.6, 2.5),
 		"apunta": 0.0, "giro": 3.2,
 		"armas": [["aguijon", Vector3(0, 0, 0), Vector3(0, 1.35, 0.32)], ["aguijon", Vector3(-0.5, 0, 0), Vector3(-0.4, 1.2, 0.28)], ["aguijon", Vector3(0.5, 0, 0), Vector3(0.4, 1.2, 0.28)]]},
 	"tenaza": {

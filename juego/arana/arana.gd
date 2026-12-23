@@ -3,7 +3,7 @@ extends CharacterBody3D
 ## La araña: recibe hacia dónde ir, se mueve y gira. Las patas se resuelven solas en patas.gd.
 ## El choque del cuerpo no toca el piso: la altura sale de medir el suelo, así las lomitas no la traban.
 
-@export var velocidad := 4.0
+@export var velocidad := 4.3
 @export var velocidad_correr := 6.0
 @export var aceleracion := 22.0
 @export var giro := 8.0

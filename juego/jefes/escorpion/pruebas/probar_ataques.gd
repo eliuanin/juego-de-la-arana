@@ -181,7 +181,7 @@ func _cortes() -> void:
 	for nombre: String in ["pinzazo", "coletazo"]:
 		await _abrir_de_nuevo()
 		await _armar(nombre, 4.9, 180 if nombre == "coletazo" else 0)
-		await _pasar(60)
+		await _pasar(30)  # en pleno aviso, antes de que llegue a pegar (los avisos ahora son más cortos)
 		esc.vida.recibir(Golpe.new(9999))
 		await _pasar(400)
 		_comprobar(golpes.is_empty() and esc.estado == esc.Estado.MUERTO and esc.ataque == "", "muerto en pleno %s no pega" % nombre)
