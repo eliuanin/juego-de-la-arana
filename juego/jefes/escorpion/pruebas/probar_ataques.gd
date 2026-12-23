@@ -3,6 +3,8 @@ extends SceneTree
 ## godot --headless --path juego --fixed-fps 120 --script res://jefes/escorpion/pruebas/probar_ataques.gd -- [alcance|desvio|esquive|tenaza|salto|cortes|derrota|trepada|vueltas|escape|pelea]
 ## Sin parte, las corre todas. Son independientes: se pueden correr a la vez.
 
+const Ataques := preload("res://jefes/escorpion/ataques_escorpion.gd")
+
 var arana: Arana
 var esc: CharacterBody3D
 var escena: Node3D
@@ -60,20 +62,25 @@ func _abrir() -> void:
 	esc.vida.golpeada.connect(func(_g: Golpe) -> void: cortes += 1)
 
 
+## Las distancias de estas pruebas están pensadas con el escorpión del tamaño original: acá crecen con él.
+func _a(lejos: float) -> float:
+	return Ataques.ARANA + (lejos - Ataques.ARANA) * Ataques.TAMANO
+
+
 ## Pone a la araña a una distancia y un ángulo del escorpión, mirándolo, y empieza el ataque.
 func _armar(nombre: String, lejos: float, angulo := 0.0) -> void:
 	esc.objetivo = null
 	esc.colocar(Vector3.ZERO, 0.0)
 	esc.get_node("ChoquePinzas").disabled = false
 	var d := Vector3(sin(deg_to_rad(angulo)), 0, cos(deg_to_rad(angulo)))
-	arana.colocar(d * lejos)
+	arana.colocar(d * _a(lejos))
 	arana.rotation.y = atan2(-d.x, -d.z)
 	arana.direccion = Vector2.ZERO
 	arana.vida.actual = arana.vida.maxima
 	esc.vida.actual = esc.vida.maxima
 	esc._sin_reaccion = 0.0
 	await _pasar(150)
-	arana.colocar(d * lejos)
+	arana.colocar(d * _a(lejos))
 	golpes.clear()
 	desvios = 0
 	cortes = 0
@@ -196,7 +203,7 @@ func _abrir_de_nuevo() -> void:
 func _derrota() -> void:
 	_comprobar(not arana.practica and not arana.vida.inmortal, "en la arena la araña pierde vida de verdad")
 	esc.ataca = true
-	arana.colocar(esc.global_position + Vector3(5, 0, 0))
+	arana.colocar(esc.global_position + Vector3(_a(5.0), 0, 0))
 	var n := 0
 	while arana.vida.actual > 0.0 and n < 120 * 60:
 		await _pasar(1)
@@ -227,19 +234,19 @@ func _trepada() -> void:
 		await _pasar(60)
 		golpes.clear()
 		ataco[0] = 0
-		await _pasar(120 * 9)
+		await _pasar(120 * 7)
 		var d := arana.global_position - esc.global_position
 		var quieto := esc.rotation.y
 		await _pasar(120)
 		var veneno := golpes.filter(func(g: Golpe) -> bool: return g.dano == esc.VENENO_DANO).size()
-		_comprobar(ataco[0] == 0 and veneno >= 1 and veneno == golpes.size() and Vector2(d.x, d.z).length() < 8.0,
-			"%s: 10 s sin atacarla de cerca, la espera a %.1f y le escupe veneno (%d)" % [c[0], Vector2(d.x, d.z).length(), veneno])
+		_comprobar(ataco[0] == 0 and veneno >= 1 and veneno == golpes.size() and Vector2(d.x, d.z).length() < 8.0 * Ataques.TAMANO,
+			"%s: 8 s sin atacarla de cerca, la espera a %.1f y le escupe veneno (%d)" % [c[0], Vector2(d.x, d.z).length(), veneno])
 		# aunque ya hubiera largado el golpe, no le pega a través
 		esc.ataca = false
 		await _pasar(240)  # que caiga el veneno que quedó en el aire
 		golpes.clear()
 		for nombre: String in ["pinzazo", "aguijonazo", "tenaza", "coletazo"]:
-			for lejos: float in [2.0, 4.0]:
+			for lejos: float in [2.0, 4.0, 6.0]:
 				arana.colocar(c[1])
 				var hacia: Vector3 = -(c[1] as Vector3) * Vector3(1, 0, 1)
 				hacia = hacia.normalized() if hacia.length() > 0.1 else Vector3.BACK
@@ -247,11 +254,11 @@ func _trepada() -> void:
 				esc.atacar(nombre)
 				await _pasar(170)
 		_comprobar(golpes.is_empty(), "%s: ningún ataque le pega a través" % c[0])
-		esc.colocar(Vector3(3, 0, 3))
+		esc.colocar(Vector3(3, 0, 6))
 		esc.ataca = true
 		ataco[0] = 0
 		arana.vida.actual = arana.vida.maxima
-		arana.colocar(Vector3(3, 0, -3))
+		arana.colocar(Vector3(3, 0, -4))
 		var n := 0
 		while ataco[0] == 0 and n < 1200:
 			await _pasar(1)
@@ -264,7 +271,7 @@ func _vueltas() -> void:
 	arana.vida.inmortal = true
 	for c: Array in [["quieta de frente", 0.0, false], ["caminando alrededor", 1.0, false], ["caminando para el otro lado", -1.0, false], ["corriendo alrededor", 1.0, true], ["corriendo para el otro lado", -1.0, true]]:
 		esc.colocar(Vector3.ZERO, 0.0)
-		arana.colocar(Vector3(0, 0, 5.2))
+		arana.colocar(Vector3(0, 0, _a(5.2)))
 		esc.ataca = true
 		esc.objetivo = arana
 		golpes.clear()
@@ -278,7 +285,7 @@ func _vueltas() -> void:
 			var d := esc.global_position - arana.global_position
 			var hacia := Vector2(d.x, d.z)
 			var lado := hacia.normalized().rotated(PI / 2 * c[1]) * absf(c[1])
-			arana.direccion = (lado + hacia.normalized() * clampf(hacia.length() - 4.4, -0.6, 0.6)).limit_length(1.0)
+			arana.direccion = (lado + hacia.normalized() * clampf(hacia.length() - _a(4.4), -0.6, 0.6)).limit_length(1.0)
 			var n := golpes.size()
 			await _pasar(1)
 			racha = racha + 1 if golpes.size() == n else 0
@@ -293,8 +300,8 @@ func _vueltas() -> void:
 func _escape() -> void:
 	for corre: bool in [false, true]:
 		var z := Terrario.INTERIOR
-		esc.colocar(Vector3(z.position.x + 5.0, 0, 5), PI / 2)
-		arana.colocar(esc.global_position + Vector3(9.0, 0, 0))
+		esc.colocar(Vector3(z.position.x + 8.0, 0, 5), PI / 2)
+		arana.colocar(esc.global_position + Vector3(_a(9.0), 0, 0))
 		esc.objetivo = arana
 		arana.corriendo = corre
 		arana.direccion = Vector2(1, 0)
@@ -302,9 +309,9 @@ func _escape() -> void:
 		var lejos := esc.global_position.distance_to(arana.global_position)
 		arana.direccion = Vector2.ZERO
 		if corre:
-			print("  dato: corriendo 4 s, la distancia pasa de 9 a %.1f" % lejos)
+			print("  dato: corriendo 4 s, la distancia pasa de %.1f a %.1f" % [_a(9.0), lejos])
 		else:
-			_comprobar(lejos < 8.5, "caminando 4 s, la distancia pasa de 9 a %.1f" % lejos)
+			_comprobar(lejos < _a(9.0) - 0.5, "caminando 4 s, la distancia pasa de %.1f a %.1f" % [_a(9.0), lejos])
 
 
 ## Cuatro minutos de pelea con una araña que se mueve, corta, salta y esquiva sin pensar.

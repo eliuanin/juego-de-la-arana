@@ -56,7 +56,7 @@ func _probar() -> void:
 	esc.colocar(Vector3(0, 0, 0))
 	arana.colocar(Vector3(18, 0, 18))
 	await _esperar(12.0)
-	_ver("el escorpión llega cerca de una esquina", esc.global_position.distance_to(arana.global_position) < 6.5, esc.global_position)
+	_ver("el escorpión llega cerca de una esquina", esc.global_position.distance_to(arana.global_position) < 8.5, esc.global_position)
 
 	# telaraña a paredes, roca y a cada cosa donde se puede enganchar
 	esc.ataca = false  # un golpe en el medio la suelta
@@ -138,9 +138,9 @@ func _probar() -> void:
 		arana.colocar(meta)
 		for i in 20 * 120:
 			await physics_frame
-			if esc.global_position.distance_to(arana.global_position) < 5.6:
+			if esc.global_position.distance_to(arana.global_position) < 7.6:
 				break
-		if esc.global_position.distance_to(arana.global_position) > 6.6:
+		if esc.global_position.distance_to(arana.global_position) > 8.6:
 			trabado += 1
 			print("  no llegó a ", meta, ": ", esc.global_position)
 	_ver("el escorpión no se traba con lo nuevo", trabado == 0)

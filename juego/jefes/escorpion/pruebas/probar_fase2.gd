@@ -2,6 +2,8 @@ extends SceneTree
 ## La segunda fase del escorpión: a mitad de vida pierde el sombrero, se apura y entierra la cola.
 ## godot --headless --path juego --fixed-fps 120 --script res://jefes/escorpion/pruebas/probar_fase2.gd
 
+const Ataques := preload("res://jefes/escorpion/ataques_escorpion.gd")
+
 var arana: Arana
 var esc: CharacterBody3D
 var fallas := 0
@@ -22,11 +24,16 @@ func _pasar(pasos: int) -> void:
 		await physics_frame
 
 
+## Las distancias de estas pruebas están pensadas con el escorpión del tamaño original: acá crecen con él.
+func _a(lejos: float) -> float:
+	return Ataques.ARANA + (lejos - Ataques.ARANA) * Ataques.TAMANO
+
+
 ## Pone a los dos quietos, la araña a esta distancia adelante, y arranca la cola enterrada.
 func _enterrar(lejos: float) -> void:
 	esc.objetivo = null
 	esc.colocar(Vector3.ZERO, 0.0)
-	arana.colocar(Vector3(0, 0, lejos))
+	arana.colocar(Vector3(0, 0, _a(lejos)))
 	arana.vida.actual = arana.vida.maxima
 	await _pasar(120)
 	golpes = 0
@@ -60,7 +67,7 @@ func _probar() -> void:
 	await _enterrar(6.0)
 	await _pasar(roundi((esc.ENTERRAR_BAJA + esc.ENTERRAR_AVISO * 0.5) * 120))
 	var grieta: MeshInstance3D = esc._grieta
-	_comprobar(grieta != null and Vector2(grieta.global_position.x, grieta.global_position.z).distance_to(Vector2(0, 6)) < 0.3, "aparece la grieta debajo de la araña")
+	_comprobar(grieta != null and Vector2(grieta.global_position.x, grieta.global_position.z).distance_to(Vector2(0, _a(6.0))) < 0.3, "aparece la grieta debajo de la araña")
 	await _pasar(roundi(esc.ENTERRAR_AVISO * 0.5 * 120) + 10)
 	_comprobar(golpes == 1, "quieta, el aguijón sale del piso y le pega (%d)" % golpes)
 	# trabado: los cortes le entran y no se encoge

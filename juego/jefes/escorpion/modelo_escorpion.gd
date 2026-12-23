@@ -3,6 +3,8 @@ extends Node3D
 ## No sabe nada de pelear. Para cambiar el aspecto se reemplaza escorpion.glb:
 ## mientras tenga los mismos huesos y animaciones, no hay que tocar escorpion.gd.
 
+const TAMANO: float = preload("res://jefes/escorpion/ataques_escorpion.gd").TAMANO
+
 const TINTA := {"quitina": 3.1, "tela": 2.6, "ojos": 2.4, "acero": 3.0, "filo": 2.4, "brillo": 2.6}
 const BRILLO := {"ojos": Vector2(0.95, 0.955), "acero": Vector2(0.45, 0.90), "filo": Vector2(0.45, 0.90), "brillo": Vector2(0.5, 0.95)}
 const EN_BUCLE := ["reposo", "caminar"]
@@ -40,11 +42,11 @@ const COLA_ESTIRADA := [Vector3(1.1, 1.2, 1.1), Vector3(1.15, 1.3, 1.15), Vector
 const SOMBRERO := Transform3D(Basis(Vector3.RIGHT, PI / 2.0) * Basis(Vector3.RIGHT, 0.30) * Basis(Vector3.BACK, 0.30) * Basis(Vector3(0.9, 0, 0), Vector3(0, 0.9, 0), Vector3(0, 0, 0.9)), Vector3(0.1, 0.62, 0.74))
 
 const GRUPOS := [["1_L", "2_R", "3_L", "4_R"], ["1_R", "2_L", "3_R", "4_L"]]
-const ALTURA_PASO := 0.28
+const ALTURA_PASO := 0.28 * TAMANO
 const DURACION_PASO := 0.22
 ## Cuánto se atrasa una pata antes de dar un paso, andando y quieta.
-const TOLERANCIA := 0.26
-const TOLERANCIA_QUIETA := 0.12
+const TOLERANCIA := 0.26 * TAMANO
+const TOLERANCIA_QUIETA := 0.12 * TAMANO
 ## Más estirada que esto, la pata da el paso sin esperar a su grupo.
 const ESTIRADA_MAX := 0.95
 
@@ -75,6 +77,11 @@ var sombrero_nodo: MeshInstance3D
 var enterrada := 0.0
 ## Cuánto gira la base de la cola hacia abajo para clavarla detrás de él.
 const GIRO_ENTERRADA := 2.2
+## De 0 a 1: cuánto echa la cola para atrás para pasar por debajo de la rama sin atravesarla.
+var cola_baja := 0.0
+## Cuánto gira cada segmento, de la base al aguijón: la base se acuesta y el resto se enrosca sobre el lomo.
+const GIRO_BAJA := [-0.95, 0.0, 0.6, 0.4, 0.0, -0.4]
+const ALTO_COLA := 5.6 * TAMANO
 var esqueleto: Skeleton3D
 var animacion: AnimationPlayer
 ## Zona de la que no puede salir un pie, en el mundo. Sin tamaño = sin límite.
@@ -253,8 +260,20 @@ func _estirar_cola() -> void:
 			giro = giro * Basis(Vector3.RIGHT, -GIRO_ENTERRADA * smoothstep(0.0, 1.0, enterrada))
 		elif i > 0 and enterrada > 0.0:  # el resto se estira derecho para meterse en el piso
 			giro = giro.slerp(Basis.IDENTITY, enterrada * 0.8)
+		elif cola_baja > 0.0:
+			giro = giro * Basis(Vector3.RIGHT, GIRO_BAJA[i] * smoothstep(0.0, 1.0, cola_baja))
 		esqueleto.set_bone_pose(_cola[i], Transform3D(Basis.from_scale(Vector3.ONE / previo) * giro * Basis.from_scale(estirada), pose.origin))
 		previo = estirada
+
+
+## Si tiene un tronco encima, a la altura de la cola. Los salientes bajos no cuentan: la cola les pasa por arriba.
+func techo_bajo() -> bool:
+	for z: float in [-3.2, -1.6, 0.0, 1.6]:
+		var p := global_transform * Vector3(0, 0, z)
+		var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, global_position.y + 4.6, p.z), Vector3(p.x, global_position.y + ALTO_COLA, p.z), 1)
+		if get_world_3d().direct_space_state.intersect_ray(q):
+			return true
+	return false
 
 
 ## Sombrero de paja gastado, echado para atrás y torcido: deja la cara a la vista.
@@ -306,7 +325,7 @@ func _apoyo(p: Pata, adelanto: Vector3) -> Vector3:
 	if limites.size != Vector3.ZERO:
 		ideal.x = clampf(ideal.x, limites.position.x, limites.end.x)
 		ideal.z = clampf(ideal.z, limites.position.z, limites.end.z)
-	ideal.y = _suelo_en(ideal) + p.tobillo.y
+	ideal.y = _suelo_en(ideal) + p.tobillo.y * TAMANO
 	return ideal
 
 
@@ -322,7 +341,7 @@ func _dar_pasos(delta: float) -> void:
 		if p.t < 1.0:
 			p.t = minf(p.t + delta / DURACION_PASO, 1.0)
 			apoya = apoya or p.t >= 1.0
-			var hasta := _apoyo(p, (vel * 0.13).limit_length(0.3))
+			var hasta := _apoyo(p, (vel * 0.13).limit_length(0.3 * TAMANO))
 			p.pos = p.desde.lerp(hasta, smoothstep(0.0, 1.0, p.t)) + Vector3.UP * sin(p.t * PI) * ALTURA_PASO
 			if p.t < 1.0:
 				en_aire[p.grupo] += 1
