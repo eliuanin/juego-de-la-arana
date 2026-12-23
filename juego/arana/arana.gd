@@ -117,6 +117,7 @@ func _ready() -> void:
 	katana.cortando.connect(_impulsar)
 	telarana.pegada.connect(_enganchar)
 	vida.defensa = _defender
+	desvio.desvio.connect(func(_g: Golpe) -> void: estamina.sumar(EstaminaArana.DESVIO))  # el parry da aire
 	salto.salto.connect(_saltar)
 	salto.esquive.connect(_esquivar)
 	salto.estamina = estamina

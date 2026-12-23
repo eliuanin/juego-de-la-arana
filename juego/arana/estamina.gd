@@ -6,6 +6,8 @@ extends Node
 const MAXIMO := 100.0
 ## Lo que cuesta cada dash. Con la barra llena salen tres.
 const DASH := 30.0
+## Lo que devuelve un desvío (parry) bien hecho: casi un dash.
+const DESVIO := 25.0
 
 ## Cuánto recupera por segundo, y cuánto espera después de gastar antes de empezar.
 @export var recarga := 30.0
@@ -35,6 +37,11 @@ func esperar() -> void:
 
 func alcanza(cuanto: float) -> bool:
 	return actual >= cuanto
+
+
+## Recupera de golpe, sin pasarse del máximo.
+func sumar(cuanto: float) -> void:
+	actual = minf(MAXIMO, actual + cuanto)
 
 
 func llenar() -> void:
