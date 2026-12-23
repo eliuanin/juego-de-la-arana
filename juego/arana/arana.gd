@@ -55,6 +55,12 @@ const ALTO_CLAVADA := 1.2
 const ALTURA_PEGARSE := 2.0
 ## Con qué velocidad se despega al soltarse.
 const DESPEGUE := 3.0
+## El corte cayendo pega más cuanto más alto venía: a partir de esta altura sobre el piso empieza a
+## sumar (un salto común no llega), cada metro más suma esto, y como mucho multiplica por TOPE_CAIDA
+## (desde unos 7,7 metros).
+const CAIDA_DESDE := 2.0
+const CAIDA_POR_METRO := 0.35
+const TOPE_CAIDA := 3.0
 
 var _enganchada := false
 var _saltando := false
@@ -64,6 +70,7 @@ var _t_vuelo := 0.0
 var _hueco := Vector3.ZERO      # para qué lado se cae del borde
 var _frenada := 0.0
 var _pegable := false           # este enganche termina pegada a la superficie
+var _cima := 0.0                # lo más alto que estuvo desde que dejó el piso (o la pared)
 var _pared := Transform3D.IDENTITY  # dónde quedan las patas: el medio del cuerpo en el punto, panza contra la superficie
 
 @onready var patas: PatasArana = $Patas
@@ -106,6 +113,8 @@ func _physics_process(delta: float) -> void:
 	desvio.actualizar(delta, not aturdida() and not en_aire and not esquivando)
 	katana.bloqueada = desvio.ocupado() or aturdida() or esquivando or pegada
 	katana.en_aire = en_aire
+	_cima = maxf(_cima, global_position.y) if en_aire and not pegada else global_position.y
+	katana.fuerza_caida = fuerza_de_caida()
 	katana.hacia_abajo = en_aire and katana.atacando() and _alguien_abajo()
 	katana.esperar = en_aire and not katana.hacia_abajo and not _llega_el_corte()
 	katana.actualizar(delta)
@@ -166,6 +175,13 @@ func _poner_barra() -> void:
 	barra.agregar(seda, Color(0.62, 0.84, 1.0), SedaArana.TELARANA)
 	capa.add_child(barra)
 	add_child(capa)
+
+
+## Cuánto multiplica el corte en el aire: según desde qué altura sobre el piso viene cayendo.
+func fuerza_de_caida() -> float:
+	if not en_aire:
+		return 1.0
+	return clampf(1.0 + CAIDA_POR_METRO * (_cima - patas.suelo_debajo() - CAIDA_DESDE), 1.0, TOPE_CAIDA)
 
 
 func mirar_hacia(d: Vector2) -> void:

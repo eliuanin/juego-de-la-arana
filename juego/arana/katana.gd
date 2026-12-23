@@ -58,6 +58,8 @@ var en_aire := false
 var esperar := false
 ## Hay alguien justo abajo: en vez de cortar adelante, clava.
 var hacia_abajo := false
+## Los cortes que salen en el aire pegan esto más fuerte. Lo pone arana.gd según de qué altura cae.
+var fuerza_caida := 1.0
 var _cayendo := false
 var _t := 0.0
 var _pedido := 0.0
@@ -206,7 +208,12 @@ func _animar() -> void:
 	elif _t < g.prep + g.corte:
 		if not _cortando:
 			_cortando = true
-			filo.empezar(Golpe.new(g.dano, g.fuerza, arana))
+			var extra := fuerza_caida if _cayendo else 1.0
+			filo.empezar(Golpe.new(g.dano * extra, g.fuerza * sqrt(extra), arana))
+			if extra > 1.5:
+				var cam := get_tree().get_first_node_in_group("camara_accion")
+				if cam:
+					cam.sacudir(0.12 * extra)
 			_sonido.pitch_scale = randf_range(0.95, 1.1) / sqrt(g.fuerza)
 			_sonido.play()
 			cortando.emit()
