@@ -1,8 +1,71 @@
 class_name Sapo
 extends CharacterBody3D
-## El sapo del tambor. Por ahora está sentado: recibe golpes y se puede fijar con la cámara, pero no ataca.
+## El sapo del tambor. Mira a la araña y elige entre cuatro ataques:
+## - golpe_tambor: una onda recta hacia donde está parada (onda_recta.gd). Se esquiva al costado.
+## - golpe_doble: tres ondas rectas en abanico. Se pasa entre dos, o saltando.
+## - salto: cae sobre la sombra que marca el piso y larga una onda redonda fuerte (onda_redonda.gd). Se salta.
+## - lengua: si la agarra, la arrastra hasta él (lengua.gd). Se esquiva al costado o se desvía, y queda mareado.
 ## El origen está en el piso, en el centro del sapo, y mira a +Z.
 ## Las zonas que reciben golpes son las de la escena, con las mismas formas que el choque.
+
+## Los golpes de tambor: hacia dónde sale cada onda (en grados), cuándo pega la mano y cómo son.
+const TAMBORES := {
+	"golpe_tambor": {"pega": 1.0, "abanico": [0.0], "dano": 10.0, "fuerza": 0.8, "color": Color("5ab8bd"),
+		"sonido": preload("res://jefes/sapo/sonidos/tambor.wav")},
+	"golpe_doble": {"pega": 1.4, "abanico": [-36.0, 0.0, 36.0], "dano": 12.0, "fuerza": 1.0, "color": Color("e39a35"),
+		"sonido": preload("res://jefes/sapo/sonidos/tambor_doble.wav")},
+}
+const SONIDO_LENGUA := preload("res://combate/sonidos/corte.wav")
+## Cuánto antes del golpe deja de apuntar: lo que se mueva después, ya no lo sigue.
+const APUNTA_HASTA := 0.25
+## Dónde nace la onda, en el piso o a la altura del parche si la araña está arriba.
+const TAMBOR := Vector3(0, 0, 3.95)
+const PARCHE := Vector3(0, 1.6, 3.95)
+
+## Descanso antes del primer ataque, y después de cada uno. Ahí es cuando se le puede pegar tranquilo.
+const ARRANQUE := 2.0
+const DESCANSO := {"golpe_tambor": 0.7, "golpe_doble": 1.0, "salto": 1.6, "lengua": 1.0}
+## Cuánto gira por segundo, en radianes, y con cuánto error se conforma para atacar.
+const GIRO := 2.2
+const DE_FRENTE := 0.3
+
+## Salto: se agacha, vuela y cae.
+const SALTO_AVISO := 0.75
+const SALTO_VUELO := 1.1
+const SALTO_ALTO := 6.0
+const SALTO_LEJOS := 26.0
+## A quien esté a esta distancia cuando cae lo aplasta, y lo saca para el costado.
+const SALTO_APLASTA := 4.6
+const SALTO_DANO := 24.0
+## Dónde puede caer: lejos de los faroles, el torii y las paredes.
+const ZONA_SALTO := Rect2(-34, -20, 68, 34)
+
+const LENGUA_AVISO := 0.7
+const LENGUA_APUNTA_HASTA := 0.15
+const LENGUA_ALCANCE := 17.0
+const LENGUA_RADIO := 1.5
+const LENGUA_DANO := 12.0
+## Hasta dónde arrastra a la araña: justo delante del tambor.
+const LENGUA_TRAE := 6.8
+const MAREADO := 1.6
+
+## Si es falso, no arranca ataques solo.
+@export var ataca := true
+
+var ataque := ""           ## vacío = descansando
+var azar := RandomNumberGenerator.new()
+var _t := 0.0
+var _descanso := ARRANQUE
+var _hecho := false        # ya largó las ondas, saltó o tiró la lengua
+var _meta := Vector3.ZERO  # a dónde apunta
+var _desde := Vector3.ZERO
+var _volando := false
+var _agarrada := false
+var _golpe_lengua: Golpe
+var _anteriores: Array[String] = []
+var _audio := AudioStreamPlayer.new()
+var _lengua := LenguaSapo.new()
+var _sombra := MeshInstance3D.new()
 
 @onready var vida: Vida = $Vida
 @onready var modelo: Node3D = $Modelo
@@ -10,10 +73,330 @@ extends CharacterBody3D
 
 func _ready() -> void:
 	vida.agotada.connect(_vencido)
+	_audio.max_polyphony = 3
+	add_child(_audio)
+	add_child(_lengua)
+	_armar_sombra()
 
 
-## Vencido ya no recibe golpes ni atrae los cortes.
+func _physics_process(delta: float) -> void:
+	if vida.actual <= 0.0 and not _volando:
+		return
+	_t += delta
+	match ataque:
+		"":
+			_descansar(delta)
+		"salto":
+			_saltar()
+		"lengua":
+			_lamer(delta)
+		_:
+			_tocar(delta)
+
+
+func _descansar(delta: float) -> void:
+	_descanso -= delta
+	var arana := _rival()
+	modelo.girando = false
+	if not ataca or not arana:
+		return
+	var falta := _girar(delta, arana.global_position)
+	modelo.girando = falta > 0.12
+	if _descanso > 0.0:
+		return
+	var elegido := _elegir(arana)
+	if elegido == "salto" or falta < DE_FRENTE:
+		atacar(elegido)
+
+
+## Según la distancia: cerca prefiere saltar o la lengua; lejos, el tambor o acercarse de un salto.
+func _elegir(arana: Arana) -> String:
+	var lejos := _plano(arana.global_position - global_position).length()
+	var pesos := {"golpe_tambor": 3.0, "golpe_doble": 2.0, "salto": 1.6}
+	if lejos < 8.0:
+		pesos.golpe_tambor = 1.5
+		pesos.golpe_doble = 1.0
+		pesos.salto = 2.5
+	elif lejos > 28.0:
+		pesos.salto = 4.0
+	if lejos > 6.0 and lejos < LENGUA_ALCANCE - 1.0 and arana.global_position.y < 6.0:
+		pesos.lengua = 2.5
+	# nunca tres veces seguidas lo mismo
+	if _anteriores.size() == 2 and _anteriores[0] == _anteriores[1]:
+		pesos.erase(_anteriores[0])
+	var suma := 0.0
+	for p: float in pesos.values():
+		suma += p
+	var n := azar.randf() * suma
+	for nombre: String in pesos:
+		n -= pesos[nombre]
+		if n <= 0.0:
+			return nombre
+	return pesos.keys().back()
+
+
+## Empieza un ataque ya mismo.
+func atacar(nombre: String) -> void:
+	_anteriores.append(nombre)
+	if _anteriores.size() > 2:
+		_anteriores.pop_front()
+	ataque = nombre
+	_t = 0.0
+	_hecho = false
+	_agarrada = false
+	modelo.girando = false
+	var arana := _rival()
+	_meta = arana.global_position if arana else to_global(Vector3(0, 0, 10))
+	if TAMBORES.has(nombre):
+		modelo.golpear(nombre)
+
+
+func _terminar(descanso := -1.0) -> void:
+	_descanso = DESCANSO[ataque] if descanso < 0.0 else descanso
+	ataque = ""
+	modelo.boca = 0.0
+	modelo.estirado = 1.0
+
+
+# ---- el tambor
+
+func _tocar(delta: float) -> void:
+	var a: Dictionary = TAMBORES[ataque]
+	if _t < a.pega - APUNTA_HASTA:
+		_apuntar(delta)
+	if not _hecho and _t >= a.pega:
+		_hecho = true
+		for grados: float in a.abanico:
+			_largar(a, deg_to_rad(grados))
+		_sonar(a.sonido)
+		get_tree().call_group("camara_accion", "sacudir", 0.10 * a.fuerza)
+	if _t >= modelo.duracion(ataque):
+		_terminar()
+
+
+func _largar(a: Dictionary, desvio: float) -> void:
+	var arriba := _meta.y > 1.0
+	var desde := to_global(PARCHE if arriba else TAMBOR)
+	var hacia := _meta - desde
+	if not arriba:
+		hacia.y = 0.0
+	if _plano(hacia).length() < 0.5:  # justo encima del tambor
+		hacia = global_basis.z
+	var onda := OndaRecta.new()
+	onda.dano = a.dano
+	onda.fuerza = a.fuerza
+	onda.color = a.color
+	onda.autor = self
+	onda.direccion = hacia.normalized().rotated(Vector3.UP, desvio)
+	onda.position = desde
+	get_parent().add_child(onda)
+
+
+# ---- el salto
+
+func _saltar() -> void:
+	if not _hecho:
+		modelo.estirado = 0.78
+		_apuntar(get_physics_process_delta_time())
+		if _t >= SALTO_AVISO:
+			_despegar()
+		return
+	var s := clampf((_t - SALTO_AVISO) / SALTO_VUELO, 0.0, 1.0)
+	if _volando:
+		global_position = _desde.lerp(_meta, s) + Vector3.UP * SALTO_ALTO * 4.0 * s * (1.0 - s)
+		modelo.estirado = 1.16 if s < 0.8 else 1.0
+		(_sombra.material_override as ShaderMaterial).set_shader_parameter("lleno", s)
+		if s >= 1.0:
+			_caer()
+	elif _t > SALTO_AVISO + SALTO_VUELO + 0.14:
+		_terminar()
+
+
+func _despegar() -> void:
+	_hecho = true
+	_volando = true
+	_desde = global_position
+	var paso := _plano(_meta - _desde).limit_length(SALTO_LEJOS)
+	_meta = _desde + Vector3(paso.x, 0, paso.y)
+	_meta.x = clampf(_meta.x, ZONA_SALTO.position.x, ZONA_SALTO.end.x)
+	_meta.z = clampf(_meta.z, ZONA_SALTO.position.y, ZONA_SALTO.end.y)
+	_chocar(false)
+	_sombra.global_position = _meta + Vector3.UP * 0.07
+	_sombra.show()
+	_sonar(SONIDO_LENGUA, 0.45)
+
+
+func _caer() -> void:
+	_volando = false
+	global_position = _meta
+	_chocar(true)
+	_sombra.hide()
+	modelo.estirado = 0.72
+	_sonar(TAMBORES.golpe_doble.sonido, 0.7)
+	get_tree().call_group("camara_accion", "sacudir", 0.45)
+	_hacer_lugar()
+	if vida.actual <= 0.0:  # lo vencieron en el aire
+		_vencido()
+		return
+	var onda := OndaRedonda.new()
+	onda.autor = self
+	onda.position = global_position
+	get_parent().add_child(onda)
+
+
+## Aplasta a la araña si quedó abajo, y la saca a donde no quede adentro del cuerpo.
+func _hacer_lugar() -> void:
+	var arana := _rival()
+	if not arana:
+		return
+	var d := _plano(arana.global_position - global_position)
+	if d.length() > SALTO_APLASTA or arana.global_position.y > 3.0:
+		return
+	if vida.actual > 0.0:
+		var golpe := Golpe.new(SALTO_DANO, 1.6, self)
+		golpe.desviable = false
+		golpe.direccion = Vector3.DOWN
+		golpe.punto = arana.global_position + Vector3.UP * 0.6
+		arana.vida.recibir(golpe)
+		Impacto.mostrar(get_parent(), golpe)
+	# al costado que tenga más cerca; el tambor sobresale por delante
+	var lado := d.normalized() if d.length() > 0.3 else _plano(global_basis.x)
+	var libre := 7.2 if lado.dot(_plano(global_basis.z)) > 0.5 else 5.6
+	arana.global_position = global_position + Vector3(lado.x * libre, arana.global_position.y - global_position.y, lado.y * libre)
+
+
+func _chocar(si: bool) -> void:
+	for forma in find_children("Choque*", "CollisionShape3D", false):
+		(forma as CollisionShape3D).disabled = not si
+
+
+# ---- la lengua
+
+func _lamer(delta: float) -> void:
+	modelo.boca = 1.0
+	if not _hecho:
+		if _t < LENGUA_AVISO - LENGUA_APUNTA_HASTA:
+			_apuntar(delta)
+		if _t >= LENGUA_AVISO:
+			_hecho = true
+			_tirar_lengua()
+		return
+	_lengua.actualizar(delta, modelo.lugar_boca())
+	var arana := _rival()
+	if arana and _agarrada:
+		_traer(arana)
+	elif arana and _lengua.paso == LenguaSapo.Paso.SALIENDO:
+		_probar_agarrar(arana)
+	if ataque == "lengua" and _lengua.paso == LenguaSapo.Paso.GUARDADA:  # si la desviaron, ya terminó
+		_terminar()
+
+
+func _tirar_lengua() -> void:
+	var boca: Vector3 = modelo.lugar_boca()
+	var hacia := _meta + Vector3.UP * 0.8 - boca
+	var hasta := boca + hacia.normalized() * minf(hacia.length() + 1.5, LENGUA_ALCANCE)
+	hasta.y = maxf(hasta.y, 0.5)
+	# un farol o una piedra en el medio la frena
+	var q := PhysicsRayQueryParameters3D.create(boca, hasta, 1)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	_lengua.tirar(boca, r.position if r else hasta)
+	_sonar(SONIDO_LENGUA, 0.7)
+
+
+func _probar_agarrar(arana: Arana) -> void:
+	var cuerpo := arana.global_position + Vector3.UP * 0.8
+	var cerca := Geometry3D.get_closest_point_to_segment(cuerpo, _lengua.antes, _lengua.punta)
+	if cuerpo.distance_to(cerca) > LENGUA_RADIO:
+		return
+	_golpe_lengua = Golpe.new(LENGUA_DANO, 0.8, self)
+	_golpe_lengua.direccion = (cuerpo - modelo.lugar_boca()).normalized()
+	_golpe_lengua.punto = cuerpo
+	arana.vida.recibir(_golpe_lengua)
+	Impacto.mostrar(get_parent(), _golpe_lengua)
+	if _golpe_lengua.resultado == Golpe.Resultado.RECIBIDO:
+		_agarrada = true
+	if _golpe_lengua.resultado != Golpe.Resultado.IGNORADO:
+		_lengua.volver()
+
+
+func _traer(arana: Arana) -> void:
+	var d := _plano(_lengua.punta - global_position)
+	if d.length() < LENGUA_TRAE:
+		d = d.normalized() * LENGUA_TRAE
+		_agarrada = false
+	arana.global_position.x = global_position.x + d.x
+	arana.global_position.z = global_position.z + d.y
+	arana.velocity = Vector3.ZERO
+
+
+## Solo la lengua desviada lo marea: las ondas ya salieron.
+func al_ser_desviado(golpe: Golpe) -> void:
+	if golpe == _golpe_lengua and ataque == "lengua":
+		_lengua.guardar()
+		_terminar(MAREADO)
+		modelo.estirado = 0.86
+		get_tree().create_timer(MAREADO * 0.8, false).timeout.connect(func() -> void:
+			if ataque == "":
+				modelo.estirado = 1.0)
+
+
+# ---- lo demás
+
+func _rival() -> Arana:
+	var arana := get_tree().get_first_node_in_group("aranas") as Arana
+	return arana if arana and arana.vida.actual > 0.0 else null
+
+
+func _plano(v: Vector3) -> Vector2:
+	return Vector2(v.x, v.z)
+
+
+func _apuntar(delta: float) -> void:
+	var arana := _rival()
+	if arana:
+		_meta = arana.global_position
+		_girar(delta, _meta)
+
+
+## Gira hacia un lugar y devuelve cuánto le falta. Con la araña encima no gira.
+func _girar(delta: float, hacia: Vector3) -> float:
+	var d := _plano(hacia - global_position)
+	if d.length() < 1.0:
+		return 0.0
+	rotation.y = rotate_toward(rotation.y, atan2(d.x, d.y), GIRO * delta)
+	return absf(angle_difference(rotation.y, atan2(d.x, d.y)))
+
+
+func _sonar(sonido: AudioStream, tono := 1.0) -> void:
+	_audio.stream = sonido
+	_audio.pitch_scale = tono
+	_audio.play()
+
+
+func _armar_sombra() -> void:
+	var plano := PlaneMesh.new()
+	plano.size = Vector2.ONE * SALTO_APLASTA * 2.0
+	_sombra.mesh = plano
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://jefes/sapo/sombra_salto.gdshader")
+	_sombra.material_override = m
+	_sombra.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_sombra.top_level = true
+	_sombra.hide()
+	add_child(_sombra)
+
+
+## Vencido no ataca más, no recibe golpes ni atrae los cortes, y sus ondas desaparecen.
+## Si lo vencen en el aire, primero termina de caer.
 func _vencido() -> void:
+	for onda in get_parent().get_children():
+		if onda is OndaRecta or onda is OndaRedonda:
+			onda.queue_free()
 	for zona: ZonaGolpeable in $Zonas.get_children():
 		zona.collision_layer = 0
 		zona.remove_from_group("objetivos")
+	if _volando:
+		return
+	ataque = ""
+	_lengua.guardar()
+	modelo.descansar()
