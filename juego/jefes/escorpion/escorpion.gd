@@ -4,6 +4,7 @@ extends CharacterBody3D
 
 signal murio
 signal ataco(nombre: String)
+signal empezo_patron(nombre: String)
 
 const Ataques := preload("res://jefes/escorpion/ataques_escorpion.gd")
 const Destello := preload("res://jefes/escorpion/destello.gd")
@@ -60,10 +61,7 @@ const FASE2_DESDE := 0.66
 const FASE3_DESDE := 0.33
 const FASE2_RAPIDEZ := 1.15        # camina y gira un 15% más rápido
 const FASE3_RAPIDEZ := 1.12        # y en la tercera, otro 12%
-## Por fase: probabilidad de enganchar otro ataque, cuánto descansa entre ataques (por la pausa normal)
-## y cada cuánto se deja encoger por un corte (por ENTRE_REACCIONES). En la tercera ya no se encoge.
-const ENCADENA_FASE := [0.35, 0.55, 0.7]
-const PAUSA_FASE := [1.0, 0.6, 0.45]
+## Por fase: cada cuánto se deja encoger por un corte (por ENTRE_REACCIONES). En la tercera ya no se encoge.
 const REACCION_FASE := [1.0, 2.0, 1000.0]
 ## Al cambiar de fase se queda sacudido este tiempo (y se le puede pegar).
 const CAMBIO_FASE := 1.3
@@ -154,6 +152,9 @@ var ataque := ""              # el que está haciendo
 var cuadro := 0.0             # por dónde va la animación del ataque
 var azar := RandomNumberGenerator.new()
 var _pausa := 1.2
+var patron := ""              # el que está haciendo; vacío si es un golpe suelto
+var _pasos: Array = []        # los golpes del patrón, en orden
+var _paso := 0                # por cuál va
 var _ultimo := ""
 var _repetidos := 0
 var _arriba := false          # la araña está trepada: la espera cerca
@@ -201,7 +202,7 @@ func colocar(lugar: Vector3, angulo := 0.0) -> void:
 	if estado != Estado.MUERTO:
 		_soltar_ataque()
 		estado = Estado.REPOSO
-		_pausa = Ataques.PAUSA.y
+		_pausa = Ataques.DESCANSO[fase - 1]
 
 
 func _physics_process(delta: float) -> void:
@@ -230,6 +231,9 @@ func _physics_process(delta: float) -> void:
 				_empezar_latigo()
 			elif _pausa <= 0.0 and _quiere_enterrar():
 				_empezar_enterrar()
+			elif _la_tiene_atras():
+				hacer_patron("cola")
+				ritmo = _atacar(delta)
 			elif _pausa <= 0.0 and _elegir():
 				ritmo = _atacar(delta)
 			else:
@@ -302,58 +306,102 @@ func _tapada() -> bool:
 	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
-## Elige según dónde está la araña. Devuelve si encontró uno que sirva.
+## Elige un patrón según dónde está la araña. Devuelve si encontró uno que sirva.
 func _elegir() -> bool:
 	if not _hay_a_quien() or _tapada():
 		return false
-	var d := objetivo.global_position - global_position
-	var lejos := Vector2(d.x, d.z).length()
-	var falta := rad_to_deg(absf(angle_difference(rotation.y, atan2(d.x, d.z))))
+	var lista: Dictionary = Ataques.PATRONES[fase - 1]
 	var pesos := {}
 	var suma := 0.0
-	for nombre in ataques:
-		var a: Dictionary = Ataques.LISTA[nombre]
-		if lejos < a.distancia.x or lejos > a.distancia.y or falta < a.angulo.x or falta > a.angulo.y:
+	for nombre: String in lista:
+		var pasos: Array = lista[nombre].pasos
+		if not pasos.all(func(p: String) -> bool: return p in ataques and _puede(p)) or not _le_llega(pasos[0]):
 			continue
-		if nombre == _ultimo and _repetidos >= Ataques.SEGUIDOS:
-			continue
-		if not _puede(nombre):
-			continue
-		if _lugar_para(a).distance_to(global_position) > 0.5:
-			continue
-		pesos[nombre] = a.peso * (0.4 if nombre == _ultimo else 1.0)
+		pesos[nombre] = lista[nombre].peso * (0.4 if nombre == _ultimo else 1.0)
 		suma += pesos[nombre]
+	# con la cola no insiste ni aunque sea lo único que llega: se da vuelta
+	if (pesos.size() > 1 or _ultimo == "cola") and _repetidos >= Ataques.SEGUIDOS and pesos.has(_ultimo):
+		suma -= pesos[_ultimo]
+		pesos.erase(_ultimo)
 	if pesos.is_empty():
 		return false
+	var elegido: String = pesos.keys().back()
 	var n := azar.randf() * suma
 	for nombre: String in pesos:
 		n -= pesos[nombre]
 		if n <= 0.0:
-			atacar(nombre)
-			return true
-	atacar(pesos.keys().back())
+			elegido = nombre
+			break
+	hacer_patron(elegido)
 	return true
 
 
-## Empieza un ataque ya mismo.
-func atacar(nombre: String) -> void:
-	_soltar_ataque()
+## La araña se le puso atrás mientras descansaba: la cola la barre enseguida.
+func _la_tiene_atras() -> bool:
+	if _pausa > Ataques.DESCANSO[fase - 1] - Ataques.COLA_ANTES or not Ataques.PATRONES[fase - 1].has("cola"):
+		return false
+	if _ultimo == "cola" and _repetidos >= Ataques.SEGUIDOS:
+		return false
+	if not _hay_a_quien() or _arriba or _tapada() or not ("coletazo" in ataques and _puede("coletazo")):
+		return false
+	var d := objetivo.global_position - global_position
+	return absf(angle_difference(rotation.y, atan2(d.x, d.z))) > deg_to_rad(Ataques.COLA_ATRAS) and _le_llega("coletazo")
+
+
+## Desde donde está, ese golpe le puede llegar a la araña. "perdona" son grados de más hacia los costados.
+func _le_llega(nombre: String, perdona := 0.0) -> bool:
+	var a: Dictionary = Ataques.LISTA[nombre]
+	var d := objetivo.global_position - global_position
+	var lejos := Vector2(d.x, d.z).length()
+	var falta := rad_to_deg(absf(angle_difference(rotation.y, atan2(d.x, d.z))))
+	if lejos < a.distancia.x or lejos > a.distancia.y or falta < a.angulo.x or falta > a.angulo.y + perdona:
+		return false
+	return _lugar_para(a).distance_to(global_position) <= 0.5
+
+
+## Empieza un patrón de la fase en la que está.
+func hacer_patron(nombre: String) -> void:
 	_repetidos = _repetidos + 1 if nombre == _ultimo else 1
 	_ultimo = nombre
-	_pego = false
+	patron = nombre
+	_pasos = Ataques.PATRONES[fase - 1][nombre].pasos
+	_paso = 0
+	empezo_patron.emit(nombre)
+	_empezar_golpe(_pasos[0])
+
+
+## Empieza un golpe suelto ya mismo.
+func atacar(nombre: String) -> void:
+	patron = ""
+	_pasos = [nombre]
+	_paso = 0
+	_empezar_golpe(nombre)
+
+
+## El golpe que cierra el patrón: desviarlo lo deja descubierto.
+func _es_el_ultimo() -> bool:
+	return _paso >= _pasos.size() - 1
+
+
+func _empezar_golpe(nombre: String) -> void:
+	_soltar_ataque()
 	ataque = nombre
 	cuadro = 0.0
 	estado = Estado.ATACANDO
 	modelo.reproducir(nombre, 0.12, true)
 	if Ataques.LISTA[nombre].acercar > 0.0:
 		$ChoquePinzas.disabled = true  # las pinzas pasan por al lado de la araña
-	Sonidos.tocar(self, "escorpion_amenaza")
+	if _paso == 0:
+		Sonidos.tocar(self, "escorpion_amenaza")
 	ataco.emit(nombre)
 
 
 func _atacar(delta: float) -> float:
 	var a: Dictionary = Ataques.LISTA[ataque]
-	var ritmo: float = a.ritmo_aviso if cuadro < a.fija else (1.0 if cuadro < a.pega.y else Ataques.RITMO_VUELTA)
+	var aviso: float = a.ritmo_aviso
+	if _pasos.size() > 1 and _es_el_ultimo() and a.desviable:
+		aviso *= Ataques.LENTO
+	var ritmo: float = aviso if cuadro < a.fija else (1.0 if cuadro < a.pega.y else Ataques.RITMO_VUELTA)
 	cuadro += ritmo * delta * Ataques.CUADROS
 	var paso := (_lugar_para(a) - global_position).limit_length(1.5 * TAMANO * delta)
 	var vuelta := 0.0
@@ -381,7 +429,7 @@ func _atacar(delta: float) -> float:
 	elif not pega and cuadro >= a.pega.y:
 		_terminar_filos()
 	if cuadro >= _largo(ataque) * Ataques.CUADROS:
-		_encadenar()
+		_seguir_patron()
 	return ritmo
 
 
@@ -397,19 +445,19 @@ func _lugar_para(a: Dictionary) -> Vector3:
 	return _adentro(global_position, rotation.y, puntos)
 
 
-func _descansar() -> void:
+func _descansar(cuanto := -1.0) -> void:
 	_soltar_ataque()
 	estado = Estado.REPOSO
-	_pausa = azar.randf_range(Ataques.PAUSA.x, Ataques.PAUSA.y) * PAUSA_FASE[fase - 1]
+	_pausa = Ataques.DESCANSO[fase - 1] if cuanto < 0.0 else cuanto
 
 
-## Terminó un ataque entero: a veces engancha el siguiente casi sin pausa.
-func _encadenar() -> void:
-	_descansar()
-	if azar.randf() < ENCADENA_FASE[fase - 1]:
-		_pausa = Ataques.PAUSA_CADENA
-	elif _pego and azar.randf() < AMENAZA_TRAS_PEGAR:  # le pegó: se agranda
-		_empezar_amenaza()
+## Terminó un golpe entero: va el que sigue del patrón. Si la araña ya se fue, lo corta y descansa.
+func _seguir_patron() -> void:
+	if _es_el_ultimo() or not _hay_a_quien() or _esta_arriba() or _tapada() or not _le_llega(_pasos[_paso + 1], Ataques.SIGUE_ANGULO):
+		_descansar()
+		return
+	_paso += 1
+	_empezar_golpe(_pasos[_paso])
 
 
 func _terminar_filos() -> void:
@@ -466,9 +514,10 @@ func _al_tocar(_zona: ZonaGolpeable, golpe: Golpe) -> void:
 	Impacto.mostrar(get_parent(), golpe)
 
 
-## Le desviaron el golpe: rebota y queda descubierto lo que le faltaba, y un poco más.
+## Le desviaron el golpe. Si era el último del patrón, rebota y queda descubierto lo que le faltaba, y un
+## poco más. Los del medio no lo frenan: ya viene el que sigue.
 func al_ser_desviado(_golpe: Golpe) -> void:
-	if estado != Estado.ATACANDO:
+	if estado != Estado.ATACANDO or not _es_el_ultimo():
 		return
 	_dura_desviado = maxf(_largo(ataque) - cuadro / Ataques.CUADROS, 0.0) / Ataques.RITMO_VUELTA + Ataques.DESCUBIERTO
 	_t_desviado = 0.0
@@ -483,7 +532,7 @@ func _tambalear(delta: float) -> float:
 	_t_desviado += delta
 	_mover(-global_basis.z * maxf(1.0 - _t_desviado / REBOTE, 0.0) * 0.8 * delta, 0.0)
 	if _t_desviado >= _dura_desviado:
-		_descansar()
+		_descansar(Ataques.DESCANSO_DESVIADO)
 	if _t_desviado < REBOTE:
 		return 1.0
 	return (_largo("golpe_recibido") - REBOTE) / maxf(_dura_desviado - REBOTE, 0.1)
@@ -1001,7 +1050,7 @@ func _latiguear(delta: float) -> float:
 		_hechos += 1
 	if _t_accion >= _cuando_pega(_cuantos - 1) + 0.6:
 		colas.soltar_todo()
-		_encadenar()
+		_descansar()
 	return 1.0
 
 

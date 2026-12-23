@@ -11,13 +11,37 @@ const TAMANO := 1.5
 ## Lo que mide la araña del centro al borde: en una distancia de centro a centro, esa parte no crece.
 const ARANA := 1.5
 
-## Segundos entre un ataque y el siguiente, al azar entre estos dos.
-const PAUSA := Vector2(0.2, 0.55)
-## Al terminar un ataque, probabilidad de enganchar otro casi enseguida, y esa pausa corta.
-const ENCADENA := 0.35
-const PAUSA_CADENA := 0.06
+## Los patrones de cada fase: qué golpes hace, siempre en ese orden. Son lo que se aprende de él.
+## Los golpes del medio se desvían pero no lo frenan; el último, si se desvía, lo deja descubierto.
+## Lo elige por la distancia y el ángulo del primer golpe. peso: qué tan seguido.
+const PATRONES := [
+	{
+		"uno_dos_aguijon": {"pasos": ["pinzazo", "pinzazo", "aguijonazo"], "peso": 5.0},
+		"aguijon": {"pasos": ["aguijonazo"], "peso": 2.0},
+		"tenaza": {"pasos": ["tenaza"], "peso": 2.0},
+		"cola": {"pasos": ["coletazo"], "peso": 6.0}},
+	{  # el mismo comienzo, con dos finales: el blanco se desvía, del rojo hay que salir
+		"uno_dos_aguijon": {"pasos": ["pinzazo", "pinzazo", "aguijonazo"], "peso": 4.0},
+		"uno_dos_tenaza": {"pasos": ["pinzazo", "pinzazo", "tenaza"], "peso": 3.0},
+		"aguijon": {"pasos": ["aguijonazo"], "peso": 2.0},
+		"cola": {"pasos": ["coletazo"], "peso": 6.0}},
+	{  # ya no tiene aguijón: cierra con la pinza nueva
+		"uno_dos_tres": {"pasos": ["pinzazo", "pinzazo", "pinzazo"], "peso": 4.0},
+		"uno_dos_tenaza": {"pasos": ["pinzazo", "pinzazo", "tenaza"], "peso": 3.0}},
+]
+## El último golpe de un patrón largo viene más lento, si se puede desviar: rompe el ritmo de los otros.
+const LENTO := 0.7
+## Cuántos grados más se le perdonan a la araña de costado para seguir con el patrón en vez de cortarlo.
+const SIGUE_ANGULO := 35.0
+## Segundos que descansa al terminar un patrón, por fase. Siempre lo mismo, para poder contarlo.
+const DESCANSO := [1.0, 0.65, 0.45]
+## Después de que lo desvían ya estuvo descubierto: descansa solo esto.
+const DESCANSO_DESVIADO := 0.35
 ## Velocidad de la animación después de pegar. Más = se recupera antes.
 const RITMO_VUELTA := 1.7
+## Si la araña se le pone atrás no espera a terminar el descanso: a este rato ya le contesta con la cola.
+const COLA_ANTES := 0.05
+const COLA_ATRAS := 50.0  # grados desde su frente
 ## Cuánto más queda descubierto si se lo desvían.
 const DESCUBIERTO := 0.55
 ## Apunta a donde va a estar la araña dentro de estos segundos, contando hasta esta velocidad (caminando).
@@ -26,7 +50,7 @@ const ANTICIPA := 0.18
 const ANTICIPA_HASTA := 3.4
 ## Cada cuánto, como mucho, un corte lo hace encogerse. Sin esto quedaría trabado a golpes.
 const ENTRE_REACCIONES := 3.5
-## Cuántas veces seguidas puede repetir el mismo.
+## Cuántas veces seguidas puede repetir el mismo patrón, si tiene otro para elegir.
 const SEGUIDOS := 2
 ## Cuánto antes de pegar brilla el arma, en segundos.
 const DESTELLO := 0.22
@@ -35,7 +59,7 @@ const COLOR_NO_DESVIABLE := Color("ff3b2f")
 
 ## ritmo_aviso: velocidad de la animación hasta el cuadro "fija". Menos = más tiempo para reaccionar.
 ## fija: desde ese cuadro ya no gira ni avanza. pega: entre qué cuadros lastima.
-## distancia y angulo (grados desde su frente): cuándo lo puede elegir. peso: qué tan seguido.
+## distancia y angulo (grados desde su frente): cuándo lo puede elegir.
 ## acercar: hasta qué distancia de la araña avanza durante el aviso (0 = no avanza).
 ## aparte: si la tiene más cerca que esto, durante el aviso recula (el arma le pasaría por encima).
 ## apunta: hacia dónde pone a la araña mientras avisa, en grados desde su frente (180 = la cola). giro: radianes por segundo.
@@ -45,28 +69,28 @@ const LISTA := {
 	"pinzazo": {
 		"dano": 14.0, "fuerza": 1.0, "desviable": true,
 		"ritmo_aviso": 1.75, "fija": 16, "pega": Vector2(21, 27),
-		"distancia": Vector2(0, ARANA + 5.3 * TAMANO), "angulo": Vector2(0, 65), "peso": 5.0,
+		"distancia": Vector2(0, ARANA + 5.3 * TAMANO), "angulo": Vector2(0, 65),
 		"acercar": ARANA + 2.9 * TAMANO, "avance": 5.2 * TAMANO, "contorno": Vector3(4.6, 4.0, 2.45) * TAMANO,
 		"apunta": -11.0, "giro": 3.4,
 		"armas": [["pinza_R", Vector3(-0.45, 0.1, 0), Vector3(-0.4, 1.85, 0)], ["pinza_R", Vector3(0.45, 0.1, 0), Vector3(0.4, 1.85, 0)], ["pinza_R", Vector3(0, 0, 0), Vector3(0, 1.9, 0)]]},
 	"aguijonazo": {
 		"dano": 26.0, "fuerza": 1.6, "desviable": true,
 		"ritmo_aviso": 1.7, "fija": 21, "pega": Vector2(28, 33),
-		"distancia": Vector2(0, ARANA + 6.7 * TAMANO), "angulo": Vector2(0, 55), "peso": 3.0,
+		"distancia": Vector2(0, ARANA + 6.7 * TAMANO), "angulo": Vector2(0, 55),
 		"acercar": 6.0, "aparte": 5.8, "avance": 6.5 * TAMANO, "contorno": Vector3(6.8, 3.6, 2.5) * TAMANO,
 		"apunta": 0.0, "giro": 3.2,
 		"armas": [["aguijon", Vector3(0, 0, 0), Vector3(0, 1.35, 0.32)], ["aguijon", Vector3(-0.5, 0, 0), Vector3(-0.4, 1.2, 0.28)], ["aguijon", Vector3(0.5, 0, 0), Vector3(0.4, 1.2, 0.28)]]},
 	"tenaza": {
 		"dano": 22.0, "fuerza": 1.3, "desviable": false,
 		"ritmo_aviso": 0.85, "fija": 16, "pega": Vector2(19, 25),
-		"distancia": Vector2(0, ARANA + 4.9 * TAMANO), "angulo": Vector2(0, 55), "peso": 2.5,
+		"distancia": Vector2(0, ARANA + 4.9 * TAMANO), "angulo": Vector2(0, 55),
 		"acercar": 6.7, "aparte": 6.1, "avance": 1.7, "contorno": Vector3(4.6, 3.7, 3.0) * TAMANO,
 		"apunta": 0.0, "giro": 2.8,
 		"armas": [["pinza_L", Vector3(0, 0, 0), Vector3(0, 1.45, 0)], ["pinza_R", Vector3(0, 0, 0), Vector3(0, 1.75, 0)]]},
 	"coletazo": {
 		"dano": 16.0, "fuerza": 1.4, "desviable": true,
 		"ritmo_aviso": 1.45, "fija": 18, "pega": Vector2(19, 30),
-		"distancia": Vector2(0, ARANA + 5.5 * TAMANO), "angulo": Vector2(45, 180), "peso": 6.0,
+		"distancia": Vector2(0, ARANA + 5.5 * TAMANO), "angulo": Vector2(45, 180),
 		"acercar": 0.0, "avance": 0.0, "contorno": Vector3(9.5, 10.9, 10.2) * TAMANO,  # la cola larga barre en redondo
 		"apunta": 180.0, "giro": 3.4,
 		"armas": [["cola2", Vector3.ZERO, Vector3(0, 0.8, 0)], ["cola3", Vector3.ZERO, Vector3(0, 0.85, 0)], ["cola4", Vector3.ZERO, Vector3(0, 0.9, 0)],
