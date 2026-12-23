@@ -24,6 +24,18 @@ const GIRO_MAX := 260.0
 ## A qué altura del enemigo mira, y dónde va la marca.
 const PECHO := Vector3(0, 1.3, 0)
 const SENSIBILIDAD_MOUSE := 0.15
+## Cuánto se puede mirar para arriba (negativo: la cámara baja y mira hacia arriba) y para abajo.
+const ALTURA_MIN := -65.0
+const ALTURA_MAX := 80.0
+## Mirando para arriba, la cámara se acerca a la araña y baja, en vez de chocar con el piso.
+const ACERCA_DESDE := 8.0
+const ACERCA_MIN := 0.75
+## Más abajo que esto la cámara ya no baja: solo inclina la mirada hacia arriba.
+const ORBITA_MIN := 4.0
+## La palanca derecha del mando: grados por segundo.
+const PALANCA := Vector2(160.0, 110.0)
+const MIRA_LISTA := Color("9fd6ff")
+const MIRA_NO := Color("fffaf0")
 ## Con el mouse atrapado, la telaraña sale hacia este punto de la pantalla (el centro, un poco arriba).
 ## Ahí se dibuja la mira.
 const MIRA := Vector2(0.5, 0.42)
@@ -37,6 +49,7 @@ var _guardada: Dictionary
 var _centro_meta: Vector3
 var _sacudon := 0.0
 var _mira := Control.new()
+var _mira_color := MIRA_NO
 
 
 func _ready() -> void:
@@ -63,7 +76,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 	if evento is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		if not fijado:  # fijada, el costado lo maneja sola; el mouse sigue subiendo y bajando
 			giro -= evento.relative.x * SENSIBILIDAD_MOUSE
-		altura = clampf(altura + evento.relative.y * SENSIBILIDAD_MOUSE, 3.0, 80.0)
+		altura = clampf(altura + evento.relative.y * SENSIBILIDAD_MOUSE, ALTURA_MIN, ALTURA_MAX)
 		return
 	if evento.is_action_pressed("cambiar_camara"):
 		_atrapar(not siguiendo)
@@ -146,6 +159,12 @@ func _seguir() -> void:
 
 
 func _process(delta: float) -> void:
+	var palanca := Input.get_vector("mirar_izquierda", "mirar_derecha", "mirar_arriba", "mirar_abajo")
+	if siguiendo and palanca != Vector2.ZERO:
+		if not fijado:
+			giro -= palanca.x * PALANCA.x * delta
+		altura = clampf(altura + palanca.y * PALANCA.y * delta, ALTURA_MIN, ALTURA_MAX)
+	_revisar_mira()
 	if fijado and (not is_instance_valid(fijado) or (_vida_fijado and _vida_fijado.actual <= 0.0)):
 		soltar()
 	_centro_meta = objetivo.global_position + VISTA_ARANA.centro if siguiendo else _guardada.centro
@@ -191,6 +210,44 @@ func _meta() -> Vector3:
 	return Vector3(giro, clampf(maxf(altura, bajada + 8.0), 3.0, 70.0), distancia + _adelanto().length())
 
 
+## Para abajo gira alrededor de la araña. Para arriba la cámara se queda atrás, baja casi al piso y se
+## acerca un poco, y lo que falta lo inclina mirando hacia arriba: así se apunta al techo sin meterse
+## adentro de la araña ni del piso.
+func _ubicar() -> void:
+	var g := deg_to_rad(_actual.x)
+	var orbita := maxf(_actual.y, ORBITA_MIN)
+	var a := deg_to_rad(orbita)
+	var lejos := _actual.z
+	if _actual.y < ACERCA_DESDE:
+		lejos *= lerpf(1.0, ACERCA_MIN, smoothstep(ACERCA_DESDE, ALTURA_MIN, _actual.y))
+	var dir := Vector3(sin(g) * cos(a), sin(a), cos(g) * cos(a))
+	var piso := _piso_bajo(centro) + 0.5
+	position = centro + dir * lejos
+	position.y = maxf(position.y, piso)
+	look_at(centro)
+	if orbita > _actual.y:
+		rotate_object_local(Vector3.RIGHT, deg_to_rad(orbita - _actual.y))
+
+
+func _piso_bajo(punto: Vector3) -> float:
+	if not is_inside_tree():
+		return -INF
+	var q := PhysicsRayQueryParameters3D.create(punto, punto + Vector3.DOWN * 30.0, 1)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	return r.position.y if r else -INF
+
+
+## La mira se pinta de celeste cuando una telaraña tirada ahora engancharía en algo y hay seda.
+func _revisar_mira() -> void:
+	var color := MIRA_NO
+	var arana := objetivo as Arana
+	if _mira.visible and arana and arana.seda.alcanza(SedaArana.TELARANA) and arana.telarana.llega(arana._punto_apuntado()):
+		color = MIRA_LISTA
+	if color != _mira_color:
+		_mira_color = color
+		_mira.queue_redraw()
+
+
 func _atrapar(si: bool) -> void:
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if si else Input.MOUSE_MODE_VISIBLE
@@ -203,8 +260,9 @@ func _armar_mira() -> void:
 	_mira.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mira.draw.connect(func() -> void:
 		var donde := _mira.get_viewport_rect().size * MIRA
-		_mira.draw_arc(donde, 5.0, 0.0, TAU, 20, Color("1b1218"), 4.0, true)
-		_mira.draw_arc(donde, 5.0, 0.0, TAU, 20, Color("fffaf0"), 1.6, true))
+		var radio := 7.0 if _mira_color == MIRA_LISTA else 5.0
+		_mira.draw_arc(donde, radio, 0.0, TAU, 20, Color("1b1218"), 4.0, true)
+		_mira.draw_arc(donde, radio, 0.0, TAU, 20, _mira_color, 1.8, true))
 	get_viewport().size_changed.connect(_mira.queue_redraw)
 	capa.add_child(_mira)
 	add_child(capa)

@@ -56,6 +56,13 @@ func _ready() -> void:
 	add_child(_pegar)
 
 
+## Si una telaraña tirada ahora hacia ese punto engancharía en algo (sin tirarla).
+func llega(destino: Vector3) -> bool:
+	var boca := _boca()
+	var q := PhysicsRayQueryParameters3D.create(boca, boca + (destino - boca).normalized() * ALCANCE, 1 | 8)
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
 ## Tira hacia un punto del mundo. Devuelve si salió.
 func tirar(destino: Vector3) -> bool:
 	if _espera > 0.0:
