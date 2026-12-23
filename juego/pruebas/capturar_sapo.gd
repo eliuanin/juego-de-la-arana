@@ -17,7 +17,7 @@ func _capturar() -> void:
 		await _foto(destino, escena + "_inicio")
 		if escena == "pelea_sapo":
 			cam.fijar(e.get_node("Sapo"))
-			for c: Array in [["frente", Vector3(0, 0, -3)], ["costado", Vector3(8, 0, 4)], ["atras", Vector3(-3, 0, 12)]]:
+			for c: Array in [["frente", Vector3(0, 0, -6)], ["costado", Vector3(11, 0, 4)], ["atras", Vector3(-3, 0, 16)]]:
 				arana.colocar(c[1])
 				await _foto(destino, "sapo_" + c[0])
 			cam.soltar()

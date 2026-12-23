@@ -5,6 +5,7 @@ extends Node
 signal golpeada(golpe: Golpe)
 signal desviado(golpe: Golpe)
 signal agotada
+signal curada(cuanto: float)
 
 ## Qué parte del daño pasa cuando el golpe se frena con la guardia.
 const DANO_EN_GUARDIA := 0.30
@@ -17,6 +18,15 @@ const DANO_EN_GUARDIA := 0.30
 var defensa: Callable
 
 @onready var actual := maxima
+
+
+## Recupera vida, sin pasarse del máximo. A quien ya murió no lo revive.
+func curar(cuanto: float) -> void:
+	if actual <= 0.0:
+		return
+	var antes := actual
+	actual = minf(actual + cuanto, maxima)
+	curada.emit(actual - antes)
 
 
 func recibir(golpe: Golpe) -> void:

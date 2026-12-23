@@ -5,7 +5,7 @@ extends Node3D
 
 const SALE := 48.0
 const VUELVE := 34.0
-const GROSOR := 0.34
+const GROSOR := 0.48
 
 enum Paso { GUARDADA, SALIENDO, VOLVIENDO }
 
@@ -26,8 +26,8 @@ func _ready() -> void:
 	cilindro.radial_segments = 12
 	_tallo.mesh = cilindro
 	var esfera := SphereMesh.new()
-	esfera.radius = 0.72
-	esfera.height = 1.2
+	esfera.radius = 0.95
+	esfera.height = 1.6
 	esfera.radial_segments = 16
 	esfera.rings = 8
 	_bola.mesh = esfera

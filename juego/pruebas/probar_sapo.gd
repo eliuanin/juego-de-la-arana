@@ -36,7 +36,7 @@ func _probar() -> void:
 	# caminando de frente hasta que el cuerpo la frena, y pegándole, desde ocho lados
 	for i in 8:
 		var d := Vector2.from_angle(TAU * i / 8.0)
-		arana.colocar(sapo.global_position + Vector3(d.x, 0, d.y) * 9.0)
+		arana.colocar(sapo.global_position + Vector3(d.x, 0, d.y) * 12.5)
 		arana.direccion = -d
 		await _esperar(2.0)
 		arana.direccion = Vector2.ZERO
@@ -49,9 +49,9 @@ func _probar() -> void:
 
 	# cae encima: resbala hasta el piso
 	var resbala := true
-	for x: float in [-3.0, -1.5, 0.0, 1.5, 3.0]:
-		for z: float in [-3.0, -1.5, 0.0, 1.5, 3.0]:
-			arana.colocar(sapo.global_position + Vector3(x, 7.0, z))
+	for x: float in [-4.5, -2.2, 0.0, 2.2, 4.5]:
+		for z: float in [-4.5, -2.2, 0.0, 2.2, 4.5]:
+			arana.colocar(sapo.global_position + Vector3(x, 10.0, z))
 			arana.en_aire = true
 			await _esperar(2.5)
 			if arana.en_aire or arana.global_position.y > 0.2:
@@ -60,11 +60,11 @@ func _probar() -> void:
 	_ver("si le cae encima, resbala al piso", resbala)
 
 	# fijar
-	arana.colocar(Vector3(0, 0, -10))
+	arana.colocar(Vector3(0, 0, -13))
 	cam.fijar(cam._mas_cercano())
 	await _esperar(1.0)
 	_ver("la cámara lo fija", cam.fijado == sapo and arana.fijado == sapo)
-	_ver("la marca queda a la altura de la panza", absf(cam._marca.global_position.y - 2.6) < 0.1)
+	_ver("la marca queda a la altura de la panza", absf(cam._marca.global_position.y - 3.9) < 0.1)
 
 	# nadie se escapa
 	var adentro := true
@@ -82,7 +82,7 @@ func _probar() -> void:
 
 	# telaraña a paredes, techo, viga del torii y rama
 	for c: Array in [[Vector3(48, 9, 1), Vector3(33, 0, 1)], [Vector3(-48, 9, 0), Vector3(-34, 0, 0)], [Vector3(-10, 9, -32), Vector3(-10, 0, -20)],
-			[Vector3(0, 12, 32), Vector3(3, 0, 26)], [Vector3(10, 16, 3), Vector3(10, 0, 1)], [Vector3(4, 6.7, 23.6), Vector3(7, 0, 14)], [Vector3(-40, 5.5, -24), Vector3(-33, 0, -17)]]:
+			[Vector3(0, 12, 32), Vector3(3, 0, 26)], [Vector3(10, 16, 3), Vector3(10, 0, 1)], [Vector3(4, 9.8, 23.5), Vector3(11, 0, 15)], [Vector3(-40, 5.5, -24), Vector3(-33, 0, -17)]]:
 		arana.colocar(c[1])
 		await _esperar(0.6)
 		arana.tirar_telarana(c[0])

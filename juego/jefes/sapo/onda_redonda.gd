@@ -8,13 +8,13 @@ extends Node3D
 const CRESTA := preload("res://jefes/sapo/onda_cresta.gdshader")
 const PARED := preload("res://jefes/sapo/onda_pared.gdshader")
 const VELOCIDAD := 14.0
-const DESDE := 3.0
+const DESDE := 4.5
 const ANCHO := 1.2
 const LADOS := 128
 
 var dano := 18.0
 var fuerza := 1.6
-var alto := 1.3
+var alto := 1.6
 var color := Color("e39a35")
 var autor: Node3D
 var radio := DESDE

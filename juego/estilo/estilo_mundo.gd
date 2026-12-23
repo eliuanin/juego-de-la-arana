@@ -1,0 +1,89 @@
+class_name EstiloMundo
+## Viste los modelos de escenario: a cada superficie le pone la pintura que dice el nombre de su material.
+## Los modelos y las pinturas salen de terrario/fuentes/escorpion.
+
+const MUNDO := preload("res://estilo/comic_mundo.gdshader")
+const TINTA := preload("res://estilo/tinta.gdshader")
+const PINTURAS := "res://terrarios/escorpion/%s.png"
+
+## material: [pintura, color, grosor de la tinta (0 = sin borde)]
+const PINTADOS := {
+	"corteza": ["corteza", "ffffff", 2.6],
+	"corte": ["corte", "ffffff", 2.4],
+	"tabla": ["tabla", "ffffff", 2.4],
+	"cactus": ["cactus", "ffffff", 2.4],
+	"marco": ["marco", "ffffff", 2.4],
+	"paja": ["paja", "ffffff", 2.8],
+	"paja_abajo": ["", "7a4f28", 0.0],
+	"faja": ["", "c22a30", 2.0],
+	"petalo": ["", "ff7f96", 0.0],
+	"petalo_oscuro": ["", "8a2f4c", 0.0],
+	"nopal": ["nopal", "ffffff", 2.4],
+	"pasto": ["", "c9ab62", 0.0],
+	"chapa": ["", "39424d", 2.4],
+}
+## Piedra: caras planas y pintura proyectada.
+const TALLADOS := {
+	"roca": ["piedra", "piedra_arriba", "ffffff", 2.8],
+	"laja": ["piedra", "piedra_arriba", "d8cfc4", 2.2],
+	"hueso": ["", "", "e0d2ae", 2.0],
+	"canto": ["", "", "a08a72", 1.6],
+	"canto_claro": ["", "", "cdb592", 1.6],
+	"canto_oscuro": ["", "", "6b5a55", 1.6],
+}
+## Lo que brilla solo o no recibe luz.
+const PLANOS := {"negro": "06050a", "foco": "fff0b0", "brasa": "ff8a2b"}
+
+static var _hechos := {}
+
+
+static func vestir(raiz: Node) -> void:
+	for malla: MeshInstance3D in raiz.find_children("*", "MeshInstance3D", true, false):
+		for i in malla.mesh.get_surface_count():
+			var original := malla.mesh.surface_get_material(i)
+			if original:
+				var m := material(original.resource_name)
+				if m:
+					malla.set_surface_override_material(i, m)
+
+
+## El material de ese nombre, uno solo para todas las piezas. null si no es de los de acá.
+static func material(nombre: String) -> Material:
+	if not _hechos.has(nombre):
+		_hechos[nombre] = _hacer(nombre)
+	return _hechos[nombre]
+
+
+static func _hacer(nombre: String) -> Material:
+	if PLANOS.has(nombre):
+		var plano := StandardMaterial3D.new()
+		plano.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		plano.cull_mode = BaseMaterial3D.CULL_DISABLED
+		plano.albedo_color = Color(PLANOS[nombre])
+		return plano
+	var m := ShaderMaterial.new()
+	m.shader = MUNDO
+	var grosor := 0.0
+	if PINTADOS.has(nombre):
+		var p: Array = PINTADOS[nombre]
+		if p[0]:
+			m.set_shader_parameter("pintura", load(PINTURAS % p[0]))
+		m.set_shader_parameter("color", Color(p[1]))
+		grosor = p[2]
+	elif TALLADOS.has(nombre):
+		var p: Array = TALLADOS[nombre]
+		if p[0]:
+			m.set_shader_parameter("pintura", load(PINTURAS % p[0]))
+			m.set_shader_parameter("pintura_arriba", load(PINTURAS % p[1]))
+		m.set_shader_parameter("por_ejes", p[0] != "")
+		m.set_shader_parameter("facetas", true)
+		m.set_shader_parameter("color", Color(p[2]))
+		grosor = p[3]
+	else:
+		return null
+	if grosor > 0.0:
+		var borde := ShaderMaterial.new()
+		borde.shader = TINTA
+		borde.set_shader_parameter("grosor", grosor)
+		m.next_pass = borde
+	return m
