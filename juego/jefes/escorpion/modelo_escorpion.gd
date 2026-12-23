@@ -45,6 +45,8 @@ const DURACION_PASO := 0.22
 ## Cuánto se atrasa una pata antes de dar un paso, andando y quieta.
 const TOLERANCIA := 0.26
 const TOLERANCIA_QUIETA := 0.12
+## Más estirada que esto, la pata da el paso sin esperar a su grupo.
+const ESTIRADA_MAX := 0.95
 
 class Pata:
 	var muslo: int
@@ -278,6 +280,10 @@ func _dar_pasos(delta: float) -> void:
 			p.pos = p.desde.lerp(hasta, smoothstep(0.0, 1.0, p.t)) + Vector3.UP * sin(p.t * PI) * ALTURA_PASO
 			if p.t < 1.0:
 				en_aire[p.grupo] += 1
+		elif _estirada(p) > ESTIRADA_MAX:  # se quedó muy atrás: da el paso ya, aunque no le toque
+			p.desde = p.pos
+			p.t = 0.0
+			en_aire[p.grupo] += 1
 		else:
 			var d := _apoyo(p, Vector3.ZERO) - p.pos
 			d.y = 0.0
@@ -294,6 +300,14 @@ func _dar_pasos(delta: float) -> void:
 					p.t = 0.0
 			_ultimo_grupo = g
 			return
+
+
+## Qué tan estirada queda la pata hasta su apoyo: 1 = del todo, y ahí el pie ya no llega y se arrastra.
+func _estirada(p: Pata) -> float:
+	var cuerpo := esqueleto.get_bone_global_pose(_cuerpo)
+	var h := cuerpo * esqueleto.get_bone_global_rest(_cuerpo).affine_inverse() * p.cadera
+	var linea := esqueleto.global_transform.affine_inverse() * p.pos - h
+	return linea.length() / (p.cadera.distance_to(p.rodilla) + p.rodilla.distance_to(p.tobillo))
 
 
 # ---- doblar cada pata hasta su apoyo
