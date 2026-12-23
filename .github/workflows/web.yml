@@ -1,10 +1,10 @@
 # Exporta el juego para el navegador y lo publica en GitHub Pages (rama gh-pages).
-# Corre solo cada vez que se sube algo a la rama de pruebas, o a mano desde la pestaña Actions.
+# Corre solo cada vez que se sube algo a la rama principal (main), o a mano desde la pestaña Actions.
 name: Juego en el navegador
 
 on:
   push:
-    branches: [claude/project-thread-twauxu]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
