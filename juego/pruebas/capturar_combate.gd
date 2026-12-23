@@ -1,6 +1,9 @@
 extends SceneTree
-## Saca capturas de los tres cortes.
+## Saca capturas de los cuatro cortes del combo y del ataque cargado.
 ## godot --path juego --fixed-fps 60 --script res://pruebas/capturar_combate.gd -- CARPETA
+
+const GOLPE_CARGADO: Dictionary = KatanaArana.GOLPES[KatanaArana.CARGADO]
+
 
 func _initialize() -> void:
 	_capturar()
@@ -24,7 +27,7 @@ func _capturar() -> void:
 		await process_frame
 	var n := 0
 	var k := arana.katana
-	for golpe in 3:
+	for golpe: int in KatanaArana.COMBO:
 		k.atacar()
 		var g: Dictionary = KatanaArana.GOLPES[golpe]
 		for momento: float in [g.prep * 0.95, g.prep + g.corte * 0.6, g.prep + g.corte + 0.03]:
@@ -33,4 +36,21 @@ func _capturar() -> void:
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(destino.path_join("k%d.png" % n))
 			n += 1
+	while k.atacando():
+		await process_frame
+	k.atacar()
+	k.apretado = true
+	for espera: float in [0.4, 0.8, 1.03, 1.5]:
+		while not k.cargando or k._carga < espera:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(destino.path_join("k%d.png" % n))
+		n += 1
+	k.apretado = false
+	for momento: float in [0.07, 0.14, 0.2]:
+		while k.cargando or k._t < GOLPE_CARGADO.prep + momento:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(destino.path_join("k%d.png" % n))
+		n += 1
 	quit()
