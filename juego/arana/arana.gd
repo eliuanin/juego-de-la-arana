@@ -120,6 +120,7 @@ func _ready() -> void:
 	salto.salto.connect(_saltar)
 	salto.esquive.connect(_esquivar)
 	salto.estamina = estamina
+	katana.estamina = estamina
 	if controlada:
 		_poner_barra()
 	vida.inmortal = practica

@@ -12,7 +12,7 @@ const ENTRE := 10.0
 const MARGEN := Vector2(24, 28)
 const TINTA := Color(0.106, 0.071, 0.094)
 const PAPEL := Color(1, 0.97, 0.88)
-## Cuando no alcanza para un dash o una telaraña, la barra se pone de este color.
+## Cuando no alcanza para un dash o una telaraña, la barra se pone de este color. Si se intenta igual, el borde parpadea.
 const POCA := Color(0.86, 0.32, 0.24)
 
 ## [reserva, color, lo que cuesta usarla], de abajo para arriba.
@@ -41,7 +41,7 @@ func _draw() -> void:
 	for i in barras.size():
 		var reserva: EstaminaArana = barras[i][0]
 		var donde := Vector2(MARGEN.x, pantalla.y - MARGEN.y - ALTO - i * (ALTO + BORDE * 2.0 + ENTRE))
-		draw_rect(Rect2(donde - Vector2.ONE * BORDE, Vector2(ANCHO, ALTO) + Vector2.ONE * BORDE * 2.0), TINTA)
+		draw_rect(Rect2(donde - Vector2.ONE * BORDE, Vector2(ANCHO, ALTO) + Vector2.ONE * BORDE * 2.0), PAPEL if fmod(maxf(reserva.falta, 0.0), 0.12) > 0.06 else TINTA)
 		draw_rect(Rect2(donde, Vector2(ANCHO, ALTO)), TINTA.lerp(PAPEL, 0.25))
 		draw_rect(Rect2(donde, Vector2(ANCHO * _atras[i], ALTO)), PAPEL)
 		draw_rect(Rect2(donde, Vector2(ANCHO * reserva.parte(), ALTO)), barras[i][1] if reserva.alcanza(barras[i][2]) else POCA)
