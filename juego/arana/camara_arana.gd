@@ -23,6 +23,10 @@ const CERCA := Vector2(0.8, 2.5)
 const GIRO_MAX := 260.0
 ## A qué altura del enemigo mira, y dónde va la marca. Un jefe más alto trae su propio nodo "Pecho".
 const PECHO := Vector3(0, 1.3, 0)
+## Contra un jefe con el "Pecho" más alto que PECHO, por cada unidad de más se aleja y sube la mirada esto,
+## así entra entero en la pantalla.
+const ALEJA_GRANDE := 1.5
+const SUBE_GRANDE := 0.45
 const SENSIBILIDAD_MOUSE := 0.2
 ## Cuánto se puede mirar para arriba (negativo: la cámara baja y mira hacia arriba) y para abajo.
 const ALTURA_MIN := -65.0
@@ -189,7 +193,7 @@ func _process(delta: float) -> void:
 		soltar()
 	_centro_meta = objetivo.global_position + VISTA_ARANA.centro if siguiendo else _guardada.centro
 	if fijado:
-		_centro_meta += _adelanto()
+		_centro_meta += _adelanto() + Vector3.UP * SUBE_GRANDE * _grandote()
 		_girar_alrededor(delta)
 		_marca.global_position = _pecho()
 	centro = centro.lerp(_centro_meta, 1.0 - exp(-9.0 * delta))
@@ -206,6 +210,12 @@ func _process(delta: float) -> void:
 func _pecho() -> Vector3:
 	var propio := fijado.get_node_or_null("Pecho") as Node3D
 	return propio.global_position if propio else fijado.global_position + PECHO
+
+
+## Cuánto más alto que un enemigo común es el que está fijado.
+func _grandote() -> float:
+	var propio := fijado.get_node_or_null("Pecho") as Node3D
+	return maxf(propio.position.y - PECHO.y, 0.0) if propio else 0.0
 
 
 func _hacia_fijado() -> Vector3:
@@ -231,10 +241,10 @@ func _meta() -> Vector3:
 	if not fijado:
 		return super()
 	if altura < ORBITA_MIN:  # fijada también se puede mirar para arriba, para apuntar la telaraña
-		return Vector3(giro, altura, distancia + _adelanto().length())
+		return Vector3(giro, altura, distancia + _adelanto().length() + ALEJA_GRANDE * _grandote())
 	var d := _hacia_fijado()
 	var bajada := rad_to_deg(atan2(-d.y, maxf(Vector2(d.x, d.z).length(), 1.0)))
-	return Vector3(giro, clampf(maxf(altura, bajada + 8.0), 3.0, 70.0), distancia + _adelanto().length())
+	return Vector3(giro, clampf(maxf(altura, bajada + 8.0), 3.0, 70.0), distancia + _adelanto().length() + ALEJA_GRANDE * _grandote())
 
 
 ## Para abajo gira alrededor de la araña. Para arriba la cámara se queda atrás, baja casi al piso y se

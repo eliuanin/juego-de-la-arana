@@ -54,6 +54,19 @@ func _ataque(nombre: String, lugar: Vector3, cada := Callable(), centro := CENTR
 
 
 func _probar() -> void:
+	var partes := OS.get_cmdline_user_args()
+	for parte: String in ["tambor", "salto", "lengua", "tragar", "inflar", "furia", "pelea"]:
+		if partes.is_empty() or parte in partes:
+			print("-- ", parte)
+			var e := await _empezar()
+			await call("_parte_" + parte)
+			e.free()
+	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
+	quit(mini(fallas, 1))
+
+
+## Una pelea nueva para cada parte: algunas terminan con el sapo o la araña vencidos.
+func _empezar() -> Node3D:
 	var e: Node3D = load("res://terrarios/pelea_sapo.tscn").instantiate()
 	root.add_child(e)
 	await _esperar(0.3)
@@ -63,24 +76,18 @@ func _probar() -> void:
 	arana.vida.golpeada.connect(func(_g: Golpe) -> void: golpes += 1)
 	arana.vida.desviado.connect(func(_g: Golpe) -> void: desvios += 1)
 	sapo.ataca = false
-	var partes := OS.get_cmdline_user_args()
-	for parte: String in ["tambor", "salto", "lengua", "tragar", "inflar", "furia", "pelea"]:
-		if partes.is_empty() or parte in partes:
-			print("-- ", parte)
-			await call("_parte_" + parte)
-	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
-	quit(mini(fallas, 1))
+	return e
 
 
 func _parte_tambor() -> void:
-	for lugar: Vector3 in [Vector3(0, 0, -10), Vector3(20, 0, 20), Vector3(-40, 0, -12), Vector3(0, 0, -0.5)]:
+	for lugar: Vector3 in [Vector3(0, 0, -10), Vector3(20, 0, 20), Vector3(-40, 0, -12), Vector3(0, 0, -4)]:
 		await _ataque("golpe_tambor", lugar)
 		_ver("quieta en %s le pega una vez" % lugar, golpes == 1 and is_equal_approx(arana.vida.actual, 90.0), "%d, vida %.0f" % [golpes, arana.vida.actual])
 		await _ataque("golpe_doble", lugar)
 		_ver("  y el doble también, una sola", golpes == 1, golpes)
 	_ver("las ondas desaparecen", _ondas().is_empty())
 
-	for lejos: float in [-3.0, -8.0, -16.0]:
+	for lejos: float in [-6.0, -11.0, -18.0]:
 		var lugar := Vector3(4, 0, lejos)
 		var costado := (lugar - CENTRO).normalized().cross(Vector3.UP)
 		# ya no apunta: caminando al costado (de más cerca hace falta el dash)
@@ -122,11 +129,11 @@ func _parte_tambor() -> void:
 
 func _parte_salto() -> void:
 	# quieta: la aplasta, y no queda adentro del sapo
-	for lugar: Vector3 in [Vector3(0, 0, -10), Vector3(-20, 0, 2), Vector3(3, 0, 0)]:
+	for lugar: Vector3 in [Vector3(0, 0, -10), Vector3(-20, 0, 2), Vector3(4.5, 0, -3)]:
 		await _ataque("salto", lugar)
 		_ver("quieta en %s la aplasta y la onda no la remata" % lugar, golpes == 1, golpes)
 		_ver("  cayó ahí", Vector2(sapo.global_position.x - lugar.x, sapo.global_position.z - lugar.z).length() < 0.4 and sapo.global_position.y == 0.0, sapo.global_position)
-		_ver("  y no quedó adentro", arana.global_position.distance_to(sapo.global_position) > 4.5 and arana.global_position.y < 0.3, arana.global_position)
+		_ver("  y no quedó adentro", arana.global_position.distance_to(sapo.global_position) > 6.5 and arana.global_position.y < 0.3, arana.global_position)
 	# lejos de los bordes: nunca cae afuera de su zona
 	for lugar: Vector3 in [Vector3(45, 0, -20), Vector3(-45, 0, 10), Vector3(0, 0, 30), Vector3(20, 0, -29)]:
 		await _ataque("salto", lugar)
@@ -148,7 +155,7 @@ func _parte_salto() -> void:
 			_ver("saltando %.2f s antes, la onda no le pega" % falta, golpes == 0, golpes)
 	arana.corriendo = false
 	# correrse al costado no sirve contra la redonda; el dash hacia ella sí
-	for lugar: Vector3 in [Vector3(12, 0, 6), Vector3(-9, 0, 0)]:
+	for lugar: Vector3 in [Vector3(14, 0, 6), Vector3(-10, 0, 0)]:
 		var listo := [false]
 		sapo.ataque = ""
 		sapo.global_position = CENTRO
@@ -179,26 +186,26 @@ func _parte_salto() -> void:
 
 func _parte_lengua() -> void:
 	sapo._espera_tragar = INF  # acá solo la arrastra
-	for lejos: float in [8.0, 11.0, 15.0]:
+	for lejos: float in [11.0, 14.0, 18.0]:
 		var lugar := CENTRO + Vector3(0.4, 0, -1).normalized() * lejos
 		var costado := (lugar - CENTRO).normalized().cross(Vector3.UP)
 		await _ataque("lengua", lugar)
 		_ver("a %.0f la agarra" % lejos, golpes == 1 and is_equal_approx(arana.vida.actual, 88.0), arana.vida.actual)
 		var queda := arana.global_position.distance_to(CENTRO)
-		_ver("  y la trae hasta el tambor", queda > 5.5 and queda < 8.6 and arana.global_position.y < 0.3, "%.1f" % queda)
+		_ver("  y la trae hasta el tambor", queda > 8.0 and queda < 11.5 and arana.global_position.y < 0.3, "%.1f" % queda)
 		await _ataque("lengua", lugar, func(_o: Array) -> void:
 			if sapo._t > Sapo.LENGUA_AVISO - Sapo.LENGUA_APUNTA_HASTA + 0.03 and not sapo._hecho:
 				arana.salto.pedir(costado))
 		_ver("  con el dash al costado, no", golpes == 0, golpes)
 		var listo := [false]
 		await _ataque("lengua", lugar, func(_o: Array) -> void:
-			if not listo[0] and sapo._t > Sapo.LENGUA_AVISO + (lejos - 3.0) / LenguaSapo.SALE - 0.09:
+			if not listo[0] and sapo._t > Sapo.LENGUA_AVISO + (lejos - 3.5) / LenguaSapo.SALE - 0.09:
 				listo[0] = true
 				arana.desvio.pedir())
 		_ver("  desviada, el sapo queda mareado", desvios == 1 and golpes == 0 and sapo._descanso > 1.0 and not sapo._lengua.visible, desvios)
-	await _ataque("lengua", CENTRO + Vector3(0, 0, -21))
+	await _ataque("lengua", CENTRO + Vector3(0, 0, -25))
 	_ver("más lejos no llega", golpes == 0, golpes)
-	await _ataque("lengua", Vector3(12, 0, -27.0 + 2.6), Callable(), Vector3(12, 0, -36))
+	await _ataque("lengua", Vector3(-42, 0, -3), Callable(), Vector3(-42, 0, 14))
 	_ver("un farol en el medio la frena", golpes == 0, golpes)
 
 
@@ -215,7 +222,7 @@ func _parte_tragar() -> void:
 	var limites := Terrario.INTERIOR
 	var cam: CamaraArana = sapo.get_parent().get_node("CamaraArana")
 	cam.fijar(sapo)
-	arana.colocar(Vector3(0, 0, -6))
+	arana.colocar(Vector3(0, 0, -9))
 	await _esperar(0.5)
 	sapo.atacar("lengua")
 	await _esperar(2.5)
@@ -247,15 +254,15 @@ func _parte_tragar() -> void:
 	arana.direccion = Vector2.ZERO
 	await _esperar(0.3)
 	_ver("cortando la llaga sale", not sapo.estomago.adentro and tardo < 9.0, "%.1f s" % tardo)
-	_ver("  al terrario, delante del sapo", Terrario.INTERIOR == limites and absf(arana.global_position.y) < 0.3 and arana.global_position.distance_to(sapo.global_position) < 10.0, arana.global_position)
+	_ver("  al terrario, delante del sapo", Terrario.INTERIOR == limites and absf(arana.global_position.y) < 0.3 and arana.global_position.distance_to(sapo.global_position) < 12.5, arana.global_position)
 	_ver("  al sapo le duele y queda mareado", sapo.vida.actual == vida_sapo - Sapo.TRAGA_DUELE and sapo._descanso > 1.5, sapo._descanso)
 	_ver("  la cámara vuelve al sapo", cam.fijado == sapo)
 	sapo._espera_tragar = Sapo.TRAGA_CADA - 2.0  # la prueba de las paredes tardó más que eso
-	await _ataque("lengua", Vector3(0, 0, -6))
+	await _ataque("lengua", Vector3(0, 0, -9))
 	_ver("la próxima vez enseguida solo la arrastra", golpes == 1 and not sapo.estomago.adentro)
 	# si el ácido la vence adentro, pierde
 	sapo._espera_tragar = 0.0
-	arana.colocar(Vector3(0, 0, -6))
+	arana.colocar(Vector3(0, 0, -9))
 	await _esperar(0.8)
 	sapo.atacar("lengua")
 	await _esperar(2.5)
@@ -265,7 +272,7 @@ func _parte_tragar() -> void:
 
 
 func _parte_inflar() -> void:
-	arana.colocar(Vector3(4.5, 0, 6))
+	arana.colocar(Vector3(8.0, 0, 6))
 	arana.rotation.y = -PI / 2
 	await _esperar(0.5)
 	var vida_sapo := sapo.vida.actual
@@ -279,7 +286,7 @@ func _parte_inflar() -> void:
 	_ver("el corte le rebota a la araña", golpes == 1 and is_equal_approx(arana.vida.actual, 94.0) and sapo.vida.actual == vida_sapo, arana.vida.actual)
 	await _esperar(2.2)
 	_ver("se desinfla y descansa", not sapo.inflado and sapo.ataque == "" and sapo._descanso > 0.5, sapo._descanso)
-	arana.colocar(Vector3(4.5, 0, 6))
+	arana.colocar(Vector3(8.0, 0, 6))
 	arana.rotation.y = -PI / 2
 	arana.katana.atacar()
 	await _esperar(0.6)
@@ -290,7 +297,7 @@ func _parte_furia() -> void:
 	sapo.vida.actual = 401.0
 	sapo.vida.recibir(Golpe.new(5.0, 1.0, null))
 	_ver("a media vida se enoja", sapo.enojado)
-	for lugar: Vector3 in [Vector3(0, 0, -10), Vector3(6, 0, -3)]:
+	for lugar: Vector3 in [Vector3(0, 0, -10), Vector3(7, 0, -7)]:
 		var cuantas := {}
 		await _ataque("redoble", lugar, func(ondas: Array) -> void:
 			for o: Node3D in ondas:
