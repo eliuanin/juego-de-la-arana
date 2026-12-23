@@ -86,7 +86,7 @@ func _probar() -> void:
 			var techo := s.global_position.y + s.size.y / 2.0
 			var afuera: Vector3 = {"Izquierda": Vector3.LEFT, "Derecha": Vector3.RIGHT, "Frente": Vector3.BACK, "Fondo": Vector3.FORWARD}[grupo]
 			var pared := s.global_position + afuera * 1.4
-			pared.y = 3.65 if techo < 3.0 else techo + 3.5
+			pared.y = 3.65 if techo < 3.0 else minf(techo + 3.5, 8.8)  # abajo de la tapa
 			var salida := s.global_position - afuera * 9.0
 			salida.y = 0.0
 			if s.name == "Alto":  # de frente lo tapa la rama: se le tira desde el costado

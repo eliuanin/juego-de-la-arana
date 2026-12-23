@@ -175,6 +175,7 @@ func _poner_barra() -> void:
 	barra.agregar(seda, Color(0.62, 0.84, 1.0), SedaArana.TELARANA)
 	capa.add_child(barra)
 	add_child(capa)
+	add_child(MenuPausa.new())
 
 
 ## Cuánto multiplica el corte en el aire: según desde qué altura sobre el piso viene cayendo.

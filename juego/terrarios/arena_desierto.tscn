@@ -72,6 +72,12 @@ ambient_light_source = 2
 ambient_light_color = Color(1, 0.9, 0.76, 1)
 ambient_light_energy = 0.55
 
+[sub_resource type="StandardMaterial3D" id="tapa"]
+transparency = 1
+shading_mode = 0
+cull_mode = 2
+albedo_color = Color(0.16, 0.11, 0.09, 0.22)
+
 [node name="ArenaDesierto" type="Node3D"]
 script = ExtResource("1")
 interior = AABB(-24, 0, -19, 48, 10, 38)
@@ -278,6 +284,14 @@ transform = Transform3D(0.994618, 0, 0.103606, 0, 1, 0, -0.103606, 0, 0.994618, 
 use_collision = true
 size = Vector3(48.2597, 0.9, 3)
 material = SubResource("rama")
+
+[node name="Tapa" type="CSGBox3D" parent="Modelo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 10.25, 0)
+cast_shadow = 0
+use_collision = true
+collision_layer = 1
+size = Vector3(50, 0.5, 40)
+material = SubResource("tapa")
 
 [node name="BarraLampara" type="CSGBox3D" parent="Modelo"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 9.8, 0)

@@ -3,8 +3,8 @@ extends CamaraTerrario
 ## Cámara que sigue a la araña. Con C se alterna con la vista de todo el terrario.
 ## Si queda del otro lado de un vidrio, esconde ese vidrio para que no tape.
 ##
-## El mouse queda atrapado (sin flecha) y moverlo gira la cámara, sin apretar nada. Esc lo suelta;
-## un clic en la ventana lo vuelve a atrapar. En la vista de todo el terrario se arrastra con clic derecho.
+## El mouse queda atrapado (sin flecha) y moverlo gira la cámara, sin apretar nada. La pausa (Esc) lo
+## suelta; si se escapa, un clic en la ventana lo vuelve a atrapar. En la vista de todo el terrario se arrastra con clic derecho.
 ##
 ## Con Q se fija en el enemigo: queda siempre detrás de la araña mirándolo a él, así que al caminar
 ## para los costados gira a su alrededor. Se puede fijar a cualquiera que tenga zonas golpeables.
@@ -67,9 +67,6 @@ func _ready() -> void:
 
 
 func _unhandled_input(evento: InputEvent) -> void:
-	if evento.is_action_pressed("ui_cancel"):
-		_atrapar(false)
-		return
 	if evento is InputEventMouseButton and evento.pressed and siguiendo and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
 			and evento.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 		_atrapar(true)
@@ -96,6 +93,11 @@ func _unhandled_input(evento: InputEvent) -> void:
 			soltar()
 		else:
 			fijar(_mas_cercano())
+		return
+	if evento is InputEventMouseMotion and evento.button_mask & arrastre:  # sin atrapar: arrastrando
+		if not fijado:
+			giro -= evento.relative.x * SENSIBILIDAD
+		altura = clampf(altura + evento.relative.y * SENSIBILIDAD, ALTURA_MIN, ALTURA_MAX)
 		return
 	var antes := giro
 	super(evento)
@@ -205,6 +207,8 @@ func _girar_alrededor(delta: float) -> void:
 func _meta() -> Vector3:
 	if not fijado:
 		return super()
+	if altura < ORBITA_MIN:  # fijada también se puede mirar para arriba, para apuntar la telaraña
+		return Vector3(giro, altura, distancia + _adelanto().length())
 	var d := _hacia_fijado()
 	var bajada := rad_to_deg(atan2(-d.y, maxf(Vector2(d.x, d.z).length(), 1.0)))
 	return Vector3(giro, clampf(maxf(altura, bajada + 8.0), 3.0, 70.0), distancia + _adelanto().length())

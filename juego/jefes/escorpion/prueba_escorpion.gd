@@ -1,5 +1,5 @@
 extends Node3D
-## La pelea contra el escorpión: muestra las dos vidas y cómo terminó. R o el botón Menú del mando empiezan de nuevo.
+## La pelea contra el escorpión: muestra las dos vidas y cómo terminó. R empieza de nuevo; la pausa (Esc o Menú) también tiene Reiniciar.
 
 const TINTA := Color("1b1218")
 
@@ -12,7 +12,7 @@ var _barras := {}   # vida -> barra
 
 
 func _ready() -> void:
-	texto.text = "R o Menú: empezar de nuevo"
+	texto.text = "R: empezar de nuevo   Esc o Menú: pausa"
 	texto.position = Vector2(24, 62)
 	texto.add_theme_font_size_override("font_size", 16)
 	_barra(arana.vida, "Araña", Color("5fbf6a"), 0.0, 24.0, 344.0)
@@ -42,7 +42,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 func _terminar(mensaje: String) -> void:
 	if cartel.visible:
 		return
-	cartel.text = mensaje + "\nR o Menú: empezar de nuevo"
+	cartel.text = mensaje + "\nR: empezar de nuevo"
 	cartel.show()
 	if arana.vida.actual <= 0.0:  # vencida: no responde más
 		arana.controlada = false

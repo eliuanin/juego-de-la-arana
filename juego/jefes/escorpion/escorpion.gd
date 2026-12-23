@@ -144,6 +144,8 @@ func _physics_process(delta: float) -> void:
 			if _arriba:
 				_pausa = maxf(_pausa, AL_BAJAR)
 			_acomodar_pinzas(delta)
+			if _arriba:  # esperándola abajo no se arrima tanto a las paredes
+				global_position = _adentro(global_position, rotation.y)
 			if _pausa <= 0.0 and _quiere_enterrar():
 				_empezar_enterrar()
 			elif _pausa <= 0.0 and _elegir():

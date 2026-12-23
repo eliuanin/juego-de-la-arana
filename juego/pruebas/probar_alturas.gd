@@ -127,7 +127,7 @@ func _probar() -> void:
 	_comprobar(not arana.en_aire and not arana.katana.atacando(), "y queda libre en el piso")
 	# más alto, más fuerte, con un tope
 	var por_altura := {}
-	for alto: float in [3.5, 9.0, 12.0]:
+	for alto: float in [3.5, 7.4]:  # la tapa de la arena está a 10
 		await _colocar(Vector3(3, alto, -4.5), Vector3.FORWARD)
 		esc.vida.actual = esc.vida.maxima
 		dano = 0.0
@@ -136,8 +136,8 @@ func _probar() -> void:
 		await _esperar(3.0)
 		por_altura[alto] = dano
 	print("  dato: daño cayendo desde la rama %.0f, por altura %s" % [desde_rama, por_altura])
-	_comprobar(por_altura[3.5] > 0.0 and por_altura[3.5] < por_altura[9.0], "desde más alto, el corte cayendo pega más (%.0f y %.0f)" % [por_altura[3.5], por_altura[9.0]])
-	_comprobar(por_altura[12.0] > 0.0 and por_altura[12.0] <= 25.0 * Arana.TOPE_CAIDA + 0.1, "con un tope (%.0f)" % por_altura[12.0])
+	_comprobar(por_altura[3.5] > 0.0 and por_altura[3.5] < por_altura[7.4], "desde más alto, el corte cayendo pega más (%.0f y %.0f)" % [por_altura[3.5], por_altura[7.4]])
+	_comprobar(desde_rama <= 25.0 * Arana.TOPE_CAIDA + 0.1 and por_altura[7.4] <= 25.0 * Arana.TOPE_CAIDA + 0.1, "con un tope (%.0f)" % maxf(desde_rama, por_altura[7.4]))
 
 	# salto común con corte, sin nadie cerca
 	await _colocar(Vector3(10, 0, 3))

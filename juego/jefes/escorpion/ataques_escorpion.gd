@@ -59,7 +59,7 @@ const LISTA := {
 		"dano": 16.0, "fuerza": 1.4, "desviable": true,
 		"ritmo_aviso": 1.45, "fija": 18, "pega": Vector2(19, 30),
 		"distancia": Vector2(0, 7.0), "angulo": Vector2(45, 180), "peso": 6.0,
-		"acercar": 0.0, "avance": 0.0, "contorno": Vector3(3.9, 10.9, 10.2),
+		"acercar": 0.0, "avance": 0.0, "contorno": Vector3(9.5, 10.9, 10.2),  # la cola larga barre en redondo
 		"apunta": 180.0, "giro": 3.4,
 		"armas": [["cola2", Vector3.ZERO, Vector3(0, 0.8, 0)], ["cola3", Vector3.ZERO, Vector3(0, 0.85, 0)], ["cola4", Vector3.ZERO, Vector3(0, 0.9, 0)],
 			["cola5", Vector3.ZERO, Vector3(0, 0.95, 0)], ["aguijon", Vector3.ZERO, Vector3(0, 1.4, 0.33)]]},
