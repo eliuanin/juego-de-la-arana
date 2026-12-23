@@ -53,6 +53,8 @@ const SIGUE_RAPIDEZ := 100.0
 ## Campo de visión: más abierto que antes, y se abre un poco más volando con la telaraña o corriendo.
 const FOV_BASE := 58.0
 const FOV_RAPIDA := 70.0
+## Cuánto se cierra el campo de visión con el ataque cargado lleno.
+const FOV_TENSION := 9.0
 
 var siguiendo := true
 ## A quién mira. null = cámara libre.
@@ -61,6 +63,9 @@ var _vida_fijado: Vida
 var _marca := Label3D.new()
 var _guardada: Dictionary
 var _centro_meta: Vector3
+## La pone el ataque cargado: de 0 a 1 se cierra sobre la araña; al soltar, negativa, se abre de golpe.
+var tension := 0.0
+var _tension := 0.0
 var _sacudon := 0.0
 var _mira := Control.new()
 var _sin_tocar := 0.0
@@ -199,6 +204,8 @@ func _process(delta: float) -> void:
 	centro = centro.lerp(_centro_meta, 1.0 - exp(-9.0 * delta))
 	super(delta)
 	_sacudon = _sacudon * exp(-11.0 * delta)
+	fov += (_tension - tension) * FOV_TENSION * (1.0 - exp(-9.0 * delta))
+	_tension = lerpf(_tension, tension, 1.0 - exp(-9.0 * delta))
 	h_offset = sin(Time.get_ticks_msec() * 0.071) * _sacudon
 	v_offset = cos(Time.get_ticks_msec() * 0.093) * _sacudon
 	if terrario:
@@ -271,12 +278,13 @@ func _ubicar() -> void:
 ## Gira sola detrás de la araña cuando no se toca la cámara, y abre el campo de visión con la velocidad.
 func _seguir_sola(delta: float) -> void:
 	var arana := objetivo as Arana
+	var cierra := _tension * FOV_TENSION
 	if not arana or not siguiendo:
-		fov = lerpf(fov, FOV_BASE, 1.0 - exp(-4.0 * delta))
+		fov = lerpf(fov, FOV_BASE - cierra, 1.0 - exp(-4.0 * delta))
 		return
 	var v := arana.get_real_velocity()
 	var rapida := v.length() > 7.0 and not arana.pegada
-	fov = lerpf(fov, FOV_RAPIDA if rapida else FOV_BASE, 1.0 - exp(-4.0 * delta))
+	fov = lerpf(fov, (FOV_RAPIDA if rapida else FOV_BASE) - cierra, 1.0 - exp(-4.0 * delta))
 	if fijado or _sin_tocar < SIGUE_DESPUES:
 		return
 	var hacia := Vector3.ZERO

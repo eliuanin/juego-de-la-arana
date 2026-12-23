@@ -168,7 +168,7 @@ func _physics_process(delta: float) -> void:
 			d *= PASO_CARGANDO if katana.cargando else 0.2
 		desvio.bajar()
 		if katana.cargando:  # se agazapa a medida que junta fuerza
-			patas.perfilar(0.0, 0.10 * katana.carga(), 0.05 + 0.13 * katana.carga())
+			patas.perfilar(0.0, 0.20 * katana.carga(), 0.05 + 0.20 * katana.carga())
 		else:
 			patas.enderezar()
 	elif aturdida() or esquivando or pegada:
