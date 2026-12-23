@@ -164,10 +164,10 @@ func cancelar() -> void:
 
 
 ## Lleva la katana a una postura. Hay que llamarla en cada paso; si no, vuelve a descansar.
-func sostener(mano: Vector3, hoja: Vector3, corte: Vector3) -> void:
+func sostener(mano: Vector3, hoja: Vector3, corte: Vector3, rapidez := RAPIDEZ_DEFENSA) -> void:
 	_meta_mano = mano
 	_meta_giro = _orientar([mano, hoja, corte])
-	_rapidez = RAPIDEZ_DEFENSA
+	_rapidez = rapidez
 
 
 ## El golpe desviado empuja la katana un instante.
