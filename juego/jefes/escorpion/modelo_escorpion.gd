@@ -61,6 +61,11 @@ class Pata:
 	var t := 1.0         # 1 = apoyada
 
 var patas: Array[Pata] = []
+## Cuánto mide la pinza derecha: 1 normal. Al cortársela queda en casi nada y le vuelve a crecer más grande.
+var pinza_derecha := 1.0
+## La cola desde cola4: 1 entera, casi 0 cuando se le parte (tercera fase).
+var cola_entera := 1.0
+const MALLA := preload("res://jefes/escorpion/escorpion.glb")
 var zonas: Array[ZonaGolpeable] = []
 var sombrero_nodo: MeshInstance3D
 ## De 0 a 1: cuánto tiene la cola enterrada en el piso (la segunda fase del escorpión).
@@ -159,9 +164,12 @@ func actualizar(delta: float, ritmo := 1.0, pisar := true) -> void:
 			esqueleto.reset_bone_pose(h)
 	for h in _cola:
 		esqueleto.reset_bone_pose(h)
+	esqueleto.reset_bone_pose(esqueleto.find_bone("pinza_R"))
 	animacion.speed_scale = ritmo
 	animacion.advance(delta)
 	_estirar_cola()
+	_achicar("pinza_R", pinza_derecha)
+	_achicar("cola4", cola_entera)
 	_peso_patas = move_toward(_peso_patas, 1.0 if pisar else 0.0, delta * 3.0)
 	_dar_pasos(delta)
 	if _peso_patas > 0.0:
@@ -170,6 +178,50 @@ func actualizar(delta: float, ritmo := 1.0, pisar := true) -> void:
 	if not pisar and limites.size != Vector3.ZERO:
 		_guardar_cola()
 	_previo = global_transform
+
+
+func _achicar(hueso: String, cuanto: float) -> void:
+	if is_equal_approx(cuanto, 1.0):
+		return
+	var h := esqueleto.find_bone(hueso)
+	var pose := esqueleto.get_bone_pose(h)
+	pose.basis = pose.basis * Basis.from_scale(Vector3.ONE * maxf(cuanto, 0.001))
+	esqueleto.set_bone_pose(h, pose)
+
+
+## Una copia suelta del modelo, en la misma pose de ahora, que muestra solo este hueso y lo que cuelga
+## de él: el pedazo que se le cae. Se agrega a "padre" en el mismo lugar del mundo.
+func pedazo(hueso: String, padre: Node) -> Node3D:
+	var nueva: Node3D = MALLA.instantiate()
+	padre.add_child(nueva)
+	nueva.global_transform = get_node("Malla").global_transform
+	for m: MeshInstance3D in nueva.find_children("*", "MeshInstance3D", true, false):
+		_vestir(m)
+	var sk: Skeleton3D = nueva.find_children("*", "Skeleton3D", true, false)[0]
+	var raiz := esqueleto.find_bone(hueso)
+	var corte := esqueleto.get_bone_global_pose(raiz).origin
+	for h in esqueleto.get_bone_count():
+		var g := esqueleto.get_bone_global_pose(h)
+		if not _cuelga_de(h, raiz):
+			g = Transform3D(Basis.from_scale(Vector3.ONE * 0.001), corte)
+		sk.set_bone_global_pose(h, g)
+	return nueva
+
+
+func _cuelga_de(h: int, raiz: int) -> bool:
+	while h >= 0:
+		if h == raiz:
+			return true
+		h = esqueleto.get_bone_parent(h)
+	return false
+
+
+## Un escorpión chiquito entero (las crías), con su propia animación de caminar.
+func cria() -> Node3D:
+	var nueva: Node3D = MALLA.instantiate()
+	for m: MeshInstance3D in nueva.find_children("*", "MeshInstance3D", true, false):
+		_vestir(m)
+	return nueva
 
 
 ## Estira cada segmento sin deformar a los de más adelante: cada hueso deshace la escala de su padre

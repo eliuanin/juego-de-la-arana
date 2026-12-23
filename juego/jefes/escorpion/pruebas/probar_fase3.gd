@@ -1,0 +1,127 @@
+extends SceneTree
+## Lo que lo hace más difícil: veneno que baja a la araña de las paredes, la pinza que se le corta y
+## le vuelve a crecer, y la tercera fase con la cola partida en dos látigos y las crías.
+## godot --headless --path juego --fixed-fps 120 --script res://jefes/escorpion/pruebas/probar_fase3.gd
+
+var arana: Arana
+var esc: CharacterBody3D
+var fallas := 0
+var golpes := 0
+
+
+func _initialize() -> void:
+	_probar()
+
+
+func _comprobar(bien: bool, texto: String) -> void:
+	print(("  bien: " if bien else "  FALLA: ") + texto)
+	fallas += int(not bien)
+
+
+func _pasar(pasos: int) -> void:
+	for i in pasos:
+		await physics_frame
+
+
+func _acomodar(lejos: float) -> void:
+	esc.objetivo = null
+	esc.colocar(Vector3.ZERO, 0.0)
+	arana.colocar(Vector3(0, 0, lejos))
+	arana.vida.actual = arana.vida.maxima
+	await _pasar(60)
+	golpes = 0
+	esc.objetivo = arana
+
+
+func _probar() -> void:
+	var e: Node3D = load("res://terrarios/pelea_escorpion.tscn").instantiate()
+	root.add_child(e)
+	await _pasar(30)
+	arana = e.get_node("Arana")
+	esc = e.get_node("Escorpion")
+	arana.controlada = false
+	arana.trepa_caminando = false
+	arana.vida.inmortal = true
+	esc.ataca = false
+	arana.vida.golpeada.connect(func(_g: Golpe) -> void: golpes += 1)
+
+	_comprobar(esc.vida.maxima >= 500.0, "tiene más vida: %.0f" % esc.vida.maxima)
+
+	# ---- veneno en la primera fase
+	await _acomodar(10.0)
+	esc._empezar_escupir()
+	await _pasar(150)
+	_comprobar(golpes == 1, "quieta lejos, el veneno le pega (%d)" % golpes)
+
+	await _acomodar(6.0)
+	esc.ataca = true
+	esc._espera_veneno = 0.0
+	arana.pegada = true
+	await _pasar(roundi((esc.VENENO_ARRIBA + esc.VENENO_AVISO) * 120) + 90)
+	_comprobar(golpes == 1 and not arana.pegada, "trepada, le escupe veneno, le pega y la despega (%d)" % golpes)
+	arana.pegada = false
+	esc.ataca = false
+
+	await _acomodar(10.0)
+	esc._empezar_escupir()
+	await _pasar(roundi((esc.VENENO_AVISO - 0.08) * 120))
+	arana.salto.pedir(Vector3.RIGHT)
+	await _pasar(120)
+	_comprobar(golpes == 0, "un dash justo cuando escupe la salva (%d)" % golpes)
+
+	# ---- segunda fase: se le corta la pinza y le crece otra más grande
+	var hijos := e.get_child_count()
+	esc.vida.recibir(Golpe.new(esc.vida.maxima * 0.35))
+	await _pasar(30)
+	_comprobar(esc.fase == 2 and esc.modelo.pinza_derecha < 0.1, "a dos tercios pasa a la segunda y pierde la pinza (%.2f)" % esc.modelo.pinza_derecha)
+	_comprobar(e.get_child_count() > hijos, "la pinza cortada queda tirada en el piso")
+	_comprobar(not esc._puede("pinzazo") and not esc._puede("tenaza"), "sin pinza no hace pinzazos ni tenazas")
+	await _pasar(roundi((esc.PINZA_CRECE + 1.5) * 120))
+	_comprobar(esc.modelo.pinza_derecha >= esc.PINZA_NUEVA - 0.01 and esc._puede("pinzazo"), "le brota una nueva más grande (%.2f)" % esc.modelo.pinza_derecha)
+
+	await _acomodar(10.0)
+	esc._empezar_escupir()
+	var veneno := 0
+	for i in 120:
+		await physics_frame
+		veneno = maxi(veneno, e.get_children().filter(func(n: Node) -> bool: return n.get_script() == esc.Veneno).size())
+	_comprobar(veneno == 3, "en la segunda escupe tres chorros en abanico (%d)" % veneno)
+
+	# ---- tercera fase
+	esc.vida.recibir(Golpe.new(esc.vida.maxima * 0.35))
+	await _pasar(10)
+	_comprobar(esc.fase == 3 and esc.modelo.cola_entera < 0.01 and esc.colas != null, "a un tercio se le parte la cola y le salen dos colas látigo")
+	_comprobar(esc.modelo.zonas.all(func(z: Node) -> bool: return z.name != "zona_aguijon"), "el aguijón viejo ya no recibe golpes")
+	_comprobar(not esc._puede("aguijonazo") and not esc._puede("coletazo"), "y ya no hace aguijonazos ni coletazos")
+	await _pasar(240)
+	_comprobar(esc.crias.size() == esc.CRIAS_AL_EMPEZAR, "le bajan %d crías del lomo" % esc.crias.size())
+
+	# las crías la persiguen y la muerden
+	golpes = 0
+	esc.objetivo = null
+	for c in esc.crias:
+		c.objetivo = arana
+	arana.colocar(Vector3(0, 0, 6.0))
+	await _pasar(360)
+	_comprobar(golpes >= 2, "las crías corren hacia ella y la muerden (%d mordidas)" % golpes)
+	var cria: Node3D = esc.crias[0]
+	cria.vida.recibir(Golpe.new(15.0, 1.0, arana))
+	_comprobar(cria.muerta(), "un corte mata a una cría")
+	for c in esc.crias:
+		c.vida.recibir(Golpe.new(15.0))
+	await _pasar(150)
+
+	# latigazos
+	await _acomodar(5.5)
+	esc.objetivo = arana
+	for c in esc.crias:
+		c.vida.recibir(Golpe.new(15.0))
+	esc._empezar_latigo()
+	esc._cuantos = 2
+	await _pasar(roundi((esc._cuando_pega(1) + 0.5) * 120))
+	_comprobar(golpes >= 1, "quieta enfrente, el latigazo le pega (%d)" % golpes)
+	var p0: Vector3 = esc.colas.punta(0)
+	_comprobar(p0.is_finite() and p0.distance_to(esc.global_position) < 12.0, "las colas látigo quedan pegadas al escorpión")
+
+	print("OK" if fallas == 0 else "%d FALLAS" % fallas)
+	quit(mini(fallas, 1))

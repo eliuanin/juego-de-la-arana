@@ -7,9 +7,12 @@ signal ataco(nombre: String)
 
 const Ataques := preload("res://jefes/escorpion/ataques_escorpion.gd")
 const Destello := preload("res://jefes/escorpion/destello.gd")
+const Veneno := preload("res://jefes/escorpion/veneno_escorpion.gd")
+const ColasLatigo := preload("res://jefes/escorpion/colas_latigo.gd")
+const Cria := preload("res://jefes/escorpion/cria_escorpion.gd")
 const SONIDO := preload("res://combate/sonidos/corte.wav")
 
-enum Estado { REPOSO, SIGUIENDO, GOLPEADO, ATACANDO, DESVIADO, MUERTO, ENTERRANDO }
+enum Estado { REPOSO, SIGUIENDO, GOLPEADO, ATACANDO, DESVIADO, MUERTO, ENTERRANDO, ESCUPIENDO, LATIGANDO }
 
 @export var objetivo: Node3D
 @export var velocidad := 4.6
@@ -35,15 +38,52 @@ const CAPAS_ESTORBO := 2 | 8
 const ALTO_FUERA := 2.2
 ## Cuando baja, le da este respiro antes de atacar.
 const AL_BAJAR := 0.5
+## Si la araña está trepada justo encima, se aleja hasta que su aguijón quede así de lejos de ella
+## (de costado), para poder escupirle en globo.
+const ALEJARSE_DE_ARRIBA := 4.5
 
 var estado := Estado.REPOSO
 
-## Segunda fase: a la mitad de la vida se le cae el sombrero, se pone más agresivo y suma la cola
-## enterrada. El aguijón sale del piso debajo de la araña, con una grieta de aviso que dura siempre lo
-## mismo. Pegada a una pared o al techo no la alcanza.
-const MITAD := 0.5
+## Tres fases. A dos tercios de la vida pasa a la segunda: se le cae el sombrero, la araña le corta la
+## pinza derecha (que le vuelve a crecer más grande), se apura y suma la cola enterrada. El aguijón sale
+## del piso debajo de la araña, con una grieta de aviso que dura siempre lo mismo. Pegada a una pared o al
+## techo no la alcanza. A un tercio pasa a la tercera: la cola se le parte, del muñón le brotan dos colas
+## finas que pegan como látigos, y le bajan crías del lomo.
+const FASE2_DESDE := 0.66
+const FASE3_DESDE := 0.33
 const FASE2_RAPIDEZ := 1.15        # camina y gira un 15% más rápido
-const FASE2_PAUSA := 0.6           # y descansa un 40% menos entre ataques
+const FASE3_RAPIDEZ := 1.12        # y en la tercera, otro 12%
+## Por fase: probabilidad de enganchar otro ataque, cuánto descansa entre ataques (por la pausa normal)
+## y cada cuánto se deja encoger por un corte (por ENTRE_REACCIONES). En la tercera ya no se encoge.
+const ENCADENA_FASE := [0.35, 0.55, 0.7]
+const PAUSA_FASE := [1.0, 0.6, 0.45]
+const REACCION_FASE := [1.0, 2.0, 1000.0]
+## Al cambiar de fase se queda sacudido este tiempo (y se le puede pegar).
+const CAMBIO_FASE := 1.3
+
+## Veneno: escupe chorros en arco (como los escorpiones escupidores de verdad). Es lo que la baja de las
+## paredes: si la araña se queda trepada, le escupe. También a veces si está lejos. En la segunda fase
+## escupe tres en abanico; en la tercera, desde las dos colas.
+const VENENO_DANO := 12.0
+const VENENO_AVISO := 0.55
+const VENENO_ENTRE := 0.14
+const VENENO_ARRIBA := 0.9         # la araña trepada este tiempo: le escupe
+const VENENO_CADA := 4.0
+const VENENO_LEJOS := 8.5
+const VENENO_PROBABILIDAD := 0.35
+const VENENO_VELOCIDAD := 17.0
+## La pinza nueva tarda esto en crecer entera, y queda así de grande.
+const PINZA_CRECE := 7.0
+const PINZA_NUEVA := 1.3
+## Latigazos de la tercera fase: aviso (la cola se alza), y el tiempo entre un latigazo y el siguiente.
+const LATIGO_AVISO := 0.5
+const LATIGO_ENTRE := 0.32
+const LATIGO_DANO := 16.0
+const LATIGO_ALCANCE := 9.0
+## Crías: cuántas bajan al empezar la tercera fase, cada cuánto bajan más y cuántas puede haber.
+const CRIAS_AL_EMPEZAR := 3
+const CRIAS_CADA := 12.0
+const CRIAS_MAXIMO := 4
 const ENTERRAR_PROBABILIDAD := 0.3
 const ENTERRAR_CADA := 7.0         # como mucho una vez cada tantos segundos
 const ENTERRAR_DESDE := 3.5        # la araña tiene que estar al menos así de lejos
@@ -65,6 +105,16 @@ var _donde_sale := Vector3.ZERO
 var _pego_enterrado := false
 var _grieta: MeshInstance3D
 var _pua: MeshInstance3D
+var _t_arriba := 0.0
+var _espera_veneno := 2.0
+var _t_accion := 0.0
+var _hechos := 0               # chorros o latigazos ya largados
+var _alzados := 0
+var _cuantos := 0
+var _t_pinza := -1.0
+var _espera_crias := 0.0
+var colas: Node3D
+var crias: Array[Node3D] = []
 
 @onready var vida: Vida = $Vida
 @onready var modelo := $Modelo
@@ -137,16 +187,24 @@ func _physics_process(delta: float) -> void:
 	var ritmo := 1.0
 	_sin_reaccion -= delta
 	_espera_enterrar -= delta
+	_espera_veneno -= delta
+	_crecer_pinza(delta)
+	_cuidar_crias(delta)
 	match estado:
 		Estado.REPOSO, Estado.SIGUIENDO:
 			_pausa -= delta
 			_arriba = _esta_arriba()
+			_t_arriba = _t_arriba + delta if _arriba else 0.0
 			if _arriba:
 				_pausa = maxf(_pausa, AL_BAJAR)
 			_acomodar_pinzas(delta)
 			if _arriba:  # esperándola abajo no se arrima tanto a las paredes
 				global_position = _adentro(global_position, rotation.y)
-			if _pausa <= 0.0 and _quiere_enterrar():
+			if _quiere_escupir():
+				_empezar_escupir()
+			elif _pausa <= 0.0 and _quiere_latigo():
+				_empezar_latigo()
+			elif _pausa <= 0.0 and _quiere_enterrar():
 				_empezar_enterrar()
 			elif _pausa <= 0.0 and _elegir():
 				ritmo = _atacar(delta)
@@ -165,9 +223,17 @@ func _physics_process(delta: float) -> void:
 		Estado.ENTERRANDO:
 			_rapidez = 0.0
 			_enterrar(delta)
+		Estado.ESCUPIENDO:
+			_rapidez = 0.0
+			ritmo = _escupir(delta)
+		Estado.LATIGANDO:
+			_rapidez = 0.0
+			ritmo = _latiguear(delta)
 	position.y = lerpf(position.y, _altura_del_suelo(), 1.0 - exp(-10.0 * delta))
 	modelo.actualizar(delta, ritmo, estado != Estado.MUERTO)
 	_mover_armas()
+	_mover_colas(delta)
+	_avisar()
 
 
 # ---- atacar
@@ -215,6 +281,8 @@ func _elegir() -> bool:
 		if lejos < a.distancia.x or lejos > a.distancia.y or falta < a.angulo.x or falta > a.angulo.y:
 			continue
 		if nombre == _ultimo and _repetidos >= Ataques.SEGUIDOS:
+			continue
+		if not _puede(nombre):
 			continue
 		if _lugar_para(a).distance_to(global_position) > 0.5:
 			continue
@@ -294,13 +362,13 @@ func _lugar_para(a: Dictionary) -> Vector3:
 func _descansar() -> void:
 	_soltar_ataque()
 	estado = Estado.REPOSO
-	_pausa = azar.randf_range(Ataques.PAUSA.x, Ataques.PAUSA.y) * (FASE2_PAUSA if fase == 2 else 1.0)
+	_pausa = azar.randf_range(Ataques.PAUSA.x, Ataques.PAUSA.y) * PAUSA_FASE[fase - 1]
 
 
 ## Terminó un ataque entero: a veces engancha el siguiente casi sin pausa.
 func _encadenar() -> void:
 	_descansar()
-	if azar.randf() < Ataques.ENCADENA:
+	if azar.randf() < ENCADENA_FASE[fase - 1]:
 		_pausa = Ataques.PAUSA_CADENA
 
 
@@ -404,6 +472,11 @@ func _seguir(delta: float) -> float:
 		var busca := _pausa <= 0.0 and _hay_a_quien() and (lejos > distancia_frenar or absf(falta) > deg_to_rad(6))
 		if _arriba and lejos < distancia_frenar:
 			falta = 0.0  # la tiene encima: la espera sin dar vueltas
+		var boca := objetivo.global_position - _boca(0)
+		if _arriba and not objetivo.get("pegada") and Vector2(boca.x, boca.z).length() < ALEJARSE_DE_ARRIBA:  # justo debajo no le puede escupir: se corre
+			var lejos_de := -d.normalized() if lejos > 0.3 else -global_basis.z
+			if not _mover(lejos_de * velocidad * 0.7 * delta, 0.0):
+				_mover(lejos_de.rotated(Vector3.UP, PI / 2.0) * velocidad * 0.7 * delta, 0.0)
 		if busca or lejos > distancia_seguir or absf(falta) > deg_to_rad(30):
 			estado = Estado.SIGUIENDO
 		elif lejos <= distancia_frenar and absf(falta) < deg_to_rad(6):
@@ -487,14 +560,29 @@ func _altura_del_suelo() -> float:
 func _al_golpear(_golpe: Golpe) -> void:
 	if vida.actual <= 0.0 or estado == Estado.MUERTO:
 		return
-	if fase == 1 and vida.actual <= vida.maxima * MITAD:
+	var cambia := false
+	if fase == 1 and vida.actual <= vida.maxima * FASE2_DESDE:
 		_fase_dos()
+		cambia = true
+	if fase == 2 and vida.actual <= vida.maxima * FASE3_DESDE:
+		_fase_tres()
+		cambia = true
+	if cambia:  # le duele: se sacude un rato, pase lo que pase
+		_terminar_enterrar()
+		_soltar_ataque()
+		if colas:
+			colas.soltar_todo()
+		estado = Estado.GOLPEADO
+		_t_golpe = CAMBIO_FASE
+		_sin_reaccion = Ataques.ENTRE_REACCIONES * REACCION_FASE[fase - 1]
+		modelo.reproducir("golpe_recibido", 0.05, true)
+		return
 	if estado == Estado.ENTERRANDO:  # con la cola clavada no se encoge: es el momento de pegarle
 		return
 	# mientras ataca o está tambaleando, los cortes no lo interrumpen
-	if estado == Estado.ATACANDO or estado == Estado.DESVIADO or _sin_reaccion > 0.0:
+	if estado in [Estado.ATACANDO, Estado.DESVIADO, Estado.ESCUPIENDO, Estado.LATIGANDO] or _sin_reaccion > 0.0:
 		return
-	_sin_reaccion = Ataques.ENTRE_REACCIONES
+	_sin_reaccion = Ataques.ENTRE_REACCIONES * REACCION_FASE[fase - 1]
 	estado = Estado.GOLPEADO
 	_t_golpe = modelo.animacion.get_animation("golpe_recibido").length
 	modelo.reproducir("golpe_recibido", 0.05, true)
@@ -502,6 +590,11 @@ func _al_golpear(_golpe: Golpe) -> void:
 
 func _morir() -> void:
 	_terminar_enterrar()
+	if colas:
+		colas.soltar_todo()
+	for c in crias:
+		if is_instance_valid(c):
+			c.vida.recibir(Golpe.new(10.0))
 	estado = Estado.MUERTO
 	_soltar_ataque()
 	modelo.quitar_zonas()
@@ -538,6 +631,7 @@ func _fase_dos() -> void:
 	giro *= FASE2_RAPIDEZ
 	_espera_enterrar = 1.5
 	_tirar_sombrero()
+	_cortar_pinza()
 
 
 ## El sombrero se suelta, cae dando vueltas al piso y al rato desaparece.
@@ -682,3 +776,310 @@ func _crear_pua() -> MeshInstance3D:
 	add_child(base)
 	EstiloComic.agregar_tinta(malla, 0, 2.6, 5.6)
 	return base
+
+
+# ---- pedazos que se le caen
+
+## Suelta una copia del pedazo que pierde: cae al piso dando tumbos y al rato se hunde en la arena.
+func _soltar_pedazo(hueso: String) -> void:
+	var sk: Skeleton3D = modelo.esqueleto
+	var corte := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(hueso)).origin
+	var p: Node3D = modelo.pedazo(hueso, get_parent())
+	var cae := corte.y - _suelo_bajo(corte) - 0.25  # el pedazo está a esta altura: lo baja eso
+	var t := p.create_tween()
+	t.set_parallel()
+	t.tween_property(p, "global_position:y", p.global_position.y - cae, 0.6).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	t.tween_property(p, "global_position:x", p.global_position.x + azar.randf_range(-1.2, 1.2), 0.6)
+	t.tween_property(p, "global_position:z", p.global_position.z + azar.randf_range(-1.2, 1.2), 0.6)
+	t.tween_property(p, "rotation:y", p.rotation.y + azar.randf_range(-1.0, 1.0), 0.6)
+	t.chain().tween_interval(8.0)
+	t.chain().tween_property(p, "global_position:y", p.global_position.y - cae - 3.0, 2.0)
+	t.chain().tween_callback(p.queue_free)
+	_chorrear(corte)
+
+
+## Un salpicón de sangre verde donde se le cortó algo.
+func _chorrear(donde: Vector3) -> void:
+	var gotas := CPUParticles3D.new()
+	var bola := SphereMesh.new()
+	bola.radius = 0.09
+	bola.height = 0.18
+	bola.radial_segments = 6
+	bola.rings = 3
+	var verde := StandardMaterial3D.new()
+	verde.albedo_color = Color("8fd43a")
+	verde.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bola.material = verde
+	gotas.mesh = bola
+	gotas.amount = 26
+	gotas.one_shot = true
+	gotas.explosiveness = 0.9
+	gotas.lifetime = 0.9
+	gotas.direction = Vector3.UP
+	gotas.spread = 70.0
+	gotas.initial_velocity_min = 3.0
+	gotas.initial_velocity_max = 6.5
+	gotas.gravity = Vector3.DOWN * 14.0
+	add_child(gotas)
+	gotas.top_level = true
+	gotas.global_position = donde
+	gotas.emitting = true
+	get_tree().create_timer(1.5).timeout.connect(gotas.queue_free)
+
+
+## La araña le cortó la pinza derecha. Le vuelve a brotar una nueva, chiquita al principio y más
+## grande que la de antes al final. Mientras no crece, no la usa.
+func _cortar_pinza() -> void:
+	_soltar_pedazo("pinza_R")
+	modelo.pinza_derecha = 0.02
+	_t_pinza = 0.0
+
+
+func _crecer_pinza(delta: float) -> void:
+	if _t_pinza < 0.0:
+		return
+	_t_pinza += delta
+	var s := clampf((_t_pinza - 1.0) / PINZA_CRECE, 0.0, 1.0)  # un segundo sin nada, después brota
+	modelo.pinza_derecha = lerpf(0.02, PINZA_NUEVA, smoothstep(0.0, 1.0, s))
+	if s >= 1.0:
+		_t_pinza = -1.0
+
+
+func _puede(nombre: String) -> bool:
+	if nombre in ["pinzazo", "tenaza"] and modelo.pinza_derecha < 0.7:
+		return false
+	if nombre in ["aguijonazo", "coletazo"] and fase >= 3:  # ese aguijón ya no está
+		return false
+	return true
+
+
+# ---- tercera fase
+
+func _fase_tres() -> void:
+	fase = 3
+	velocidad *= FASE3_RAPIDEZ
+	velocidad_correr *= FASE3_RAPIDEZ
+	giro *= FASE3_RAPIDEZ
+	_partir_cola()
+	_espera_crias = 0.6
+	_crias_pendientes = CRIAS_AL_EMPEZAR
+
+
+## Se le parte la cola: se cae la punta con el aguijón y del muñón salen las dos colas látigo.
+func _partir_cola() -> void:
+	_soltar_pedazo("cola4")
+	modelo.cola_entera = 0.001
+	for z: ZonaGolpeable in modelo.zonas.duplicate():
+		if z.name in ["zona_cola4", "zona_cola5", "zona_aguijon"]:
+			modelo.zonas.erase(z)
+			z.get_parent().queue_free()
+	colas = ColasLatigo.new()
+	add_child(colas)
+	for l in colas.latigos:
+		l.filo.impacto.connect(func(_z: ZonaGolpeable, g: Golpe) -> void: Impacto.mostrar(get_parent(), g))
+
+
+## La punta de lo que le quedó de cola, de donde salen las dos nuevas.
+func _base_colas() -> Transform3D:
+	var sk: Skeleton3D = modelo.esqueleto
+	var t := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("cola3"))
+	return Transform3D(t.basis, t * Vector3(0, 0.85, 0))
+
+
+func _mover_colas(delta: float) -> void:
+	if not colas:
+		return
+	colas.enterrada = modelo.enterrada
+	var a := objetivo.global_position if is_instance_valid(objetivo) else global_position + global_basis.z * 5.0
+	colas.actualizar(delta, _base_colas(), a)
+	# las zonas propias taparían a la araña: se apagan mientras cortan
+	for z: ZonaGolpeable in modelo.zonas:
+		z.collision_layer = 0
+	colas.mover_filos()
+	if estado != Estado.MUERTO:
+		for z: ZonaGolpeable in modelo.zonas:
+			z.collision_layer = 4
+
+
+func _quiere_latigo() -> bool:
+	if fase < 3 or not colas or colas.crecida < 1.0 or _arriba or not _hay_a_quien():
+		return false
+	var d := objetivo.global_position - global_position
+	return Vector2(d.x, d.z).length() < LATIGO_ALCANCE and azar.randf() < 0.5
+
+
+func _empezar_latigo() -> void:
+	estado = Estado.LATIGANDO
+	_t_accion = 0.0
+	_hechos = 0
+	_alzados = 0
+	_cuantos = 3 if azar.randf() < 0.35 else 2
+	modelo.reproducir("reposo", 0.2)
+
+
+func _cuando_pega(k: int) -> float:
+	return LATIGO_AVISO + k * LATIGO_ENTRE
+
+
+## Una cola se alza (aviso), latigazo, y la otra ya viene alzándose atrás.
+func _latiguear(delta: float) -> float:
+	_t_accion += delta
+	_mirarla(delta)
+	if _alzados < _cuantos and _t_accion >= maxf(_cuando_pega(_alzados) - LATIGO_AVISO * (1.0 if _alzados == 0 else 0.6), 0.0):
+		colas.alzar(_alzados % 2)
+		_alzados += 1
+	if _hechos < _cuantos and _t_accion >= _cuando_pega(_hechos) and is_instance_valid(objetivo):
+		var meta := objetivo.global_position
+		if objetivo is CharacterBody3D:
+			meta += (objetivo as CharacterBody3D).get_real_velocity().limit_length(Ataques.ANTICIPA_HASTA) * 0.12
+		var g := Golpe.new(LATIGO_DANO, 1.3, self)
+		g.desviable = true
+		colas.latigazo(_hechos % 2, meta + Vector3.UP * 0.4, g)
+		_sonido.play()
+		_hechos += 1
+	if _t_accion >= _cuando_pega(_cuantos - 1) + 0.6:
+		colas.soltar_todo()
+		_encadenar()
+	return 1.0
+
+
+## Gira hacia la araña mientras avisa.
+func _mirarla(delta: float) -> void:
+	if not is_instance_valid(objetivo):
+		return
+	var d := objetivo.global_position - global_position
+	var vuelta := clampf(angle_difference(rotation.y, atan2(d.x, d.z)) * 9.0, -giro, giro) * delta
+	_mover(Vector3.ZERO, vuelta)
+
+
+# ---- veneno
+
+func _quiere_escupir() -> bool:
+	if _espera_veneno > 0.0 or not _hay_a_quien():
+		return false
+	if _arriba:
+		var boca := objetivo.global_position - _boca(0)
+		var libre: bool = objetivo.get("pegada") or Vector2(boca.x, boca.z).length() >= ALEJARSE_DE_ARRIBA - 0.3
+		return _t_arriba >= VENENO_ARRIBA and libre
+	if _pausa > 0.0:
+		return false
+	var d := objetivo.global_position - global_position
+	if Vector2(d.x, d.z).length() < VENENO_LEJOS:
+		return false
+	_espera_veneno = 1.5  # si esta vez no, prueba de nuevo en un rato
+	return azar.randf() < VENENO_PROBABILIDAD
+
+
+func _empezar_escupir() -> void:
+	estado = Estado.ESCUPIENDO
+	_t_accion = 0.0
+	_hechos = 0
+	_cuantos = 1 if fase == 1 else 3
+	_espera_veneno = VENENO_CADA * (1.0 if fase == 1 else 0.7)
+	if colas:
+		colas.alzar(0)
+		colas.alzar(1)
+	else:
+		modelo.reproducir("aguijonazo", 0.12, true)
+
+
+## Alza el aguijón (el principio del aguijonazo), lo apunta y escupe.
+func _escupir(delta: float) -> float:
+	_t_accion += delta
+	if _t_accion < VENENO_AVISO:
+		_mirarla(delta)
+	while _hechos < _cuantos and _t_accion >= VENENO_AVISO + _hechos * VENENO_ENTRE:
+		_largar_chorro(_hechos)
+		_hechos += 1
+	if _t_accion >= VENENO_AVISO + _cuantos * VENENO_ENTRE + 0.35:
+		if colas:
+			colas.soltar_todo()
+		modelo.reproducir("reposo", 0.3)
+		_descansar()
+	if colas:
+		return 1.0
+	var fija: float = Ataques.LISTA.aguijonazo.fija / Ataques.CUADROS
+	return fija / VENENO_AVISO if _t_accion < VENENO_AVISO else 0.0
+
+
+## Por dónde sale el veneno: la punta del aguijón, o de cada cola látigo.
+func _boca(i: int) -> Vector3:
+	if colas:
+		return colas.punta(i % 2)
+	var sk: Skeleton3D = modelo.esqueleto
+	var t := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("aguijon"))
+	return t * Vector3(0, 1.35, 0.32)
+
+
+func _largar_chorro(i: int) -> void:
+	if not is_instance_valid(objetivo):
+		return
+	var desde := _boca(i)
+	var a := objetivo as Node3D
+	var centro := a.global_position + a.global_basis.y * 0.5
+	var corre := Vector3.ZERO
+	if a is CharacterBody3D:
+		corre = (a as CharacterBody3D).get_real_velocity().limit_length(6.0)
+	var tiempo := clampf(desde.distance_to(centro) / VENENO_VELOCIDAD, 0.25, 0.9)
+	if _arriba and not a.get("pegada"):  # parada arriba de algo: se la tira en globo, que suba más que ella y le caiga encima
+		var g := Veneno.GRAVEDAD
+		var cima := maxf(centro.y, desde.y) + 2.2
+		tiempo = (sqrt(2.0 * g * (cima - desde.y)) + sqrt(2.0 * g * (cima - centro.y))) / g
+	var meta := centro + corre * tiempo
+	if _cuantos > 1:  # en abanico: uno a donde va, y los otros a los costados
+		var lado := (meta - desde).cross(Vector3.UP).normalized()
+		meta += lado * [0.0, 1.4, -1.4][i % 3]
+	Veneno.lanzar(get_parent(), desde, meta, tiempo, VENENO_DANO, self, a)
+	_sonido.play()
+
+
+## Las estrellitas de aviso del veneno y de los latigazos, en la punta que va a pegar.
+func _avisar() -> void:
+	if estado == Estado.ESCUPIENDO:
+		var s := 1.0 - (VENENO_AVISO - _t_accion) / Ataques.DESTELLO
+		_destellos[0].mostrar(_boca(0), Ataques.COLOR_DESVIABLE, s)
+	elif estado == Estado.LATIGANDO and _hechos < _cuantos:
+		var s := 1.0 - (_cuando_pega(_hechos) - _t_accion) / Ataques.DESTELLO
+		_destellos[0].mostrar(colas.punta(_hechos % 2), Ataques.COLOR_DESVIABLE, s)
+
+
+# ---- crías
+
+var _crias_pendientes := 0
+
+
+func _cuidar_crias(delta: float) -> void:
+	crias = crias.filter(func(c: Node3D) -> bool: return is_instance_valid(c) and not c.muerta())
+	if fase < 3 or estado == Estado.MUERTO:
+		return
+	_espera_crias -= delta
+	if _espera_crias > 0.0:
+		return
+	if _crias_pendientes <= 0 and crias.size() < 2:
+		_crias_pendientes = 2
+		_espera_crias = CRIAS_CADA
+		return
+	if _crias_pendientes > 0 and crias.size() < CRIAS_MAXIMO:
+		_bajar_cria()
+		_crias_pendientes -= 1
+		_espera_crias = 0.35
+	elif _crias_pendientes > 0:
+		_crias_pendientes = 0
+		_espera_crias = CRIAS_CADA
+
+
+## Una cría salta del lomo al piso, a un costado, y sale corriendo hacia la araña.
+func _bajar_cria() -> void:
+	var c: Node3D = Cria.new()
+	get_parent().add_child(c)
+	c.vestir(modelo.cria())
+	c.objetivo = objetivo
+	c.limites = modelo.limites
+	var lomo := global_transform * Vector3(0, 2.2, -1.0)
+	c.global_position = lomo
+	var lado := 1.0 if crias.size() % 2 == 0 else -1.0
+	var donde := global_transform * Vector3(lado * azar.randf_range(2.2, 3.2), 0, azar.randf_range(-2.0, 1.0))
+	donde = modelo.limites.get_center() if modelo.limites.size != Vector3.ZERO and not modelo.limites.has_point(Vector3(donde.x, modelo.limites.get_center().y, donde.z)) else donde
+	donde.y = _suelo_bajo(donde)
+	c.saltar_a(donde)
+	crias.append(c)

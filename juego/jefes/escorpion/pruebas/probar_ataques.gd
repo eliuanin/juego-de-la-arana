@@ -209,7 +209,8 @@ func _derrota() -> void:
 	_comprobar(golpes.is_empty() and esc.ataque == "", "después de vencer deja de atacar")
 
 
-## Subida a los salientes o a la rama: la espera cerca, no ataca, no le pega de abajo, y sigue cuando baja.
+## Subida a los salientes o a la rama: la espera cerca, no la ataca de cerca (le escupe veneno), no le
+## pega de abajo, y sigue cuando baja.
 func _trepada() -> void:
 	var ataco := [0]
 	esc.ataco.connect(func(_n: String) -> void: ataco[0] += 1)
@@ -220,6 +221,7 @@ func _trepada() -> void:
 		esc.objetivo = arana
 		esc.colocar(c[1] * Vector3(0.3, 0, 0.3))
 		arana.colocar(c[1])
+		arana.vida.actual = arana.vida.maxima  # el veneno le baja vida en cada saliente
 		esc.ataca = true
 		await _pasar(60)
 		golpes.clear()
@@ -228,10 +230,13 @@ func _trepada() -> void:
 		var d := arana.global_position - esc.global_position
 		var quieto := esc.rotation.y
 		await _pasar(120)
-		_comprobar(ataco[0] == 0 and golpes.is_empty() and Vector2(d.x, d.z).length() < 6.5 and absf(angle_difference(quieto, esc.rotation.y)) < 0.05 and arana.global_position.y > 2.5,
-			"%s: 10 s sin atacar, la espera a %.1f" % [c[0], Vector2(d.x, d.z).length()])
+		var veneno := golpes.filter(func(g: Golpe) -> bool: return g.dano == esc.VENENO_DANO).size()
+		_comprobar(ataco[0] == 0 and veneno >= 1 and veneno == golpes.size() and Vector2(d.x, d.z).length() < 6.5,
+			"%s: 10 s sin atacarla de cerca, la espera a %.1f y le escupe veneno (%d)" % [c[0], Vector2(d.x, d.z).length(), veneno])
 		# aunque ya hubiera largado el golpe, no le pega a través
 		esc.ataca = false
+		await _pasar(240)  # que caiga el veneno que quedó en el aire
+		golpes.clear()
 		for nombre: String in ["pinzazo", "aguijonazo", "tenaza", "coletazo"]:
 			for lejos: float in [2.0, 4.0]:
 				arana.colocar(c[1])
@@ -244,6 +249,7 @@ func _trepada() -> void:
 		esc.colocar(Vector3(3, 0, 3))
 		esc.ataca = true
 		ataco[0] = 0
+		arana.vida.actual = arana.vida.maxima
 		arana.colocar(Vector3(3, 0, -3))
 		var n := 0
 		while ataco[0] == 0 and n < 1200:

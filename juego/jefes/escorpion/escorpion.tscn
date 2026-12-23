@@ -27,7 +27,7 @@ shape = SubResource("pinzas")
 
 [node name="Vida" type="Node" parent="."]
 script = ExtResource("4")
-maxima = 300.0
+maxima = 540.0
 
 [node name="Modelo" type="Node3D" parent="."]
 script = ExtResource("2")

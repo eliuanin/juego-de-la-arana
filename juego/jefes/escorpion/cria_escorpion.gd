@@ -1,0 +1,119 @@
+extends Node3D
+## Una cría que baja del lomo del escorpión en la tercera fase. Corre hacia la araña y la muerde.
+## Es chiquita y frágil: un corte la mata. Si la araña está pegada a una pared, la espera abajo.
+
+const TAMANO := 0.24
+const VELOCIDAD := 4.1
+const DANO := 7.0
+const ALCANCE := 1.05
+const ENTRE_MORDIDAS := 1.1
+
+var objetivo: Node3D
+var vida := Vida.new()
+var limites := AABB()
+var _modelo: Node3D
+var _animacion: AnimationPlayer
+var _espera := 0.6           # aterrizando: todavía no corre
+var _mordida := 0.0
+var _muerta := false
+
+
+func _ready() -> void:
+	vida.maxima = 1.0
+	add_child(vida)
+	vida.agotada.connect(_morir)
+	var zona := ZonaGolpeable.new()
+	zona.vida = vida
+	zona.position = Vector3(0, 0.35, 0.1)
+	var caja := BoxShape3D.new()
+	caja.size = Vector3(1.0, 0.7, 1.3)
+	var forma := CollisionShape3D.new()
+	forma.shape = caja
+	zona.add_child(forma)
+	add_child(zona)
+
+
+## Le pone el cuerpo: una copia chica del escorpión grande.
+func vestir(modelo: Node3D) -> void:
+	_modelo = modelo
+	_modelo.scale = Vector3.ONE * TAMANO
+	add_child(_modelo)
+	var a := _modelo.find_children("*", "AnimationPlayer", true, false)
+	if a:
+		_animacion = a[0]
+		_animacion.get_animation("caminar").loop_mode = Animation.LOOP_LINEAR
+		_animacion.play("caminar")
+		_animacion.speed_scale = 2.2
+
+
+## Salta del lomo hasta el piso, en "donde".
+func saltar_a(donde: Vector3) -> void:
+	var desde := global_position
+	var t := create_tween()
+	t.tween_method(func(s: float) -> void:
+		global_position = desde.lerp(donde, s) + Vector3.UP * sin(s * PI) * 1.6, 0.0, 1.0, 0.55)
+
+
+func _physics_process(delta: float) -> void:
+	if _muerta:
+		return
+	_espera -= delta
+	_mordida -= delta
+	if _espera > 0.0 or not is_instance_valid(objetivo):
+		return
+	var d := objetivo.global_position - global_position
+	d.y = 0.0
+	var lejos := d.length()
+	if lejos > 0.01:
+		rotation.y = lerp_angle(rotation.y, atan2(d.x, d.z), 1.0 - exp(-10.0 * delta))
+	var arriba: bool = objetivo.get("pegada") or objetivo.global_position.y - global_position.y > 1.2
+	if lejos > ALCANCE * 0.8:
+		var paso := d.normalized() * minf(VELOCIDAD * delta, lejos - ALCANCE * 0.8)
+		global_position += paso
+	if limites.size != Vector3.ZERO:
+		global_position.x = clampf(global_position.x, limites.position.x, limites.end.x)
+		global_position.z = clampf(global_position.z, limites.position.z, limites.end.z)
+	global_position.y = _suelo()
+	if not arriba and lejos < ALCANCE and _mordida <= 0.0:
+		_morder()
+
+
+func _suelo() -> float:
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 1.5, global_position + Vector3.DOWN * 20.0, 1)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	return r.position.y if r else global_position.y
+
+
+func _morder() -> void:
+	_mordida = ENTRE_MORDIDAS
+	var v := objetivo.get("vida") as Vida
+	if not v:
+		return
+	var g := Golpe.new(DANO, 0.5, self)
+	g.punto = global_position + Vector3.UP * 0.4
+	g.direccion = global_basis.z
+	v.recibir(g)
+	Impacto.mostrar(get_parent(), g)
+	var t := create_tween()  # un saltito al morder
+	t.tween_property(_modelo, "position:y", 0.3, 0.07)
+	t.tween_property(_modelo, "position:y", 0.0, 0.1)
+
+
+func _morir() -> void:
+	if _muerta:
+		return
+	_muerta = true
+	for z in find_children("*", "ZonaGolpeable", true, false):
+		z.collision_layer = 0
+		z.remove_from_group("objetivos")
+	if _animacion:
+		_animacion.speed_scale = 0.0
+	var t := create_tween()
+	t.tween_property(self, "scale", Vector3(1.4, 0.15, 1.4), 0.12)
+	t.tween_interval(0.6)
+	t.tween_property(self, "scale", Vector3.ONE * 0.01, 0.25)
+	t.tween_callback(queue_free)
+
+
+func muerta() -> bool:
+	return _muerta
