@@ -33,14 +33,15 @@ func _ready() -> void:
 
 
 ## En el navegador cada luz vuelve a dibujar todo lo que alumbra: la de la lámpara es decorado y se
-## apaga, y la sombra del sol cubre solo la zona de la pelea (con menos resolución alcanza igual).
+## apaga, y la sombra del sol se calcula una sola vez y cubre solo la zona de la pelea.
 func _aliviar() -> void:
 	var lampara := get_node_or_null("LuzLampara") as Light3D
 	if lampara:
 		lampara.visible = false
 	var sol := get_node_or_null("Sol") as DirectionalLight3D
-	if sol:
-		sol.directional_shadow_max_distance = 45.0
+	if sol:  # una sola pasada de sombra (las divisiones dibujan todo otra vez) y solo cerca de la pelea
+		sol.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		sol.directional_shadow_max_distance = 35.0
 
 
 ## Esconde lo que queda entre la cámara y la pelea. El choque sigue estando.
