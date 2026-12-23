@@ -11,13 +11,16 @@ const TOLERANCIA := 0.6
 ## Cuánto antes de tapar a la araña se esconden la rama y la lámpara.
 const MARGEN_VISTA := 1.2
 
+## Lo que cuelga en lo alto y puede tapar la vista: se esconde y deja la sombra.
+@export var altas: Array[StringName] = [&"Rama", &"BarraLampara", &"Lampara"]
+
 var _sombras := {}
 
 
 func _ready() -> void:
 	add_to_group("terrario")
-	for nombre: String in ["Rama", "BarraLampara", "Lampara"]:
-		_sombras[StringName(nombre)] = (modelo.get_node(nombre) as CSGShape3D).cast_shadow
+	for nombre in altas:
+		_sombras[nombre] = (modelo.get_node(NodePath(nombre)) as CSGShape3D).cast_shadow
 
 
 ## Esconde lo que queda entre la cámara y la pelea. El choque sigue estando.
@@ -49,11 +52,12 @@ func _en_el_medio(s: CSGBox3D, camara: Vector3, arana: Node3D) -> bool:
 		or caja.intersects_segment(desde, s.to_local(fijado.global_position + Vector3.UP)) != null
 
 
-## La rama y la lámpara dejan de verse si se meten entre la cámara y la araña, o el jefe fijado.
+## Las piezas altas dejan de verse si se meten entre la cámara y la araña, o el jefe fijado.
 ## La sombra queda.
 func _despejar_lo_alto(camara: Vector3) -> void:
 	var arana := get_tree().get_first_node_in_group("aranas") as Node3D
-	for pieza: CSGShape3D in [modelo.get_node("Rama"), modelo.get_node("BarraLampara"), modelo.get_node("Lampara")]:
+	for nombre in altas:
+		var pieza: CSGShape3D = modelo.get_node(NodePath(nombre))
 		var tapa := false
 		if arana:
 			var caja := pieza.get_aabb()
