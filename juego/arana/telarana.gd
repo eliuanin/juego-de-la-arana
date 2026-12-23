@@ -11,7 +11,7 @@ const MAXIMAS := 14
 const ANCHO := 0.022
 ## De dónde sale, en ejes de la araña.
 const BOCA := Vector3(0, 0.95, 0.95)
-const ALCANCE := 30.0
+const ALCANCE := 45.0
 
 const SONIDO_TIRAR := preload("res://arana/sonidos/tirar.wav")
 const SONIDO_PEGAR := preload("res://arana/sonidos/pegar.wav")

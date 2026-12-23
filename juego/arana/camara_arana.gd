@@ -23,7 +23,7 @@ const CERCA := Vector2(0.8, 2.5)
 const GIRO_MAX := 260.0
 ## A qué altura del enemigo mira, y dónde va la marca.
 const PECHO := Vector3(0, 1.3, 0)
-const SENSIBILIDAD_MOUSE := 0.15
+const SENSIBILIDAD_MOUSE := 0.2
 ## Cuánto se puede mirar para arriba (negativo: la cámara baja y mira hacia arriba) y para abajo.
 const ALTURA_MIN := -65.0
 const ALTURA_MAX := 80.0
@@ -74,6 +74,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 		if not fijado:  # fijada, el costado lo maneja sola; el mouse sigue subiendo y bajando
 			giro -= evento.relative.x * SENSIBILIDAD_MOUSE
 		altura = clampf(altura + evento.relative.y * SENSIBILIDAD_MOUSE, ALTURA_MIN, ALTURA_MAX)
+		_al_instante()
 		return
 	if evento.is_action_pressed("cambiar_camara"):
 		_atrapar(not siguiendo)
@@ -166,6 +167,8 @@ func _process(delta: float) -> void:
 		if not fijado:
 			giro -= palanca.x * PALANCA.x * delta
 		altura = clampf(altura + palanca.y * PALANCA.y * delta, ALTURA_MIN, ALTURA_MAX)
+		_al_instante()
+	_mira.visible = siguiendo
 	_revisar_mira()
 	if fijado and (not is_instance_valid(fijado) or (_vida_fijado and _vida_fijado.actual <= 0.0)):
 		soltar()
@@ -252,10 +255,18 @@ func _revisar_mira() -> void:
 		_mira.queue_redraw()
 
 
+## Girar con el mouse o la palanca responde en el acto, sin el suavizado de los movimientos solos.
+func _al_instante() -> void:
+	if not fijado:
+		_actual.x = giro
+	if not fijado or altura < ORBITA_MIN:
+		_actual.y = altura
+
+
 func _atrapar(si: bool) -> void:
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if si else Input.MOUSE_MODE_VISIBLE
-	_mira.visible = si
+
 
 
 ## Un circulito de tinta y papel donde apunta la telaraña.

@@ -50,6 +50,9 @@ const ALCANCE_CAIDA := 1.3
 ## Lo mismo para clavar al que está abajo: qué tan al costado y qué tan abajo puede estar.
 const ANCHO_CLAVADA := 1.5
 const ALTO_CLAVADA := 1.2
+## Ayuda para apuntar la telaraña: si en la mira no engancha, prueba a estas distancias de ella
+## (en partes del alto de la pantalla).
+const AYUDA_MIRA := [0.03, 0.06, 0.1]
 ## Se queda pegada a paredes y techos si el punto de la telaraña está al menos así de alto sobre el piso.
 ## Más abajo, llega y cae al piso como antes.
 const ALTURA_PEGARSE := 2.0
@@ -174,6 +177,17 @@ func _poner_barra() -> void:
 	barra.agregar(estamina, Color(0.96, 0.78, 0.26), EstaminaArana.DASH)
 	barra.agregar(seda, Color(0.62, 0.84, 1.0), SedaArana.TELARANA)
 	capa.add_child(barra)
+	var version := Label.new()
+	version.text = Version.TEXTO
+	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+	version.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	version.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	version.add_theme_font_size_override("font_size", 16)
+	version.add_theme_color_override("font_color", Color(1, 0.97, 0.88, 0.85))
+	version.add_theme_color_override("font_outline_color", Color(0.106, 0.071, 0.094))
+	version.add_theme_constant_override("outline_size", 6)
+	version.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	capa.add_child(version)
 	add_child(capa)
 	add_child(MenuPausa.new())
 
@@ -417,15 +431,30 @@ func tirar_telarana(destino: Vector3) -> void:
 
 
 ## A dónde apunta el mouse. Con el mando, hacia adelante y arriba.
+## A dónde va la telaraña. Con la cámara que sigue a la araña, hacia la mira del centro de la pantalla,
+## con el mouse o con el mando (la palanca derecha mueve la cámara). Si justo ahí no engancharía,
+## prueba un poco alrededor de la mira y se queda con lo más cercano que sí.
 func _punto_apuntado() -> Vector3:
 	var terrario := get_tree().get_first_node_in_group("terrario") as Terrario
 	var cam := get_viewport().get_camera_3d()
-	if _con_mando or not terrario or not cam:
+	if not terrario or not cam:
 		return global_position + global_basis * Vector3(0, 6, 8)
-	var mouse := get_viewport().get_mouse_position()
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:  # sin flecha: hacia la mira
-		mouse = get_viewport().get_visible_rect().size * CamaraArana.MIRA
-	return terrario.punto_apuntado(cam.project_ray_origin(mouse), cam.project_ray_normal(mouse))
+	var sigue := cam is CamaraArana and (cam as CamaraArana).siguiendo
+	if not sigue and not _con_mando:  # vista del terrario entero: donde está la flecha
+		var flecha := get_viewport().get_mouse_position()
+		return terrario.punto_apuntado(cam.project_ray_origin(flecha), cam.project_ray_normal(flecha))
+	var pantalla := get_viewport().get_visible_rect().size
+	var mira := pantalla * CamaraArana.MIRA
+	var punto := terrario.punto_apuntado(cam.project_ray_origin(mira), cam.project_ray_normal(mira))
+	if telarana.llega(punto):
+		return punto
+	for radio: float in AYUDA_MIRA:
+		for i in 8:
+			var otro := mira + Vector2.from_angle(TAU * i / 8.0) * radio * pantalla.y
+			var p := terrario.punto_apuntado(cam.project_ray_origin(otro), cam.project_ray_normal(otro))
+			if telarana.llega(p):
+				return p
+	return punto
 
 
 func _input(evento: InputEvent) -> void:
