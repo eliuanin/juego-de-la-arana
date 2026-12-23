@@ -77,6 +77,22 @@ func _probar() -> void:
 	await _esperar(1.0)
 	_comprobar(arana.pegada and arana._punto_pared.x < x0 - 1.5, "camina por el techo (x %.1f a %.1f)" % [x0, arana._punto_pared.x])
 	_comprobar(Terrario.INTERIOR.grow(0.3).has_point(arana.global_position), "sin salirse del terrario %s" % arana.global_position)
+	# del techo vuelve a la pared yendo para adelante: queda cabeza abajo y siguiendo para adelante baja
+	arana.direccion = Vector2(1, 0)
+	var t := 0
+	while not (arana.pegada and arana._normal_pared.x < -0.9) and t < 600:
+		await physics_frame
+		t += 1
+	var y1 := arana._punto_pared.y
+	_comprobar(arana.pegada and arana._normal_pared.x < -0.9 and arana._pared.basis.z.y < -0.9, "del techo a la pared queda mirando para abajo (frente %s)" % arana._pared.basis.z)
+	arana.direccion = Vector2.ZERO  # suelta y vuelve a apretar adelante (la cámara ya mira la pared)
+	await _esperar(0.1)
+	arana.direccion = Vector2(1, 0)
+	await _esperar(0.5)
+	_comprobar(arana.pegada and arana._punto_pared.y < y1 - 0.5 and arana._pared.basis.z.y < -0.9, "y apretando adelante sigue bajando (%.1f a %.1f)" % [y1, arana._punto_pared.y])
+	arana.direccion = Vector2(-1, 0)
+	await _esperar(0.4)
+	arana.direccion = Vector2(-1, 0)
 	# se suelta y cae
 	arana.direccion = Vector2.ZERO
 	arana.soltarse()

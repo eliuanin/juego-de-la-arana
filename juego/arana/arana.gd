@@ -90,6 +90,8 @@ var _normal_pared := Vector3.UP
 var _empuje := 0.0                 # cuánto hace que camina contra una pared
 var _sigue_dir := Vector3.ZERO      # al pasar de una superficie a otra, hacia dónde sigue
 var _sigue_entrada := Vector2.ZERO  # ... mientras se apriete esta misma dirección
+## En la pared, con la cabeza para abajo: entró bajando desde el techo. Ahí adelante es bajar.
+var _cabeza_abajo := false
 
 @onready var patas: PatasArana = $Patas
 @onready var katana: KatanaArana = $Katana
@@ -307,6 +309,7 @@ func _enganchar(punto: Vector3, normal: Vector3, contra: Node3D) -> void:
 	if _pegable:
 		_punto_pared = punto
 		_normal_pared = normal.normalized()
+		_cabeza_abajo = false
 		_armar_pared(Vector3.UP if _normal_pared.y > -0.5 else global_basis.z)  # en la pared, la cabeza para arriba
 	salto.cortar()
 	_saltando = false
@@ -378,6 +381,7 @@ func _probar_trepar(delta: float, d: Vector2) -> void:
 		return
 	_empuje = 0.0
 	_sigue_entrada = Vector2.ZERO
+	_cabeza_abajo = false
 	_punto_pared = r.position
 	_normal_pared = r.normal.normalized()
 	_armar_pared(Vector3.UP)
@@ -412,7 +416,8 @@ func _trepar(delta: float, d: Vector2) -> void:
 		else:
 			var plano := Vector3(n.x, 0, n.z).normalized()
 			var costado := Vector3.UP.cross(plano)
-			mov = costado * d3.dot(costado) + Vector3.UP * d3.dot(-plano)
+			# hacia la pared es para donde mira la cabeza: arriba, o abajo si entró bajando del techo
+			mov = costado * d3.dot(costado) + _cabeza() * d3.dot(-plano)
 	if mov.length() < 0.05:
 		return
 	mov = mov.limit_length(1.0) * velocidad * TREPAR * delta
@@ -451,8 +456,12 @@ func _trepar(delta: float, d: Vector2) -> void:
 		_punto_pared = antes
 		return
 	_normal_pared = abajo.normal.normalized()
-	_armar_pared(hacia if _normal_pared.y < -0.5 else Vector3.UP)
+	_armar_pared(hacia if _normal_pared.y < -0.5 else _cabeza())
 	global_position = _lugar_pegada()
+
+
+func _cabeza() -> Vector3:
+	return Vector3.DOWN if _cabeza_abajo else Vector3.UP
 
 
 ## Pasa a otra superficie y sigue para el lado "sigue" mientras se apriete lo mismo.
@@ -461,7 +470,9 @@ func _pasar_a(punto: Vector3, normal: Vector3, sigue: Vector3, d: Vector2) -> vo
 	_normal_pared = normal.normalized()
 	_sigue_dir = sigue.normalized()
 	_sigue_entrada = d.normalized()
-	_armar_pared(_sigue_dir if _normal_pared.y < -0.5 else Vector3.UP)
+	if absf(_normal_pared.y) < 0.5 and absf(_sigue_dir.y) > 0.5:  # del techo o del piso a la pared
+		_cabeza_abajo = _sigue_dir.y < 0.0
+	_armar_pared(_sigue_dir if _normal_pared.y < -0.5 else _cabeza())
 	global_position = _lugar_pegada()
 
 
