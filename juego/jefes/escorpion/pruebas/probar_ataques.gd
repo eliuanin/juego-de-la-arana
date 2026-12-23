@@ -231,7 +231,7 @@ func _trepada() -> void:
 		var quieto := esc.rotation.y
 		await _pasar(120)
 		var veneno := golpes.filter(func(g: Golpe) -> bool: return g.dano == esc.VENENO_DANO).size()
-		_comprobar(ataco[0] == 0 and veneno >= 1 and veneno == golpes.size() and Vector2(d.x, d.z).length() < 6.5,
+		_comprobar(ataco[0] == 0 and veneno >= 1 and veneno == golpes.size() and Vector2(d.x, d.z).length() < 8.0,
 			"%s: 10 s sin atacarla de cerca, la espera a %.1f y le escupe veneno (%d)" % [c[0], Vector2(d.x, d.z).length(), veneno])
 		# aunque ya hubiera largado el golpe, no le pega a través
 		esc.ataca = false

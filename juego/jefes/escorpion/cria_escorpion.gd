@@ -2,13 +2,13 @@ extends Node3D
 ## Una cría que baja del lomo del escorpión en la tercera fase. Corre hacia la araña y la muerde.
 ## Es chiquita y frágil: un corte la mata. Si la araña está pegada a una pared, la espera abajo.
 
-const TAMANO := 0.24
+const TAMANO := 0.36
 const VELOCIDAD := 4.1
 const DANO := 7.0
-const ALCANCE := 1.3
+const ALCANCE := 1.7
 const ENTRE_MORDIDAS := 1.1
 ## Entre ellas se mantienen a esta distancia: no se apilan, la rodean.
-const SEPARACION := 1.4
+const SEPARACION := 1.9
 
 var objetivo: Node3D
 var vida := Vida.new()
@@ -29,9 +29,9 @@ func _ready() -> void:
 	var zona := ZonaGolpeable.new()
 	zona.vida = vida
 	# más grande que la cría, y alto: así la katana, que corta a la altura de la araña, la alcanza
-	zona.position = Vector3(0, 0.75, 0.1)
+	zona.position = Vector3(0, 0.85, 0.15)
 	var caja := BoxShape3D.new()
-	caja.size = Vector3(1.5, 1.5, 1.7)
+	caja.size = Vector3(2.0, 1.7, 2.4)
 	var forma := CollisionShape3D.new()
 	forma.shape = caja
 	zona.add_child(forma)

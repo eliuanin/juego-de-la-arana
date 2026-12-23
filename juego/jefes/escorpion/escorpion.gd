@@ -11,8 +11,9 @@ const Veneno := preload("res://jefes/escorpion/veneno_escorpion.gd")
 const ColasLatigo := preload("res://jefes/escorpion/colas_latigo.gd")
 const Cria := preload("res://jefes/escorpion/cria_escorpion.gd")
 const SONIDO := preload("res://combate/sonidos/corte.wav")
+const CHASQUIDO := preload("res://jefes/escorpion/sonidos/chasquido.wav")
 
-enum Estado { REPOSO, SIGUIENDO, GOLPEADO, ATACANDO, DESVIADO, MUERTO, ENTERRANDO, ESCUPIENDO, LATIGANDO }
+enum Estado { REPOSO, SIGUIENDO, GOLPEADO, ATACANDO, DESVIADO, MUERTO, ENTERRANDO, ESCUPIENDO, LATIGANDO, AMENAZANDO }
 
 @export var objetivo: Node3D
 @export var velocidad := 4.6
@@ -80,6 +81,15 @@ const LATIGO_AVISO := 0.5
 const LATIGO_ENTRE := 0.32
 const LATIGO_DANO := 16.0
 const LATIGO_ALCANCE := 9.0
+## Personalidad. La amenaza: se alza sobre las patas de atrás, levanta las pinzas y las hace chasquear,
+## y la cola tiembla. La hace al verla por primera vez, después de cada cambio de fase, a veces cuando
+## le acaba de pegar, y mientras ella se queda trepada. Mientras amenaza no ataca: es un respiro.
+## Además, quieto o caminando respira, chasquea las pinzas de vez en cuando y el aguijón tiembla.
+const AMENAZA_DURA := 1.7
+const AMENAZA_VE := 14.0           # a esta distancia la ve por primera vez
+const AMENAZA_ARRIBA := 5.0        # trepada, la amenaza cada tanto entre escupida y escupida
+const AMENAZA_TRAS_PEGAR := 0.3
+const CHASQUIDO_CADA := Vector2(2.5, 5.0)
 ## Crías: cuántas bajan al empezar la tercera fase, cada cuánto bajan más y cuántas puede haber.
 const CRIAS_AL_EMPEZAR := 3
 const CRIAS_CADA := 12.0
@@ -114,6 +124,15 @@ var _cuantos := 0
 var _t_pinza := -1.0
 var _espera_crias := 0.0
 var colas: Node3D
+var _t_amenaza := 0.0
+var _vio := false
+var _rugir := false
+var _espera_amenaza := 0.0
+var _pego := false             # el último ataque le pegó
+var _t_vida := 0.0
+var _proximo_chasquido := 2.0
+var _chasquido := -1.0
+var _clac := AudioStreamPlayer.new()
 var crias: Array[Node3D] = []
 
 @onready var vida: Vida = $Vida
@@ -157,6 +176,9 @@ func _ready() -> void:
 	_sonido.stream = SONIDO
 	_sonido.pitch_scale = 0.6
 	add_child(_sonido)
+	_clac.stream = CHASQUIDO
+	_clac.volume_db = -4.0
+	add_child(_clac)
 	_preparar.call_deferred()
 
 
@@ -188,6 +210,7 @@ func _physics_process(delta: float) -> void:
 	_sin_reaccion -= delta
 	_espera_enterrar -= delta
 	_espera_veneno -= delta
+	_espera_amenaza -= delta
 	_crecer_pinza(delta)
 	_cuidar_crias(delta)
 	match estado:
@@ -200,7 +223,9 @@ func _physics_process(delta: float) -> void:
 			_acomodar_pinzas(delta)
 			if _arriba:  # esperándola abajo no se arrima tanto a las paredes
 				global_position = _adentro(global_position, rotation.y)
-			if _quiere_escupir():
+			if _quiere_amenazar():
+				_empezar_amenaza()
+			elif _quiere_escupir():
 				_empezar_escupir()
 			elif _pausa <= 0.0 and _quiere_latigo():
 				_empezar_latigo()
@@ -216,6 +241,9 @@ func _physics_process(delta: float) -> void:
 			_t_golpe -= delta
 			if _t_golpe <= 0.0:
 				estado = Estado.REPOSO
+				if _rugir:  # se repuso del cambio de fase: amenaza
+					_rugir = false
+					_empezar_amenaza()
 		Estado.ATACANDO:
 			ritmo = _atacar(delta)
 		Estado.DESVIADO:
@@ -229,6 +257,10 @@ func _physics_process(delta: float) -> void:
 		Estado.LATIGANDO:
 			_rapidez = 0.0
 			ritmo = _latiguear(delta)
+		Estado.AMENAZANDO:
+			_rapidez = 0.0
+			_amenazar(delta)
+	_gesticular(delta)
 	position.y = lerpf(position.y, _altura_del_suelo(), 1.0 - exp(-10.0 * delta))
 	modelo.actualizar(delta, ritmo, estado != Estado.MUERTO)
 	_mover_armas()
@@ -305,6 +337,7 @@ func atacar(nombre: String) -> void:
 	_soltar_ataque()
 	_repetidos = _repetidos + 1 if nombre == _ultimo else 1
 	_ultimo = nombre
+	_pego = false
 	ataque = nombre
 	cuadro = 0.0
 	estado = Estado.ATACANDO
@@ -370,6 +403,8 @@ func _encadenar() -> void:
 	_descansar()
 	if azar.randf() < ENCADENA_FASE[fase - 1]:
 		_pausa = Ataques.PAUSA_CADENA
+	elif _pego and azar.randf() < AMENAZA_TRAS_PEGAR:  # le pegó: se agranda
+		_empezar_amenaza()
 
 
 func _terminar_filos() -> void:
@@ -422,6 +457,7 @@ func _mover_armas() -> void:
 ## El primer toque resuelve el ataque entero, aunque lleve varios filos.
 func _al_tocar(_zona: ZonaGolpeable, golpe: Golpe) -> void:
 	_terminar_filos()
+	_pego = golpe.resultado == Golpe.Resultado.RECIBIDO
 	Impacto.mostrar(get_parent(), golpe)
 
 
@@ -574,6 +610,7 @@ func _al_golpear(_golpe: Golpe) -> void:
 			colas.soltar_todo()
 		estado = Estado.GOLPEADO
 		_t_golpe = CAMBIO_FASE
+		_rugir = true
 		_sin_reaccion = Ataques.ENTRE_REACCIONES * REACCION_FASE[fase - 1]
 		modelo.reproducir("golpe_recibido", 0.05, true)
 		return
@@ -596,6 +633,7 @@ func _morir() -> void:
 		if is_instance_valid(c):
 			c.vida.recibir(Golpe.new(10.0))
 	estado = Estado.MUERTO
+	modelo.gestos = {}
 	_soltar_ataque()
 	modelo.quitar_zonas()
 	modelo.reproducir("muerte", 0.1, true)
@@ -1083,3 +1121,81 @@ func _bajar_cria() -> void:
 	donde.y = _suelo_bajo(donde)
 	c.saltar_a(donde)
 	crias.append(c)
+
+
+# ---- personalidad
+
+func _quiere_amenazar() -> bool:
+	if not _hay_a_quien():
+		return false
+	var d := objetivo.global_position - global_position
+	if not _vio and Vector2(d.x, d.z).length() < AMENAZA_VE:
+		_vio = true
+		return true
+	if _arriba and _espera_veneno > 1.0 and _espera_amenaza <= 0.0:
+		_espera_amenaza = AMENAZA_ARRIBA
+		return true
+	return false
+
+
+func _empezar_amenaza() -> void:
+	_soltar_ataque()
+	estado = Estado.AMENAZANDO
+	_t_amenaza = 0.0
+	modelo.reproducir("amenaza", 0.15, true)
+	if colas:
+		colas.alzar(0)
+		colas.alzar(1)
+
+
+func _amenazar(delta: float) -> void:
+	_t_amenaza += delta
+	_mirarla(delta)
+	# las pinzas chasquean tres veces mientras está alzado
+	var antes := fmod(_t_amenaza - delta, 0.42)
+	if _t_amenaza > 0.3 and _t_amenaza < AMENAZA_DURA - 0.3 and fmod(_t_amenaza, 0.42) < antes:
+		_clac.play()
+	if _t_amenaza >= AMENAZA_DURA:
+		if colas:
+			colas.soltar_todo()
+		modelo.reproducir("reposo", 0.3)
+		_descansar()
+		_pausa = maxf(_pausa, 0.25)
+
+
+## Lo que lo hace parecer vivo, por encima de la animación: respira, chasquea las pinzas, tiembla el
+## aguijón y mastica con los quelíceros. En la amenaza se alza y abre las pinzas.
+func _gesticular(delta: float) -> void:
+	if estado == Estado.MUERTO:
+		modelo.gestos = {}
+		return
+	_t_vida += delta
+	var quieto := estado == Estado.REPOSO or estado == Estado.SIGUIENDO
+	if quieto:
+		_proximo_chasquido -= delta
+		if _proximo_chasquido <= 0.0:
+			_proximo_chasquido = azar.randf_range(CHASQUIDO_CADA.x, CHASQUIDO_CADA.y)
+			_chasquido = 0.0
+			_clac.play()
+	var abre := 0.0
+	if _chasquido >= 0.0:  # dos chasquidos rápidos
+		_chasquido += delta
+		abre = maxf(sin(_chasquido / 0.13 * PI), 0.0)
+		if _chasquido >= 0.26:
+			_chasquido = -1.0
+	var alza := 0.0
+	if estado == Estado.AMENAZANDO:
+		alza = smoothstep(0.0, 0.3, _t_amenaza) * (1.0 - smoothstep(AMENAZA_DURA - 0.35, AMENAZA_DURA, _t_amenaza))
+		abre = maxf(abre, absf(sin(_t_amenaza / 0.42 * PI)) * alza)
+	var respira := sin(_t_vida * TAU * 0.55) * 0.025 if quieto or estado == Estado.AMENAZANDO else 0.0
+	var tiembla := sin(_t_vida * TAU * 7.0) * (0.06 + 0.1 * alza) if quieto or estado == Estado.AMENAZANDO else 0.0
+	modelo.gestos = {
+		"cuerpo": Basis(Vector3.RIGHT, respira - 0.4 * alza),
+		"brazo_L": Basis(Vector3.RIGHT, 0.6 * alza),
+		"brazo_R": Basis(Vector3.RIGHT, 0.6 * alza),
+		"dedo_L": Basis(Vector3.RIGHT, 0.55 * abre),
+		"dedo_R": Basis(Vector3.RIGHT, 0.55 * abre),
+		"quelicero_L": Basis(Vector3.RIGHT, sin(_t_vida * TAU * 3.0) * 0.2),
+		"quelicero_R": Basis(Vector3.RIGHT, sin(_t_vida * TAU * 3.0 + 1.5) * 0.2),
+		"aguijon": Basis(Vector3.RIGHT, tiembla),
+	}
