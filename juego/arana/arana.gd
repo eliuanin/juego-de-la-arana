@@ -435,6 +435,7 @@ func _trepar(delta: float, d: Vector2) -> void:
 		if not vuelta.is_empty() and not vuelta.collider is CharacterBody3D:
 			if vuelta.normal.y > 0.7:  # arriba de algo: se para encima, un poco adentro del borde
 				var adentro: Vector3 = vuelta.position - Vector3(n.x, 0, n.z).normalized() * ADENTRO
+				adentro = _lejos_del_vidrio(adentro)
 				var piso := _rayo(adentro + Vector3.UP * 1.0, adentro + Vector3.DOWN * 1.0)
 				pegada = false
 				_sigue_entrada = Vector2.ZERO
@@ -458,6 +459,18 @@ func _trepar(delta: float, d: Vector2) -> void:
 	_normal_pared = abajo.normal.normalized()
 	_armar_pared(hacia if _normal_pared.y < -0.5 else _cabeza())
 	global_position = _lugar_pegada()
+
+
+## El mismo punto, corrido lo justo para que el cuerpo no quede metido en una pared del terrario.
+func _lejos_del_vidrio(punto: Vector3) -> Vector3:
+	var terrario := get_tree().get_first_node_in_group("terrario") as Node3D
+	if not terrario:
+		return punto
+	var zona := Terrario.INTERIOR
+	var p := terrario.to_local(punto)
+	p.x = clampf(p.x, zona.position.x + RADIO, zona.end.x - RADIO)
+	p.z = clampf(p.z, zona.position.z + RADIO, zona.end.z - RADIO)
+	return terrario.to_global(p)
 
 
 func _cabeza() -> Vector3:

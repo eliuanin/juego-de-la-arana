@@ -5,10 +5,10 @@ extends Node3D
 
 ## Zona donde se puede estar, en unidades internas (piso en y = 0). Es la del terrario que está en juego:
 ## cada uno pone la suya al entrar.
-static var INTERIOR := AABB(Vector3(-8, 0, -5), Vector3(16, 7.2, 10))
+static var INTERIOR := AABB(Vector3(-11, 0, -7), Vector3(22, 7.2, 14))
 
 ## Tamaño de este terrario.
-@export var interior := AABB(Vector3(-8, 0, -5), Vector3(16, 7.2, 10))
+@export var interior := AABB(Vector3(-11, 0, -7), Vector3(22, 7.2, 14))
 
 ## Distancia entre el choque de las paredes y el vidrio que se ve.
 const HUECO_VIDRIO := 0.17

@@ -4,11 +4,12 @@
 [ext_resource type="PackedScene" path="res://arana/arana.tscn" id="2"]
 [ext_resource type="Script" path="res://arana/camara_arana.gd" id="3"]
 [ext_resource type="PackedScene" path="res://jefes/escorpion/escorpion.tscn" id="4"]
-[ext_resource type="Script" path="res://jefes/escorpion/prueba_escorpion.gd" id="5"]
+[ext_resource type="Script" path="res://terrarios/pelea.gd" id="5"]
 [ext_resource type="Script" path="res://terrarios/circulo.gd" id="circulo"]
 
-[node name="PeleaEscorpion" type="Node3D"]
+[node name="PeleaEscorpion" type="Node3D" node_paths=PackedStringArray("jefe")]
 script = ExtResource("5")
+jefe = NodePath("Escorpion")
 
 [node name="Terrario" parent="." instance=ExtResource("1")]
 

@@ -22,7 +22,7 @@ func _probar() -> void:
 		b.continuous_cd = true
 		b.linear_damp = 0.4
 		b.angular_damp = 2.0
-		b.position = Vector3(azar.randf_range(-7, 7), azar.randf_range(1, 6), azar.randf_range(-4, 4))
+		b.position = Vector3(azar.randf_range(-10, 10), azar.randf_range(1, 6), azar.randf_range(-6, 6))
 		b.linear_velocity = Vector3(azar.randf_range(-15, 15), azar.randf_range(-5, 15), azar.randf_range(-15, 15))
 		t.add_child(b)
 		bolas.append(b)
@@ -33,7 +33,7 @@ func _probar() -> void:
 	for b in bolas:
 		var p := b.global_position
 		minimo = minf(minimo, p.y)
-		if absf(p.x) > 8.0 or absf(p.z) > 5.0 or p.y < 0.2 or p.y > 7.2:
+		if absf(p.x) > 11.0 or absf(p.z) > 7.0 or p.y < 0.2 or p.y > 7.2:
 			afuera += 1
 			print("  se escapó: ", p)
 	print("bolas: %d, afuera: %d, altura mínima: %.2f" % [bolas.size(), afuera, minimo])

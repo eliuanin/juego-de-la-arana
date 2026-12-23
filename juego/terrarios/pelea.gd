@@ -1,9 +1,12 @@
 extends Node3D
-## La pelea contra el escorpión: muestra las dos vidas y cómo terminó. R empieza de nuevo; la pausa (Esc o Menú) también tiene Reiniciar.
+## Una pelea contra un jefe: muestra las dos vidas y cómo terminó. R empieza de nuevo; la pausa (Esc o Menú) también tiene Reiniciar.
 
 const TINTA := Color("1b1218")
 
-@onready var escorpion := $Escorpion
+## El jefe: cualquier nodo con una "vida".
+@export var jefe: Node3D
+@export var nombre := "Escorpión"
+
 @onready var arana: Arana = $Arana
 @onready var texto: Label = $Textos/Vida
 
@@ -16,7 +19,7 @@ func _ready() -> void:
 	texto.position = Vector2(24, 62)
 	texto.add_theme_font_size_override("font_size", 16)
 	_barra(arana.vida, "Araña", Color("5fbf6a"), 0.0, 24.0, 344.0)
-	_barra(escorpion.vida, "Escorpión", Color("e0563f"), 1.0, -544.0, -24.0)
+	_barra(jefe.vida, nombre, Color("e0563f"), 1.0, -544.0, -24.0)
 	cartel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cartel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cartel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -24,8 +27,8 @@ func _ready() -> void:
 	_letra(cartel, 64)
 	cartel.hide()
 	$Textos.add_child(cartel)
-	arana.vida.agotada.connect(_terminar.bind("TE VENCIÓ EL ESCORPIÓN"))
-	escorpion.vida.agotada.connect(_terminar.bind("¡VENCISTE AL ESCORPIÓN!"))
+	arana.vida.agotada.connect(_terminar.bind("TE VENCIÓ EL " + nombre.to_upper()))
+	jefe.vida.agotada.connect(_terminar.bind("¡VENCISTE AL %s!" % nombre.to_upper()))
 
 
 func _process(_delta: float) -> void:

@@ -3,7 +3,7 @@ Medidas: 1 unidad = la misma escala que arana.glb. El piso esta en z=0 y el fren
 import bpy, sys, numpy as np
 from math import pi, sin, cos
 out = sys.argv[1]
-X, Y, H, B = 8., 5., 7., -1.3          # medio ancho, medio fondo, alto, base del suelo
+X, Y, H, B = 11., 7., 7., -1.3         # medio ancho, medio fondo, alto, base del suelo
 P = .38                                # grosor de los postes
 rng = np.random.default_rng(5)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -120,17 +120,18 @@ q = Pieza('tapa', (0, 0, ZT)); t0, t1, tx, ty = ZT+.04, ZT+.24, XO-.12, YO-.12
 for s_ in (-1, 1):
     q.caja((-tx, s_*ty, t0), (tx, s_*(ty-.42), t1)); q.caja((s_*tx, -ty+.42, t0), (s_*(tx-.42), ty-.42, t1))
 q.caja((-.2, -ty+.42, t0), (.2, ty-.42, t1))
-for u in np.arange(-7.4, 7.41, .37):
+mx, my = int((X-.6)/.37)*.37, int((Y-.5)/.37)*.37   # la malla, repartida desde el centro
+for u in np.arange(-mx, mx+.01, .37):
     if abs(u) > .25: q.caja((u-.016, -ty+.4, t0+.08), (u+.016, ty-.4, t0+.11), 'malla', .005)
-for u in np.arange(-4.44, 4.45, .37): q.caja((-tx+.4, u-.016, t0+.05), (tx-.4, u+.016, t0+.08), 'malla', .005)
+for u in np.arange(-my, my+.01, .37): q.caja((-tx+.4, u-.016, t0+.05), (tx-.4, u+.016, t0+.08), 'malla', .005)
 q.caja((-.9, -.09, t1+.22), (.9, .09, t1+.36), 'laton', .04, (1, 1))
 for s_ in (-1, 1): q.caja((s_*.9, -.09, t1-.02), (s_*.74, .09, t1+.30), 'laton', .04, (1, 1))
 q.hacer()
 
 # ---- suelo: plano en el centro (z=0) y con lomitas contra los vidrios
-nx, ny = 112, 70; gx, gy = np.linspace(-X, X, nx+1), np.linspace(-Y, Y, ny+1); GX, GY = np.meshgrid(gx, gy)
+nx, ny = int(X*14), int(Y*14); gx, gy = np.linspace(-X, X, nx+1), np.linspace(-Y, Y, ny+1); GX, GY = np.meshgrid(gx, gy)
 f = lambda s1, s2: np.sin(GX*s1+GY*.6+s2)*np.cos(GY*s1*1.2-GX*.35+s2*2)
-d = np.maximum((np.abs(GX)-5.9)/(X-5.9), (np.abs(GY)-3.3)/(Y-3.3)).clip(0, 1); k = d*d*(3-2*d)
+d = np.maximum((np.abs(GX)-X+2.1)/2.1, (np.abs(GY)-Y+1.7)/1.7).clip(0, 1); k = d*d*(3-2*d)
 Z = k*(.20+.16*f(.8, .4)+.10*f(1.9, 2.)+.03*f(5., 1.)) + (1-k)*.012*(f(2.3, .7)-1)
 Z += k*.12*(GY > 0)
 q = Pieza('suelo', (0, 0, 0)); I = lambda i, j: j*(nx+1)+i
