@@ -43,7 +43,24 @@ func _probar() -> void:
 	_comprobar(Vector2(mira.x, mira.z).normalized().dot(-Vector2(n.x, n.z)) > 0.85, "sin tocar la cámara, se da vuelta sola mirando la pared")
 	arana.direccion = Vector2(1, 0)
 	var y0 := arana._punto_pared.y
-	await _esperar(0.4)
+	var pasos := 0
+	var patina := 0.0
+	var antes: Array[Vector3] = []
+	var quieta: Array[bool] = []
+	for p in arana.patas.patas:
+		antes.append(p.pos)
+		quieta.append(p.t >= 1.0)
+	for i in 48:
+		await physics_frame
+		for k in arana.patas.patas.size():
+			var p = arana.patas.patas[k]
+			if p.t < 1.0:
+				pasos += 1
+			elif quieta[k]:
+				patina = maxf(patina, antes[k].distance_to(p.pos))
+			antes[k] = p.pos
+			quieta[k] = p.t >= 1.0
+	_comprobar(pasos > 20 and patina < 0.05, "en la pared camina dando pasos, sin deslizar las patas (%d, %.3f)" % [pasos, patina])
 	_comprobar(arana._punto_pared.y > y0 + 0.5, "empujando hacia la pared sube (%.1f a %.1f)" % [y0, arana._punto_pared.y])
 	# de costado va de costado
 	arana.direccion = Vector2(0, 1)

@@ -59,7 +59,11 @@ var esperar := false
 ## Hay alguien justo abajo: en vez de cortar adelante, clava.
 var hacia_abajo := false
 ## Los cortes que salen en el aire pegan esto más fuerte. Lo pone arana.gd según de qué altura cae.
+## Cayendo de alto (más de 1) no espera a tener a alguien abajo: clava en seguida y baja clavando
+## hasta el piso, así el espadazo fuerte arranca al apretar y no recién al llegar.
 var fuerza_caida := 1.0
+## Cayendo de alto, la katana sube en esta parte del tiempo de siempre.
+const PREP_CAYENDO := 0.55
 var _cayendo := false
 var _t := 0.0
 var _pedido := 0.0
@@ -136,9 +140,9 @@ func actualizar(delta: float) -> void:
 	if golpe >= 0:
 		_t += delta
 		var g: Dictionary = GOLPES[golpe]
-		if _cayendo and esperar and _t >= g.prep and not _cortando:
+		if _cayendo and esperar and fuerza_caida <= 1.0 and _t >= g.prep and not _cortando:
 			_t = g.prep - 0.001
-		elif _cayendo and not _cortando and golpe == EN_CAIDA and hacia_abajo and _t >= g.prep:
+		elif _cayendo and not _cortando and golpe == EN_CAIDA and (hacia_abajo or fuerza_caida > 1.0) and _t >= g.prep * PREP_CAYENDO:
 			golpe = CLAVADA
 			g = GOLPES[golpe]
 		elif golpe == CLAVADA and en_aire:  # sigue clavando hasta tocar el piso

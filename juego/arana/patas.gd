@@ -67,6 +67,7 @@ var pegada := false
 var pared := Transform3D.IDENTITY
 var _pegado := 0.0              # de 0 (parada normal) a 1 (pegada), para darse vuelta de a poco
 var _base := Transform3D.IDENTITY
+var _pos_previa := Vector3.ZERO
 const RAPIDEZ_PEGARSE := 6.0
 
 
@@ -222,11 +223,47 @@ func _recoger(delta: float, velocidad: Vector3) -> void:
 
 
 ## Pegada: cada pata va a su lugar de descanso, que con el cuerpo dado vuelta queda sobre la superficie.
+## Pegada y caminando por la pared o el techo, da pasos de a tres como en el piso, levantando cada
+## pata hacia afuera de la superficie. Quieta, las patas se acomodan en su lugar.
 func _agarrarse(delta: float) -> void:
+	var afuera := global_transform.basis.y.normalized()
+	var mueve := (global_position - _pos_previa) / maxf(delta, 0.0001)
+	_pos_previa = global_position
+	if _pegado < 1.0:  # dándose vuelta: todavía no camina
+		for p in patas:
+			var meta := esqueleto.global_transform * p.punta
+			p.pos = meta + (p.pos - meta) * exp(-14.0 * delta)
+			p.t = 1.0
+		return
+	var rapidez := mueve.length()
+	_marcha = lerpf(_marcha, clampf(rapidez / 3.0, 0.0, 1.0), 1.0 - exp(-8.0 * delta))
+	var duracion := clampf(0.5 / maxf(rapidez, 0.01), 0.075, 0.20)
+	var en_el_aire := 0
 	for p in patas:
-		var meta := esqueleto.global_transform * p.punta
-		p.pos = meta + (p.pos - meta) * exp(-14.0 * delta)
-		p.t = 1.0
+		if p.t < 1.0:
+			p.t = minf(p.t + delta / duracion, 1.0)
+			p.hasta = esqueleto.global_transform * p.punta + mueve * duracion * 0.85
+			p.pos = p.desde.lerp(p.hasta, smoothstep(0.0, 1.0, p.t)) + afuera * sin(p.t * PI) * ALTURA_PASO
+			en_el_aire += int(p.t < 1.0)
+		elif _estirada(p) > ESTIRADA_MAX:
+			p.desde = p.pos
+			p.t = 0.0
+			en_el_aire += 1
+	if en_el_aire > 0:
+		return
+	var tolerancia := TOLERANCIA if rapidez > 0.3 else TOLERANCIA_QUIETA
+	for g: int in [1 - _ultimo_grupo, _ultimo_grupo]:
+		var atraso := 0.0
+		for p in patas:
+			if p.grupo == g:
+				atraso = maxf(atraso, p.pos.distance_to(esqueleto.global_transform * p.punta))
+		if atraso > tolerancia:
+			for p in patas:
+				if p.grupo == g:
+					p.desde = p.pos
+					p.t = 0.0
+			_ultimo_grupo = g
+			return
 
 
 ## Al tocar el piso, todas las patas buscan su apoyo y el cuerpo se agacha.

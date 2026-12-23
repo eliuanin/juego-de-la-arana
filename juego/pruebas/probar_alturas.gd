@@ -120,7 +120,7 @@ func _probar() -> void:
 	await _esperar(0.25)
 	arana.katana.atacar()
 	await _esperar(0.35)
-	_comprobar(arana.katana.atacando() and not arana.katana.en_corte() and toques == 0, "cayendo queda con la katana en alto (altura %.1f)" % arana.global_position.y)
+	_comprobar(arana.katana.golpe == KatanaArana.CLAVADA and arana.katana.en_corte() and toques == 0, "cayendo de alto clava en seguida y baja clavando (altura %.1f)" % arana.global_position.y)
 	await _esperar(1.6)
 	_comprobar(toques == 1 and dano > 25.0, "cae sobre el escorpión y le pega una vez, más fuerte por la altura (%d, %.0f de daño)" % [toques, dano])
 	var desde_rama := dano
