@@ -40,6 +40,14 @@ func _ubicar(distancia: float, giro := 0.0) -> void:
 	golpes.clear()
 
 
+## Mantiene apretado el botón de atacar esa cantidad de pasos.
+func _apretar(pasos: int) -> void:
+	arana.katana.atacar()
+	arana.katana.apretado = true
+	await _esperar(pasos)
+	arana.katana.apretado = false
+
+
 func _probar() -> void:
 	var casa: Node3D = load("res://terrarios/casa.tscn").instantiate()
 	root.add_child(casa)
@@ -57,14 +65,78 @@ func _probar() -> void:
 	_comprobar(not arana.katana.atacando(), "el corte termina solo")
 
 	await _ubicar(2.4)
-	for i in 3:
+	for i in 4:
 		arana.katana.atacar()
-		await _esperar(40 if i < 2 else 130)
+		await _esperar(40 if i < 3 else 130)
 	var total := 0.0
 	for g in golpes:
 		total += g.dano
-	_comprobar(golpes.size() == 3 and total == 45.0, "los tres cortes encadenan y pegan (%d golpes, %d de daño)" % [golpes.size(), total])
+	_comprobar(golpes.size() == 4 and total == 57.0, "los cuatro cortes encadenan y pegan (%d golpes, %d de daño)" % [golpes.size(), total])
 	_comprobar(muneco.vida.actual == muneco.vida.maxima, "el muñeco no muere")
+
+	await _ubicar(2.4)
+	var orden := []
+	arana.katana.cortando.connect(func() -> void: orden.append(arana.katana.golpe))
+	for i in 5:  # clics tranquilos: cada uno recién cuando el corte anterior ya terminó
+		arana.katana.atacar()
+		await _esperar(95)
+	_comprobar(orden == [0, 1, 4, 2, 0], "con clics tranquilos también sigue el combo, y después del cierre vuelve a empezar %s" % [orden])
+	await _esperar(130)
+	orden.clear()
+	arana.katana.atacar()
+	await _esperar(160)
+	arana.katana.atacar()
+	await _esperar(110)
+	_comprobar(orden == [0, 0], "si pasa un rato, el combo empieza de nuevo %s" % [orden])
+
+	var danos := {}
+	for pasos: int in [12, 30, 80, 200, 400]:  # cuánto queda apretado, a 120 por segundo
+		await _ubicar(2.4)
+		orden.clear()
+		await _apretar(pasos)
+		await _esperar(130)
+		danos[pasos] = [orden.duplicate(), golpes.size(), golpes[0].dano if golpes else 0.0]
+	_comprobar(danos[12] == [[0], 1, 10.0] and danos[30] == [[0], 1, 10.0], "un clic, corto o algo largo, es un corte común %s" % danos)
+	_comprobar(danos[80][0] == [KatanaArana.CARGADO] and danos[80][2] > 20.0 and danos[80][2] < 60.0, "a media carga pega intermedio (%.0f)" % danos[80][2])
+	_comprobar(danos[200] == [[KatanaArana.CARGADO], 1, 60.0] and danos[400] == danos[200], "cargado del todo pega 60, y aguantarlo más no cambia nada")
+
+	_comprobar(not arana.katana.filo.brillando and arana.katana.filo.carga == 0.0, "después de pegar, la hoja deja de brillar")
+
+	await _ubicar(2.4)
+	orden.clear()
+	arana.katana.atacar()
+	await _esperar(25)
+	await _apretar(220)
+	await _esperar(130)
+	_comprobar(orden == [0, KatanaArana.CARGADO] and golpes.size() == 2, "se puede cargar en medio del combo %s" % [orden])
+
+	await _ubicar(2.4)
+	orden.clear()
+	arana.katana.atacar()
+	arana.katana.apretado = true
+	await _esperar(100)
+	_comprobar(arana.katana.cargando, "mantiene la carga")
+	arana.global_position = muneco.global_position + Vector3(1.7, 0, 1.7)
+	await _esperar(60)
+	var hacia := muneco.global_position - arana.global_position
+	_comprobar(arana.global_basis.z.angle_to(Vector3(hacia.x, 0, hacia.z)) < 0.15, "cargando sigue mirando al que tiene cerca")
+	arana.salto.pedir(Vector3.RIGHT)
+	await _esperar(5)
+	_comprobar(arana.salto.esquivando() and not arana.katana.atacando(), "el dash corta la carga")
+	await _esperar(60)
+	arana.katana.apretado = false
+	await _esperar(60)
+	_comprobar(orden.is_empty(), "y al soltar después no sale nada")
+
+	await _ubicar(2.4)
+	arana.katana.atacar()
+	arana.katana.apretado = true
+	await _esperar(100)
+	arana.vida.recibir(Golpe.new(1.0, 1.0, muneco))
+	await _esperar(5)
+	_comprobar(not arana.katana.atacando() and arana.aturdida(), "un golpe de lleno corta la carga")
+	arana.katana.apretado = false
+	await _esperar(100)
 
 	await _ubicar(2.4, 0.9)
 	arana.katana.atacar()
