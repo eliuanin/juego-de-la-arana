@@ -10,7 +10,8 @@ Hecho en Godot 4.8. Para jugar: en Godot, **Import**, elegir `project.godot` de 
 | Cámara | Mouse, rueda para acercar | Palanca derecha |
 | Correr | Shift | RB o apretar la palanca izquierda |
 | Saltar | Espacio | A |
-| Katana, hasta 3 cortes seguidos | Clic izquierdo | X |
+| Katana: combo de 4 cortes con toques seguidos | Clic izquierdo | X |
+| Ataque cargado | Mantener clic izquierdo y soltar | Mantener X y soltar |
 | Esquivar (quieta, salta para atrás) | Clic derecho | B |
 | Ajustar controles | Tab | Start |
 | Volver al centro | R | Select |
