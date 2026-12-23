@@ -97,6 +97,7 @@ func _probar() -> void:
 	arana = escena.get_node("Arana")
 	esc = escena.get_node("Escorpion")
 	arana.controlada = false
+	arana.trepa_caminando = false  # acá se prueba cómo la sigue por el piso; trepar está en probar_trepar.gd
 	esc.ataca = false
 	esc.vida.golpeada.connect(func(_g: Golpe) -> void: golpes += 1)
 

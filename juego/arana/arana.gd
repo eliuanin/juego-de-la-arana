@@ -11,6 +11,8 @@ extends CharacterBody3D
 @export var controlada := true
 ## En la casa se practica: los golpes se sienten, pero no sacan vida.
 @export var practica := false
+## Caminando contra una pared se trepa.
+@export var trepa_caminando := true
 
 ## Hacia dónde ir en el mundo (x, z), largo de 0 a 1.
 var direccion := Vector2.ZERO
@@ -58,6 +60,14 @@ const AYUDA_MIRA := [0.03, 0.06, 0.1]
 const ALTURA_PEGARSE := 2.0
 ## Con qué velocidad se despega al soltarse.
 const DESPEGUE := 3.0
+## Caminando contra una pared (o algo alto), se trepa después de empujar este rato. Pegada, camina por
+## la pared y el techo a esta parte de su velocidad: hacia la pared sube, para atrás baja, de costado va
+## de costado. En el techo camina como en el piso, dada vuelta.
+const EMPUJAR_PARED := 0.12
+const TREPAR := 0.8
+## A qué altura del piso agarra la pared al empezar a trepar, y a qué altura la suelta al bajar.
+const AGARRA := 1.6
+const SUELTA := 1.2
 ## El corte cayendo pega más cuanto más alto venía: a partir de esta altura sobre el piso empieza a
 ## sumar (un salto común no llega), cada metro más suma esto, y como mucho multiplica por TOPE_CAIDA
 ## (desde unos 7,7 metros).
@@ -75,6 +85,11 @@ var _frenada := 0.0
 var _pegable := false           # este enganche termina pegada a la superficie
 var _cima := 0.0                # lo más alto que estuvo desde que dejó el piso (o la pared)
 var _pared := Transform3D.IDENTITY  # dónde quedan las patas: el medio del cuerpo en el punto, panza contra la superficie
+var _punto_pared := Vector3.ZERO   # el medio del cuerpo sobre la superficie donde está pegada
+var _normal_pared := Vector3.UP
+var _empuje := 0.0                 # cuánto hace que camina contra una pared
+var _sigue_dir := Vector3.ZERO      # al pasar de una superficie a otra, hacia dónde sigue
+var _sigue_entrada := Vector2.ZERO  # ... mientras se apriete esta misma dirección
 
 @onready var patas: PatasArana = $Patas
 @onready var katana: KatanaArana = $Katana
@@ -109,6 +124,12 @@ func _physics_process(delta: float) -> void:
 		_leer_controles()
 	var d := direccion.limit_length(1.0)
 	_aturdida -= delta
+	if pegada and not aturdida():
+		_trepar(delta, d)
+	elif trepa_caminando and not en_aire and not aturdida() and not salto.esquivando() and not katana.atacando():
+		_probar_trepar(delta, d)
+	else:
+		_empuje = 0.0
 	estamina.actualizar(delta)
 	seda.actualizar(delta)
 	salto.actualizar(delta, not aturdida() and not en_aire and not katana.en_corte())
@@ -284,10 +305,9 @@ func _enganchar(punto: Vector3, normal: Vector3, contra: Node3D) -> void:
 	_pegable = normal.y < 0.5 and not _arriba.is_finite() and not contra is CharacterBody3D \
 			and punto.y - _piso_bajo(punto + normal * 0.3) >= ALTURA_PEGARSE
 	if _pegable:
-		var arriba := normal.normalized()
-		var frente := Vector3.UP if arriba.y > -0.5 else global_basis.z  # en la pared, la cabeza para arriba
-		frente = (frente - arriba * arriba.dot(frente)).normalized()
-		_pared = Transform3D(Basis(arriba.cross(frente), arriba, frente), punto + arriba * 0.05)
+		_punto_pared = punto
+		_normal_pared = normal.normalized()
+		_armar_pared(Vector3.UP if _normal_pared.y > -0.5 else global_basis.z)  # en la pared, la cabeza para arriba
 	salto.cortar()
 	_saltando = false
 	_enganchada = true
@@ -303,6 +323,148 @@ func _piso_bajo(punto: Vector3) -> float:
 	return r.position.y if r else punto.y - 40.0
 
 
+# ---- trepar paredes y caminar por el techo
+
+func _armar_pared(frente: Vector3) -> void:
+	var arriba := _normal_pared
+	frente = frente - arriba * arriba.dot(frente)
+	if frente.length() < 0.05:
+		frente = Vector3.UP - arriba * arriba.y if absf(arriba.y) < 0.9 else Vector3.FORWARD
+	frente = frente.normalized()
+	_pared = Transform3D(Basis(arriba.cross(frente), arriba, frente), _punto_pared + arriba * 0.05)
+
+
+## Dónde va el cuerpo (el choque) mientras está pegada: separado de la pared, o colgando del techo.
+func _lugar_pegada() -> Vector3:
+	if _normal_pared.y < -0.5:
+		return _punto_pared + Vector3.DOWN * ALTO
+	var plano := Vector3(_normal_pared.x, 0, _normal_pared.z).normalized()
+	return _punto_pared + plano * RADIO + Vector3.DOWN
+
+
+## Si el cuerpo entra en ese lugar sin meterse en otro personaje (pegada se mueve sin chocar).
+func _cabe(lugar: Vector3) -> bool:
+	var choque: CollisionShape3D = $Choque
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = choque.shape
+	q.transform = Transform3D(Basis.IDENTITY, lugar + choque.position)
+	q.collision_mask = collision_mask
+	q.exclude = [get_rid()]
+	for r in get_world_3d().direct_space_state.intersect_shape(q, 4):
+		if r.collider is CharacterBody3D:
+			return false
+	return true
+
+
+func _rayo(desde: Vector3, hasta: Vector3) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(desde, hasta, patas.capas_suelo)
+	q.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(q)
+
+
+## En el piso: si camina derecho contra una pared un ratito, se trepa.
+func _probar_trepar(delta: float, d: Vector2) -> void:
+	if d.length() < 0.5:
+		_empuje = 0.0
+		return
+	var hacia := Vector3(d.x, 0, d.y).normalized()
+	var desde := global_position + Vector3.UP * AGARRA
+	var r := _rayo(desde, desde + hacia * (RADIO + 0.45))
+	if r.is_empty() or absf(r.normal.y) > 0.5 or r.collider is CharacterBody3D or hacia.dot(-r.normal) < 0.6:
+		_empuje = 0.0
+		return
+	_empuje += delta
+	if _empuje < EMPUJAR_PARED:
+		return
+	_empuje = 0.0
+	_sigue_entrada = Vector2.ZERO
+	_punto_pared = r.position
+	_normal_pared = r.normal.normalized()
+	_armar_pared(Vector3.UP)
+	katana.cancelar()
+	desvio.bajar()
+	salto.cortar()
+	en_aire = true
+	_saltando = false
+	_enganchada = false
+	_pegarse()
+	global_position = _lugar_pegada()
+
+
+## Pegada: camina por la superficie. Pasa de la pared al techo y del techo a la pared, da la vuelta a
+## las esquinas de lo que trepa (un saliente, una roca) y arriba se para encima; al llegar abajo baja al
+## piso, y si se acaba el techo se cae.
+## Al pasar de una superficie a otra sigue para el mismo lado mientras no se cambie la dirección
+## apretada: así subiendo por la pared llega al techo y sigue por el techo, en vez de volver.
+func _trepar(delta: float, d: Vector2) -> void:
+	var d3 := Vector3(d.x, 0, d.y)
+	if d3.length() < 0.1:
+		_sigue_entrada = Vector2.ZERO
+		return
+	var n := _normal_pared
+	var mov: Vector3
+	if _sigue_entrada != Vector2.ZERO and d.normalized().dot(_sigue_entrada) > 0.8:
+		mov = _sigue_dir - n * n.dot(_sigue_dir)
+	else:
+		_sigue_entrada = Vector2.ZERO
+		if n.y < -0.5:
+			mov = d3
+		else:
+			var plano := Vector3(n.x, 0, n.z).normalized()
+			var costado := Vector3.UP.cross(plano)
+			mov = costado * d3.dot(costado) + Vector3.UP * d3.dot(-plano)
+	if mov.length() < 0.05:
+		return
+	mov = mov.limit_length(1.0) * velocidad * TREPAR * delta
+	var hacia := mov.normalized()
+	# adelante hay otra superficie (de la pared al techo, del techo a la pared): pasa a esa
+	var adelante := _rayo(_punto_pared + n * 0.6, _punto_pared + n * 0.6 + hacia * 1.0)
+	if not adelante.is_empty() and adelante.normal.dot(n) < 0.5 and not adelante.collider is CharacterBody3D:
+		_pasar_a(adelante.position, adelante.normal, n, d)
+		return
+	var nuevo := _punto_pared + mov
+	var abajo := _rayo(nuevo + n * 0.6, nuevo - n * 0.8)
+	if abajo.is_empty() or abajo.normal.dot(n) < 0.7:
+		# se acabó la superficie: da la vuelta a la esquina
+		var vuelta := _rayo(nuevo + hacia * 0.5 - n * 0.15, nuevo - hacia * 0.7 - n * 0.15)
+		if not vuelta.is_empty() and not vuelta.collider is CharacterBody3D:
+			if vuelta.normal.y > 0.7:  # arriba de algo: se para encima, un poco adentro del borde
+				var adentro: Vector3 = vuelta.position - Vector3(n.x, 0, n.z).normalized() * ADENTRO
+				var piso := _rayo(adentro + Vector3.UP * 1.0, adentro + Vector3.DOWN * 1.0)
+				pegada = false
+				_sigue_entrada = Vector2.ZERO
+				en_aire = false
+				global_position = (piso.position if not piso.is_empty() else vuelta.position) + Vector3.UP * 0.05
+				patas.apoyar()
+				return
+			_pasar_a(vuelta.position, vuelta.normal, -n, d)
+			return
+		soltarse()
+		return
+	nuevo = abajo.position
+	var antes := _punto_pared
+	if n.y > -0.5 and mov.y < 0.0 and nuevo.y - _piso_bajo(nuevo + n * 0.5) < SUELTA:
+		soltarse()  # llegó abajo: baja al piso
+		return
+	_punto_pared = nuevo
+	if not _cabe(_lugar_pegada()):  # ahí está el escorpión (u otro): no avanza
+		_punto_pared = antes
+		return
+	_normal_pared = abajo.normal.normalized()
+	_armar_pared(hacia if _normal_pared.y < -0.5 else Vector3.UP)
+	global_position = _lugar_pegada()
+
+
+## Pasa a otra superficie y sigue para el lado "sigue" mientras se apriete lo mismo.
+func _pasar_a(punto: Vector3, normal: Vector3, sigue: Vector3, d: Vector2) -> void:
+	_punto_pared = punto
+	_normal_pared = normal.normalized()
+	_sigue_dir = sigue.normalized()
+	_sigue_entrada = d.normalized()
+	_armar_pared(_sigue_dir if _normal_pared.y < -0.5 else Vector3.UP)
+	global_position = _lugar_pegada()
+
+
 func _pegarse() -> void:
 	pegada = true
 	velocity = Vector3.ZERO
@@ -315,6 +477,7 @@ func soltarse() -> void:
 	if not pegada:
 		return
 	pegada = false
+	_sigue_entrada = Vector2.ZERO
 	velocity = _pared.basis.y * DESPEGUE
 
 

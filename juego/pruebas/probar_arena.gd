@@ -41,10 +41,10 @@ func _probar() -> void:
 		arana.direccion = d
 		await _esperar(6.0)
 		var p := arana.global_position
-		if not zona.grow(0.1).has_point(p) or absf(p.y) > 0.5:
+		if not zona.grow(0.1).has_point(p):  # contra las paredes trepa, pero no se sale
 			adentro = false
 			print("  araña en ", p)
-	_ver("la araña no se escapa ni trepa rocas caminando", adentro)
+	_ver("la araña no se escapa caminando contra las paredes", adentro)
 	arana.direccion = Vector2.ZERO
 
 	# el escorpión la sigue más allá de lo que medía el terrario
