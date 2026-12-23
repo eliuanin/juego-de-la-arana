@@ -3,7 +3,7 @@ extends CharacterBody3D
 ## La araña: recibe hacia dónde ir, se mueve y gira. Las patas se resuelven solas en patas.gd.
 ## El choque del cuerpo no toca el piso: la altura sale de medir el suelo, así las lomitas no la traban.
 
-@export var velocidad := 4.3
+@export var velocidad := 4.5
 @export var velocidad_correr := 6.0
 @export var aceleracion := 22.0
 @export var giro := 8.0
@@ -63,6 +63,7 @@ var _frenada := 0.0
 @onready var salto: SaltoArana = $Salto
 @onready var vida: Vida = $Vida
 @onready var estamina: EstaminaArana = $Estamina
+@onready var seda: SedaArana = $Seda
 
 var _mira := Vector2.ZERO      # hacia dónde sale el golpe o la telaraña
 var _mirando := 0.0            # cuánto falta para volver a mirar hacia donde camina
@@ -89,6 +90,7 @@ func _physics_process(delta: float) -> void:
 	var d := direccion.limit_length(1.0)
 	_aturdida -= delta
 	estamina.actualizar(delta)
+	seda.actualizar(delta)
 	salto.actualizar(delta, not aturdida() and not en_aire and not katana.en_corte())
 	var esquivando := salto.esquivando()
 	desvio.actualizar(delta, not aturdida() and not en_aire and not esquivando)
@@ -146,7 +148,8 @@ func _poner_barra() -> void:
 	var capa := CanvasLayer.new()
 	capa.name = "Pantalla"
 	var barra := BarraEstamina.new()
-	barra.estamina = estamina
+	barra.agregar(estamina, Color(0.96, 0.78, 0.26), EstaminaArana.DASH)
+	barra.agregar(seda, Color(0.62, 0.84, 1.0), SedaArana.TELARANA)
 	capa.add_child(barra)
 	add_child(capa)
 
@@ -188,6 +191,7 @@ func colocar(lugar: Vector3) -> void:
 	salto.cortar()
 	telarana.cortar()
 	estamina.llenar()
+	seda.llenar()
 	patas.apoyar()
 
 
@@ -333,8 +337,9 @@ func _revisar_llegada(delta: float, suelo: float) -> void:
 
 ## Tira una telaraña a un punto del mundo y gira hacia ahí.
 func tirar_telarana(destino: Vector3) -> void:
-	if katana.atacando() or aturdida() or not telarana.tirar(destino):
+	if katana.atacando() or aturdida() or not seda.alcanza(SedaArana.TELARANA) or not telarana.tirar(destino):
 		return
+	seda.gastar(SedaArana.TELARANA)
 	desvio.bajar()
 	var d := destino - global_position
 	if Vector2(d.x, d.z).length() > 0.5:

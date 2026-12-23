@@ -31,6 +31,9 @@ const PARTES := {
 ## Al morir la cola cae estirada. Si atrás está el vidrio, se queda enroscada lo que haga falta.
 const COLA := ["cola1", "cola2", "cola3", "cola4", "cola5", "aguijon"]
 const LARGO_AGUIJON := 1.1
+## El aguijón se ve exagerado: más largo a lo largo del hueso y un poco más grueso.
+## Como el filo y la zona golpeable se miden en ejes del hueso, también llegan más lejos.
+const AGUIJON_ESTIRADO := Vector3(1.3, 1.8, 1.3)
 
 const GRUPOS := [["1_L", "2_R", "3_L", "4_R"], ["1_R", "2_L", "3_R", "4_L"]]
 const ALTURA_PASO := 0.28
@@ -144,6 +147,7 @@ func actualizar(delta: float, ritmo := 1.0, pisar := true) -> void:
 			esqueleto.reset_bone_pose(h)
 	animacion.speed_scale = ritmo
 	animacion.advance(delta)
+	_estirar_aguijon()
 	_peso_patas = move_toward(_peso_patas, 1.0 if pisar else 0.0, delta * 3.0)
 	_dar_pasos(delta)
 	if _peso_patas > 0.0:
@@ -152,6 +156,12 @@ func actualizar(delta: float, ritmo := 1.0, pisar := true) -> void:
 	if not pisar and limites.size != Vector3.ZERO:
 		_guardar_cola()
 	_previo = global_transform
+
+
+func _estirar_aguijon() -> void:
+	var h: int = _cola.back()
+	var pose := esqueleto.get_bone_pose(h)
+	esqueleto.set_bone_pose(h, Transform3D(pose.basis.orthonormalized() * Basis.from_scale(AGUIJON_ESTIRADO), pose.origin))
 
 
 func _guardar_cola() -> void:

@@ -255,5 +255,18 @@ func _probar() -> void:
 	_comprobar(arana.en_aire and is_equal_approx(arana.estamina.actual, EstaminaArana.MAXIMO), "saltar no gasta")
 	await _esperar(1.0)
 
+	# seda: la telaraña gasta de su propia barra, no de la estamina
+	await _ubicar()
+	var tiradas := 0
+	for i in 4:
+		arana.colocar(LIBRE)
+		await _esperar(1.0)
+		arana.seda.actual = EstaminaArana.MAXIMO - SedaArana.TELARANA * i
+		var antes := arana.seda.actual
+		arana.tirar_telarana(arana.global_position + Vector3(8, 3, 0))
+		tiradas += int(arana.seda.actual < antes)
+	_comprobar(tiradas == 3, "con la seda llena salen tres telarañas y la cuarta no (%d)" % tiradas)
+	_comprobar(is_equal_approx(arana.estamina.actual, EstaminaArana.MAXIMO), "la telaraña no gasta estamina")
+
 	print("OK" if fallas == 0 else "FALLAS: %d" % fallas)
 	quit(fallas)

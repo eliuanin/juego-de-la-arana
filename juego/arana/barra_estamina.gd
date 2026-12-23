@@ -1,42 +1,47 @@
 class_name BarraEstamina
 extends Control
-## La barra de estamina, abajo a la izquierda, con los mismos colores de tinta y papel que los textos.
-## Lo recién gastado queda un momento más claro y se va achicando, así se ve cuánto costó.
+## Las barras de estamina (abajo) y de seda (arriba de esa), abajo a la izquierda, con la misma
+## tinta que los textos. Lo recién gastado queda un momento más claro y se va achicando.
+## Se mide con el tamaño de la ventana, así no se va de la pantalla con ninguna resolución.
 
 const ANCHO := 260.0
 const ALTO := 14.0
 const BORDE := 3.0
+const ENTRE := 10.0
 ## Distancia al borde izquierdo y al de abajo de la pantalla.
 const MARGEN := Vector2(24, 28)
 const TINTA := Color(0.106, 0.071, 0.094)
 const PAPEL := Color(1, 0.97, 0.88)
-const LLENA := Color(0.96, 0.78, 0.26)
-## Cuando no alcanza para un dash, se pone de este color.
+## Cuando no alcanza para un dash o una telaraña, la barra se pone de este color.
 const POCA := Color(0.86, 0.32, 0.24)
 
-var estamina: EstaminaArana
-var _atras := 1.0
+## [reserva, color, lo que cuesta usarla], de abajo para arriba.
+var barras: Array = []
+var _atras: Array[float] = []
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
+func agregar(reserva: EstaminaArana, color: Color, costo: float) -> void:
+	barras.append([reserva, color, costo])
+	_atras.append(1.0)
+
+
 func _process(delta: float) -> void:
-	if not estamina:
-		return
-	var parte := estamina.parte()
-	_atras = parte if parte > _atras else move_toward(_atras, parte, 0.6 * delta)
+	for i in barras.size():
+		var parte: float = (barras[i][0] as EstaminaArana).parte()
+		_atras[i] = parte if parte > _atras[i] else move_toward(_atras[i], parte, 0.6 * delta)
 	queue_redraw()
 
 
 func _draw() -> void:
-	if not estamina:
-		return
-	var parte := estamina.parte()
-	var donde := Vector2(MARGEN.x, size.y - MARGEN.y - ALTO)
-	draw_rect(Rect2(donde - Vector2.ONE * BORDE, Vector2(ANCHO, ALTO) + Vector2.ONE * BORDE * 2.0), TINTA)
-	draw_rect(Rect2(donde, Vector2(ANCHO, ALTO)), TINTA.lerp(PAPEL, 0.25))
-	draw_rect(Rect2(donde, Vector2(ANCHO * _atras, ALTO)), PAPEL)
-	draw_rect(Rect2(donde, Vector2(ANCHO * parte, ALTO)), LLENA if estamina.actual >= EstaminaArana.DASH else POCA)
+	var pantalla := get_viewport_rect().size
+	for i in barras.size():
+		var reserva: EstaminaArana = barras[i][0]
+		var donde := Vector2(MARGEN.x, pantalla.y - MARGEN.y - ALTO - i * (ALTO + BORDE * 2.0 + ENTRE))
+		draw_rect(Rect2(donde - Vector2.ONE * BORDE, Vector2(ANCHO, ALTO) + Vector2.ONE * BORDE * 2.0), TINTA)
+		draw_rect(Rect2(donde, Vector2(ANCHO, ALTO)), TINTA.lerp(PAPEL, 0.25))
+		draw_rect(Rect2(donde, Vector2(ANCHO * _atras[i], ALTO)), PAPEL)
+		draw_rect(Rect2(donde, Vector2(ANCHO * reserva.parte(), ALTO)), barras[i][1] if reserva.alcanza(barras[i][2]) else POCA)

@@ -4,11 +4,12 @@ extends Node
 ## La barra que se ve en pantalla está en barra_estamina.gd. Los números son para ajustar jugando.
 
 const MAXIMO := 100.0
-## Lo que cuesta cada dash. Con la barra llena salen cuatro.
-const DASH := 25.0
+## Lo que cuesta cada dash. Con la barra llena salen tres.
+const DASH := 30.0
+
 ## Cuánto recupera por segundo, y cuánto espera después de gastar antes de empezar.
-const RECARGA := 40.0
-const PAUSA := 0.6
+@export var recarga := 30.0
+@export var pausa := 0.8
 
 var actual := MAXIMO
 var _pausa := 0.0
@@ -19,8 +20,12 @@ func gastar(cuanto: float) -> bool:
 	if actual < cuanto:
 		return false
 	actual -= cuanto
-	_pausa = PAUSA
+	_pausa = pausa
 	return true
+
+
+func alcanza(cuanto: float) -> bool:
+	return actual >= cuanto
 
 
 func llenar() -> void:
@@ -31,7 +36,7 @@ func llenar() -> void:
 func actualizar(delta: float) -> void:
 	_pausa -= delta
 	if _pausa <= 0.0:
-		actual = minf(MAXIMO, actual + RECARGA * delta)
+		actual = minf(MAXIMO, actual + recarga * delta)
 
 
 ## De 0 a 1.
