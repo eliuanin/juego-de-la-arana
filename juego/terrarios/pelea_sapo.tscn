@@ -12,6 +12,7 @@
 script = ExtResource("5")
 jefe = NodePath("Sapo")
 nombre = "Sapo"
+barra = 2
 
 [node name="Terrario" parent="." instance=ExtResource("1")]
 

@@ -1,0 +1,64 @@
+class_name VidaPantalla
+extends BarraVida
+## La vida de la araña, arriba a la izquierda: su katana. La hoja roja es la vida que queda.
+
+## Donde nace la hoja, justo después de la guarda.
+const HOJA := Vector2(112, 50)
+const LARGO := 330.0
+const ORO := Color(0.93, 0.68, 0.24)
+const MANGO := Color(0.42, 0.10, 0.12)
+## Con menos que esto la hoja late.
+const POCA := 0.3
+
+
+func _draw() -> void:
+	draw_set_transform(sacudida())
+	_mango()
+	var entera := Trazo.tira(HOJA, LARGO, _borde)
+	Trazo.forma_tira(self, entera, Trazo.VACIO)
+	var queda := parte()
+	Trazo.llenar(self, Trazo.tira(HOJA, LARGO, _borde, 0.0, _atras, 7.0), Trazo.PAPEL)
+	var rojo := Trazo.ROJO
+	if queda <= POCA:
+		rojo = rojo.lerp(Color(1.0, 0.50, 0.30), 0.5 + 0.5 * sin(_reloj * 9.0))
+	Trazo.llenar(self, Trazo.tira(HOJA, LARGO, _borde, 0.0, queda, 7.0), rojo)
+	Trazo.llenar(self, Trazo.tira(HOJA, LARGO, _lomo, 0.0, queda, 2.0), rojo.darkened(0.35))
+	Trazo.llenar(self, Trazo.tira(HOJA, LARGO, _temple, 0.0, queda), rojo.lerp(Trazo.PAPEL, 0.55))
+	Trazo.contorno(self, entera)
+	# la guarda y el metal que abraza la hoja
+	Trazo.forma(self, PackedVector2Array([HOJA + Vector2(-3, -12), HOJA + Vector2(12, -11), HOJA + Vector2(12, 11), HOJA + Vector2(-3, 12)]), ORO.darkened(0.25), 2.0, 0.0)
+	Trazo.forma(self, Trazo.ovalo(HOJA + Vector2(-6, 0), Vector2(6, 23)), ORO, 2.5)
+	draw_colored_polygon(Trazo.ovalo(HOJA + Vector2(-8, -4), Vector2(1.6, 13)), ORO.lightened(0.5))
+	Trazo.escribir(self, HOJA + Vector2(24, 7), numeros(), 17)
+	draw_set_transform(Vector2.ZERO)
+
+
+## La hoja: apenas curva, y el filo sube a buscar la punta.
+func _borde(x: float) -> Vector2:
+	var curva := -15.0 * x * x
+	var punta := clampf((x - 0.90) / 0.10, 0.0, 1.0)
+	return Vector2(curva - 10.0, curva - 10.0 + 20.0 * (1.0 - punta * punta))
+
+
+func _lomo(x: float) -> Vector2:
+	var b := _borde(x)
+	return Vector2(b.x, minf(b.x + 5.0, b.y))
+
+
+## La línea ondulada del temple, contra el filo.
+func _temple(x: float) -> Vector2:
+	var b := _borde(x)
+	return Vector2(maxf(b.x, b.y - 5.0 - 1.8 * sin(x * 62.0) - 1.0 * sin(x * 27.0)), b.y)
+
+
+func _mango() -> void:
+	var desde := HOJA + Vector2(-88, 0)
+	var puntos := PackedVector2Array([desde + Vector2(0, -5), desde + Vector2(40, -8), desde + Vector2(80, -9),
+			desde + Vector2(80, 9), desde + Vector2(40, 9), desde + Vector2(0, 12)])
+	Trazo.forma(self, puntos, MANGO)
+	for i in 4:  # los rombos que deja la cinta
+		var c := desde + Vector2(17 + i * 17, 2.2 - i * 0.6)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-7, 0), c + Vector2(0, -5.5), c + Vector2(7, 0), c + Vector2(0, 5.5)]), Trazo.PAPEL)
+		draw_circle(c, 1.8, ORO.darkened(0.3))
+	Trazo.contorno(self, puntos)
+	Trazo.forma(self, PackedVector2Array([desde + Vector2(-5, -8), desde + Vector2(4, -8), desde + Vector2(4, 14), desde + Vector2(-5, 13)]), ORO, 2.5)
