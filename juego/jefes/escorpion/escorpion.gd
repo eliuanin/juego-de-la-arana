@@ -28,7 +28,7 @@ enum Estado { REPOSO, SIGUIENDO, GOLPEADO, ATACANDO, DESVIADO, MUERTO }
 ## Contorno del modelo visto de arriba (x, z), para no meter pinzas ni cola en el vidrio.
 const CONTORNO: Array[Vector2] = [
 	Vector2(-1.3, 3.85), Vector2(-1.7, 2.9), Vector2(1.3, 3.6), Vector2(1.6, 2.7), Vector2(-1.9, 2.2), Vector2(1.9, 2.2),
-	Vector2(-2.3, 0.0), Vector2(2.3, 0.0), Vector2(-2.1, -1.5), Vector2(2.1, -1.5), Vector2(-0.4, -3.6), Vector2(0.4, -3.6)]
+	Vector2(-2.3, 0.0), Vector2(2.3, 0.0), Vector2(-2.1, -1.5), Vector2(2.1, -1.5), Vector2(-0.6, -4.4), Vector2(0.6, -4.4)]  # atrás: la cola larga
 const MARGEN := 0.1
 const CAPAS_ESTORBO := 2 | 8
 ## Más arriba que esto la araña está fuera de alcance. Saltando desde el piso no llega.

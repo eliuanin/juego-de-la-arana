@@ -92,8 +92,8 @@ func _terminar_ataque() -> void:
 
 
 func _alcance() -> void:
-	for c: Array in [["pinzazo", 0, [3.6, 4.9, 6.3], [9.4]], ["aguijonazo", 0, [3.6, 4.9, 6.9, 8.0], [10.6]], ["tenaza", 0, [3.6, 4.9, 6.3], [9.4]],
-			["coletazo", 180, [4.8, 6.0, 7.0], [10.4]], ["coletazo", 90, [3.4, 5.0, 6.3], [10.4]], ["coletazo", -90, [3.4, 5.0, 6.3], [10.4]], ["coletazo", 0, [], [5.0]]]:
+	for c: Array in [["pinzazo", 0, [3.6, 4.9, 6.3], [9.4]], ["aguijonazo", 0, [3.6, 4.9, 6.9, 8.0], [9.5]], ["tenaza", 0, [3.6, 4.9, 6.3], [9.4]],
+			["coletazo", 180, [4.8, 6.0, 7.0, 9.0, 10.0], [12.5]], ["coletazo", 90, [3.4, 5.0, 6.3, 9.0, 10.0], [12.5]], ["coletazo", -90, [3.4, 5.0, 6.3, 9.0, 10.0], [12.5]], ["coletazo", 0, [], [5.0]]]:
 		for lejos: float in c[2] + c[3]:
 			await _armar(c[0], lejos, c[1])
 			await _terminar_ataque()

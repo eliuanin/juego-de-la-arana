@@ -31,9 +31,13 @@ const PARTES := {
 ## Al morir la cola cae estirada. Si atrás está el vidrio, se queda enroscada lo que haga falta.
 const COLA := ["cola1", "cola2", "cola3", "cola4", "cola5", "aguijon"]
 const LARGO_AGUIJON := 1.1
-## El aguijón se ve exagerado: más largo a lo largo del hueso y un poco más grueso.
-## Como el filo y la zona golpeable se miden en ejes del hueso, también llegan más lejos.
-const AGUIJON_ESTIRADO := Vector3(1.3, 1.8, 1.3)
+## La cola entera exagerada, nada realista: cada segmento más largo (Y, a lo largo del hueso) y más
+## grueso que el anterior, y el aguijón el más grande. Va de cola1 al aguijón.
+## Como los filos y las zonas golpeables se miden en ejes de cada hueso, también llegan más lejos.
+const COLA_ESTIRADA := [Vector3(1.1, 1.2, 1.1), Vector3(1.15, 1.3, 1.15), Vector3(1.2, 1.4, 1.2),
+		Vector3(1.25, 1.5, 1.25), Vector3(1.3, 1.6, 1.3), Vector3(1.45, 1.9, 1.45)]
+## El sombrero de paja de ronin, en ejes del hueso "cuerpo" (Y va hacia adelante, Z hacia arriba).
+const SOMBRERO := Transform3D(Basis(Vector3.RIGHT, PI / 2.0) * Basis(Vector3.RIGHT, -0.18) * Basis(Vector3.BACK, 0.12), Vector3(0, 1.25, 0.82))
 
 const GRUPOS := [["1_L", "2_R", "3_L", "4_R"], ["1_R", "2_L", "3_R", "4_L"]]
 const ALTURA_PASO := 0.28
@@ -56,6 +60,7 @@ class Pata:
 
 var patas: Array[Pata] = []
 var zonas: Array[ZonaGolpeable] = []
+var sombrero_nodo: MeshInstance3D
 var esqueleto: Skeleton3D
 var animacion: AnimationPlayer
 ## Zona de la que no puede salir un pie, en el mundo. Sin tamaño = sin límite.
@@ -92,6 +97,7 @@ func _ready() -> void:
 			p.tobillo = esqueleto.get_bone_global_rest(p.pie).origin
 			p.grupo = g
 			patas.append(p)
+	_poner_sombrero()
 	apoyar()
 	animacion.play("reposo")
 
@@ -145,9 +151,11 @@ func actualizar(delta: float, ritmo := 1.0, pisar := true) -> void:
 	for p in patas:
 		for h: int in [p.muslo, p.tibia, p.pie]:
 			esqueleto.reset_bone_pose(h)
+	for h in _cola:
+		esqueleto.reset_bone_pose(h)
 	animacion.speed_scale = ritmo
 	animacion.advance(delta)
-	_estirar_aguijon()
+	_estirar_cola()
 	_peso_patas = move_toward(_peso_patas, 1.0 if pisar else 0.0, delta * 3.0)
 	_dar_pasos(delta)
 	if _peso_patas > 0.0:
@@ -158,10 +166,56 @@ func actualizar(delta: float, ritmo := 1.0, pisar := true) -> void:
 	_previo = global_transform
 
 
-func _estirar_aguijon() -> void:
-	var h: int = _cola.back()
-	var pose := esqueleto.get_bone_pose(h)
-	esqueleto.set_bone_pose(h, Transform3D(pose.basis.orthonormalized() * Basis.from_scale(AGUIJON_ESTIRADO), pose.origin))
+## Estira cada segmento sin deformar a los de más adelante: cada hueso deshace la escala de su padre
+## antes de girar, así el hijo solo hereda que el padre es más largo (y queda más lejos).
+func _estirar_cola() -> void:
+	var previo := Vector3.ONE
+	for i in _cola.size():
+		var pose := esqueleto.get_bone_pose(_cola[i])
+		var estirada: Vector3 = COLA_ESTIRADA[i]
+		esqueleto.set_bone_pose(_cola[i], Transform3D(Basis.from_scale(Vector3.ONE / previo) * pose.basis.orthonormalized() * Basis.from_scale(estirada), pose.origin))
+		previo = estirada
+
+
+## Sombrero de paja cónico, ancho y chato, un poco ladeado y con el borde mordido.
+func _poner_sombrero() -> void:
+	var union := BoneAttachment3D.new()
+	union.bone_name = "cuerpo"
+	esqueleto.add_child(union)
+	var paja := StandardMaterial3D.new()
+	paja.albedo_color = Color("a8783a")
+	paja.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	paja.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	paja.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var cono := CylinderMesh.new()
+	cono.top_radius = 0.04
+	cono.bottom_radius = 1.0
+	cono.height = 0.7
+	cono.radial_segments = 11  # pocas caras: se ve tejido a mano
+	cono.rings = 1
+	cono.cap_bottom = false
+	cono.material = paja
+	var sombrero := MeshInstance3D.new()
+	sombrero.name = "Sombrero"
+	sombrero.mesh = cono
+	sombrero.transform = SOMBRERO
+	union.add_child(sombrero)
+	EstiloComic.agregar_tinta(sombrero, 0, 2.6, 5.6)
+	# la cinta oscura y un pedazo roto del ala
+	var cinta := MeshInstance3D.new()
+	var anillo := CylinderMesh.new()
+	anillo.top_radius = 0.38
+	anillo.bottom_radius = 0.43
+	anillo.height = 0.08
+	anillo.radial_segments = 11
+	var tela := StandardMaterial3D.new()
+	tela.albedo_color = Color("3a2430")
+	tela.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	anillo.material = tela
+	cinta.mesh = anillo
+	cinta.position = Vector3(0, -0.12, 0)
+	sombrero.add_child(cinta)
+	sombrero_nodo = sombrero
 
 
 func _guardar_cola() -> void:
