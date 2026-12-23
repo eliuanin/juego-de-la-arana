@@ -19,12 +19,14 @@ var _arana: Arana
 var _llaga := Node3D.new()
 var _bulto := MeshInstance3D.new()
 var _vida := Vida.new()
+var _sonido: AudioStreamPlayer
 
 
 func _ready() -> void:
 	_pared_de_carne()
 	_choques()
 	_armar_llaga()
+	_sonido = Sonidos.repetido(self, "estomago")
 	var luz := OmniLight3D.new()
 	luz.position = Vector3(0, 6.5, -2)
 	luz.omni_range = 26.0
@@ -52,6 +54,8 @@ func entrar(arana: Arana) -> void:
 	adentro = true
 	_t = 0.0
 	show()
+	_sonido.play()
+	get_tree().call_group("ambiente", "tapar", true)
 	_vida.actual = _vida.maxima
 	(_llaga.get_node("Zona") as ZonaGolpeable).collision_layer = 4
 	_llaga.get_node("Zona").add_to_group("objetivos")
@@ -64,6 +68,8 @@ func entrar(arana: Arana) -> void:
 func salir(lugar: Vector3, angulo: float, sapo: Node3D) -> void:
 	adentro = false
 	hide()
+	_sonido.stop()
+	get_tree().call_group("ambiente", "tapar", false)
 	_llaga.get_node("Zona").remove_from_group("objetivos")
 	Terrario.INTERIOR = _afuera
 	mudar(_arana, lugar, angulo)

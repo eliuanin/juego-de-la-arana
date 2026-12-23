@@ -77,8 +77,9 @@ const PARTE_MINIMA := 0.40
 const MEMORIA := 0.35
 const ALCANCE_AYUDA := 4.6
 
-const SONIDO := preload("res://combate/sonidos/corte.wav")
-const SONIDO_CARGADA := preload("res://combate/sonidos/cargada.wav")
+## El zumbido de la carga: tono y volumen (en decibeles) al empezar y con la carga llena.
+const ZUMBIDO_TONO := Vector2(0.7, 1.45)
+const ZUMBIDO_NIVEL := Vector2(-22.0, 0.0)
 
 ## Qué tan rápido vuelve la katana a su lugar cuando no corta, y cuando se levanta para defender.
 const RAPIDEZ_VOLVER := 12.0
@@ -121,8 +122,9 @@ var _meta_giro := Quaternion.IDENTITY
 var _rapidez := RAPIDEZ_VOLVER
 var _rebote := 0.0
 var _medio := Vector3.ZERO
-var _sonido := AudioStreamPlayer.new()
-var _aviso := AudioStreamPlayer.new()
+var _zumbido: AudioStreamPlayer
+var _zumbido_nivel := 0.0
+var _chispazo := 0.0       # cuánto falta para el próximo, con la carga llena
 var aura := AuraCarga.new()
 
 @onready var filo: Filo = $Filo
@@ -130,12 +132,8 @@ var aura := AuraCarga.new()
 
 
 func _ready() -> void:
-	_sonido.stream = SONIDO
-	_sonido.volume_db = -6.0
-	add_child(_sonido)
-	_aviso.stream = SONIDO_CARGADA
-	_aviso.volume_db = -8.0
-	add_child(_aviso)
+	_zumbido = Sonidos.repetido(self, "carga")
+	_zumbido_nivel = _zumbido.volume_db
 	aura.katana = self
 	add_child(aura)
 	filo.impacto.connect(func(_z: ZonaGolpeable, g: Golpe) -> void: Impacto.mostrar(arana.get_parent(), g))
@@ -269,12 +267,14 @@ func _cargar(delta: float) -> void:
 	elif not estamina or estamina.gastar(ESTAMINA_CARGA * delta):
 		_carga += delta
 	filo.carga = clampf((_carga - CARGA_MINIMA) / (CARGA_LLENA - CARGA_MINIMA), 0.0, 1.0)
+	_zumbar(delta)
 	if antes < CARGA_LLENA and _carga >= CARGA_LLENA:
-		_aviso.play()
+		Sonidos.tocar(arana, "cargada")
 		carga_llena.emit()
 	if apretado:
 		return
 	cargando = false
+	_zumbido.stop()
 	if _carga >= CARGA_MINIMA:
 		_t = GOLPES[CARGADO].prep
 		return
@@ -285,8 +285,21 @@ func _cargar(delta: float) -> void:
 	_partir_de_aca()
 
 
+## Mientras carga, el zumbido sube. Llena, además chisporrotea.
+func _zumbar(delta: float) -> void:
+	if not _zumbido.playing:
+		_zumbido.play()
+	_zumbido.pitch_scale = lerpf(ZUMBIDO_TONO.x, ZUMBIDO_TONO.y, carga())
+	_zumbido.volume_db = _zumbido_nivel + lerpf(ZUMBIDO_NIVEL.x, ZUMBIDO_NIVEL.y, sqrt(carga()))
+	_chispazo -= delta
+	if carga() >= 1.0 and _chispazo <= 0.0:
+		_chispazo = randf_range(0.08, 0.3)
+		Sonidos.tocar(arana, "chispazo", randf_range(-6.0, 0.0))
+
+
 func _soltar_carga() -> void:
 	cargando = false
+	_zumbido.stop()
 	_carga = 0.0
 	filo.carga = 0.0
 
@@ -368,8 +381,7 @@ func _animar() -> void:
 				var cam := get_tree().get_first_node_in_group("camara_accion")
 				if cam:
 					cam.sacudir(0.12 * extra)
-			_sonido.pitch_scale = randf_range(0.95, 1.1) / sqrt(g.fuerza)
-			_sonido.play()
+			_sonar_corte(extra)
 			cortando.emit()
 		var s: float = (_t - g.prep) / g.corte * 2.0
 		var i := mini(int(s), 1)
@@ -381,6 +393,16 @@ func _animar() -> void:
 		s = smoothstep(0.55 if golpe == CARGADO else 0.25, 1.0, s)  # el cargado se queda un momento en la pose
 		_mezclar(p[2][0], _orientar(p[2]), MANO, Quaternion.IDENTITY, s)
 		_torso = lerpf(g.torso[1], 0.0, s)
+
+
+## En el combo cada corte suena un poco más agudo que el anterior; el cierre, el de caída y el cargado son pesados.
+func _sonar_corte(extra: float) -> void:
+	if golpe == CARGADO and filo.carga > 0.4:
+		Sonidos.tocar(arana, "corte_cargado", lerpf(-6.0, 0.0, filo.carga), lerpf(1.15, 1.0, filo.carga))
+	elif golpe in [CARGADO, EN_CAIDA, CLAVADA]:
+		Sonidos.tocar(arana, "corte_fuerte", 2.0 * maxf(extra - 1.0, 0.0), 1.0 / maxf(sqrt(extra), 1.0))
+	else:
+		Sonidos.tocar(arana, "corte", 0.0, 0.95 + 0.07 * COMBO.find(golpe))
 
 
 func _mezclar(m0: Vector3, g0: Quaternion, m1: Vector3, g1: Quaternion, s: float) -> void:

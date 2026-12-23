@@ -245,9 +245,11 @@ func _agarrarse(delta: float) -> void:
 	_marcha = lerpf(_marcha, clampf(rapidez / 3.0, 0.0, 1.0), 1.0 - exp(-8.0 * delta))
 	var duracion := clampf(0.5 / maxf(rapidez, 0.01), 0.075, 0.20)
 	var en_el_aire := 0
+	var apoya := false
 	for p in patas:
 		if p.t < 1.0:
 			p.t = minf(p.t + delta / duracion, 1.0)
+			apoya = apoya or p.t >= 1.0
 			p.hasta = esqueleto.global_transform * p.punta + mueve * duracion * 0.85
 			p.pos = p.desde.lerp(p.hasta, smoothstep(0.0, 1.0, p.t)) + afuera * sin(p.t * PI) * ALTURA_PASO
 			en_el_aire += int(p.t < 1.0)
@@ -255,6 +257,8 @@ func _agarrarse(delta: float) -> void:
 			p.desde = p.pos
 			p.t = 0.0
 			en_el_aire += 1
+	if apoya:
+		_sonar_paso("paso_pared", rapidez)
 	if en_el_aire > 0:
 		return
 	var tolerancia := TOLERANCIA if rapidez > 0.3 else TOLERANCIA_QUIETA
@@ -274,6 +278,7 @@ func _agarrarse(delta: float) -> void:
 
 ## Al tocar el piso, todas las patas buscan su apoyo y el cuerpo se agacha.
 func aterrizar(fuerza: float) -> void:
+	Sonidos.tocar(self, "aterriza", lerpf(-12.0, 2.0, fuerza), lerpf(1.15, 0.85, fuerza))
 	_aplaste = 0.30 * fuerza
 	for p in patas:
 		p.desde = p.pos
@@ -282,14 +287,21 @@ func aterrizar(fuerza: float) -> void:
 
 # ---- pasos
 
+## Corriendo pisa más fuerte.
+func _sonar_paso(nombre: String, rapidez: float) -> void:
+	Sonidos.tocar(self, nombre, remap(clampf(rapidez, 1.0, 7.5), 1.0, 7.5, -7.0, 1.0))
+
+
 func _dar_pasos(delta: float, velocidad: Vector3, rapidez: float) -> void:
 	var giro := absf(angle_difference(_giro_previo, global_rotation.y)) / delta
 	var apuro := rapidez + giro * 1.2
 	var duracion := clampf(0.5 / maxf(apuro, 0.01), 0.075, 0.20)
 	var en_aire := [0, 0]
+	var apoya := false
 	for p in patas:
 		if p.t < 1.0:
 			p.t = minf(p.t + delta / duracion, 1.0)
+			apoya = apoya or p.t >= 1.0
 			p.hasta = _apoyo(p, velocidad * duracion * 0.85)
 			var s := smoothstep(0.0, 1.0, p.t)
 			p.pos = p.desde.lerp(p.hasta, s) + Vector3.UP * sin(p.t * PI) * ALTURA_PASO
@@ -302,6 +314,8 @@ func _dar_pasos(delta: float, velocidad: Vector3, rapidez: float) -> void:
 			p.desde = p.pos
 			p.t = 0.0
 			en_aire[p.grupo] += 1
+	if apoya:
+		_sonar_paso(Sonidos.pasos, rapidez)
 	if en_aire[0] + en_aire[1] > 0:
 		return
 	# le toca al grupo que no se movió recién, salvo que solo el otro lo necesite

@@ -25,8 +25,6 @@ const EN_REBOTE := 2.0
 const ALTO := 1.40
 const LARGO := 2.55
 
-const SONIDO := preload("res://combate/sonidos/corte.wav")
-
 enum Parte { PAUSA, AVISO, GIRO, VUELTA }
 
 @export var activo := true
@@ -38,7 +36,6 @@ var _desde := EN_DESCANSO
 var _hacia := 0.0          # dónde está la araña, en ejes del muñeco
 var _despedida := false    # se la desviaron
 var _filo := Filo.new()
-var _sonido := AudioStreamPlayer.new()
 var _brillo := MeshInstance3D.new()
 
 @onready var muneco: Node3D = get_parent()
@@ -47,10 +44,6 @@ var _brillo := MeshInstance3D.new()
 func _ready() -> void:
 	add_child(_filo)
 	_filo.impacto.connect(func(_z: ZonaGolpeable, g: Golpe) -> void: Impacto.mostrar(muneco.get_parent(), g))
-	_sonido.stream = SONIDO
-	_sonido.volume_db = -4.0
-	_sonido.pitch_scale = 0.7
-	add_child(_sonido)
 	_armar_brillo()
 
 
@@ -87,7 +80,7 @@ func actualizar(delta: float) -> void:
 			angulo = lerpf(EN_DESCANSO, EN_AVISO, ease(minf(_t / (AVISO * 0.7), 1.0), 0.4))
 			if _t >= AVISO:
 				_filo.empezar(Golpe.new(DANO, 1.0, muneco))
-				_sonido.play()
+				Sonidos.tocar(muneco, "corte", 0.0, 0.75)
 				_pasar(Parte.GIRO)
 		Parte.GIRO:
 			angulo = lerpf(EN_AVISO, EN_FINAL, ease(minf(_t / GIRO, 1.0), 1.4))

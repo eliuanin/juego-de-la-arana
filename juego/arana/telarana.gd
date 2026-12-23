@@ -13,9 +13,6 @@ const ANCHO := 0.022
 const BOCA := Vector3(0, 0.95, 0.95)
 const ALCANCE := 45.0
 
-const SONIDO_TIRAR := preload("res://arana/sonidos/tirar.wav")
-const SONIDO_PEGAR := preload("res://arana/sonidos/pegar.wav")
-
 class Hilo:
 	var fin: Vector3
 	var normal: Vector3
@@ -30,8 +27,6 @@ var _hilos: Array[Hilo] = []
 var _espera := 0.0
 var _enganche: Hilo        # el hilo del que está tirando la araña
 var _dibujo := MeshInstance3D.new()
-var _tirar := AudioStreamPlayer.new()
-var _pegar := AudioStreamPlayer.new()
 
 @onready var arana: Node3D = get_parent()
 
@@ -48,12 +43,6 @@ func _ready() -> void:
 	_dibujo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_dibujo.custom_aabb = AABB(Vector3(-50, -50, -50), Vector3(100, 100, 100))
 	add_child(_dibujo)
-	_tirar.stream = SONIDO_TIRAR
-	_pegar.stream = SONIDO_PEGAR
-	_tirar.volume_db = -5.0
-	_pegar.volume_db = -5.0
-	add_child(_tirar)
-	add_child(_pegar)
 
 
 ## Si una telaraña tirada ahora hacia ese punto engancharía en algo (sin tirarla).
@@ -80,8 +69,7 @@ func tirar(destino: Vector3) -> bool:
 	h.origen = boca
 	_hilos.append(h)
 	_espera = ESPERA
-	_tirar.pitch_scale = randf_range(0.92, 1.1)
-	_tirar.play()
+	Sonidos.tocar(self, "tela_tira")
 	return true
 
 
@@ -163,8 +151,7 @@ func _dejar_tela(h: Hilo) -> void:
 		var s := vieja.create_tween()
 		s.tween_property(vieja, "scale", Vector3.ONE * 0.01, 0.3)
 		s.tween_callback(vieja.queue_free)
-	_pegar.pitch_scale = randf_range(0.9, 1.1)
-	_pegar.play()
+	Sonidos.tocar(tela, "tela_pega")
 	pegada.emit(punto, h.normal, h.contra)
 
 

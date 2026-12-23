@@ -297,6 +297,7 @@ func _apoyo(p: Pata, adelanto: Vector3) -> Vector3:
 func _dar_pasos(delta: float) -> void:
 	var en_aire := [0, 0]
 	var atraso := [0.0, 0.0]
+	var apoya := false
 	for p in patas:
 		# a qué velocidad se mueve el lugar de esta pata, contando el giro
 		var lugar := global_transform.affine_inverse() * esqueleto.global_transform * p.tobillo
@@ -304,6 +305,7 @@ func _dar_pasos(delta: float) -> void:
 		vel.y = 0.0
 		if p.t < 1.0:
 			p.t = minf(p.t + delta / DURACION_PASO, 1.0)
+			apoya = apoya or p.t >= 1.0
 			var hasta := _apoyo(p, (vel * 0.13).limit_length(0.3))
 			p.pos = p.desde.lerp(hasta, smoothstep(0.0, 1.0, p.t)) + Vector3.UP * sin(p.t * PI) * ALTURA_PASO
 			if p.t < 1.0:
@@ -318,6 +320,8 @@ func _dar_pasos(delta: float) -> void:
 			var quieta := vel.length() < 0.25
 			if quieta or d.dot(vel) > 0.0:  # adelantada no cuenta: ya le va a tocar
 				atraso[p.grupo] = maxf(atraso[p.grupo], d.length() / (TOLERANCIA_QUIETA if quieta else TOLERANCIA))
+	if apoya:
+		Sonidos.tocar(self, "escorpion_paso")
 	if en_aire[0] + en_aire[1] > 0:
 		return
 	for g: int in [1 - _ultimo_grupo, _ultimo_grupo]:

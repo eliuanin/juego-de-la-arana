@@ -31,9 +31,6 @@ const KATANA_HOJA := Vector3(-0.75, -0.12, 0.60)
 const KATANA_FILO := Vector3(-0.4, -0.8, -0.3)
 const TAMANO := 0.21
 
-const SONIDO_COMER := preload("res://arana/sonidos/comer.wav")
-const SONIDO_CURAR := preload("res://arana/sonidos/curar.wav")
-
 var quedan := CUANTAS
 ## Cuánto le queda al aviso de que se quiso comer y no se podía. Lo muestra moscas_pantalla.gd.
 var falta := 0.0
@@ -41,19 +38,11 @@ var falta := 0.0
 var _t := INF
 var _pedido := 0.0
 var _mosca := Node3D.new()
-var _comer := AudioStreamPlayer.new()
-var _curar := AudioStreamPlayer.new()
 
 @onready var arana: Arana = get_parent()
 
 
 func _ready() -> void:
-	_comer.stream = SONIDO_COMER
-	_comer.volume_db = -7.0
-	add_child(_comer)
-	_curar.stream = SONIDO_CURAR
-	_curar.volume_db = -9.0
-	add_child(_curar)
 	_armar_mosca()
 
 
@@ -100,8 +89,7 @@ func _avanzar(delta: float) -> void:
 	_t += delta
 	for m: float in MORDISCOS:
 		if antes < m and _t >= m:
-			_comer.pitch_scale = randf_range(0.9, 1.15)
-			_comer.play()
+			Sonidos.tocar(self, "comer")
 			arana.patas.cabecear(-0.10)
 	if antes < TRAGA and _t >= TRAGA:
 		_tragar()
@@ -136,7 +124,7 @@ func _tragar() -> void:
 	if not arana.practica:
 		quedan -= 1
 	arana.vida.curar(CURA)
-	_curar.play()
+	Sonidos.tocar(self, "curar")
 	_brillos()
 
 

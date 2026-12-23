@@ -3,10 +3,6 @@ extends Node3D
 ## Lo que se ve y se oye cuando un golpe conecta: estallido de cómic, pausa corta, sacudón y sonido.
 ## Cada resultado tiene lo suyo: de lleno, frenado con la guardia o desviado.
 
-const SONIDO := preload("res://combate/sonidos/golpe.wav")
-const SONIDO_GUARDIA := preload("res://combate/sonidos/guardia.wav")
-const SONIDO_DESVIO := preload("res://combate/sonidos/desvio.wav")
-
 static var _pausas := 0
 
 
@@ -19,16 +15,16 @@ static func mostrar(en: Node, golpe: Golpe) -> void:
 	var sacudon := 0.10 * golpe.fuerza
 	match golpe.resultado:
 		Golpe.Resultado.DESVIADO:
-			i._estallar(SONIDO_DESVIO, 1.0, 0.85, [Color("1b1218"), Color("ffe45c"), Color.WHITE], 0.24)
+			i._estallar(golpe.suena_desviado, 1.0, 0.85, [Color("1b1218"), Color("ffe45c"), Color.WHITE], 0.24)
 			i._chispas(26, Color("fff3b0"), 7.0)
 			i._pausar(0.08)
 			sacudon = 0.12
 		Golpe.Resultado.GUARDIA:
-			i._estallar(SONIDO_GUARDIA, 1.0, 0.45, [Color("1b1218"), Color("8d8794"), Color("cfc9d2")])
+			i._estallar("guardia", 1.0, 0.45, [Color("1b1218"), Color("8d8794"), Color("cfc9d2")])
 			i._chispas(7, Color("b9b2bf"), 3.0)
 			sacudon = 0.05
 		_:
-			i._estallar(SONIDO, sqrt(golpe.fuerza), golpe.fuerza, [Color("1b1218"), Color("f6b52e"), Color("fff7e0")])
+			i._estallar(golpe.suena, sqrt(golpe.fuerza), golpe.fuerza, [Color("1b1218"), Color("f6b52e"), Color("fff7e0")])
 			i._pausar(0.045 + 0.035 * golpe.fuerza)
 	en.get_tree().call_group("camara_accion", "sacudir", sacudon)
 
@@ -49,12 +45,8 @@ func _exit_tree() -> void:
 
 
 ## "hueco" es qué tan hundidos quedan los valles de la estrella: menos = puntas más finas.
-func _estallar(audio: AudioStream, grave: float, tamano: float, colores: Array, hueco := 0.48) -> void:
-	var sonido := AudioStreamPlayer.new()
-	sonido.stream = audio
-	sonido.pitch_scale = randf_range(0.92, 1.08) / grave
-	add_child(sonido)
-	sonido.play()
+func _estallar(sonido: String, grave: float, tamano: float, colores: Array, hueco := 0.48) -> void:
+	Sonidos.tocar(self, sonido, 2.0 * (grave - 1.0), clampf(1.0 / grave, 0.75, 1.2))
 	var semilla := randi()
 	var capas := [[1.0, colores[0], 0], [0.84, colores[1], 1], [0.5, colores[2], 2]]
 	var estrella := Node3D.new()

@@ -43,6 +43,7 @@ func _physics_process(delta: float) -> void:
 	_relleno.scale = Vector3(lleno, 1, lleno)
 	if _parada >= ESPERA:
 		_saliendo = true
+		Sonidos.tocar(self, "portal")
 		get_tree().change_scene_to_file(destino)
 
 

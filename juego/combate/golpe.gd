@@ -12,6 +12,9 @@ var punto := Vector3.ZERO
 var autor: Node
 var desviable := true      ## falso = ni desvío ni guardia sirven (la tenaza del escorpión)
 var resultado := Resultado.RECIBIDO
+## Qué sonido hace si entra, y si lo desvían (ver sonido/sonidos.gd). El primero lo pone la vida que lo recibe.
+var suena := "golpe_carne"
+var suena_desviado := "desvio"
 
 
 func _init(dano_ := 0.0, fuerza_ := 1.0, autor_: Node = null) -> void:
