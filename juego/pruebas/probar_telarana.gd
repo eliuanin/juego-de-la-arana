@@ -64,6 +64,23 @@ func _probar() -> void:
 
 	await _enganches(arana, casa)
 
+	# con el mando de Xbox: el gatillo derecho (RT) tira la telaraña
+	arana.colocar(Vector3.ZERO)
+	arana.controlada = true
+	await _esperar(80)
+	ultima = []
+	var gatillo := InputEventJoypadMotion.new()
+	gatillo.device = 1
+	gatillo.axis = JOY_AXIS_TRIGGER_RIGHT
+	gatillo.axis_value = 1.0
+	Input.parse_input_event(gatillo)
+	await _esperar(60)
+	gatillo.axis_value = 0.0
+	Input.parse_input_event(gatillo)
+	_comprobar(not ultima.is_empty(), "el gatillo derecho del mando tira la telaraña")
+	arana.controlada = false
+	arana.colocar(Vector3.ZERO)
+
 	# la puntería no se confunde con el vidrio que está pegado a la cámara
 	var afuera := terrario.punto_apuntado(Vector3(0, 3, 20), Vector3(0, 0, -1))
 	_comprobar(absf(afuera.z + 5.0) < 0.1, "apuntando desde afuera llega a la pared de enfrente %s" % afuera)
