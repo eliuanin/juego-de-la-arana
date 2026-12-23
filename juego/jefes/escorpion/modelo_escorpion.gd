@@ -38,8 +38,9 @@ const LARGO_AGUIJON := 1.1
 ## Como los filos y las zonas golpeables se miden en ejes de cada hueso, también llegan más lejos.
 const COLA_ESTIRADA := [Vector3(1.1, 1.2, 1.1), Vector3(1.15, 1.3, 1.15), Vector3(1.2, 1.4, 1.2),
 		Vector3(1.25, 1.5, 1.25), Vector3(1.3, 1.6, 1.3), Vector3(1.45, 1.9, 1.45)]
-## El sombrero de paja de ronin, torcido y echado para atrás para que se le vea la cara, en ejes del hueso "cuerpo" (Y va hacia adelante, Z hacia arriba).
-const SOMBRERO := Transform3D(Basis(Vector3.RIGHT, PI / 2.0) * Basis(Vector3.RIGHT, 0.30) * Basis(Vector3.BACK, 0.30) * Basis(Vector3(0.9, 0, 0), Vector3(0, 0.9, 0), Vector3(0, 0, 0.9)), Vector3(0.1, 0.62, 0.74))
+## El sombrero de paja de ronin, apoyado en la cabeza, apenas torcido y echado para atrás para que se le vea la cara. En ejes del
+## hueso "cuerpo" (Y va hacia adelante, Z hacia arriba). La vincha y el barbijo están hechos para este lugar: si cambia, cambiar también modelos.py.
+const SOMBRERO := Transform3D(Basis(Vector3.RIGHT, PI / 2.0 + 0.27) * Basis(Vector3.BACK, 0.17) * Basis(Vector3(0.74, 0, 0), Vector3(0, 0.74, 0), Vector3(0, 0, 0.74)), Vector3(0.04, 0.82, 0.50))
 
 const GRUPOS := [["1_L", "2_R", "3_L", "4_R"], ["1_R", "2_L", "3_R", "4_L"]]
 const ALTURA_PASO := 0.28 * TAMANO
@@ -69,8 +70,11 @@ var pinza_derecha := 1.0
 var cola_entera := 1.0
 const MALLA := preload("res://jefes/escorpion/escorpion.glb")
 const MALLA_SOMBRERO := preload("res://jefes/escorpion/sombrero.glb")
+const MALLA_BARBIJO := preload("res://jefes/escorpion/barbijo.glb")
 var zonas: Array[ZonaGolpeable] = []
 var sombrero_nodo: MeshInstance3D
+## Los cordones que lo atan a la cabeza. Se cortan cuando se le vuela.
+var barbijo: Node3D
 ## De 0 a 1: cuánto tiene la cola enterrada en el piso (la segunda fase del escorpión).
 var enterrada := 0.0
 ## Cuánto gira la base de la cola hacia abajo para clavarla detrás de él.
@@ -274,6 +278,10 @@ func _poner_sombrero() -> void:
 	sombrero_nodo.name = "Sombrero"
 	sombrero_nodo.transform = SOMBRERO
 	union.add_child(sombrero_nodo)
+	barbijo = MALLA_BARBIJO.instantiate()
+	EstiloMundo.vestir(barbijo)
+	barbijo.transform = SOMBRERO
+	union.add_child(barbijo)
 
 
 func _guardar_cola() -> void:

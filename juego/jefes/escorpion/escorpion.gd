@@ -660,13 +660,23 @@ func _tirar_sombrero() -> void:
 	sombrero.get_parent().remove_child(sombrero)
 	get_parent().add_child(sombrero)
 	sombrero.global_transform = donde
-	var piso := donde.origin
-	piso.y = _altura_del_suelo() + 0.15 * TAMANO
-	piso += Vector3(azar.randf_range(-1.5, 1.5), 0, azar.randf_range(-1.5, 1.5))
+	if is_instance_valid(modelo.barbijo):
+		modelo.barbijo.queue_free()
+	# vuela a un costado de la cabeza, afuera de las patas, y queda apoyado en el ala
+	var lado := 1.0 if azar.randf() < 0.5 else -1.0
+	var piso := global_transform * (Vector3(lado * azar.randf_range(2.4, 3.0), 0, azar.randf_range(2.6, 3.4)) * TAMANO)
+	if modelo.limites.size != Vector3.ZERO:
+		piso.x = clampf(piso.x, modelo.limites.position.x + 1.5, modelo.limites.end.x - 1.5)
+		piso.z = clampf(piso.z, modelo.limites.position.z + 1.5, modelo.limites.end.z - 1.5)
+	piso.y = _suelo_bajo(Vector3(piso.x, global_position.y + 1.0, piso.z)) + 0.08 * TAMANO
+	var cae := sombrero.create_tween()
+	cae.tween_property(sombrero, "global_position:y", donde.origin.y + 1.2 * TAMANO, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	cae.tween_property(sombrero, "global_position:y", piso.y, 0.5).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	var t := sombrero.create_tween()
 	t.set_parallel()
-	t.tween_property(sombrero, "global_position", piso, 0.55).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-	t.tween_property(sombrero, "rotation", sombrero.rotation + Vector3(2.6, azar.randf_range(-2, 2), 0.8), 0.55)
+	t.tween_property(sombrero, "global_position:x", piso.x, 0.6)
+	t.tween_property(sombrero, "global_position:z", piso.z, 0.6)
+	t.tween_property(sombrero, "rotation", Vector3(0.08, sombrero.rotation.y + azar.randf_range(-2, 2), TAU * lado + 0.06), 0.6)
 	t.chain().tween_interval(4.0)
 	t.chain().tween_property(sombrero, "scale", Vector3.ONE * 0.01, 0.5)
 	t.chain().tween_callback(sombrero.queue_free)

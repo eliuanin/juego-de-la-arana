@@ -296,38 +296,58 @@ def lampara():
     m.guardar(terr+'/lampara')
 
 
+# Dónde va puesto, en ejes del hueso "cuerpo" (x costado, y adelante, z arriba). Es el mismo SOMBRERO de modelo_escorpion.gd.
+SOMBRERO_LUGAR, SOMBRERO_ESCALA, SOMBRERO_ATRAS, SOMBRERO_LADO = (.04, .82, .50), .74, .27, .17
+def al_sombrero(p):
+    """un punto en ejes del hueso, llevado a los del sombrero"""
+    rx = lambda t: np.array([[1, 0, 0], [0, cos(t), -sin(t)], [0, sin(t), cos(t)]])
+    c, s = cos(SOMBRERO_LADO), sin(SOMBRERO_LADO); g = rx(pi/2+SOMBRERO_ATRAS)@np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+    return g.T@(np.asarray(p, float)-SOMBRERO_LUGAR)/SOMBRERO_ESCALA
 def sombrero():
-    """kasa de paja, gastado: ala ondulada con un mordisco y hebras sueltas, faja roja anudada. Eje en Y, radio 1"""
-    m = Malla(); n = 64; perf = [(0, .50), (.09, .485), (.2, .43), (.36, .33), (.55, .215), (.74, .115), (.9, .035), (1.0, -.035)]
+    """kasa de paja de ronin, puesto: copa honda, ala pareja apenas gastada, vincha que apoya en la cabeza y barbijo. Eje en Y, radio 1"""
+    m = Malla(); n = 64; perf = [(0, .66), (.06, .645), (.16, .565), (.30, .435), (.46, .30), (.64, .175), (.82, .07), (.94, .012), (1.0, -.03)]
     def p(r, y, a, e=0.):
-        mord = .20*np.exp(-((a-1.05)/.13)**2)+.10*np.exp(-((a-1.32)/.07)**2)+.08*np.exp(-((a-4.4)/.10)**2)
-        rr = r*(1-mord*max(0, (r-.55)/.45)); rr += .014*sin(a*32)*(r > .95)
-        return (rr*cos(a), y+e+r**2*(.045*sin(2*a+.6)+.03*sin(3*a+2)), rr*sin(a))
+        mord = .10*np.exp(-((a-5.6)/.10)**2)+.06*np.exp(-((a-3.6)/.08)**2)
+        rr = r*(1-mord*max(0, (r-.7)/.3)); rr += .012*sin(a*32)*(r > .93)
+        return (rr*cos(a), y+e+r**2*(.018*sin(2*a+.6)+.014*sin(3*a+2)), rr*sin(a))
     A = np.linspace(0, 2*pi, n, endpoint=False); k = len(perf)
-    for e, inv in ((0., False), (-.03, True)):
+    for e, inv in ((0., False), (-.035, True)):
         V = [p(r, y, a, e) for r, y in perf for a in A]; F, UV = [], []
         for i in range(k-1):
             for j in range(n):
                 f = (i*n+j, i*n+(j+1) % n, (i+1)*n+(j+1) % n, (i+1)*n+j); u = [(j/n, perf[i][0]), ((j+1)/n, perf[i][0]), ((j+1)/n, perf[i+1][0]), (j/n, perf[i+1][0])]
                 F.append(f if not inv else f[::-1]); UV += u if not inv else u[::-1]
         m.sumar(V, F, 'paja' if not inv else 'paja_abajo', UV)
-    V1, V2 = [p(1, -.035, a) for a in A], [p(1, -.035, a, -.03) for a in A]; m.sumar(V1+V2, [(j, (j+1) % n, n+(j+1) % n, n+j) for j in range(n)], 'paja_abajo')
+    V1, V2 = [p(1, -.03, a) for a in A], [p(1, -.03, a, -.035) for a in A]; m.sumar(V1+V2, [(j, (j+1) % n, n+(j+1) % n, n+j) for j in range(n)], 'paja_abajo')
     k2 = np.random.default_rng(3)
-    for a in np.r_[k2.uniform(0, 6.28, 16), k2.normal(1.1, .14, 7)]:       # hebras sueltas
-        b = np.array(p(.97, -.02, a, -.01)); d = np.array([cos(a+k2.normal(0, .35)), k2.uniform(-.5, .15), sin(a+k2.normal(0, .35))])*k2.uniform(.07, .17); s = np.array([-sin(a), 0, cos(a)])*.012
+    for a in np.r_[k2.uniform(0, 6.28, 9), k2.normal(5.6, .12, 4)]:       # hebras sueltas
+        b = np.array(p(.97, -.02, a, -.01)); d = np.array([cos(a+k2.normal(0, .35)), k2.uniform(-.5, .1), sin(a+k2.normal(0, .35))])*k2.uniform(.05, .11); s = np.array([-sin(a), 0, cos(a)])*.012
         m.sumar([b-s, b+s, b+d], [(0, 1, 2)], 'paja_abajo')
-    V = [p(r, y, a, .022) for r, y in ((.30, .372), (.31, .385), (.44, .305), (.45, .275)) for a in A[::2]]; q = n//2                   # la faja
+    V = [p(r, y, a, .024) for r, y in ((.30, .425), (.31, .445), (.45, .33), (.46, .29)) for a in A[::2]]; q = n//2                   # la faja
     m.sumar(V, [(i*q+j, i*q+(j+1) % q, (i+1)*q+(j+1) % q, (i+1)*q+j) for i in range(3) for j in range(q)], 'faja')
-    nudo = np.array(p(.40, .335, -2.3))
+    ang = 2.3                                                               # atado atrás, a un costado
+    nudo = np.array(p(.42, .38, ang))
     m.tubo([nudo+[0, -.03, 0], nudo+[0, .03, 0], nudo+[0, .09, 0]], lambda i, a: (.05, .075, .035)[i], 'faja', 7, cerrar=(True, True))
-    for g, L in ((-2.05, .62), (-2.55, .50)):                               # las puntas del lazo, que cuelgan del ala
-        t = np.linspace(0, 1, 8); d = np.array([cos(g), 0, sin(g)]); s = np.array([-sin(g), 0, cos(g)]); C = [nudo+d*L*q+[0, .05*sin(q*3)-.27*q-.16*q*q+.05*sin(q*9), 0]+s*.06*sin(q*6) for q in t]
-        V = [c+s*w*(.045+.05*q) for c, q in zip(C, t) for w in (-1, 1)]; V += [C[-1]-d*.07]
+    for g, L in ((ang-.22, .66), (ang+.28, .52)):                           # las puntas del lazo, sobre el ala
+        t = np.linspace(0, 1, 8); d = np.array([cos(g), 0, sin(g)]); s = np.array([-sin(g), 0, cos(g)]); C = [nudo+d*L*q+[0, .03-.40*q-.10*q*q+.03*sin(q*9), 0]+s*.05*sin(q*6) for q in t]
+        V = [c+s*w*(.045+.04*q) for c, q in zip(C, t) for w in (-1, 1)]; V += [C[-1]-d*.07]
         F = [(2*i, 2*i+1, 2*i+3, 2*i+2) for i in range(6)]+[(12, 13, 15, 16, 14)]; m.sumar(V, F, 'faja')
+    # la vincha: llena el lugar entre la copa y la cabeza, así apoya en vez de flotar
+    arr = [np.array([.46*cos(a), .30, .46*sin(a)]) for a in A[::2]]
+    aba = [al_sombrero((.04+.40*cos(a), .78-.33*sin(a), .27)) for a in A[::2]]
+    m.sumar(arr+aba, [(j, (j+1) % q, q+(j+1) % q, q+j) for j in range(q)], 'paja_abajo')
     m.guardar(esco+'/sombrero')
+    # el barbijo: dos cordones por los cachetes, atados abajo. Aparte, porque se corta cuando se le vuela el sombrero
+    m = Malla()
+    for w in (-1, 1):
+        C = [al_sombrero(c) for c in ((w*.50, .80, .42), (w*.60, .86, .24), (w*.66, .92, .02), (w*.52, 1.0, -.24), (w*.24, 1.06, -.41), (0, 1.08, -.45))]
+        m.tubo(C, lambda i, a: .035, 'faja', 6, cerrar=(True, True))
+    m.guardar(esco+'/barbijo')
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
+if sys.argv[-1] == 'sombrero':          # solo el sombrero
+    sombrero(); sys.exit()
 tronco(); medio_tronco()
 for i, n in enumerate('abc'): laja('repisa_'+n, 11+i)
 for i, t in enumerate([(5, 3), (6, 4.5), (5.5, 2), (4.5, 2.5)]): roca(f'roca_{i+1}', t, 20+i)
