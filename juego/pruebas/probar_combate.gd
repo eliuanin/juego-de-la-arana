@@ -34,6 +34,7 @@ func _ubicar(distancia: float, giro := 0.0) -> void:
 	arana.global_position = muneco.global_position + Vector3(distancia, 0, 0)
 	arana.rotation.y = -PI / 2 + giro
 	arana.patas.apoyar()
+	arana.estamina.llenar()
 	await physics_frame
 	await physics_frame  # recién ahí los brazos están en el lugar nuevo
 	await _esperar(20)
@@ -77,6 +78,7 @@ func _probar() -> void:
 	await _ubicar(2.4)
 	var orden := []
 	arana.katana.cortando.connect(func() -> void: orden.append(arana.katana.golpe))
+	arana.katana.estamina = null  # acá interesa el orden, no el cansancio
 	for i in 5:  # clics tranquilos: cada uno recién cuando el corte anterior ya terminó
 		arana.katana.atacar()
 		await _esperar(95)
@@ -88,6 +90,43 @@ func _probar() -> void:
 	arana.katana.atacar()
 	await _esperar(110)
 	_comprobar(orden == [0, 0], "si pasa un rato, el combo empieza de nuevo %s" % [orden])
+	arana.katana.estamina = arana.estamina
+
+	# estamina: un combo entero sí, dos seguidos no
+	await _ubicar(2.4)
+	orden.clear()
+	for i in 4:
+		arana.katana.atacar()
+		await _esperar(40)
+	await _esperar(30)
+	_comprobar(orden == [0, 1, 4, 2] and arana.estamina.actual >= EstaminaArana.DASH, "sale un combo entero y queda para un dash (%.0f)" % arana.estamina.actual)
+	await _ubicar(2.4)
+	orden.clear()
+	for i in 24:  # cuatro segundos apretando a lo loco
+		arana.katana.atacar()
+		await _esperar(20)
+	_comprobar(orden.size() >= 6 and orden.size() <= 8, "apretando a lo loco se cansa: %d cortes en 4 s" % orden.size())
+	arana.estamina.actual = 5.0
+	await _esperar(130)
+	orden.clear()
+	arana.estamina.actual = 5.0
+	arana.estamina.esperar()
+	arana.katana.atacar()
+	await _esperar(20)
+	_comprobar(orden.is_empty() and arana.estamina.falta > 0.0, "sin estamina no sale el corte y la barra avisa")
+	arana.desvio.pedir()
+	await _esperar(5)
+	_comprobar(arana.desvio.activo() and arana.estamina.actual <= 5.0, "el parry sale igual, sin gastar")
+	await _ubicar(2.4)
+	await _apretar(300)
+	_comprobar(absf(arana.estamina.actual - 60.0) < 1.0, "el cargado lleno gasta 40 y aguantarlo no recupera (queda %.0f)" % arana.estamina.actual)
+	await _esperar(130)
+	await _ubicar(2.4)
+	arana.estamina.actual = 30.0
+	await _apretar(200)
+	await _esperar(20)
+	_comprobar(golpes.size() == 1 and golpes[0].dano < 60.0 and golpes[0].dano > 25.0, "si se acaba cargando, pega con lo que juntó (%.0f)" % (golpes[0].dano if golpes else 0.0))
+	await _esperar(110)
 
 	var danos := {}
 	for pasos: int in [12, 30, 80, 200, 400]:  # cuánto queda apretado, a 120 por segundo

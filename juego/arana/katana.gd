@@ -9,31 +9,31 @@ signal cortando
 ## Ejes de la araña: +Z adelante, +X su izquierda.
 const GOLPES := [
 	{ # de arriba a la izquierda hacia abajo a la derecha
-		"dano": 10.0, "fuerza": 1.0, "prep": 0.15, "corte": 0.11, "vuelta": 0.30, "impulso": 3.5, "torso": [0.35, -0.35],
+		"dano": 10.0, "estamina": 14.0, "fuerza": 1.0, "prep": 0.15, "corte": 0.11, "vuelta": 0.30, "impulso": 3.5, "torso": [0.35, -0.35],
 		"poses": [[Vector3(0.30, 1.15, 0.80), Vector3(0.60, 0.75, -0.30), Vector3(0.2, 0.3, 1)],
 			[Vector3(0.05, 1.00, 1.15), Vector3(0.20, 0.30, 1.0), Vector3(-0.7, -0.6, 0.2)],
 			[Vector3(-0.25, 0.80, 0.95), Vector3(-0.85, -0.05, 0.50), Vector3(-0.4, -0.5, -0.7)]],
 	},
 	{ # vuelve de derecha a izquierda, parejo
-		"dano": 10.0, "fuerza": 1.0, "prep": 0.13, "corte": 0.11, "vuelta": 0.30, "impulso": 3.5, "torso": [-0.40, 0.35],
+		"dano": 10.0, "estamina": 14.0, "fuerza": 1.0, "prep": 0.13, "corte": 0.11, "vuelta": 0.30, "impulso": 3.5, "torso": [-0.40, 0.35],
 		"poses": [[Vector3(-0.28, 0.90, 0.85), Vector3(-0.95, 0.20, -0.10), Vector3(0, 0, 1)],
 			[Vector3(0.0, 0.90, 1.18), Vector3(0.0, 0.08, 1.0), Vector3(1, 0, 0)],
 			[Vector3(0.28, 0.95, 0.92), Vector3(0.95, 0.15, 0.20), Vector3(0.2, 0, -1)]],
 	},
 	{ # de arriba hacia abajo, pesado: el cierre del combo
-		"dano": 25.0, "fuerza": 1.7, "prep": 0.27, "corte": 0.10, "vuelta": 0.45, "impulso": 5.0, "torso": [0.0, 0.0],
+		"dano": 25.0, "estamina": 22.0, "fuerza": 1.7, "prep": 0.27, "corte": 0.10, "vuelta": 0.45, "impulso": 5.0, "torso": [0.0, 0.0],
 		"poses": [[Vector3(0.0, 1.55, 0.70), Vector3(0.05, 0.75, -0.65), Vector3(0, 0.65, 0.75)],
 			[Vector3(0.0, 1.35, 1.10), Vector3(0.0, 0.70, 0.72), Vector3(0, -0.72, 0.70)],
 			[Vector3(0.0, 0.85, 1.15), Vector3(0.0, -0.10, 1.0), Vector3(0, -1, -0.1)]],
 	},
 	{ # cayendo sobre alguien: empieza igual que el anterior y termina clavando hacia abajo
-		"dano": 25.0, "fuerza": 1.7, "prep": 0.27, "corte": 0.10, "vuelta": 0.45, "impulso": 0.0, "torso": [0.0, 0.0],
+		"dano": 25.0, "estamina": 22.0, "fuerza": 1.7, "prep": 0.27, "corte": 0.10, "vuelta": 0.45, "impulso": 0.0, "torso": [0.0, 0.0],
 		"poses": [[Vector3(0.0, 1.55, 0.70), Vector3(0.05, 0.75, -0.65), Vector3(0, 0.65, 0.75)],
 			[Vector3(0.0, 1.10, 1.15), Vector3(0.0, 0.0, 1.0), Vector3(0, -1, 0)],
 			[Vector3(0.0, 0.65, 1.00), Vector3(0.0, -1.0, -0.15), Vector3(0, 0.15, -1)]],
 	},
 	{ # sube en diagonal, de abajo a la izquierda hacia arriba a la derecha: deja la katana lista para el cierre
-		"dano": 12.0, "fuerza": 1.2, "prep": 0.14, "corte": 0.11, "vuelta": 0.32, "impulso": 4.0, "torso": [0.40, -0.35],
+		"dano": 12.0, "estamina": 16.0, "fuerza": 1.2, "prep": 0.14, "corte": 0.11, "vuelta": 0.32, "impulso": 4.0, "torso": [0.40, -0.35],
 		"poses": [[Vector3(0.28, 0.72, 0.88), Vector3(0.80, -0.35, 0.30), Vector3(-0.4, 0.4, 0.9)],
 			[Vector3(0.02, 0.95, 1.15), Vector3(0.10, 0.20, 1.0), Vector3(-0.7, 0.7, 0.0)],
 			[Vector3(-0.20, 1.28, 0.92), Vector3(-0.50, 0.85, 0.25), Vector3(-0.5, -0.1, -0.8)]],
@@ -62,6 +62,10 @@ const GRACIA := 0.35
 
 ## Mantener apretado: si se suelta antes de CARGA_MINIMA sale el corte común; en CARGA_LLENA pega lo máximo.
 ## Se puede aguantar cargada todo lo que se quiera.
+## Cada corte gasta su "estamina" al arrancar, y si no alcanza no sale. El combo entero gasta 66: con la
+## barra llena sale uno y queda para un dash, pero no salen dos seguidos. Cargar gasta además esto por
+## segundo hasta llenarse (40 en total con el corte del que sale); si se acaba, la carga queda por ahí.
+const ESTAMINA_CARGA := 26.0
 const CARGA_MINIMA := 0.35
 const CARGA_LLENA := 1.0
 ## Con la carga mínima, qué parte del daño y de la fuerza del cargado tiene.
@@ -80,6 +84,8 @@ const RAPIDEZ_DEFENSA := 60.0
 var golpe := -1            ## -1 = sin atacar
 ## El botón de atacar sigue apretado. Lo pone arana.gd.
 var apretado := false
+## Si está, atacar gasta estamina. La pone arana.gd.
+var estamina: EstaminaArana
 var cargando := false      ## junta fuerza para el cargado, hasta que se suelte
 var bloqueada := false     ## mientras defiende o está aturdida, no arranca ningún corte
 var en_aire := false
@@ -190,7 +196,8 @@ func actualizar(delta: float) -> void:
 	elif _pedido > 0.0 and not bloqueada:
 		if _gracia <= 0.0:
 			_paso = 0
-		_empezar(COMBO[_paso])
+		if _pagar(COMBO[_paso]):
+			_empezar(COMBO[_paso])
 	if golpe >= 0:
 		_animar()
 	else:
@@ -215,17 +222,23 @@ func _avanzar(delta: float) -> void:
 	elif golpe == CLAVADA and en_aire:  # sigue clavando hasta tocar el piso
 		_t = minf(_t, g.prep + g.corte - 0.001)
 	var cierre: bool = _cayendo or golpe == CARGADO or golpe == COMBO[-1]
-	if _pedido > 0.0 and _t >= g.prep + g.corte + (ENLACE_CIERRE if cierre else ENLACE):
-		_paso = 0 if cierre else _paso + 1
+	var sigue := 0 if cierre else _paso + 1
+	if _pedido > 0.0 and _t >= g.prep + g.corte + (ENLACE_CIERRE if cierre else ENLACE) and _pagar(COMBO[sigue]):
+		_paso = sigue
 		_empezar(COMBO[_paso])
 	elif _t >= g.prep + g.corte + g.vuelta:
-		_paso = 0 if cierre else _paso + 1
+		_paso = sigue
 		_gracia = GRACIA
 		golpe = -1
 		_soltar_carga()
 		_mano = MANO
 		_giro = Quaternion.IDENTITY
 		_torso = 0.0
+
+
+## Gasta lo que cuesta ese corte, o el que sale en el aire. Falso si no alcanza.
+func _pagar(n: int) -> bool:
+	return not estamina or estamina.gastar(GOLPES[EN_CAIDA if en_aire else n].estamina)
 
 
 # ---- el cargado
@@ -244,7 +257,11 @@ func _cargar(delta: float) -> void:
 		return
 	apuntar()  # sigue al que tiene cerca hasta que suelta
 	var antes := _carga
-	_carga += delta
+	if _carga >= CARGA_LLENA:
+		if estamina:
+			estamina.esperar()  # aguantando cargada no se recupera
+	elif not estamina or estamina.gastar(ESTAMINA_CARGA * delta):
+		_carga += delta
 	filo.brillando = true
 	filo.carga = clampf((_carga - CARGA_MINIMA) / (CARGA_LLENA - CARGA_MINIMA), 0.0, 1.0)
 	if antes < CARGA_LLENA and _carga >= CARGA_LLENA:

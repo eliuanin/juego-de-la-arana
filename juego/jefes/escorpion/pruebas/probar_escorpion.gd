@@ -207,6 +207,7 @@ func _muerte() -> void:
 	var cortes := 0
 	while esc.estado != esc.Estado.MUERTO and cortes < 60:
 		arana.mirar_hacia(Vector2(esc.global_position.x - arana.global_position.x, esc.global_position.z - arana.global_position.z))
+		arana.estamina.llenar()  # acá se prueba la muerte, no el cansancio
 		arana.katana.atacar()
 		await _esperar(45)
 		cortes += 1
