@@ -1,0 +1,119 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="PackedScene" path="res://escenas/terrario.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://escenas/arana.tscn" id="2"]
+[ext_resource type="Script" path="res://scripts/camara.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/interfaz.gd" id="4"]
+
+[sub_resource type="Environment" id="1"]
+background_mode = 1
+background_color = Color(0.91, 0.796, 0.627, 1)
+
+[sub_resource type="CylinderMesh" id="2"]
+top_radius = 16.0
+bottom_radius = 16.0
+height = 0.4
+radial_segments = 96
+
+[sub_resource type="StandardMaterial3D" id="3"]
+shading_mode = 0
+albedo_color = Color(0.49, 0.392, 0.439, 1)
+
+[sub_resource type="StyleBoxFlat" id="4"]
+content_margin_left = 20.0
+content_margin_top = 16.0
+content_margin_right = 20.0
+content_margin_bottom = 16.0
+bg_color = Color(0.106, 0.071, 0.094, 0.93)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="Principal" type="Node3D"]
+
+[node name="Ambiente" type="WorldEnvironment" parent="."]
+environment = SubResource("1")
+
+[node name="Sol" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.88047, 0.34842, -0.32152, -0.00000, 0.67817, 0.73490, 0.47410, -0.64706, 0.59711, -7, 17, 13)
+light_color = Color(1, 0.945, 0.847, 1)
+light_energy = 1.12
+shadow_enabled = true
+shadow_bias = 0.04
+shadow_normal_bias = 1.0
+shadow_blur = 0.3
+directional_shadow_mode = 0
+directional_shadow_max_distance = 30.0
+
+[node name="Mesa" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.22, 0)
+mesh = SubResource("2")
+surface_material_override/0 = SubResource("3")
+
+[node name="Terrario" parent="." node_paths=PackedStringArray("protagonista") instance=ExtResource("1")]
+protagonista = NodePath("../Arana")
+
+[node name="Arana" parent="." node_paths=PackedStringArray("camara") instance=ExtResource("2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+camara = NodePath("../Camara")
+
+[node name="Camara" type="Node3D" parent="." node_paths=PackedStringArray("objetivo")]
+script = ExtResource("3")
+objetivo = NodePath("../Arana")
+
+[node name="Camera3D" type="Camera3D" parent="Camara"]
+fov = 58.0
+near = 0.15
+far = 120.0
+
+[node name="Interfaz" type="CanvasLayer" parent="." node_paths=PackedStringArray("arana", "camara")]
+script = ExtResource("4")
+arana = NodePath("../Arana")
+camara = NodePath("../Camara")
+
+[node name="Ayuda" type="Label" parent="Interfaz"]
+offset_left = 24.0
+offset_top = 20.0
+offset_right = 460.0
+offset_bottom = 260.0
+theme_override_colors/font_color = Color(0.98, 0.94, 0.84, 1)
+theme_override_colors/font_outline_color = Color(0.106, 0.071, 0.094, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 18
+text = "WASD  moverse
+Mouse  cámara (rueda: acercar)
+Shift  correr
+Espacio  saltar
+Clic izquierdo  katana (hasta 3 seguidos)
+Clic derecho  esquivar
+Tab  ajustar controles
+R  volver al centro     H  esconder ayuda"
+
+[node name="Panel" type="PanelContainer" parent="Interfaz"]
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -560.0
+offset_right = -24.0
+grow_horizontal = 0
+grow_vertical = 2
+theme_override_styles/panel = SubResource("4")
+
+[node name="Caja" type="VBoxContainer" parent="Interfaz/Panel"]
+theme_override_constants/separation = 12
+
+[node name="Titulo" type="Label" parent="Interfaz/Panel/Caja"]
+theme_override_font_sizes/font_size = 22
+text = "Ajustar controles"
+
+[node name="Lista" type="GridContainer" parent="Interfaz/Panel/Caja"]
+theme_override_constants/h_separation = 16
+columns = 3
+
+[node name="Originales" type="Button" parent="Interfaz/Panel/Caja"]
+custom_minimum_size = Vector2(0, 40)
+focus_mode = 0
+text = "Volver a los valores originales"

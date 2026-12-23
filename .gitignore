@@ -1,0 +1,40 @@
+# Godot: se regenera al abrir el proyecto
+.godot/
+.import/
+export.cfg
+export_credentials.cfg
+*.translation
+
+# Juego exportado
+exportado/
+build/
+builds/
+*.exe
+*.pck
+*.apk
+*.aab
+
+# Blender
+*.blend[0-9]*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Copias de antes de cada cambio: las reemplaza el historial
+respaldos/
+
+# Temporales y del sistema
+*.tmp
+*.log
+*~
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Claves
+.env
+.env.*
+*.pem
+*.key

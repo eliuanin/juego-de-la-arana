@@ -1,0 +1,127 @@
+class_name Impacto
+extends Node3D
+## Lo que se ve y se oye cuando un golpe conecta: estallido de cómic, pausa corta, sacudón y sonido.
+## Cada resultado tiene lo suyo: de lleno, frenado con la guardia o desviado.
+
+const SONIDO := preload("res://combate/sonidos/golpe.wav")
+const SONIDO_GUARDIA := preload("res://combate/sonidos/guardia.wav")
+const SONIDO_DESVIO := preload("res://combate/sonidos/desvio.wav")
+
+static var _pausas := 0
+
+
+static func mostrar(en: Node, golpe: Golpe) -> void:
+	if golpe.resultado == Golpe.Resultado.IGNORADO:
+		return
+	var i := Impacto.new()
+	en.add_child(i)
+	i.global_position = golpe.punto
+	var sacudon := 0.10 * golpe.fuerza
+	match golpe.resultado:
+		Golpe.Resultado.DESVIADO:
+			i._estallar(SONIDO_DESVIO, 1.0, 0.85, [Color("1b1218"), Color("ffe45c"), Color.WHITE], 0.24)
+			i._chispas(26, Color("fff3b0"), 7.0)
+			i._pausar(0.08)
+			sacudon = 0.12
+		Golpe.Resultado.GUARDIA:
+			i._estallar(SONIDO_GUARDIA, 1.0, 0.45, [Color("1b1218"), Color("8d8794"), Color("cfc9d2")])
+			i._chispas(7, Color("b9b2bf"), 3.0)
+			sacudon = 0.05
+		_:
+			i._estallar(SONIDO, sqrt(golpe.fuerza), golpe.fuerza, [Color("1b1218"), Color("f6b52e"), Color("fff7e0")])
+			i._pausar(0.045 + 0.035 * golpe.fuerza)
+	en.get_tree().call_group("camara_accion", "sacudir", sacudon)
+
+
+func _pausar(segundos: float) -> void:
+	_pausas += 1
+	Engine.time_scale = 0.05
+	await get_tree().create_timer(segundos, true, false, true).timeout
+	_pausas -= 1
+	if _pausas <= 0:
+		Engine.time_scale = 1.0
+
+
+func _exit_tree() -> void:
+	if _pausas > 0 and is_queued_for_deletion() == false:
+		_pausas = 0
+		Engine.time_scale = 1.0
+
+
+## "hueco" es qué tan hundidos quedan los valles de la estrella: menos = puntas más finas.
+func _estallar(audio: AudioStream, grave: float, tamano: float, colores: Array, hueco := 0.48) -> void:
+	var sonido := AudioStreamPlayer.new()
+	sonido.stream = audio
+	sonido.pitch_scale = randf_range(0.92, 1.08) / grave
+	add_child(sonido)
+	sonido.play()
+	var semilla := randi()
+	var capas := [[1.0, colores[0], 0], [0.84, colores[1], 1], [0.5, colores[2], 2]]
+	var estrella := Node3D.new()
+	add_child(estrella)
+	for c: Array in capas:
+		var m := MeshInstance3D.new()
+		m.mesh = _estrella(c[0] * 0.5 * tamano, semilla, hueco)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = c[1]
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.billboard_keep_scale = true
+		mat.no_depth_test = true
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.render_priority = 10 + c[2]
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		estrella.add_child(m)
+	estrella.scale = Vector3.ONE * 0.5
+	var t := create_tween()
+	t.set_ignore_time_scale(true)
+	t.tween_property(estrella, "scale", Vector3.ONE * 1.15, 0.06).set_ease(Tween.EASE_OUT)
+	t.tween_property(estrella, "scale", Vector3.ONE, 0.05)
+	t.tween_property(estrella, "scale", Vector3.ONE * 0.01, 0.10).set_ease(Tween.EASE_IN)
+	t.tween_callback(estrella.hide)
+	t.tween_interval(0.6)
+	t.tween_callback(queue_free)
+
+
+func _chispas(cuantas: int, color: Color, rapidez: float) -> void:
+	var p := CPUParticles3D.new()
+	var m := BoxMesh.new()
+	m.size = Vector3(0.022, 0.20, 0.022)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = color
+	m.material = mat
+	p.mesh = m
+	p.amount = cuantas
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.lifetime = 0.35
+	p.direction = Vector3.UP
+	p.spread = 85.0
+	p.initial_velocity_min = rapidez * 0.4
+	p.initial_velocity_max = rapidez
+	p.particle_flag_align_y = true
+	p.gravity = Vector3(0, -12, 0)
+	add_child(p)
+	p.emitting = true
+
+
+func _estrella(radio: float, semilla: int, hueco: float) -> ArrayMesh:
+	var azar := RandomNumberGenerator.new()
+	azar.seed = semilla
+	var puntas := 9
+	var v := PackedVector3Array()
+	var borde := PackedVector3Array()
+	for i in puntas * 2:
+		var r := radio * (azar.randf_range(0.8, 1.35) if i % 2 == 0 else hueco)
+		var a := TAU * i / (puntas * 2)
+		borde.append(Vector3(cos(a), sin(a), 0) * r)
+	for i in borde.size():
+		v.append_array([Vector3.ZERO, borde[(i + 1) % borde.size()], borde[i]])
+	var datos := []
+	datos.resize(Mesh.ARRAY_MAX)
+	datos[Mesh.ARRAY_VERTEX] = v
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, datos)
+	return m

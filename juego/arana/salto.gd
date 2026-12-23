@@ -1,0 +1,88 @@
+class_name SaltoArana
+extends Node
+## El salto para arriba y el esquive: un salto rápido al costado, casi al ras del piso.
+## Acá están los tiempos; quien mueve el cuerpo es arana.gd. Los números son para ajustar jugando.
+
+signal salto
+signal esquive
+
+## Velocidad con la que despega y gravedad mientras dura el salto. Sube 1,8.
+## Subiendo las dos cosas, el salto llega igual de alto pero es más rápido.
+const IMPULSO := 11.5
+const GRAVEDAD := 36.0
+## Cuánto más rápido avanza en el aire que caminando.
+const AVANCE := 1.25
+const DISTANCIA := 2.2
+const DURACION := 0.19
+const ALTURA := 0.24
+## Al arrancar el esquive los golpes no la tocan, salvo los que no se pueden desviar.
+const A_SALVO := 0.12
+## Se pueden encadenar dos, casi pegados. Después hay que esperar.
+const SEGUIDOS := 2
+const ENTRE := 0.04
+const ESPERA := 0.45
+## Un toque hecho un poco antes de tiempo igual cuenta.
+const MEMORIA := 0.15
+
+var _t := INF
+var _lado := Vector3.ZERO
+var _espera := 0.0
+var _cuantos := 0
+var _pedido := 0.0
+var _pedido_lado := Vector3.ZERO
+
+
+## Con un lado, esquiva hacia ahí. Sin lado, salta para arriba.
+func pedir(lado := Vector3.ZERO) -> void:
+	_pedido = MEMORIA
+	_pedido_lado = Vector3(lado.x, 0, lado.z).normalized()
+
+
+func esquivando() -> bool:
+	return _t < DURACION
+
+
+func a_salvo() -> bool:
+	return _t < A_SALVO
+
+
+func olvidar() -> void:
+	_pedido = 0.0
+
+
+func cortar() -> void:
+	_t = INF
+	olvidar()
+
+
+func actualizar(delta: float, puede: bool) -> void:
+	var antes := esquivando()
+	_t += delta
+	if antes and not esquivando():
+		_espera = ESPERA if _cuantos >= SEGUIDOS else ENTRE
+	_espera -= delta
+	if _t > DURACION + ESPERA:
+		_cuantos = 0
+	_pedido -= delta
+	if _pedido <= 0.0 or not puede or esquivando():
+		return
+	if _pedido_lado == Vector3.ZERO:
+		_pedido = 0.0
+		salto.emit()
+	elif _espera <= 0.0 and _cuantos < SEGUIDOS:
+		_pedido = 0.0
+		_lado = _pedido_lado
+		_t = 0.0
+		_cuantos += 1
+		esquive.emit()
+
+
+## Sale rápido y frena al final. En total recorre DISTANCIA.
+func velocidad() -> Vector3:
+	var s := clampf(_t / DURACION, 0.0, 1.0)
+	return _lado * 1.5 * (1.0 - s * s) * DISTANCIA / DURACION
+
+
+func altura() -> float:
+	var s := clampf(_t / DURACION, 0.0, 1.0)
+	return ALTURA * 4.0 * s * (1.0 - s)

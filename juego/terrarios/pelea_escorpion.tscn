@@ -1,0 +1,49 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="PackedScene" path="res://terrarios/arena_desierto.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://arana/arana.tscn" id="2"]
+[ext_resource type="Script" path="res://arana/camara_arana.gd" id="3"]
+[ext_resource type="PackedScene" path="res://jefes/escorpion/escorpion.tscn" id="4"]
+[ext_resource type="Script" path="res://jefes/escorpion/prueba_escorpion.gd" id="5"]
+[ext_resource type="Script" path="res://terrarios/circulo.gd" id="circulo"]
+
+[node name="PeleaEscorpion" type="Node3D"]
+script = ExtResource("5")
+
+[node name="Terrario" parent="." instance=ExtResource("1")]
+
+[node name="Arana" parent="." instance=ExtResource("2")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8, 0, 0)
+
+[node name="Escorpion" parent="." node_paths=PackedStringArray("objetivo") instance=ExtResource("4")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -6, 0, 0)
+objetivo = NodePath("../Arana")
+
+[node name="CamaraArana" type="Camera3D" parent="." node_paths=PackedStringArray("objetivo", "terrario")]
+fov = 45.0
+near = 0.2
+far = 180.0
+script = ExtResource("3")
+distancia = 68.0
+distancia_max = 85.0
+objetivo = NodePath("../Arana")
+terrario = NodePath("../Terrario")
+
+[node name="Textos" type="CanvasLayer" parent="."]
+
+[node name="Vida" type="Label" parent="Textos"]
+offset_left = 24.0
+offset_top = 18.0
+offset_right = 600.0
+offset_bottom = 90.0
+theme_override_colors/font_color = Color(1, 0.97, 0.88, 1)
+theme_override_colors/font_outline_color = Color(0.106, 0.071, 0.094, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 22
+
+[node name="Salida" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 0, 14)
+script = ExtResource("circulo")
+destino = "res://terrarios/casa.tscn"
+texto = "Volver"
+color = Color(0.3, 0.9, 1, 1)

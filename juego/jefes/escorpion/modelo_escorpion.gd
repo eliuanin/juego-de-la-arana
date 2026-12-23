@@ -1,0 +1,274 @@
+extends Node3D
+## El cuerpo que se ve: viste el .glb, reproduce sus animaciones y apoya las patas.
+## No sabe nada de pelear. Para cambiar el aspecto se reemplaza escorpion.glb:
+## mientras tenga los mismos huesos y animaciones, no hay que tocar escorpion.gd.
+
+const TINTA := {"quitina": 3.1, "tela": 2.6, "ojos": 2.4, "acero": 3.0, "filo": 2.4, "brillo": 2.6}
+const BRILLO := {"ojos": Vector2(0.95, 0.955), "acero": Vector2(0.45, 0.90), "filo": Vector2(0.45, 0.90), "brillo": Vector2(0.5, 0.95)}
+const EN_BUCLE := ["reposo", "caminar"]
+
+## Partes que reciben golpes: hueso -> medida de la caja y su centro, en ejes del hueso (Y va a lo largo).
+const PARTES := {
+	"cuerpo": [Vector3(1.6, 1.9, 0.85), Vector3(0, 0.95, 0)],
+	"abdomen1": [Vector3(1.8, 1.0, 0.75), Vector3(0, 0.5, 0)],
+	"abdomen2": [Vector3(1.6, 0.95, 0.7), Vector3(0, 0.5, 0)],
+	"cola1": [Vector3(0.7, 0.8, 0.65), Vector3(0, 0.4, 0)],
+	"cola2": [Vector3(0.65, 0.8, 0.6), Vector3(0, 0.4, 0)],
+	"cola3": [Vector3(0.6, 0.85, 0.6), Vector3(0, 0.43, 0)],
+	"cola4": [Vector3(0.55, 0.9, 0.55), Vector3(0, 0.45, 0)],
+	"cola5": [Vector3(0.55, 0.95, 0.55), Vector3(0, 0.48, 0)],
+	"aguijon": [Vector3(0.55, 0.9, 0.6), Vector3(0, 0.45, 0)],
+	"antebrazo_L": [Vector3(0.6, 0.85, 0.65), Vector3(0, 0.4, 0)],
+	"antebrazo_R": [Vector3(0.6, 0.85, 0.65), Vector3(0, 0.4, 0)],
+	"pinza_L": [Vector3(0.95, 1.4, 0.95), Vector3(0.05, 0.7, 0)],
+	"pinza_R": [Vector3(1.2, 1.7, 1.1), Vector3(-0.08, 0.85, 0)],
+	"tibia_1_L": [Vector3(0.18, 1.3, 0.2), Vector3(0, 0.65, 0)], "tibia_1_R": [Vector3(0.18, 1.3, 0.2), Vector3(0, 0.65, 0)],
+	"tibia_2_L": [Vector3(0.18, 1.4, 0.2), Vector3(0, 0.7, 0)], "tibia_2_R": [Vector3(0.18, 1.4, 0.2), Vector3(0, 0.7, 0)],
+	"tibia_3_L": [Vector3(0.18, 1.4, 0.2), Vector3(0, 0.7, 0)], "tibia_3_R": [Vector3(0.18, 1.4, 0.2), Vector3(0, 0.7, 0)],
+	"tibia_4_L": [Vector3(0.18, 1.5, 0.2), Vector3(0, 0.75, 0)], "tibia_4_R": [Vector3(0.18, 1.5, 0.2), Vector3(0, 0.75, 0)],
+}
+
+## Al morir la cola cae estirada. Si atrás está el vidrio, se queda enroscada lo que haga falta.
+const COLA := ["cola1", "cola2", "cola3", "cola4", "cola5", "aguijon"]
+const LARGO_AGUIJON := 1.1
+
+const GRUPOS := [["1_L", "2_R", "3_L", "4_R"], ["1_R", "2_L", "3_R", "4_L"]]
+const ALTURA_PASO := 0.28
+const DURACION_PASO := 0.22
+## Cuánto se atrasa una pata antes de dar un paso, andando y quieta.
+const TOLERANCIA := 0.26
+const TOLERANCIA_QUIETA := 0.12
+
+class Pata:
+	var muslo: int
+	var tibia: int
+	var pie: int
+	var cadera: Vector3
+	var rodilla: Vector3
+	var tobillo: Vector3
+	var grupo: int
+	var pos: Vector3     # tobillo en el mundo
+	var desde: Vector3
+	var t := 1.0         # 1 = apoyada
+
+var patas: Array[Pata] = []
+var zonas: Array[ZonaGolpeable] = []
+var esqueleto: Skeleton3D
+var animacion: AnimationPlayer
+## Zona de la que no puede salir un pie, en el mundo. Sin tamaño = sin límite.
+var limites := AABB()
+
+var _cuerpo: int
+var _peso_patas := 1.0      # 0 = manda la animación, 1 = patas apoyadas en el piso
+var _ultimo_grupo := 1
+var _enroscada := 0.0
+var _cola: Array[int] = []
+var _previo := Transform3D.IDENTITY
+
+
+func _ready() -> void:
+	esqueleto = find_children("*", "Skeleton3D", true, false)[0]
+	animacion = find_children("*", "AnimationPlayer", true, false)[0]
+	animacion.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	animacion.deterministic = true
+	for nombre: String in EN_BUCLE:
+		animacion.get_animation(nombre).loop_mode = Animation.LOOP_LINEAR
+	for malla: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		_vestir(malla)
+	_cuerpo = esqueleto.find_bone("cuerpo")
+	for nombre: String in COLA:
+		_cola.append(esqueleto.find_bone(nombre))
+	for g in 2:
+		for nombre: String in GRUPOS[g]:
+			var p := Pata.new()
+			p.muslo = esqueleto.find_bone("muslo_" + nombre)
+			p.tibia = esqueleto.find_bone("tibia_" + nombre)
+			p.pie = esqueleto.find_bone("pie_" + nombre)
+			p.cadera = esqueleto.get_bone_global_rest(p.muslo).origin
+			p.rodilla = esqueleto.get_bone_global_rest(p.tibia).origin
+			p.tobillo = esqueleto.get_bone_global_rest(p.pie).origin
+			p.grupo = g
+			patas.append(p)
+	apoyar()
+	animacion.play("reposo")
+
+
+## Crea una zona golpeable pegada a cada parte del cuerpo. Todas comparten la misma vida.
+func crear_zonas(vida: Vida) -> void:
+	for hueso: String in PARTES:
+		if esqueleto.find_bone(hueso) < 0:
+			push_warning("El modelo del escorpión no tiene el hueso " + hueso)
+			continue
+		var union := BoneAttachment3D.new()
+		union.bone_name = hueso
+		esqueleto.add_child(union)
+		var zona := ZonaGolpeable.new()
+		zona.name = "zona_" + hueso
+		zona.vida = vida
+		zona.position = PARTES[hueso][1]
+		var caja := BoxShape3D.new()
+		caja.size = PARTES[hueso][0]
+		var forma := CollisionShape3D.new()
+		forma.shape = caja
+		zona.add_child(forma)
+		union.add_child(zona)
+		zonas.append(zona)
+
+
+## Un cadáver ya no recibe golpes ni atrae los cortes.
+func quitar_zonas() -> void:
+	for z in zonas:
+		z.collision_layer = 0
+		z.remove_from_group("objetivos")
+
+
+func reproducir(nombre: String, mezcla := 0.2, desde_cero := false) -> void:
+	if desde_cero:
+		animacion.stop(true)
+	if desde_cero or animacion.current_animation != nombre:
+		animacion.play(nombre, mezcla)
+
+
+## Pone todos los pies en su lugar de una, por ejemplo después de teletransportarlo.
+func apoyar() -> void:
+	for p in patas:
+		p.pos = _apoyo(p, Vector3.ZERO)
+		p.t = 1.0
+	_previo = global_transform
+
+
+## ritmo: velocidad de la animación. pisar: si las patas buscan el piso o las lleva la animación.
+func actualizar(delta: float, ritmo := 1.0, pisar := true) -> void:
+	for p in patas:
+		for h: int in [p.muslo, p.tibia, p.pie]:
+			esqueleto.reset_bone_pose(h)
+	animacion.speed_scale = ritmo
+	animacion.advance(delta)
+	_peso_patas = move_toward(_peso_patas, 1.0 if pisar else 0.0, delta * 3.0)
+	_dar_pasos(delta)
+	if _peso_patas > 0.0:
+		for p in patas:
+			_doblar(p)
+	if not pisar and limites.size != Vector3.ZERO:
+		_guardar_cola()
+	_previo = global_transform
+
+
+func _guardar_cola() -> void:
+	var poses := _cola.map(func(h: int) -> Transform3D: return esqueleto.get_bone_pose(h))
+	for intento in 8:
+		for i in _cola.size():
+			esqueleto.set_bone_pose(_cola[i], poses[i].interpolate_with(esqueleto.get_bone_rest(_cola[i]), _enroscada))
+		if _enroscada >= 1.0 or _cola_adentro():
+			return
+		_enroscada = minf(_enroscada + 0.02, 1.0)
+
+
+func _cola_adentro() -> bool:
+	for h in _cola:
+		var t := esqueleto.global_transform * esqueleto.get_bone_global_pose(h)
+		var p := t * Vector3(0, LARGO_AGUIJON, 0) if h == _cola.back() else t.origin
+		if p.x < limites.position.x or p.x > limites.end.x or p.z < limites.position.z or p.z > limites.end.z:
+			return false
+	return true
+
+
+# ---- pasos
+
+func _suelo_en(punto: Vector3) -> float:
+	var q := PhysicsRayQueryParameters3D.create(Vector3(punto.x, global_position.y + 1.5, punto.z), Vector3(punto.x, global_position.y - 3.0, punto.z), 1)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	return r.position.y if r else global_position.y
+
+
+## Dónde tendría que ir un tobillo: su lugar natural, dentro del terrario y a la altura del piso.
+func _apoyo(p: Pata, adelanto: Vector3) -> Vector3:
+	var ideal := esqueleto.global_transform * p.tobillo + adelanto
+	if limites.size != Vector3.ZERO:
+		ideal.x = clampf(ideal.x, limites.position.x, limites.end.x)
+		ideal.z = clampf(ideal.z, limites.position.z, limites.end.z)
+	ideal.y = _suelo_en(ideal) + p.tobillo.y
+	return ideal
+
+
+func _dar_pasos(delta: float) -> void:
+	var en_aire := [0, 0]
+	var atraso := [0.0, 0.0]
+	for p in patas:
+		# a qué velocidad se mueve el lugar de esta pata, contando el giro
+		var lugar := global_transform.affine_inverse() * esqueleto.global_transform * p.tobillo
+		var vel := (global_transform * lugar - _previo * lugar) / delta
+		vel.y = 0.0
+		if p.t < 1.0:
+			p.t = minf(p.t + delta / DURACION_PASO, 1.0)
+			var hasta := _apoyo(p, (vel * 0.13).limit_length(0.3))
+			p.pos = p.desde.lerp(hasta, smoothstep(0.0, 1.0, p.t)) + Vector3.UP * sin(p.t * PI) * ALTURA_PASO
+			if p.t < 1.0:
+				en_aire[p.grupo] += 1
+		else:
+			var d := _apoyo(p, Vector3.ZERO) - p.pos
+			d.y = 0.0
+			var quieta := vel.length() < 0.25
+			if quieta or d.dot(vel) > 0.0:  # adelantada no cuenta: ya le va a tocar
+				atraso[p.grupo] = maxf(atraso[p.grupo], d.length() / (TOLERANCIA_QUIETA if quieta else TOLERANCIA))
+	if en_aire[0] + en_aire[1] > 0:
+		return
+	for g: int in [1 - _ultimo_grupo, _ultimo_grupo]:
+		if atraso[g] > 1.0:
+			for p in patas:
+				if p.grupo == g:
+					p.desde = p.pos
+					p.t = 0.0
+			_ultimo_grupo = g
+			return
+
+
+# ---- doblar cada pata hasta su apoyo
+
+func _doblar(p: Pata) -> void:
+	var cuerpo := esqueleto.get_bone_global_pose(_cuerpo)
+	var padre := esqueleto.get_bone_global_pose(esqueleto.get_bone_parent(p.muslo))
+	var mover := cuerpo * esqueleto.get_bone_global_rest(_cuerpo).affine_inverse()
+	var h := mover * p.cadera
+	var linea := esqueleto.global_transform.affine_inverse() * p.pos - h
+	var a := p.cadera.distance_to(p.rodilla)
+	var b := p.rodilla.distance_to(p.tobillo)
+	var largo := clampf(linea.length(), absf(a - b) + 0.01, (a + b) * 0.998)
+	var dir := linea.normalized()
+	var f := h + dir * largo
+	var recta := (p.tobillo - p.cadera).normalized()
+	var codo := (p.rodilla - p.cadera) - recta * (p.rodilla - p.cadera).dot(recta)
+	var arriba := mover.basis * codo
+	arriba = (arriba - dir * arriba.dot(dir)).normalized()
+	var x := (a * a - b * b + largo * largo) / (2.0 * largo)
+	var k := h + dir * x + arriba * sqrt(maxf(a * a - x * x, 0.0))
+	var n0 := (p.rodilla - p.cadera).cross(p.tobillo - p.rodilla).normalized()
+	var n1 := (k - h).cross(f - k).normalized()
+	var muslo := Transform3D(_giro(p.rodilla - p.cadera, n0, k - h, n1) * esqueleto.get_bone_global_rest(p.muslo).basis, h)
+	var tibia := Transform3D(_giro(p.tobillo - p.rodilla, n0, f - k, n1) * esqueleto.get_bone_global_rest(p.tibia).basis, k)
+	var pie := Transform3D(esqueleto.get_bone_global_rest(p.pie).basis, f)
+	_poner(p.muslo, padre.affine_inverse() * muslo)
+	_poner(p.tibia, muslo.affine_inverse() * tibia)
+	_poner(p.pie, tibia.affine_inverse() * pie)
+
+
+func _poner(hueso: int, pose: Transform3D) -> void:
+	if _peso_patas < 1.0:
+		pose = esqueleto.get_bone_pose(hueso).interpolate_with(pose, smoothstep(0.0, 1.0, _peso_patas))
+	esqueleto.set_bone_pose(hueso, pose)
+
+
+func _giro(dir0: Vector3, n0: Vector3, dir1: Vector3, n1: Vector3) -> Basis:
+	dir0 = dir0.normalized()
+	dir1 = dir1.normalized()
+	return Basis(dir1, n1, dir1.cross(n1)) * Basis(dir0, n0, dir0.cross(n0)).transposed()
+
+
+# ---- aspecto
+
+func _vestir(malla: MeshInstance3D) -> void:
+	var original := malla.mesh.surface_get_material(0) as BaseMaterial3D
+	var tipo := original.resource_name.get_slice(".", 0)
+	var b: Vector2 = BRILLO.get(tipo, Vector2(0.0, 0.95))
+	malla.material_override = EstiloComic.pintura(original.albedo_texture, Color.WHITE, b.x, b.y)
+	EstiloComic.agregar_tinta_animada(malla, TINTA.get(tipo, 2.5), 5.6)

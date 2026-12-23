@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Tarántula samurái en 3D</title>
+<meta name="claude:search" content="Visor 3D de una tarántula samurái con estilo de cómic pintado a mano: bordes de tinta, sombras planas, seis patas apoyadas y una katana en las dos de adelante. Se gira arrastrando, se acerca con la rueda y tiene botones para las vistas de adelante, costado, atrás y cámara de pelea.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Figtree:wght@600&display=swap">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#e8cba0;color:#1b1218;font:600 16px/1.4 Figtree,system-ui,sans-serif;overflow:hidden}
+#vista{position:fixed;inset:0;touch-action:none;cursor:grab}
+#vista:active{cursor:grabbing}
+canvas{display:block}
+h1{position:fixed;left:20px;top:16px;margin:0;font:400 clamp(26px,5vw,44px)/1.05 "Dela Gothic One",Figtree,sans-serif;pointer-events:none;max-width:9em}
+#estado{position:fixed;left:20px;right:20px;top:50%;text-align:center;margin:0}
+nav{position:fixed;left:0;right:0;bottom:16px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:0 12px}
+button{min-height:44px;padding:0 16px;border:3px solid #1b1218;border-radius:6px;background:#fbf0d6;color:#1b1218;font:inherit;cursor:pointer}
+button:hover{background:#fff}
+button[aria-pressed=true]{background:#c32026;color:#fff}
+button:focus-visible{outline:3px solid #1b1218;outline-offset:3px}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head><body>
+<div id="vista" role="img" aria-label="Modelo 3D de la tarántula samurái"></div>
+<h1>Tarántula samurái</h1>
+<p id="estado">Cargando el modelo…</p>
+<nav aria-label="Vistas">
+<button id="adelante">Adelante</button><button id="costado">Costado</button><button id="atras">Atrás</button><button id="pelea">Cámara de pelea</button><button id="girar" aria-pressed="false">Girar sola</button>
+</nav>
+<script src="modelo.js"></script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const $=i=>document.getElementById(i),caja=$('vista'),quieto=matchMedia('(prefers-reduced-motion: reduce)').matches;
+try{
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.BasicShadowMap;caja.append(R.domElement);
+const S=new THREE.Scene();S.background=new THREE.Color('#e8cba0');S.fog=new THREE.Fog('#e8cba0',14,26);
+const cam=new THREE.PerspectiveCamera(32,1,.1,60),O=new OrbitControls(cam,R.domElement);
+O.enableDamping=true;O.enablePan=false;O.minDistance=2.2;O.maxDistance=16;O.maxPolarAngle=1.54;O.target.set(0,.75,0);
+// luz: un sol con sombra dura y relleno violeta
+const sol=new THREE.DirectionalLight('#fff1d8',3.7);sol.castShadow=true;sol.shadow.mapSize.set(2048,2048);Object.assign(sol.shadow.camera,{left:-2.6,right:2.6,top:2.6,bottom:-2.6,near:.5,far:14});sol.shadow.bias=-.0006;sol.shadow.normalBias=.03;S.add(sol,sol.target);
+S.add(new THREE.AmbientLight('#9c86cc',1.7));
+const tono=new THREE.DataTexture(new Uint8Array([70,70,165,165,255,255,255,255]),8,1,THREE.RedFormat);tono.minFilter=tono.magFilter=THREE.NearestFilter;tono.needsUpdate=true;
+const mapa=new THREE.TextureLoader().load('arana_pintura.jpg');mapa.flipY=false;mapa.colorSpace=THREE.SRGBColorSpace;mapa.anisotropy=8;
+// materiales: dibujo plano + brillo duro + contraluz
+const BR={pelo:[0,.98],tela:[0,.98],ojos:[.95,.955],acero:[.45,.90],metal:[.4,.972],brillo:[.9,.95]};
+function toon(k){
+  const m=new THREE.MeshToonMaterial({map:mapa,gradientMap:tono}),[f,c]=BR[k]||[0,1];
+  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+    vec3 vv=normalize(vViewPosition);
+    float br=smoothstep(${c.toFixed(3)}-.006,${c.toFixed(3)}+.006,dot(normal,normalize(vec3(-.36,.55,.75))));
+    float bo=smoothstep(.70,.74,dot(normal,normalize(vec3(.62,.62,-.30))))*(1.-step(.62,dot(normal,vv)));
+    outgoingLight+=br*${f.toFixed(2)}+bo*(diffuseColor.rgb*.8+vec3(.05,.08,.12));
+    #include <opaque_fragment>`)};
+  m.customProgramCacheKey=()=>k;return m}
+const res=new THREE.Vector2();
+const tinta=g=>new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:{g:{value:g},res:{value:res}},vertexShader:`uniform float g;uniform vec2 res;void main(){vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);vec2 d=(projectionMatrix*vec4(n,0.)).xy;d/=max(length(d),1e-4);float k=min(res.y/900.,1.2)*clamp(5.6/p.w,.7,1.5);p.xy+=d*g*k*2./res*p.w*min(1.,length(n.xy)*1.6);gl_Position=p;}`,fragmentShader:`void main(){gl_FragColor=vec4(.028,.017,.030,1.);}`});
+const raiz=new THREE.Group();S.add(raiz);
+// piso: disco de tierra con bordes de tinta y pasto recortado
+const piso=new THREE.Mesh(new THREE.CircleGeometry(3.1,72),new THREE.MeshToonMaterial({color:'#b98a58',gradientMap:tono}));piso.rotation.x=-Math.PI/2;piso.receiveShadow=true;S.add(piso);
+const aro=new THREE.Mesh(new THREE.RingGeometry(3.1,3.135,96),new THREE.MeshBasicMaterial({color:'#1b1218'}));aro.rotation.x=-Math.PI/2;S.add(aro);
+{let s=5;const az=()=>(s=(s*16807)%2147483647)/2147483647,g=new THREE.IcosahedronGeometry(1,2),mt=new THREE.MeshToonMaterial({color:'#8d7a6b',gradientMap:tono}),ti=tinta(2.2);
+for(let i=0;i<26;i++){const a=az()*6.283,d=1.95+az()*1.05,r=.03+az()*az()*.13,e=[r*(1+az()*.5),r*.7,r*(1+az()*.4)];for(const m of[mt,ti]){const p=new THREE.Mesh(g,m);p.scale.set(...e);p.position.set(Math.cos(a)*d,r*.25,Math.sin(a)*d);p.rotation.y=a*3;p.castShadow=m===mt;p.receiveShadow=m===mt;S.add(p)}}}
+const bin=Uint8Array.from(atob(self.MODELO),c=>c.charCodeAt(0)).buffer;
+const glb=await new GLTFLoader().parseAsync(bin,'');
+const mallas=[];glb.scene.traverse(o=>{if(o.isMesh)mallas.push(o)});
+const GR={pelo:3.1,tela:2.6,ojos:2.4,acero:3,metal:1.9,brillo:2.6};
+for(const o of mallas){const k=o.material.name.split('.')[0];o.material=toon(k);o.castShadow=o.receiveShadow=true;const l=new THREE.Mesh(o.geometry,tinta(GR[k]||2.5));l.frustumCulled=false;o.add(l)}
+glb.scene.position.z=.3;raiz.add(glb.scene);$('estado').remove();
+// el frente del modelo mira a +Z
+const V={adelante:[0,.30,1],costado:[1,.24,.02],atras:[0,.42,-1],pelea:[-.42,.52,-1]};
+let meta=null,dist=6;
+function ir(k,ya){const v=new THREE.Vector3(...V[k]).normalize().multiplyScalar(k==='pelea'?dist*.97:dist).add(O.target);for(const b of['adelante','costado','atras','pelea'])$(b).setAttribute('aria-pressed',b===k);if(ya||quieto)cam.position.copy(v),meta=null;else meta=v}
+function medir(){const w=innerWidth,h=innerHeight;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();res.set(w,h);dist=Math.min(15,Math.max(6.6,6.6*1.12/cam.aspect))}
+addEventListener('resize',medir);medir();
+for(const k in V)$(k).onclick=()=>{girar(false);ir(k)};
+function girar(s){O.autoRotate=s;$('girar').setAttribute('aria-pressed',s);if(s)meta=null}
+$('girar').onclick=()=>girar(!O.autoRotate);O.autoRotateSpeed=2.2;
+O.addEventListener('start',()=>{meta=null;girar(false);for(const b in V)$(b).setAttribute('aria-pressed',false)});
+cam.position.copy(new THREE.Vector3(-.62,.36,1).normalize().multiplyScalar(dist).add(O.target));
+const sph=new THREE.Spherical(),a=new THREE.Vector3();
+function cuadro(){
+  if(meta){a.copy(cam.position).sub(O.target);sph.setFromVector3(a);const p=sph.phi,t=sph.theta,r=sph.radius;sph.setFromVector3(a.copy(meta).sub(O.target));let d=sph.theta-t;d=Math.atan2(Math.sin(d),Math.cos(d));const q=.14;if(Math.abs(d)+Math.abs(sph.phi-p)+Math.abs(sph.radius-r)<.004)cam.position.copy(meta),meta=null;else{sph.set(r+(sph.radius-r)*q,p+(sph.phi-p)*q,t+d*q);cam.position.setFromSpherical(sph).add(O.target)}}
+  O.update();
+  // el sol acompaña a la cámara para que siempre haya luz y sombra
+  a.copy(cam.position).sub(O.target);const t=Math.atan2(a.x,a.z)-.75;sol.position.set(Math.sin(t)*4,5.4,Math.cos(t)*4);
+  R.render(S,cam)}
+self.__v={ir,cuadro,R,cam,O,THREE};
+if(!self.QUIETO)R.setAnimationLoop(cuadro);self.__ok=1;
+}catch(e){const p=$('estado')||document.body.appendChild(Object.assign(document.createElement('p'),{id:'estado'}));p.textContent='No se pudo mostrar el 3D en este navegador. Probá con otro o actualizá la página.';console.error(e)}
+</script></body></html>

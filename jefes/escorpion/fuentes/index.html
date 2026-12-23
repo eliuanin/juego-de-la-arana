@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Escorpión, primer jefe</title>
+<meta name="claude:search" content="Visor 3D del escorpión, primer jefe del juego de la araña: estilo cómic con bordes de tinta, y botones para ver cada animación de pelea (pinzazo, tenaza, aguijonazo, coletazo, amenaza, golpe, muerte), pausarla y verla lenta.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Figtree:wght@600&display=swap">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#e8cba0;color:#1b1218;font:600 16px/1.4 Figtree,system-ui,sans-serif;overflow:hidden}
+#vista{position:fixed;inset:0;touch-action:none;cursor:grab}
+#vista:active{cursor:grabbing}
+canvas{display:block}
+h1{position:fixed;left:20px;top:16px;margin:0;font:400 clamp(26px,5vw,44px)/1.05 "Dela Gothic One",Figtree,sans-serif;pointer-events:none}
+#estado{position:fixed;left:20px;right:20px;top:50%;text-align:center;margin:0}
+#panel{position:fixed;left:0;right:0;bottom:14px;display:grid;gap:8px;padding:0 12px}
+nav{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+#nota{margin:0 auto;text-align:center;max-width:44em;min-height:1.4em}
+button{min-height:44px;padding:0 14px;border:3px solid #1b1218;border-radius:6px;background:#fbf0d6;color:#1b1218;font:inherit;cursor:pointer}
+button:hover{background:#fff}
+button[aria-pressed=true]{background:#0f5c6b;color:#fff}
+button:focus-visible{outline:3px solid #1b1218;outline-offset:3px}
+@media(max-width:600px){body{font-size:14px}button{padding:0 10px}nav{gap:5px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head><body>
+<div id="vista" role="img" aria-label="Modelo 3D animado del escorpión"></div>
+<h1>Escorpión</h1>
+<p id="estado">Cargando el modelo…</p>
+<div id="panel"><p id="nota" aria-live="polite"></p><nav id="clips" aria-label="Animaciones"></nav>
+<nav aria-label="Vista"><button id="pausa" aria-pressed="false">Pausa</button><button id="lento" aria-pressed="false">Lento</button><button id="adelante">Adelante</button><button id="costado">Costado</button><button id="atras">Atrás</button><button id="pelea">Desde la araña</button></nav></div>
+<script src="modelo.js"></script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const $=i=>document.getElementById(i),caja=$('vista'),quieto=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const CLIPS={reposo:['Reposo','En guardia, esperando.'],caminar:['Caminar','Camina en el lugar: el juego lo mueve.'],pinzazo:['Pinzazo','La pinza grande cae como un martillo.'],tenaza:['Tenaza','Abre las dos pinzas y te agarra en el medio.'],aguijonazo:['Aguijonazo','Clava la cola adelante y queda trabado casi un segundo.'],coletazo:['Coletazo','Barre atrás con la cola, para el que se queda en la espalda.'],amenaza:['Amenaza','Se levanta y golpea las pinzas.'],golpe_recibido:['Recibe un golpe','La reacción cuando le pegás.'],muerte:['Muerte','Se le vence la cola y cae.']};
+try{
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.BasicShadowMap;caja.append(R.domElement);
+const S=new THREE.Scene();S.background=new THREE.Color('#e8cba0');S.fog=new THREE.Fog('#e8cba0',26,44);
+const cam=new THREE.PerspectiveCamera(32,1,.1,80),O=new OrbitControls(cam,R.domElement);
+O.enableDamping=true;O.enablePan=false;O.minDistance=4;O.maxDistance=28;O.maxPolarAngle=1.54;O.target.set(0,1.35,0);
+const sol=new THREE.DirectionalLight('#fff1d8',3.7);sol.castShadow=true;sol.shadow.mapSize.set(2048,2048);Object.assign(sol.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:.5,far:26});sol.shadow.bias=-.0008;sol.shadow.normalBias=.05;S.add(sol,sol.target);
+S.add(new THREE.AmbientLight('#9c86cc',1.9));
+const tono=new THREE.DataTexture(new Uint8Array([70,70,165,165,255,255,255,255]),8,1,THREE.RedFormat);tono.minFilter=tono.magFilter=THREE.NearestFilter;tono.needsUpdate=true;
+const tex=u=>{const m=new THREE.TextureLoader().load(u);m.flipY=false;m.colorSpace=THREE.SRGBColorSpace;m.anisotropy=8;return m};
+const BR={quitina:[.22,.965],filo:[.5,.93],brillo:[.8,.95],ojos:[.95,.965],acero:[.45,.90],metal:[.4,.972],pelo:[0,.98],tela:[0,.98]};
+function toon(k,mapa){
+  const m=new THREE.MeshToonMaterial({map:mapa,gradientMap:tono}),[f,c]=BR[k]||[0,1];
+  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+    vec3 vv=normalize(vViewPosition);
+    float br=smoothstep(${c.toFixed(3)}-.006,${c.toFixed(3)}+.006,dot(normal,normalize(vec3(-.36,.55,.75))));
+    float bo=smoothstep(.70,.74,dot(normal,normalize(vec3(.62,.62,-.30))))*(1.-step(.62,dot(normal,vv)));
+    outgoingLight+=br*${f.toFixed(2)}+bo*(diffuseColor.rgb*.9+vec3(.05,.10,.13));
+    #include <opaque_fragment>`)};
+  m.customProgramCacheKey=()=>k;return m}
+const res=new THREE.Vector2();
+const tinta=g=>new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:{g:{value:g},res:{value:res}},vertexShader:`#include <common>
+#include <skinning_pars_vertex>
+uniform float g;uniform vec2 res;void main(){
+#include <beginnormal_vertex>
+#include <skinbase_vertex>
+#include <skinnormal_vertex>
+#include <begin_vertex>
+#include <skinning_vertex>
+vec4 p=projectionMatrix*modelViewMatrix*vec4(transformed,1.);vec3 n=normalize(normalMatrix*objectNormal);vec2 d=(projectionMatrix*vec4(n,0.)).xy;d/=max(length(d),1e-4);float k=min(res.y/900.,1.2)*clamp(11./p.w,.6,1.6);p.xy+=d*g*k*2./res*p.w*min(1.,length(n.xy)*1.6);gl_Position=p;}`,fragmentShader:`void main(){gl_FragColor=vec4(.028,.017,.030,1.);}`});
+const piso=new THREE.Mesh(new THREE.CircleGeometry(6.4,96),new THREE.MeshToonMaterial({color:'#b98a58',gradientMap:tono}));piso.rotation.x=-Math.PI/2;piso.receiveShadow=true;S.add(piso);
+const aro=new THREE.Mesh(new THREE.RingGeometry(6.4,6.46,128),new THREE.MeshBasicMaterial({color:'#1b1218'}));aro.rotation.x=-Math.PI/2;S.add(aro);
+{let s=5;const az=()=>(s=(s*16807)%2147483647)/2147483647,g=new THREE.IcosahedronGeometry(1,2),mt=new THREE.MeshToonMaterial({color:'#8d7a6b',gradientMap:tono}),ti=tinta(2.2);
+for(let i=0;i<34;i++){const a=az()*6.283,d=4.2+az()*2,r=.05+az()*az()*.24,e=[r*(1+az()*.5),r*.7,r*(1+az()*.4)];for(const m of[mt,ti]){const p=new THREE.Mesh(g,m);p.scale.set(...e);p.position.set(Math.cos(a)*d,r*.25,Math.sin(a)*d);p.rotation.y=a*3;p.castShadow=p.receiveShadow=m===mt;S.add(p)}}}
+const GR={quitina:2.5,filo:2.4,brillo:2.2,ojos:2.2,acero:2.4,tela:2.2,pelo:2.4,metal:1.8};
+async function cargar(b64,mapa){
+  const glb=await new GLTFLoader().parseAsync(Uint8Array.from(atob(b64),c=>c.charCodeAt(0)).buffer,''),L=[];glb.scene.traverse(o=>{if(o.isMesh)L.push(o)});
+  for(const o of L){const k=o.material.name.split('.')[0];o.material=toon(k,mapa);o.castShadow=o.receiveShadow=true;o.frustumCulled=false;if(k==='ojos')o.receiveShadow=false;
+    let l;const t=tinta(GR[k]||2.2);if(o.isSkinnedMesh){l=new THREE.SkinnedMesh(o.geometry,t);l.bind(o.skeleton,o.bindMatrix);o.parent.add(l)}else{l=new THREE.Mesh(o.geometry,t);o.add(l)}l.frustumCulled=false}
+  S.add(glb.scene);return glb}
+const glb=await cargar(self.MODELO,tex('escorpion_pintura.jpg'));$('estado').remove();
+const mez=new THREE.AnimationMixer(glb.scene),acc={};for(const c of glb.animations){acc[c.name]=mez.clipAction(c)}
+let actual=null,vel=1,quieta=false,espera=0;
+function tocar(k,suave=.18){const a=acc[k];if(!a)return;for(const n in acc)if(n!==k)acc[n].fadeOut(suave);a.reset().fadeIn(actual?suave:0).play();actual=k;$('nota').textContent=CLIPS[k][1];for(const n in CLIPS)$('c_'+n).setAttribute('aria-pressed',n===k);
+  if(k!=='reposo'&&k!=='caminar'){a.setLoop(THREE.LoopRepeat,2);a.clampWhenFinished=true;if(k==='muerte')a.setLoop(THREE.LoopOnce)}}
+for(const k in CLIPS){const b=document.createElement('button');b.id='c_'+k;b.textContent=CLIPS[k][0];b.onclick=()=>{pausar(false);tocar(k)};$('clips').append(b)}
+mez.addEventListener('finished',e=>{if(actual!=='muerte')tocar('reposo');else espera=2.2});
+function pausar(s){quieta=s;$('pausa').setAttribute('aria-pressed',s)}
+$('pausa').onclick=()=>pausar(!quieta);$('lento').onclick=()=>{vel=vel===1?.3:1;$('lento').setAttribute('aria-pressed',vel<1)};
+const V={adelante:[0,.30,1],costado:[1,.24,.02],atras:[0,.42,-1],pelea:[.20,.06,1]};let meta=null,dist=12;
+function ir(k,ya){const v=new THREE.Vector3(...V[k]).normalize().multiplyScalar(k==='pelea'?dist*.72:dist).add(O.target);for(const b in V)$(b).setAttribute('aria-pressed',b===k);if(ya||quieto)cam.position.copy(v),meta=null;else meta=v}
+function medir(){const w=innerWidth,h=innerHeight;R.setSize(w,h);cam.aspect=w/h;cam.setViewOffset(w,h,0,Math.min(70,h*.08),w,h);cam.updateProjectionMatrix();res.set(w,h);dist=Math.min(26,Math.max(14,14*1.15/cam.aspect))}
+addEventListener('resize',medir);medir();for(const k in V)$(k).onclick=()=>ir(k);
+O.addEventListener('start',()=>{meta=null;for(const b in V)$(b).setAttribute('aria-pressed',false)});
+cam.position.copy(new THREE.Vector3(-.62,.36,1).normalize().multiplyScalar(dist).add(O.target));
+tocar('reposo');if(quieto)pausar(true);
+const sph=new THREE.Spherical(),a=new THREE.Vector3(),reloj=new THREE.Clock();
+function cuadro(){
+  const dt=Math.min(reloj.getDelta(),.05);if(!quieta)mez.update(dt*vel);if(espera>0&&!quieta&&(espera-=dt)<=0)tocar('reposo',.4);
+  if(meta){a.copy(cam.position).sub(O.target);sph.setFromVector3(a);const p=sph.phi,t=sph.theta,r=sph.radius;sph.setFromVector3(a.copy(meta).sub(O.target));let d=sph.theta-t;d=Math.atan2(Math.sin(d),Math.cos(d));const q=.14;if(Math.abs(d)+Math.abs(sph.phi-p)+Math.abs(sph.radius-r)<.004)cam.position.copy(meta),meta=null;else{sph.set(r+(sph.radius-r)*q,p+(sph.phi-p)*q,t+d*q);cam.position.setFromSpherical(sph).add(O.target)}}
+  O.update();dibujar()}
+function dibujar(){a.copy(cam.position).sub(O.target);const t=Math.atan2(a.x,a.z)-.75;sol.position.set(Math.sin(t)*8,11,Math.cos(t)*8);R.render(S,cam)}
+self.__v={ir,dibujar,R,S,cam,O,THREE,acc,mez,cargar,tex,glb};
+if(!self.QUIETO)R.setAnimationLoop(cuadro);self.__ok=1;
+}catch(e){const p=$('estado')||document.body.appendChild(Object.assign(document.createElement('p'),{id:'estado'}));p.textContent='No se pudo mostrar el 3D en este navegador. Probá con otro o actualizá la página.';console.error(e)}
+</script></body></html>

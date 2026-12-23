@@ -1,0 +1,479 @@
+extends CharacterBody3D
+## Comportamiento del escorpión: sigue a la araña, elige ataques, recibe golpes y muere.
+## Lo que se ve está en modelo_escorpion.gd; los números de los ataques, en ataques_escorpion.gd.
+
+signal murio
+signal ataco(nombre: String)
+
+const Ataques := preload("res://jefes/escorpion/ataques_escorpion.gd")
+const Destello := preload("res://jefes/escorpion/destello.gd")
+const SONIDO := preload("res://combate/sonidos/corte.wav")
+
+enum Estado { REPOSO, SIGUIENDO, GOLPEADO, ATACANDO, DESVIADO, MUERTO }
+
+@export var objetivo: Node3D
+@export var velocidad := 3.6
+## Si la araña está más lejos que "lejos", corre.
+@export var velocidad_correr := 5.2
+@export var lejos_para_correr := 8.0
+## Cuánto gira por segundo, en radianes.
+@export var giro := 2.2
+## Distancias entre centros: a la primera frena, pasada la segunda vuelve a seguir.
+@export var distancia_frenar := 5.2
+@export var distancia_seguir := 6.0
+@export var ataca := true
+## Los ataques que usa. Una fase nueva puede cambiar esta lista.
+@export var ataques: Array[String] = ["pinzazo", "aguijonazo", "tenaza", "coletazo"]
+
+## Contorno del modelo visto de arriba (x, z), para no meter pinzas ni cola en el vidrio.
+const CONTORNO: Array[Vector2] = [
+	Vector2(-1.3, 3.85), Vector2(-1.7, 2.9), Vector2(1.3, 3.6), Vector2(1.6, 2.7), Vector2(-1.9, 2.2), Vector2(1.9, 2.2),
+	Vector2(-2.3, 0.0), Vector2(2.3, 0.0), Vector2(-2.1, -1.5), Vector2(2.1, -1.5), Vector2(-0.4, -3.6), Vector2(0.4, -3.6)]
+const MARGEN := 0.1
+const CAPAS_ESTORBO := 2 | 8
+## Más arriba que esto la araña está fuera de alcance. Saltando desde el piso no llega.
+const ALTO_FUERA := 2.2
+## Cuando baja, le da este respiro antes de atacar.
+const AL_BAJAR := 0.5
+
+var estado := Estado.REPOSO
+
+@onready var vida: Vida = $Vida
+@onready var modelo := $Modelo
+@onready var _formas: Array[CollisionShape3D] = [$ChoqueCuerpo, $ChoquePinzas]
+
+var _terrario: Terrario
+var _arana: Node3D            # la que tira las telas, aunque deje de ser el objetivo
+var _rapidez := 0.0
+var _t_golpe := 0.0
+var _sin_reaccion := 0.0      # cuánto falta para que un corte lo vuelva a encoger
+
+var ataque := ""              # el que está haciendo
+var cuadro := 0.0             # por dónde va la animación del ataque
+var azar := RandomNumberGenerator.new()
+var _pausa := 1.2
+var _ultimo := ""
+var _repetidos := 0
+var _arriba := false          # la araña está trepada: la espera cerca
+var _pegando := false
+var _perdido := false         # el golpe dio contra algo que la tapaba
+var _t_desviado := 0.0
+var _dura_desviado := 1.0
+var _filos: Array[Filo] = []
+var _destellos: Array[MeshInstance3D] = []
+var _sonido := AudioStreamPlayer.new()
+
+
+func _ready() -> void:
+	modelo.crear_zonas(vida)
+	vida.golpeada.connect(_al_golpear)
+	vida.agotada.connect(_morir)
+	for i in 5:
+		var filo := Filo.new()
+		add_child(filo)
+		filo.impacto.connect(_al_tocar)
+		_filos.append(filo)
+	for i in 2:
+		_destellos.append(Destello.new())
+		add_child(_destellos[i])
+	_sonido.stream = SONIDO
+	_sonido.pitch_scale = 0.6
+	add_child(_sonido)
+	_preparar.call_deferred()
+
+
+func _preparar() -> void:
+	_terrario = get_tree().get_first_node_in_group("terrario") as Terrario
+	if _terrario:
+		var dentro := Terrario.INTERIOR
+		dentro.position += _terrario.global_position
+		modelo.limites = dentro.grow(-0.2)
+	if objetivo and objetivo.get("telarana") is TelaranaArana:
+		_arana = objetivo
+		_arana.telarana.pegada.connect(_al_pegar_tela)
+	modelo.apoyar()
+
+
+## Lo pone en un lugar, parado, mirando hacia un ángulo.
+func colocar(lugar: Vector3, angulo := 0.0) -> void:
+	rotation.y = angulo
+	global_position = _adentro(lugar, angulo)
+	modelo.apoyar()
+	if estado != Estado.MUERTO:
+		_soltar_ataque()
+		estado = Estado.REPOSO
+		_pausa = Ataques.PAUSA.y
+
+
+func _physics_process(delta: float) -> void:
+	var ritmo := 1.0
+	_sin_reaccion -= delta
+	match estado:
+		Estado.REPOSO, Estado.SIGUIENDO:
+			_pausa -= delta
+			_arriba = _esta_arriba()
+			if _arriba:
+				_pausa = maxf(_pausa, AL_BAJAR)
+			_acomodar_pinzas(delta)
+			if _pausa <= 0.0 and _elegir():
+				ritmo = _atacar(delta)
+			else:
+				ritmo = _seguir(delta)
+		Estado.GOLPEADO:
+			_rapidez = 0.0
+			_pausa -= delta
+			_t_golpe -= delta
+			if _t_golpe <= 0.0:
+				estado = Estado.REPOSO
+		Estado.ATACANDO:
+			ritmo = _atacar(delta)
+		Estado.DESVIADO:
+			ritmo = _tambalear(delta)
+	position.y = lerpf(position.y, _altura_del_suelo(), 1.0 - exp(-10.0 * delta))
+	modelo.actualizar(delta, ritmo, estado != Estado.MUERTO)
+	_mover_armas()
+
+
+# ---- atacar
+
+func _hay_a_quien() -> bool:
+	if not ataca or not is_instance_valid(objetivo):
+		return false
+	var v := objetivo.get("vida") as Vida
+	return not v or v.actual > 0.0
+
+
+## Subida a un saliente, o volando alto: ningún ataque de los de ahora está hecho para llegar.
+func _esta_arriba() -> bool:
+	if not is_instance_valid(objetivo):
+		return false
+	var p := objetivo.global_position
+	if p.y - global_position.y > ALTO_FUERA:
+		return true
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP, p + Vector3.DOWN * 20.0, 1)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	return r and r.position.y - global_position.y > 1.0
+
+
+## Hay un saliente o una roca entre los dos.
+func _tapada() -> bool:
+	if not is_instance_valid(objetivo):
+		return false
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 1.3, objetivo.global_position + Vector3.UP * 0.95, 1)
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## Elige según dónde está la araña. Devuelve si encontró uno que sirva.
+func _elegir() -> bool:
+	if not _hay_a_quien() or _tapada():
+		return false
+	var d := objetivo.global_position - global_position
+	var lejos := Vector2(d.x, d.z).length()
+	var falta := rad_to_deg(absf(angle_difference(rotation.y, atan2(d.x, d.z))))
+	var pesos := {}
+	var suma := 0.0
+	for nombre in ataques:
+		var a: Dictionary = Ataques.LISTA[nombre]
+		if lejos < a.distancia.x or lejos > a.distancia.y or falta < a.angulo.x or falta > a.angulo.y:
+			continue
+		if nombre == _ultimo and _repetidos >= Ataques.SEGUIDOS:
+			continue
+		if _lugar_para(a).distance_to(global_position) > 0.5:
+			continue
+		pesos[nombre] = a.peso * (0.4 if nombre == _ultimo else 1.0)
+		suma += pesos[nombre]
+	if pesos.is_empty():
+		return false
+	var n := azar.randf() * suma
+	for nombre: String in pesos:
+		n -= pesos[nombre]
+		if n <= 0.0:
+			atacar(nombre)
+			return true
+	atacar(pesos.keys().back())
+	return true
+
+
+## Empieza un ataque ya mismo.
+func atacar(nombre: String) -> void:
+	_soltar_ataque()
+	_repetidos = _repetidos + 1 if nombre == _ultimo else 1
+	_ultimo = nombre
+	ataque = nombre
+	cuadro = 0.0
+	estado = Estado.ATACANDO
+	modelo.reproducir(nombre, 0.12, true)
+	if Ataques.LISTA[nombre].acercar > 0.0:
+		$ChoquePinzas.disabled = true  # las pinzas pasan por al lado de la araña
+	ataco.emit(nombre)
+
+
+func _atacar(delta: float) -> float:
+	var a: Dictionary = Ataques.LISTA[ataque]
+	var ritmo: float = a.ritmo_aviso if cuadro < a.fija else (1.0 if cuadro < a.pega.y else Ataques.RITMO_VUELTA)
+	cuadro += ritmo * delta * Ataques.CUADROS
+	var paso := (_lugar_para(a) - global_position).limit_length(1.5 * delta)
+	var vuelta := 0.0
+	if cuadro < a.fija and is_instance_valid(objetivo):
+		var d := objetivo.global_position - global_position
+		if objetivo is CharacterBody3D:
+			d += (objetivo as CharacterBody3D).get_real_velocity().limit_length(Ataques.ANTICIPA_HASTA) * Ataques.ANTICIPA
+		d.y = 0.0
+		vuelta = clampf(angle_difference(rotation.y, atan2(d.x, d.z) - deg_to_rad(a.apunta)) * 9.0, -a.giro, a.giro) * delta
+		paso += global_basis.z * minf(maxf(d.length() - a.acercar, 0.0), a.avance * delta)
+	if (paso != Vector3.ZERO or vuelta != 0.0) and not _mover(paso, vuelta):
+		if not _mover(Vector3.ZERO, vuelta) and is_instance_valid(objetivo):
+			# no puede girar porque la tiene pegada: se abre
+			var lejos := global_position - objetivo.global_position
+			_mover(Vector3(lejos.x, 0, lejos.z).normalized() * velocidad * delta, 0.0)
+	var pega: bool = cuadro >= a.pega.x and cuadro < a.pega.y
+	if pega and not _pegando and not _perdido:
+		_pegando = true
+		for i in a.armas.size():
+			var golpe := Golpe.new(a.dano, a.fuerza, self)
+			golpe.desviable = a.desviable
+			_filos[i].empezar(golpe)
+		_sonido.play()
+	elif not pega and cuadro >= a.pega.y:
+		_terminar_filos()
+	if cuadro >= _largo(ataque) * Ataques.CUADROS:
+		_descansar()
+	return ritmo
+
+
+func _largo(nombre: String) -> float:
+	return modelo.animacion.get_animation(nombre).length
+
+
+## El lugar más cercano donde el ataque entra sin atravesar las paredes.
+func _lugar_para(a: Dictionary) -> Vector3:
+	var c: Vector3 = a.contorno
+	var puntos: Array[Vector2] = [Vector2(-c.z, 0), Vector2(c.z, 0), Vector2(-1.8, c.x), Vector2(1.8, c.x),
+		Vector2(-c.z * 0.7, -c.y * 0.7), Vector2(c.z * 0.7, -c.y * 0.7), Vector2(0, -c.y)]
+	return _adentro(global_position, rotation.y, puntos)
+
+
+func _descansar() -> void:
+	_soltar_ataque()
+	estado = Estado.REPOSO
+	_pausa = azar.randf_range(Ataques.PAUSA.x, Ataques.PAUSA.y)
+
+
+func _terminar_filos() -> void:
+	for f in _filos:
+		f.terminar()
+
+
+func _soltar_ataque() -> void:
+	_terminar_filos()
+	_pegando = false
+	_perdido = false
+	ataque = ""
+
+
+## Cada paso lleva los filos a donde quedaron las armas.
+func _mover_armas() -> void:
+	var a: Dictionary = Ataques.LISTA.get(ataque, {})
+	for i in _destellos.size():
+		_destellos[i].hide()
+	if a.is_empty():
+		for f in _filos:
+			f.mover(f._base, f._punta)  # deja que se borre la estela
+		return
+	# las zonas propias taparían a la araña: se apagan solo mientras busca
+	var busca := _pegando and not _esta_arriba() and not _tapada()
+	if _pegando and not busca:
+		_terminar_filos()
+		_pegando = false
+		_perdido = true
+	if busca:
+		for z: ZonaGolpeable in modelo.zonas:
+			z.collision_layer = 0
+	for i in a.armas.size():
+		var arma: Array = a.armas[i]
+		var sk: Skeleton3D = modelo.esqueleto
+		var t := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(arma[0]))
+		_filos[i].mover(t * (arma[1] as Vector3), t * (arma[2] as Vector3))
+	if busca and estado != Estado.MUERTO:
+		for z: ZonaGolpeable in modelo.zonas:
+			z.collision_layer = 4
+	var s: float = 1.0 - (a.pega.x - cuadro) / (Ataques.DESTELLO * Ataques.CUADROS)
+	var color := Ataques.COLOR_DESVIABLE if a.desviable else Ataques.COLOR_NO_DESVIABLE
+	if a.desviable:
+		_destellos[0].mostrar(_filos[a.armas.size() - 1 if ataque == "coletazo" else 0]._punta, color, s)
+	else:
+		for i in 2:
+			_destellos[i].mostrar(_filos[i]._punta, color, s)
+
+
+## El primer toque resuelve el ataque entero, aunque lleve varios filos.
+func _al_tocar(_zona: ZonaGolpeable, golpe: Golpe) -> void:
+	_terminar_filos()
+	Impacto.mostrar(get_parent(), golpe)
+
+
+## Le desviaron el golpe: rebota y queda descubierto lo que le faltaba, y un poco más.
+func al_ser_desviado(_golpe: Golpe) -> void:
+	if estado != Estado.ATACANDO:
+		return
+	_dura_desviado = maxf(_largo(ataque) - cuadro / Ataques.CUADROS, 0.0) / Ataques.RITMO_VUELTA + Ataques.DESCUBIERTO
+	_t_desviado = 0.0
+	_terminar_filos()
+	estado = Estado.DESVIADO
+	modelo.reproducir("golpe_recibido", 0.05, true)
+
+
+## Sale para atrás de golpe y vuelve despacio.
+func _tambalear(delta: float) -> float:
+	const REBOTE := 0.23  # hasta acá la animación va para atrás
+	_t_desviado += delta
+	_mover(-global_basis.z * maxf(1.0 - _t_desviado / REBOTE, 0.0) * 2.5 * delta, 0.0)
+	if _t_desviado >= _dura_desviado:
+		_descansar()
+	if _t_desviado < REBOTE:
+		return 1.0
+	return (_largo("golpe_recibido") - REBOTE) / maxf(_dura_desviado - REBOTE, 0.1)
+
+
+## Después de atacar recula hasta que las pinzas no quedan encima de la araña.
+func _acomodar_pinzas(delta: float) -> void:
+	if not $ChoquePinzas.disabled:
+		return
+	$ChoquePinzas.disabled = false
+	if _estorba(global_position, rotation.y):
+		$ChoquePinzas.disabled = true
+		_mover(-global_basis.z * velocidad * delta, 0.0)
+
+
+# ---- seguir a la araña
+
+func _seguir(delta: float) -> float:
+	var antes := global_position
+	var angulo_antes := rotation.y
+	if objetivo:
+		var d := objetivo.global_position - global_position
+		d.y = 0.0
+		var lejos := d.length()
+		var falta := angle_difference(rotation.y, atan2(d.x, d.z))
+		# si ya le toca atacar y desde acá no puede, se acomoda en vez de quedarse esperando
+		var busca := _pausa <= 0.0 and _hay_a_quien() and (lejos > distancia_frenar or absf(falta) > deg_to_rad(6))
+		if _arriba and lejos < distancia_frenar:
+			falta = 0.0  # la tiene encima: la espera sin dar vueltas
+		if busca or lejos > distancia_seguir or absf(falta) > deg_to_rad(30):
+			estado = Estado.SIGUIENDO
+		elif lejos <= distancia_frenar and absf(falta) < deg_to_rad(6):
+			estado = Estado.REPOSO
+		var meta := 0.0
+		if estado == Estado.SIGUIENDO:
+			# mira primero; camina cuando ya la tiene más o menos adelante
+			if lejos > distancia_frenar:
+				meta = (velocidad_correr if lejos > lejos_para_correr else velocidad) * clampf(remap(absf(falta), deg_to_rad(20), deg_to_rad(60), 1.0, 0.0), 0.0, 1.0)
+			var vuelta := clampf(falta * 4.0, -giro, giro) * delta
+			_rapidez = move_toward(_rapidez, meta, 9.0 * delta)
+			var paso := global_basis.z * _rapidez * delta
+			if not _mover(paso, vuelta) and not _mover(paso, 0.0) and not _mover(Vector3.ZERO, vuelta):
+				# la tiene pegada al costado y no puede girar: se abre para hacer lugar
+				_mover(-d.normalized() * velocidad * 0.6 * delta, 0.0)
+		else:
+			_rapidez = 0.0
+	# el andar acompaña lo que se movió de verdad, no lo que quiso moverse
+	var real := antes.distance_to(global_position) / delta + absf(angle_difference(angulo_antes, rotation.y)) / delta * 1.3
+	if real > 0.2:
+		modelo.reproducir("caminar")
+		return clampf(real / 2.0, 0.5, 2.4)
+	modelo.reproducir("reposo", 0.3)
+	return 1.0
+
+
+## Se mueve y gira solo si en el lugar nuevo no pisa a nadie. Devuelve si pudo.
+func _mover(paso: Vector3, vuelta: float) -> bool:
+	var angulo := rotation.y + vuelta
+	var lugar := _adentro(global_position + paso, angulo)
+	if _estorba(lugar, angulo):
+		if not _estorba(global_position, rotation.y):
+			return false
+		# ya estaban encimados (cayó encima): solo vale alejarse
+		if not objetivo or vuelta != 0.0 or lugar.distance_to(objetivo.global_position) <= global_position.distance_to(objetivo.global_position):
+			return false
+	global_position = lugar
+	rotation.y = angulo
+	return true
+
+
+func _estorba(lugar: Vector3, angulo: float) -> bool:
+	var t := Transform3D(Basis(Vector3.UP, angulo), lugar)
+	for f in _formas:
+		if f.disabled:
+			continue
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = f.shape
+		q.transform = t * f.transform
+		q.collision_mask = CAPAS_ESTORBO
+		q.exclude = [get_rid()]
+		if get_world_3d().direct_space_state.intersect_shape(q, 1):
+			return true
+	return false
+
+
+## El lugar más cercano donde el escorpión entero queda dentro del terrario.
+func _adentro(lugar: Vector3, angulo: float, contorno := CONTORNO) -> Vector3:
+	if not _terrario:
+		return lugar
+	var caja := Rect2()
+	for i in contorno.size():
+		var p := contorno[i].rotated(-angulo)
+		caja = Rect2(p, Vector2.ZERO) if i == 0 else caja.expand(p)
+	var a := _terrario.global_position + Terrario.INTERIOR.position
+	var b := a + Terrario.INTERIOR.size
+	lugar.x = clampf(lugar.x, a.x + MARGEN - caja.position.x, b.x - MARGEN - caja.end.x)
+	lugar.z = clampf(lugar.z, a.z + MARGEN - caja.position.y, b.z - MARGEN - caja.end.y)
+	return lugar
+
+
+func _altura_del_suelo() -> float:
+	var suma := 0.0
+	for d: Vector3 in [Vector3.ZERO, Vector3(1.2, 0, 1.2), Vector3(-1.2, 0, 1.2), Vector3(1.2, 0, -1.2), Vector3(-1.2, 0, -1.2)]:
+		suma += modelo._suelo_en(global_transform * d)
+	return suma / 5.0
+
+
+# ---- golpes
+
+func _al_golpear(_golpe: Golpe) -> void:
+	if vida.actual <= 0.0 or estado == Estado.MUERTO:
+		return
+	# mientras ataca o está tambaleando, los cortes no lo interrumpen
+	if estado == Estado.ATACANDO or estado == Estado.DESVIADO or _sin_reaccion > 0.0:
+		return
+	_sin_reaccion = Ataques.ENTRE_REACCIONES
+	estado = Estado.GOLPEADO
+	_t_golpe = modelo.animacion.get_animation("golpe_recibido").length
+	modelo.reproducir("golpe_recibido", 0.05, true)
+
+
+func _morir() -> void:
+	estado = Estado.MUERTO
+	_soltar_ataque()
+	modelo.quitar_zonas()
+	modelo.reproducir("muerte", 0.1, true)
+	murio.emit()
+
+
+# ---- telaraña
+
+## La araña deja la tela quieta en el aire. Acá se la apoya sobre la parte que tocó, para que se mueva con ella.
+func _al_pegar_tela(punto: Vector3, normal: Vector3, contra: Node3D) -> void:
+	if contra != self or _arana.telarana.telas.is_empty():
+		return
+	var tela: Node3D = _arana.telarana.telas.back()
+	var lugar: Node3D = modelo.esqueleto
+	var boca: Vector3 = _arana.global_transform * TelaranaArana.BOCA
+	var hacia := (punto - boca).normalized()
+	var q := PhysicsRayQueryParameters3D.create(boca, punto + hacia * 2.5, 4)
+	q.collide_with_areas = true
+	q.collide_with_bodies = false
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	if r and r.collider in modelo.zonas:
+		lugar = r.collider
+		tela.global_position = r.position + normal * 0.05
+	tela.reparent(lugar)

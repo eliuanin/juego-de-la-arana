@@ -1,0 +1,28 @@
+# Juego de la araña: prueba de controles
+
+Hecho en Godot 4.8. Para jugar: en Godot, **Import**, elegir `project.godot` de esta carpeta y apretar **F5**.
+
+| Acción | Teclado y mouse | Joystick (Xbox) |
+|---|---|---|
+| Moverse | WASD o flechas | Palanca izquierda |
+| Cámara | Mouse, rueda para acercar | Palanca derecha |
+| Correr | Shift | RB o apretar la palanca izquierda |
+| Saltar | Espacio | A |
+| Katana, hasta 3 cortes seguidos | Clic izquierdo | X |
+| Esquivar (quieta, salta para atrás) | Clic derecho | B |
+| Ajustar controles | Tab | Start |
+| Volver al centro | R | Select |
+| Soltar el mouse | Esc | |
+
+Los valores que se mueven con Tab se guardan solos en esa computadora. Los originales están en `scripts/arana.gd` y `scripts/camara.gd`.
+
+## Dónde está cada cosa
+- `escenas/principal.tscn`: junta el terrario, la araña, la cámara y los textos.
+- `scripts/arana.gd`: controles. `scripts/katana.gd`: posturas y tiempos de cada corte.
+- `scripts/cuerpo_arana.gd`: animación por código. Las patas buscan el suelo solas y los brazos siguen a la katana, así que no hay animaciones de Blender.
+- `scripts/terrario.gd`: esconde el vidrio que tapa a la araña y abre un hueco en la madera.
+- `scripts/estilo.gd` y `shaders/`: sombras planas y bordes de tinta. Sirven para cualquier modelo nuevo.
+- `modelos/arana.glb`: la tarántula con esqueleto. Se regenera con `../modelo3d/fuentes/esqueleto.py`.
+- `modelos/terrario.glb`: copia de `../terrario/terrario.glb`. Si el terrario cambia, reemplazarla.
+
+Los cortes todavía no lastiman a nadie: falta el muñeco. `Katana.cortando()` dice cuándo el corte pega.

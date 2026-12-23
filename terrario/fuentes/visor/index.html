@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Terrario de la araña en 3D</title>
+<meta name="claude:search" content="Visor 3D de un terrario vacío con estilo de cómic pintado a mano: marco de madera, esquineros de latón, vidrio, tapa de malla y suelo de tierra con capas. Se gira arrastrando, se acerca con la rueda, y tiene botones para cambiar de vista, abrir las puertas, sacar la tapa y poner una tarántula samurái adentro.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Figtree:wght@600&display=swap">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#e8cba0;color:#1b1218;font:600 16px/1.4 Figtree,system-ui,sans-serif;overflow:hidden}
+#vista{position:fixed;inset:0;touch-action:none;cursor:grab}
+#vista:active{cursor:grabbing}
+canvas{display:block}
+h1{position:fixed;left:20px;top:16px;margin:0;font:400 clamp(26px,5vw,44px)/1.05 "Dela Gothic One",Figtree,sans-serif;pointer-events:none;max-width:9em}
+#estado{position:fixed;left:20px;right:20px;top:50%;text-align:center;margin:0}
+nav{position:fixed;left:0;right:0;bottom:16px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:0 12px}
+button{min-height:44px;padding:0 16px;border:3px solid #1b1218;border-radius:6px;background:#fbf0d6;color:#1b1218;font:inherit;cursor:pointer}
+button:hover{background:#fff}
+button[aria-pressed=true]{background:#c32026;color:#fff}
+button:focus-visible{outline:3px solid #1b1218;outline-offset:3px}
+@media(max-width:600px){button{padding:0 11px;font-size:15px}nav{gap:6px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head><body>
+<div id="vista" role="img" aria-label="Modelo 3D del terrario"></div>
+<h1>Terrario de la araña</h1>
+<p id="estado">Cargando el terrario…</p>
+<nav aria-label="Controles">
+<button id="frente">Frente</button><button id="costado">Costado</button><button id="arriba">Arriba</button><button id="adentro">Adentro</button>
+<button id="arana" aria-pressed="false">Araña</button><button id="puertas" aria-pressed="false">Abrir puertas</button><button id="tapa" aria-pressed="false">Sacar tapa</button>
+</nav>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
+const $=i=>document.getElementById(i),quieto=matchMedia('(prefers-reduced-motion: reduce)').matches;
+try{
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.BasicShadowMap;$('vista').append(R.domElement);
+const S=new THREE.Scene();S.background=new THREE.Color('#e8cba0');
+const cam=new THREE.PerspectiveCamera(32,1,.2,180),O=new OrbitControls(cam,R.domElement);
+O.enableDamping=true;O.enablePan=false;O.minDistance=2.5;O.maxDistance=100;O.maxPolarAngle=1.6;
+// luz: un sol con sombra dura y relleno violeta, igual que en el visor de la tarántula
+const sol=new THREE.DirectionalLight('#fff1d8',3.5);sol.position.set(-7,17,13);sol.target.position.set(0,1,0);sol.castShadow=true;sol.shadow.mapSize.set(4096,4096);Object.assign(sol.shadow.camera,{left:-15,right:15,top:13,bottom:-13,near:2,far:45});sol.shadow.bias=-.0006;sol.shadow.normalBias=.04;S.add(sol,sol.target);
+S.add(new THREE.AmbientLight('#a48fce',1.8));
+const tono=new THREE.DataTexture(new Uint8Array([70,70,165,165,255,255,255,255]),8,1,THREE.RedFormat);tono.minFilter=tono.magFilter=THREE.NearestFilter;tono.needsUpdate=true;
+const BR={ojos:[.95,.955],acero:[.45,.90],metal:[.4,.972],brillo:[.9,.95],laton:[.35,.95]};
+function toon(k,map,color='#fff'){
+  const m=new THREE.MeshToonMaterial({map,color,gradientMap:tono}),b=BR[k];if(!b)return m;
+  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+    outgoingLight+=${b[0].toFixed(2)}*smoothstep(${(b[1]-.006).toFixed(3)},${(b[1]+.006).toFixed(3)},dot(normal,normalize(vec3(-.36,.55,.75))));
+    #include <opaque_fragment>`)};
+  m.customProgramCacheKey=()=>k;return m}
+const res=new THREE.Vector2();
+// borde de tinta: la misma malla, inflada y dada vuelta
+const tinta=(g,ref)=>new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:{g:{value:g},ref:{value:ref},res:{value:res}},vertexShader:`uniform float g,ref;uniform vec2 res;void main(){vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);vec2 d=(projectionMatrix*vec4(n,0.)).xy;d/=max(length(d),1e-4);float k=min(res.y/900.,1.2)*clamp(ref/p.w,.45,1.5);p.xy+=d*g*k*2./res*p.w*min(1.,length(n.xy)*1.6);gl_Position=p;}`,fragmentShader:`void main(){gl_FragColor=vec4(.028,.017,.030,1.);}`});
+const carga=new GLTFLoader(),[ter,ara]=await Promise.all([carga.loadAsync('terrario.glb'),carga.loadAsync('arana_geo.glb')]);
+const T=ter.scene;S.add(T);
+const mallas=[];T.traverse(o=>{if(o.isMesh)mallas.push(o)});
+const TI={madera:2.6,laton:2.1,tierra:0,capas:0};
+for(const o of mallas){
+  if(/colonly/.test(o.name)){o.visible=false;continue}
+  const k=o.material.name;
+  if(k==='vidrio'){o.material=new THREE.MeshBasicMaterial({map:o.material.map,transparent:true,depthWrite:false,side:THREE.DoubleSide});o.renderOrder=5;continue}
+  if(k==='malla'){o.material=new THREE.MeshBasicMaterial({color:'#2a1d26'});continue}
+  if(o.material.map)o.material.map.anisotropy=8;
+  o.material=toon(k,o.material.map);o.castShadow=o.parent.name!=='tapa'&&o.name!=='tapa';o.receiveShadow=true;
+  if(TI[k]){let g=new THREE.BufferGeometry();g.setAttribute('position',o.geometry.attributes.position);g.setIndex(o.geometry.index);g=mergeVertices(g,1e-3);g.computeVertexNormals();o.add(new THREE.Mesh(g,tinta(TI[k],22)))}
+}
+const araña=ara.scene,mapa=new THREE.TextureLoader().load('arana_pintura.jpg');mapa.flipY=false;mapa.colorSpace=THREE.SRGBColorSpace;mapa.anisotropy=8;
+const GR={pelo:3.1,tela:2.6,ojos:2.4,acero:3,metal:1.9,brillo:2.6},ms=[];araña.traverse(o=>{if(o.isMesh)ms.push(o)});
+for(const o of ms){const k=o.material.name.split('.')[0];o.material=toon(k,mapa);o.castShadow=o.receiveShadow=true;const l=new THREE.Mesh(o.geometry,tinta(GR[k]||2.5,5.6));l.frustumCulled=false;o.add(l)}
+araña.position.set(0,0,.3);araña.visible=false;S.add(araña);
+// mesa donde apoya
+const mesa=new THREE.Mesh(new THREE.CircleGeometry(16,96),toon('mesa',null,'#7d6470'));mesa.rotation.x=-Math.PI/2;mesa.position.y=-2.02;mesa.receiveShadow=true;S.add(mesa);
+const aro=new THREE.Mesh(new THREE.RingGeometry(16,16.1,128),new THREE.MeshBasicMaterial({color:'#1b1218'}));aro.rotation.x=-Math.PI/2;aro.position.y=-2.015;S.add(aro);
+$('estado').remove();
+// vistas: dirección desde el centro, punto al que mira y distancia
+const V={frente:[[0,.16,1],[0,1.9,0],1],costado:[[1,.2,.12],[0,1.9,0],1.12],arriba:[[0,1.5,1],[0,1.2,0],1.3],adentro:[[-.30,.30,1],[.2,1.3,-1.4],0]};
+let dist=30,ida=null;
+function ir(k,ya){const [v,c,d]=V[k],t=new THREE.Vector3(...c),p=new THREE.Vector3(...v).normalize().multiplyScalar(d?dist*d:6.1).add(t);
+  cam.fov=k==='adentro'?58:32;cam.updateProjectionMatrix();
+  for(const b in V)$(b).setAttribute('aria-pressed',b===k);
+  if(ya||quieto){cam.position.copy(p);O.target.copy(t);ida=null}else ida=[p,t]}
+function medir(){const w=innerWidth,h=innerHeight;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();res.set(w,h);dist=Math.min(96,Math.max(26,41/cam.aspect))}
+addEventListener('resize',medir);medir();
+for(const k in V)$(k).onclick=()=>ir(k);
+const pi=T.getObjectByName('puerta_izquierda'),pd=T.getObjectByName('puerta_derecha'),tp=T.getObjectByName('tapa'),y0=tp.position.y,est={arana:0,puertas:0,tapa:0};let ap=0,sb=0;
+for(const k in est)$(k).onclick=()=>{est[k]=1-est[k];$(k).setAttribute('aria-pressed',!!est[k]);araña.visible=!!est.arana};
+O.addEventListener('start',()=>{ida=null;for(const b in V)$(b).setAttribute('aria-pressed',false)});
+function cuadro(){
+  if(ida){cam.position.lerp(ida[0],.12);O.target.lerp(ida[1],.12);if(cam.position.distanceTo(ida[0])<.01)ida=null}
+  const f=quieto?1:.12;ap+=(est.puertas-ap)*f;sb+=(est.tapa-sb)*f;
+  pi.rotation.y=-1.75*ap;pd.rotation.y=1.75*ap;tp.position.y=y0+2.6*sb;tp.rotation.z=.10*sb;
+  O.update();R.render(S,cam)}
+ir('frente',true);cam.position.x=-dist*.42;for(const b in V)$(b).setAttribute('aria-pressed',false);
+self.__v={ir,cuadro,cam,O,est,R};
+if(!self.QUIETO)R.setAnimationLoop(cuadro);self.__ok=1;
+}catch(e){const p=$('estado')||document.body.appendChild(Object.assign(document.createElement('p'),{id:'estado'}));p.textContent='No se pudo mostrar el 3D en este navegador. Probá con otro o actualizá la página.';console.error(e)}
+</script></body></html>
