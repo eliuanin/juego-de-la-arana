@@ -1,10 +1,14 @@
 class_name Sapo
 extends CharacterBody3D
-## El sapo del tambor. Mira a la araña y elige entre cuatro ataques:
+## El sapo del tambor. Mira a la araña y elige entre sus ataques:
 ## - golpe_tambor: una onda recta hacia donde está parada (onda_recta.gd). Se esquiva al costado.
 ## - golpe_doble: tres ondas rectas en abanico. Se pasa entre dos, o saltando.
 ## - salto: cae sobre la sombra que marca el piso y larga una onda redonda fuerte (onda_redonda.gd). Se salta.
 ## - lengua: si la agarra, la arrastra hasta él (lengua.gd). Se esquiva al costado o se desvía, y queda mareado.
+##   Cada tanto, además se la traga: hay que cortar para salir de la panza (estomago_sapo.gd).
+## - inflar: infla la panza y los cortes rebotan contra quien pega. Hay que esperar a que se desinfle.
+## Con menos de media vida se enoja: hace todo más rápido y suma el redoble, cinco golpes de tambor seguidos,
+## cada uno más rápido que el anterior.
 ## El origen está en el piso, en el centro del sapo, y mira a +Z.
 ## Las zonas que reciben golpes son las de la escena, con las mismas formas que el choque.
 
@@ -24,7 +28,8 @@ const PARCHE := Vector3(0, 1.6, 3.95)
 
 ## Descanso antes del primer ataque, y después de cada uno. Ahí es cuando se le puede pegar tranquilo.
 const ARRANQUE := 2.0
-const DESCANSO := {"golpe_tambor": 0.7, "golpe_doble": 1.0, "salto": 1.6, "lengua": 1.0}
+const DESCANSO := {"golpe_tambor": 0.7, "golpe_doble": 1.0, "salto": 1.6, "lengua": 1.0,
+	"inflar": 1.4, "redoble": 1.8, "tragar": 2.6}
 ## Cuánto gira por segundo, en radianes, y con cuánto error se conforma para atacar.
 const GIRO := 2.2
 const DE_FRENTE := 0.3
@@ -48,6 +53,29 @@ const LENGUA_DANO := 12.0
 ## Hasta dónde arrastra a la araña: justo delante del tambor.
 const LENGUA_TRAE := 6.8
 const MAREADO := 1.6
+## Tragarla: como mucho una vez cada tantos segundos; las otras veces solo la arrastra.
+const TRAGA_CADA := 25.0
+const TRAGA_SUBE := 0.35
+## Cuando le cortan la panza por dentro, le duele esto.
+const TRAGA_DUELE := 60.0
+const PANZA := Vector3(0, -36, 0)   # dónde está el estómago, debajo del terrario
+
+## Inflarse: tarda en llenarse (ahí todavía se le puede pegar), aguanta y se desinfla.
+const INFLAR_AVISO := 0.55
+const INFLAR_AGUANTA := 2.6
+const INFLAR_CADA := 11.0
+## Lo que rebota: una parte de lo que pegaba el corte, con un tope.
+const REBOTE_PARTE := 0.6
+const REBOTE_TOPE := 18.0
+## Si le pegan tantas veces en este rato, se infla en cuanto puede.
+const HARTO_GOLPES := 5
+const HARTO_RATO := 5.0
+
+## Enojado: desde qué parte de la vida, y cuánto más rápido hace todo.
+const FURIA_DESDE := 0.5
+const FURIA_RAPIDEZ := 1.25
+const FURIA_DESCANSO := 0.7
+const REDOBLE := [1.2, 1.45, 1.75, 2.05, 2.4]
 
 ## Si es falso, no arranca ataques solo.
 @export var ataca := true
@@ -61,6 +89,17 @@ var _meta := Vector3.ZERO  # a dónde apunta
 var _desde := Vector3.ZERO
 var _volando := false
 var _agarrada := false
+var enojado := false
+var inflado := false       # los cortes le rebotan
+var _espera_tragar := 0.0
+var _espera_inflar := 6.0
+var _hartos: Array[float] = []   # cuándo le pegaron, para saber si está harto
+var _reloj := 0.0
+var _ritmo := 1.0          # con qué rapidez va el golpe de tambor en curso
+var _numero := 0           # por qué golpe del redoble va
+var _telon := ColorRect.new()
+var _consejo := Label.new()
+var estomago := EstomagoSapo.new()
 var _golpe_lengua: Golpe
 var _anteriores: Array[String] = []
 var _audio := AudioStreamPlayer.new()
@@ -73,16 +112,26 @@ var _sombra := MeshInstance3D.new()
 
 func _ready() -> void:
 	vida.agotada.connect(_vencido)
+	vida.golpeada.connect(_al_golpear)
+	vida.defensa = _defender
 	_audio.max_polyphony = 3
 	add_child(_audio)
 	add_child(_lengua)
 	_armar_sombra()
+	estomago.top_level = true
+	estomago.position = PANZA
+	add_child(estomago)
+	estomago.cortada.connect(_escupir)
+	_armar_telon()
 
 
 func _physics_process(delta: float) -> void:
 	if vida.actual <= 0.0 and not _volando:
 		return
 	_t += delta
+	_reloj += delta
+	_espera_tragar -= delta
+	_espera_inflar -= delta
 	match ataque:
 		"":
 			_descansar(delta)
@@ -90,6 +139,12 @@ func _physics_process(delta: float) -> void:
 			_saltar()
 		"lengua":
 			_lamer(delta)
+		"inflar":
+			_inflar()
+		"redoble":
+			_redoblar(delta)
+		"tragar":
+			_tragar()
 		_:
 			_tocar(delta)
 
@@ -105,7 +160,7 @@ func _descansar(delta: float) -> void:
 	if _descanso > 0.0:
 		return
 	var elegido := _elegir(arana)
-	if elegido == "salto" or falta < DE_FRENTE:
+	if elegido in ["salto", "inflar"] or falta < DE_FRENTE:
 		atacar(elegido)
 
 
@@ -121,6 +176,12 @@ func _elegir(arana: Arana) -> String:
 		pesos.salto = 4.0
 	if lejos > 6.0 and lejos < LENGUA_ALCANCE - 1.0 and arana.global_position.y < 6.0:
 		pesos.lengua = 2.5
+	if lejos < 9.0 and _espera_inflar <= 0.0:
+		pesos.inflar = 1.5
+		if _hartos.filter(func(t: float) -> bool: return _reloj - t < HARTO_RATO).size() >= HARTO_GOLPES:
+			return "inflar"
+	if enojado:
+		pesos.redoble = 3.5
 	# nunca tres veces seguidas lo mismo
 	if _anteriores.size() == 2 and _anteriores[0] == _anteriores[1]:
 		pesos.erase(_anteriores[0])
@@ -144,15 +205,17 @@ func atacar(nombre: String) -> void:
 	_t = 0.0
 	_hecho = false
 	_agarrada = false
+	_numero = 0
 	modelo.girando = false
 	var arana := _rival()
 	_meta = arana.global_position if arana else to_global(Vector3(0, 0, 10))
 	if TAMBORES.has(nombre):
-		modelo.golpear(nombre)
+		_ritmo = _rapidez()
+		modelo.golpear(nombre, _ritmo)
 
 
 func _terminar(descanso := -1.0) -> void:
-	_descanso = DESCANSO[ataque] if descanso < 0.0 else descanso
+	_descanso = DESCANSO[ataque] * (FURIA_DESCANSO if enojado else 1.0) if descanso < 0.0 else descanso
 	ataque = ""
 	modelo.boca = 0.0
 	modelo.estirado = 1.0
@@ -162,16 +225,38 @@ func _terminar(descanso := -1.0) -> void:
 
 func _tocar(delta: float) -> void:
 	var a: Dictionary = TAMBORES[ataque]
-	if _t < a.pega - APUNTA_HASTA:
+	if _t < a.pega / _ritmo - APUNTA_HASTA:
 		_apuntar(delta)
-	if not _hecho and _t >= a.pega:
+	if not _hecho and _t >= a.pega / _ritmo:
 		_hecho = true
 		for grados: float in a.abanico:
 			_largar(a, deg_to_rad(grados))
 		_sonar(a.sonido)
 		get_tree().call_group("camara_accion", "sacudir", 0.10 * a.fuerza)
-	if _t >= modelo.duracion(ataque):
+	if _t >= modelo.duracion(ataque) / _ritmo:
 		_terminar()
+
+
+## Un tamborazo atrás del otro, cada vez más rápido. En cada uno vuelve a apuntar.
+func _redoblar(delta: float) -> void:
+	var a: Dictionary = TAMBORES.golpe_tambor
+	var ritmo: float = REDOBLE[mini(_numero, REDOBLE.size() - 1)]
+	if _numero >= REDOBLE.size():
+		if _t >= 0.9:
+			_terminar()
+		return
+	if not _hecho:
+		_hecho = true
+		modelo.golpear("golpe_tambor", ritmo)
+	if _t < (a.pega - APUNTA_HASTA) / ritmo:
+		_apuntar(delta)
+	if _t >= a.pega / ritmo:
+		_largar(a, 0.0)
+		_sonar(a.sonido, 1.0 + 0.06 * _numero)
+		get_tree().call_group("camara_accion", "sacudir", 0.08)
+		_numero += 1
+		_hecho = false
+		_t = 0.0 if _numero >= REDOBLE.size() else 0.25 / ritmo
 
 
 func _largar(a: Dictionary, desvio: float) -> void:
@@ -324,6 +409,9 @@ func _traer(arana: Arana) -> void:
 	if d.length() < LENGUA_TRAE:
 		d = d.normalized() * LENGUA_TRAE
 		_agarrada = false
+		if _espera_tragar <= 0.0:
+			_empezar_a_tragar(arana)
+			return
 	arana.global_position.x = global_position.x + d.x
 	arana.global_position.z = global_position.z + d.y
 	arana.velocity = Vector3.ZERO
@@ -335,9 +423,140 @@ func al_ser_desviado(golpe: Golpe) -> void:
 		_lengua.guardar()
 		_terminar(MAREADO)
 		modelo.estirado = 0.86
-		get_tree().create_timer(MAREADO * 0.8, false).timeout.connect(func() -> void:
-			if ataque == "":
-				modelo.estirado = 1.0)
+		_enderezarse(MAREADO * 0.8)
+
+
+func _enderezarse(espera: float) -> void:
+	get_tree().create_timer(espera, false).timeout.connect(func() -> void:
+		if ataque == "":
+			modelo.estirado = 1.0)
+
+
+# ---- tragársela
+
+func _empezar_a_tragar(arana: Arana) -> void:
+	_lengua.guardar()
+	ataque = "tragar"
+	_t = 0.0
+	_espera_tragar = TRAGA_CADA
+	_desde = arana.global_position
+	modelo.boca = 1.0
+
+
+## La levanta hasta la boca, y adentro. De ahí en más espera: sale cuando ella corta (_escupir).
+func _tragar() -> void:
+	var arana := _rival()
+	if estomago.adentro:
+		modelo.boca = 0.0
+		modelo.estirado = 1.0 + 0.05 * sin(_t * 9.0)
+		return
+	if not arana:
+		_terminar()
+		return
+	var s := clampf(_t / TRAGA_SUBE, 0.0, 1.0)
+	arana.global_position = _desde.lerp(modelo.lugar_boca() - global_basis.z * 0.6, s * s)
+	arana.velocity = Vector3.ZERO
+	if s >= 1.0:
+		_quitar_ondas()
+		_tapar()
+		_sonar(SONIDO_LENGUA, 0.4)
+		estomago.entrar(arana)
+		_consejo.show()
+
+
+func _escupir() -> void:
+	if not estomago.adentro:
+		return
+	var lugar := to_global(Vector3(0, 0, 8.5))
+	lugar.y = 0.0
+	_tapar()
+	_consejo.hide()
+	estomago.salir(lugar, rotation.y + PI, self)
+	_sonar(TAMBORES.golpe_doble.sonido, 0.8)
+	get_tree().call_group("camara_accion", "sacudir", 0.35)
+	_terminar(DESCANSO.tragar)
+	modelo.estirado = 0.86
+	_enderezarse(DESCANSO.tragar * 0.8)
+	var golpe := Golpe.new(TRAGA_DUELE, 2.0)
+	golpe.punto = to_global(Vector3(0, 2.6, 2.4))
+	vida.recibir(golpe)
+	Impacto.mostrar(get_parent(), golpe)
+
+
+## Un pantallazo oscuro que se va enseguida: disimula el cambio de lugar.
+func _tapar() -> void:
+	_telon.modulate.a = 1.0
+	create_tween().tween_property(_telon, "modulate:a", 0.0, 0.45).set_ease(Tween.EASE_IN)
+
+
+func _armar_telon() -> void:
+	var capa := CanvasLayer.new()
+	capa.layer = -1
+	_telon.color = Color("2a0d18")
+	_telon.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_telon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_telon.modulate.a = 0.0
+	capa.add_child(_telon)
+	_consejo.text = "¡CORTÁ PARA SALIR!"
+	_consejo.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 90)
+	_consejo.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_consejo.add_theme_font_size_override("font_size", 36)
+	_consejo.add_theme_color_override("font_color", Color(1, 0.97, 0.88))
+	_consejo.add_theme_color_override("font_outline_color", Color("1b1218"))
+	_consejo.add_theme_constant_override("outline_size", 10)
+	_consejo.hide()
+	capa.add_child(_consejo)
+	add_child(capa)
+
+
+# ---- inflarse
+
+func _inflar() -> void:
+	modelo.inflado = 1.0
+	inflado = _t >= INFLAR_AVISO and _t < INFLAR_AVISO + INFLAR_AGUANTA
+	if not _hecho:
+		_hecho = true
+		_espera_inflar = INFLAR_CADA
+		_hartos.clear()
+		_sonar(SONIDO_LENGUA, 0.35)
+	if _t >= INFLAR_AVISO + INFLAR_AGUANTA:
+		modelo.inflado = 0.0
+		_terminar()
+
+
+## Inflado, el corte rebota: a él no le hace nada y le vuelve a quien pegó.
+func _defender(golpe: Golpe) -> Golpe.Resultado:
+	if not inflado or not golpe.autor is Arana:
+		return Golpe.Resultado.RECIBIDO
+	_rebotar.call_deferred(golpe.autor, minf(golpe.dano * REBOTE_PARTE, REBOTE_TOPE))
+	return Golpe.Resultado.DESVIADO
+
+
+func _rebotar(arana: Arana, dano: float) -> void:
+	modelo.temblar()
+	var golpe := Golpe.new(dano, 1.6, self)
+	golpe.desviable = false
+	golpe.direccion = (arana.global_position - global_position).normalized()
+	golpe.punto = arana.global_position + Vector3.UP * 0.8
+	arana.vida.recibir(golpe)
+	Impacto.mostrar(get_parent(), golpe)
+
+
+# ---- enojarse
+
+func _al_golpear(_golpe: Golpe) -> void:
+	_hartos.append(_reloj)
+	if _hartos.size() > HARTO_GOLPES:
+		_hartos.pop_front()
+	if not enojado and vida.actual > 0.0 and vida.actual <= vida.maxima * FURIA_DESDE:
+		enojado = true
+		modelo.enojarse()
+		_sonar(TAMBORES.golpe_doble.sonido, 0.55)
+		get_tree().call_group("camara_accion", "sacudir", 0.3)
+
+
+func _rapidez() -> float:
+	return FURIA_RAPIDEZ if enojado else 1.0
 
 
 # ---- lo demás
@@ -345,6 +564,12 @@ func al_ser_desviado(golpe: Golpe) -> void:
 func _rival() -> Arana:
 	var arana := get_tree().get_first_node_in_group("aranas") as Arana
 	return arana if arana and arana.vida.actual > 0.0 else null
+
+
+func _quitar_ondas() -> void:
+	for onda in get_parent().get_children():
+		if onda is OndaRecta or onda is OndaRedonda:
+			onda.queue_free()
 
 
 func _plano(v: Vector3) -> Vector2:
@@ -389,9 +614,8 @@ func _armar_sombra() -> void:
 ## Vencido no ataca más, no recibe golpes ni atrae los cortes, y sus ondas desaparecen.
 ## Si lo vencen en el aire, primero termina de caer.
 func _vencido() -> void:
-	for onda in get_parent().get_children():
-		if onda is OndaRecta or onda is OndaRedonda:
-			onda.queue_free()
+	_quitar_ondas()
+	inflado = false
 	for zona: ZonaGolpeable in $Zonas.get_children():
 		zona.collision_layer = 0
 		zona.remove_from_group("objetivos")
