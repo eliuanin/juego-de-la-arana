@@ -88,8 +88,8 @@ ambient_light_energy = 0.55
 
 [node name="ArenaEstanque" type="Node3D"]
 script = ExtResource("1")
-altas = Array[StringName]([&"Rama", &"ToriiViga", &"ToriiTecho", &"ToriiTapa"])
-interior = AABB(-24, 0, -16, 48, 12, 32)
+altas = Array[StringName]([&"RamaIzquierda", &"RamaDerecha", &"ToriiViga", &"ToriiTecho", &"ToriiTapa"])
+interior = AABB(-48, 0, -32, 96, 16, 64)
 
 [node name="Modelo" type="Node3D" parent="."]
 
@@ -97,54 +97,54 @@ interior = AABB(-24, 0, -16, 48, 12, 32)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
 use_collision = true
 collision_layer = 1
-size = Vector3(50, 1, 34)
+size = Vector3(98, 1, 66)
 material = SubResource("tierra")
 
 [node name="ParedFondo" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, -16.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, -32.5)
 cast_shadow = 0
 use_collision = true
 collision_layer = 1
-size = Vector3(50, 12, 1)
+size = Vector3(98, 16, 1)
 material = SubResource("pared")
 
 [node name="ParedFrente" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, 16.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 32.5)
 cast_shadow = 0
 use_collision = true
 collision_layer = 1
-size = Vector3(50, 12, 1)
+size = Vector3(98, 16, 1)
 material = SubResource("pared")
 
 [node name="ParedIzquierda" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.5, 6, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -48.5, 8, 0)
 cast_shadow = 0
 use_collision = true
 collision_layer = 1
-size = Vector3(1, 12, 32)
+size = Vector3(1, 16, 64)
 material = SubResource("pared")
 
 [node name="ParedDerecha" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.5, 6, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48.5, 8, 0)
 cast_shadow = 0
 use_collision = true
 collision_layer = 1
-size = Vector3(1, 12, 32)
+size = Vector3(1, 16, 64)
 material = SubResource("pared")
 
 [node name="Tapa" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 12.25, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 16.25, 0)
 cast_shadow = 0
 use_collision = true
 collision_layer = 1
-size = Vector3(50, 0.5, 34)
+size = Vector3(98, 0.5, 66)
 material = SubResource("tapa")
 
 [node name="Roca1" type="CSGPolygon3D" parent="Modelo"]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 3, 0)
 use_collision = true
 collision_layer = 9
-polygon = PackedVector2Array(-24, 16, -24, 11.0503, -19.0503, 16)
+polygon = PackedVector2Array(-48, 32, -48, 22.8076, -38.8076, 32)
 depth = 3
 material = SubResource("roca")
 
@@ -152,97 +152,125 @@ material = SubResource("roca")
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 2.4, 0)
 use_collision = true
 collision_layer = 9
-polygon = PackedVector2Array(24, 16, 19.0503, 16, 24, 11.0503)
+polygon = PackedVector2Array(48, 32, 39.5147, 32, 48, 23.5147)
 depth = 2.4
 material = SubResource("roca")
 
 [node name="Roca3" type="CSGPolygon3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 4.5, 0)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 5, 0)
 use_collision = true
 collision_layer = 9
-polygon = PackedVector2Array(-24, -16, -18.7674, -16, -24, -10.7674)
-depth = 4.5
+polygon = PackedVector2Array(-48, -32, -37.3934, -32, -48, -21.3934)
+depth = 5
 material = SubResource("roca")
 
 [node name="Roca4" type="CSGPolygon3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 3.6, 0)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 3.8, 0)
 use_collision = true
 collision_layer = 9
-polygon = PackedVector2Array(24, -16, 24, -11.0503, 19.0503, -16)
-depth = 3.6
+polygon = PackedVector2Array(48, -32, 48, -22.4541, 38.4541, -32)
+depth = 3.8
 material = SubResource("roca")
 
 [node name="SalientesIzquierda" type="Node3D" parent="Modelo"]
 
 [node name="Bajo" type="CSGBox3D" parent="Modelo/SalientesIzquierda"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -22.6, 2.6, 6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -46.6, 2.6, -6.25)
 use_collision = true
 collision_layer = 1
-size = Vector3(2.8, 0.4, 4.5)
+size = Vector3(2.8, 0.4, 5)
 material = SubResource("musgo")
 
 [node name="Medio" type="CSGBox3D" parent="Modelo/SalientesIzquierda"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -22.6, 4.2, 1.25)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -46.6, 4.2, -11)
 use_collision = true
 collision_layer = 1
 size = Vector3(2.8, 0.4, 4.5)
 material = SubResource("musgo")
 
 [node name="Alto" type="CSGBox3D" parent="Modelo/SalientesIzquierda"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -22.6, 5.8, -3.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -46.6, 5.8, -16)
+use_collision = true
+collision_layer = 1
+size = Vector3(2.8, 0.4, 5.5)
+material = SubResource("musgo")
+
+[node name="BajoLejos" type="CSGBox3D" parent="Modelo/SalientesIzquierda"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -46.6, 2.6, 6)
 use_collision = true
 collision_layer = 1
 size = Vector3(2.8, 0.4, 5)
 material = SubResource("musgo")
 
-[node name="SalientesDerecha" type="Node3D" parent="Modelo"]
-
-[node name="Bajo" type="CSGBox3D" parent="Modelo/SalientesDerecha"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22.6, 2.6, 1)
+[node name="MedioLejos" type="CSGBox3D" parent="Modelo/SalientesIzquierda"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -46.6, 4.2, 10.75)
 use_collision = true
 collision_layer = 1
 size = Vector3(2.8, 0.4, 4.5)
 material = SubResource("musgo")
 
+[node name="SalientesDerecha" type="Node3D" parent="Modelo"]
+
+[node name="Bajo" type="CSGBox3D" parent="Modelo/SalientesDerecha"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 46.6, 2.6, -6.25)
+use_collision = true
+collision_layer = 1
+size = Vector3(2.8, 0.4, 5)
+material = SubResource("musgo")
+
 [node name="Medio" type="CSGBox3D" parent="Modelo/SalientesDerecha"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22.6, 4.2, -3.75)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 46.6, 4.2, -11)
 use_collision = true
 collision_layer = 1
 size = Vector3(2.8, 0.4, 4.5)
 material = SubResource("musgo")
 
 [node name="Alto" type="CSGBox3D" parent="Modelo/SalientesDerecha"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22.6, 5.8, -8.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 46.6, 5.8, -16)
+use_collision = true
+collision_layer = 1
+size = Vector3(2.8, 0.4, 5.5)
+material = SubResource("musgo")
+
+[node name="BajoLejos" type="CSGBox3D" parent="Modelo/SalientesDerecha"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 46.6, 2.6, 8)
 use_collision = true
 collision_layer = 1
 size = Vector3(2.8, 0.4, 5)
 material = SubResource("musgo")
 
+[node name="MedioLejos" type="CSGBox3D" parent="Modelo/SalientesDerecha"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 46.6, 4.2, 12.75)
+use_collision = true
+collision_layer = 1
+size = Vector3(2.8, 0.4, 4.5)
+material = SubResource("musgo")
+
 [node name="SalientesFrente" type="Node3D" parent="Modelo"]
 
 [node name="BajoIzquierda" type="CSGBox3D" parent="Modelo/SalientesFrente"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 2.6, 14.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28, 2.6, 30.6)
 use_collision = true
 collision_layer = 1
-size = Vector3(5, 0.4, 2.8)
+size = Vector3(5.5, 0.4, 2.8)
 material = SubResource("musgo")
 
 [node name="MedioIzquierda" type="CSGBox3D" parent="Modelo/SalientesFrente"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 4.2, 14.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -23, 4.2, 30.6)
 use_collision = true
 collision_layer = 1
 size = Vector3(4.5, 0.4, 2.8)
 material = SubResource("musgo")
 
 [node name="BajoDerecha" type="CSGBox3D" parent="Modelo/SalientesFrente"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 2.6, 14.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 2.6, 30.6)
 use_collision = true
 collision_layer = 1
-size = Vector3(5, 0.4, 2.8)
+size = Vector3(5.5, 0.4, 2.8)
 material = SubResource("musgo")
 
 [node name="MedioDerecha" type="CSGBox3D" parent="Modelo/SalientesFrente"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 4.2, 14.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 4.2, 30.6)
 use_collision = true
 collision_layer = 1
 size = Vector3(4.5, 0.4, 2.8)
@@ -251,35 +279,70 @@ material = SubResource("musgo")
 [node name="SalientesFondo" type="Node3D" parent="Modelo"]
 
 [node name="BajoIzquierda" type="CSGBox3D" parent="Modelo/SalientesFondo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 2.6, -14.6)
-use_collision = true
-collision_layer = 1
-size = Vector3(6, 0.4, 2.8)
-material = SubResource("musgo")
-
-[node name="Medio" type="CSGBox3D" parent="Modelo/SalientesFondo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 4.2, -14.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -22.25, 2.6, -30.6)
 use_collision = true
 collision_layer = 1
 size = Vector3(5, 0.4, 2.8)
 material = SubResource("musgo")
 
-[node name="BajoDerecha" type="CSGBox3D" parent="Modelo/SalientesFondo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 2.6, -14.6)
+[node name="MedioIzquierda" type="CSGBox3D" parent="Modelo/SalientesFondo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -27, 4.2, -30.6)
 use_collision = true
 collision_layer = 1
-size = Vector3(6, 0.4, 2.8)
+size = Vector3(4.5, 0.4, 2.8)
 material = SubResource("musgo")
 
-[node name="Rama" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(0.9946, 0, 0.1036, 0, 1, 0, -0.1036, 0, 0.9946, 0, 5.55, -6)
+[node name="AltoIzquierda" type="CSGBox3D" parent="Modelo/SalientesFondo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -32, 5.8, -30.6)
 use_collision = true
 collision_layer = 1
-size = Vector3(48.2597, 0.9, 2.6)
+size = Vector3(5.5, 0.4, 2.8)
+material = SubResource("musgo")
+
+[node name="Centro" type="CSGBox3D" parent="Modelo/SalientesFondo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, -30.6)
+use_collision = true
+collision_layer = 1
+size = Vector3(6.5, 0.4, 2.8)
+material = SubResource("musgo")
+
+[node name="BajoDerecha" type="CSGBox3D" parent="Modelo/SalientesFondo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22.25, 2.6, -30.6)
+use_collision = true
+collision_layer = 1
+size = Vector3(5, 0.4, 2.8)
+material = SubResource("musgo")
+
+[node name="MedioDerecha" type="CSGBox3D" parent="Modelo/SalientesFondo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27, 4.2, -30.6)
+use_collision = true
+collision_layer = 1
+size = Vector3(4.5, 0.4, 2.8)
+material = SubResource("musgo")
+
+[node name="AltoDerecha" type="CSGBox3D" parent="Modelo/SalientesFondo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32, 5.8, -30.6)
+use_collision = true
+collision_layer = 1
+size = Vector3(5.5, 0.4, 2.8)
+material = SubResource("musgo")
+
+[node name="RamaIzquierda" type="CSGBox3D" parent="Modelo"]
+transform = Transform3D(0.7071, 0, 0.7071, 0, 1, 0, -0.7071, 0, 0.7071, -40, 5.55, -24)
+use_collision = true
+collision_layer = 1
+size = Vector3(24.1274, 0.9, 2.6)
+material = SubResource("rama")
+
+[node name="RamaDerecha" type="CSGBox3D" parent="Modelo"]
+transform = Transform3D(0.7071, 0, -0.7071, 0, 1, 0, 0.7071, 0, 0.7071, 40, 5.55, -24)
+use_collision = true
+collision_layer = 1
+size = Vector3(24.1274, 0.9, 2.6)
 material = SubResource("rama")
 
 [node name="ToriiPosteIzquierdo" type="CSGCylinder3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 4.2, 11)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 4.2, 24)
 use_collision = true
 collision_layer = 9
 radius = 0.55
@@ -288,7 +351,7 @@ sides = 16
 material = SubResource("rojo")
 
 [node name="ToriiBaseIzquierdo" type="CSGCylinder3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.4, 11)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.4, 24)
 use_collision = true
 collision_layer = 9
 radius = 0.8
@@ -297,7 +360,7 @@ sides = 16
 material = SubResource("negro")
 
 [node name="ToriiPosteDerecho" type="CSGCylinder3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 4.2, 11)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 4.2, 24)
 use_collision = true
 collision_layer = 9
 radius = 0.55
@@ -306,7 +369,7 @@ sides = 16
 material = SubResource("rojo")
 
 [node name="ToriiBaseDerecho" type="CSGCylinder3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0.4, 11)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0.4, 24)
 use_collision = true
 collision_layer = 9
 radius = 0.8
@@ -315,21 +378,21 @@ sides = 16
 material = SubResource("negro")
 
 [node name="ToriiViga" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.7, 11)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.7, 24)
 use_collision = true
 collision_layer = 1
 size = Vector3(13.4, 0.7, 0.8)
 material = SubResource("rojo")
 
 [node name="ToriiTecho" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8.65, 11)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8.65, 24)
 use_collision = true
 collision_layer = 1
 size = Vector3(15, 0.7, 2)
 material = SubResource("rojo")
 
 [node name="ToriiTapa" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.15, 11)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.15, 24)
 use_collision = true
 collision_layer = 1
 size = Vector3(16, 0.3, 2.6)
@@ -338,7 +401,7 @@ material = SubResource("negro")
 [node name="Faroles" type="Node3D" parent="Modelo"]
 
 [node name="Farol1" type="Node3D" parent="Modelo/Faroles"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 0, 8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, 0, 22.5)
 
 [node name="Base" type="CSGCylinder3D" parent="Modelo/Faroles/Farol1"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
@@ -413,7 +476,7 @@ sides = 8
 material = SubResource("piedra")
 
 [node name="Farol2" type="Node3D" parent="Modelo/Faroles"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.5, 0, 8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 0, 22.5)
 
 [node name="Base" type="CSGCylinder3D" parent="Modelo/Faroles/Farol2"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
@@ -488,7 +551,7 @@ sides = 8
 material = SubResource("piedra")
 
 [node name="Farol3" type="Node3D" parent="Modelo/Faroles"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 0, -6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -42, 0, 1)
 
 [node name="Base" type="CSGCylinder3D" parent="Modelo/Faroles/Farol3"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
@@ -563,7 +626,7 @@ sides = 8
 material = SubResource("piedra")
 
 [node name="Farol4" type="Node3D" parent="Modelo/Faroles"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0, -6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 0, 2)
 
 [node name="Base" type="CSGCylinder3D" parent="Modelo/Faroles/Farol4"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
@@ -637,6 +700,306 @@ height = 0.4
 sides = 8
 material = SubResource("piedra")
 
+[node name="Farol5" type="Node3D" parent="Modelo/Faroles"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0, -27)
+
+[node name="Base" type="CSGCylinder3D" parent="Modelo/Faroles/Farol5"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+use_collision = true
+collision_layer = 9
+radius = 0.95
+height = 0.4
+sides = 6
+material = SubResource("piedra_oscura")
+
+[node name="Pie" type="CSGCylinder3D" parent="Modelo/Faroles/Farol5"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+use_collision = true
+collision_layer = 9
+radius = 0.38
+height = 1.4
+sides = 10
+material = SubResource("piedra")
+
+[node name="Plato" type="CSGCylinder3D" parent="Modelo/Faroles/Farol5"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.95, 0)
+use_collision = true
+collision_layer = 9
+radius = 0.85
+height = 0.3
+sides = 6
+material = SubResource("piedra")
+
+[node name="Fuego" type="CSGBox3D" parent="Modelo/Faroles/Farol5"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.45, 0)
+cast_shadow = 0
+use_collision = true
+collision_layer = 9
+size = Vector3(0.8, 0.7, 0.8)
+material = SubResource("fuego")
+
+[node name="Esquina1" type="CSGBox3D" parent="Modelo/Faroles/Farol5"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.42, 2.45, -0.42)
+size = Vector3(0.2, 0.7, 0.2)
+material = SubResource("piedra")
+
+[node name="Esquina2" type="CSGBox3D" parent="Modelo/Faroles/Farol5"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.42, 2.45, -0.42)
+size = Vector3(0.2, 0.7, 0.2)
+material = SubResource("piedra")
+
+[node name="Esquina3" type="CSGBox3D" parent="Modelo/Faroles/Farol5"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.42, 2.45, 0.42)
+size = Vector3(0.2, 0.7, 0.2)
+material = SubResource("piedra")
+
+[node name="Esquina4" type="CSGBox3D" parent="Modelo/Faroles/Farol5"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.42, 2.45, 0.42)
+size = Vector3(0.2, 0.7, 0.2)
+material = SubResource("piedra")
+
+[node name="Techo" type="CSGCylinder3D" parent="Modelo/Faroles/Farol5"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.1, 0)
+use_collision = true
+collision_layer = 9
+radius = 1.25
+height = 0.65
+sides = 6
+cone = true
+material = SubResource("piedra_oscura")
+
+[node name="Punta" type="CSGCylinder3D" parent="Modelo/Faroles/Farol5"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.45, 0)
+radius = 0.2
+height = 0.4
+sides = 8
+material = SubResource("piedra")
+
+[node name="Farol6" type="Node3D" parent="Modelo/Faroles"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0, -27)
+
+[node name="Base" type="CSGCylinder3D" parent="Modelo/Faroles/Farol6"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+use_collision = true
+collision_layer = 9
+radius = 0.95
+height = 0.4
+sides = 6
+material = SubResource("piedra_oscura")
+
+[node name="Pie" type="CSGCylinder3D" parent="Modelo/Faroles/Farol6"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+use_collision = true
+collision_layer = 9
+radius = 0.38
+height = 1.4
+sides = 10
+material = SubResource("piedra")
+
+[node name="Plato" type="CSGCylinder3D" parent="Modelo/Faroles/Farol6"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.95, 0)
+use_collision = true
+collision_layer = 9
+radius = 0.85
+height = 0.3
+sides = 6
+material = SubResource("piedra")
+
+[node name="Fuego" type="CSGBox3D" parent="Modelo/Faroles/Farol6"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.45, 0)
+cast_shadow = 0
+use_collision = true
+collision_layer = 9
+size = Vector3(0.8, 0.7, 0.8)
+material = SubResource("fuego")
+
+[node name="Esquina1" type="CSGBox3D" parent="Modelo/Faroles/Farol6"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.42, 2.45, -0.42)
+size = Vector3(0.2, 0.7, 0.2)
+material = SubResource("piedra")
+
+[node name="Esquina2" type="CSGBox3D" parent="Modelo/Faroles/Farol6"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.42, 2.45, -0.42)
+size = Vector3(0.2, 0.7, 0.2)
+material = SubResource("piedra")
+
+[node name="Esquina3" type="CSGBox3D" parent="Modelo/Faroles/Farol6"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.42, 2.45, 0.42)
+size = Vector3(0.2, 0.7, 0.2)
+material = SubResource("piedra")
+
+[node name="Esquina4" type="CSGBox3D" parent="Modelo/Faroles/Farol6"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.42, 2.45, 0.42)
+size = Vector3(0.2, 0.7, 0.2)
+material = SubResource("piedra")
+
+[node name="Techo" type="CSGCylinder3D" parent="Modelo/Faroles/Farol6"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.1, 0)
+use_collision = true
+collision_layer = 9
+radius = 1.25
+height = 0.65
+sides = 6
+cone = true
+material = SubResource("piedra_oscura")
+
+[node name="Punta" type="CSGCylinder3D" parent="Modelo/Faroles/Farol6"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.45, 0)
+radius = 0.2
+height = 0.4
+sides = 8
+material = SubResource("piedra")
+
+[node name="Farol7" type="Node3D" parent="Modelo/Faroles"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -31, 0, 24)
+
+[node name="Base" type="CSGCylinder3D" parent="Modelo/Faroles/Farol7"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+use_collision = true
+collision_layer = 9
+radius = 0.95
+height = 0.4
+sides = 6
+material = SubResource("piedra_oscura")
+
+[node name="Pie" type="CSGCylinder3D" parent="Modelo/Faroles/Farol7"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+use_collision = true
+collision_layer = 9
+radius = 0.38
+height = 1.4
+sides = 10
+material = SubResource("piedra")
+
+[node name="Plato" type="CSGCylinder3D" parent="Modelo/Faroles/Farol7"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.95, 0)
+use_collision = true
+collision_layer = 9
+radius = 0.85
+height = 0.3
+sides = 6
+material = SubResource("piedra")
+
+[node name="Fuego" type="CSGBox3D" parent="Modelo/Faroles/Farol7"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.45, 0)
+cast_shadow = 0
+use_collision = true
+collision_layer = 9
+size = Vector3(0.8, 0.7, 0.8)
+material = SubResource("fuego")
+
+[node name="Esquina1" type="CSGBox3D" parent="Modelo/Faroles/Farol7"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.42, 2.45, -0.42)
+size = Vector3(0.2, 0.7, 0.2)
+material = SubResource("piedra")
+
+[node name="Esquina2" type="CSGBox3D" parent="Modelo/Faroles/Farol7"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.42, 2.45, -0.42)
+size = Vector3(0.2, 0.7, 0.2)
+material = SubResource("piedra")
+
+[node name="Esquina3" type="CSGBox3D" parent="Modelo/Faroles/Farol7"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.42, 2.45, 0.42)
+size = Vector3(0.2, 0.7, 0.2)
+material = SubResource("piedra")
+
+[node name="Esquina4" type="CSGBox3D" parent="Modelo/Faroles/Farol7"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.42, 2.45, 0.42)
+size = Vector3(0.2, 0.7, 0.2)
+material = SubResource("piedra")
+
+[node name="Techo" type="CSGCylinder3D" parent="Modelo/Faroles/Farol7"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.1, 0)
+use_collision = true
+collision_layer = 9
+radius = 1.25
+height = 0.65
+sides = 6
+cone = true
+material = SubResource("piedra_oscura")
+
+[node name="Punta" type="CSGCylinder3D" parent="Modelo/Faroles/Farol7"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.45, 0)
+radius = 0.2
+height = 0.4
+sides = 8
+material = SubResource("piedra")
+
+[node name="Farol8" type="Node3D" parent="Modelo/Faroles"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 31, 0, 24)
+
+[node name="Base" type="CSGCylinder3D" parent="Modelo/Faroles/Farol8"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+use_collision = true
+collision_layer = 9
+radius = 0.95
+height = 0.4
+sides = 6
+material = SubResource("piedra_oscura")
+
+[node name="Pie" type="CSGCylinder3D" parent="Modelo/Faroles/Farol8"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+use_collision = true
+collision_layer = 9
+radius = 0.38
+height = 1.4
+sides = 10
+material = SubResource("piedra")
+
+[node name="Plato" type="CSGCylinder3D" parent="Modelo/Faroles/Farol8"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.95, 0)
+use_collision = true
+collision_layer = 9
+radius = 0.85
+height = 0.3
+sides = 6
+material = SubResource("piedra")
+
+[node name="Fuego" type="CSGBox3D" parent="Modelo/Faroles/Farol8"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.45, 0)
+cast_shadow = 0
+use_collision = true
+collision_layer = 9
+size = Vector3(0.8, 0.7, 0.8)
+material = SubResource("fuego")
+
+[node name="Esquina1" type="CSGBox3D" parent="Modelo/Faroles/Farol8"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.42, 2.45, -0.42)
+size = Vector3(0.2, 0.7, 0.2)
+material = SubResource("piedra")
+
+[node name="Esquina2" type="CSGBox3D" parent="Modelo/Faroles/Farol8"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.42, 2.45, -0.42)
+size = Vector3(0.2, 0.7, 0.2)
+material = SubResource("piedra")
+
+[node name="Esquina3" type="CSGBox3D" parent="Modelo/Faroles/Farol8"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.42, 2.45, 0.42)
+size = Vector3(0.2, 0.7, 0.2)
+material = SubResource("piedra")
+
+[node name="Esquina4" type="CSGBox3D" parent="Modelo/Faroles/Farol8"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.42, 2.45, 0.42)
+size = Vector3(0.2, 0.7, 0.2)
+material = SubResource("piedra")
+
+[node name="Techo" type="CSGCylinder3D" parent="Modelo/Faroles/Farol8"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.1, 0)
+use_collision = true
+collision_layer = 9
+radius = 1.25
+height = 0.65
+sides = 6
+cone = true
+material = SubResource("piedra_oscura")
+
+[node name="Punta" type="CSGCylinder3D" parent="Modelo/Faroles/Farol8"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.45, 0)
+radius = 0.2
+height = 0.4
+sides = 8
+material = SubResource("piedra")
+
 [node name="Ambiente" type="WorldEnvironment" parent="."]
 environment = SubResource("tarde")
 
@@ -647,140 +1010,252 @@ light_energy = 0.95
 shadow_enabled = true
 shadow_blur = 0.0
 directional_shadow_mode = 0
-directional_shadow_max_distance = 110.0
+directional_shadow_max_distance = 150.0
 
 [node name="Decorado" type="Node3D" parent="."]
 
 [node name="Charco" type="CSGCylinder3D" parent="Decorado"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.5, 0.02, 1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 0.02, 2)
 cast_shadow = 0
-radius = 4
+radius = 7
 height = 0.05
-sides = 40
+sides = 56
 material = SubResource("agua")
 
 [node name="Orilla" type="CSGCylinder3D" parent="Decorado"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.5, 0.005, 1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 0.005, 2)
 cast_shadow = 0
-radius = 4.35
+radius = 7.4
 height = 0.03
-sides = 40
+sides = 56
 material = SubResource("piedra_oscura")
 
 [node name="Piedra1" type="CSGCylinder3D" parent="Decorado"]
-transform = Transform3D(-0.9912, 0, 0.1323, 0, 1, 0, -0.1323, 0, -0.9912, 16.8912, 0.05, 0.7215)
-radius = 0.491266
+transform = Transform3D(-0.9912, 0, 0.1323, 0, 1, 0, -0.1323, 0, -0.9912, 31.485, 0.05, 1.5252)
+radius = 0.551583
 height = 0.22
 sides = 7
 material = SubResource("piedra_oscura")
 
 [node name="Piedra2" type="CSGCylinder3D" parent="Decorado"]
-transform = Transform3D(0.3117, 0, -0.9502, 0, 1, 0, 0.9502, 0, 0.3117, 16.578, 0.05, 2.6522)
-radius = 0.457927
+transform = Transform3D(0.3117, 0, -0.9502, 0, 1, 0, 0.9502, 0, 0.3117, 31.3689, 0.05, 3.3959)
+radius = 0.509909
 height = 0.22
 sides = 7
 material = SubResource("piedra_oscura")
 
 [node name="Piedra3" type="CSGCylinder3D" parent="Decorado"]
-transform = Transform3D(-0.1669, 0, 0.986, 0, 1, 0, -0.986, 0, -0.1669, 14.7642, 0.05, 4.7727)
-radius = 0.538771
+transform = Transform3D(-0.1669, 0, 0.986, 0, 1, 0, -0.986, 0, -0.1669, 30.0388, 0.05, 6.4477)
+radius = 0.610964
 height = 0.22
 sides = 7
 material = SubResource("piedra_oscura")
 
 [node name="Piedra4" type="CSGCylinder3D" parent="Decorado"]
-transform = Transform3D(0.9365, 0, -0.3508, 0, 1, 0, 0.3508, 0, 0.9365, 13.3717, 0.05, 5.3128)
-radius = 0.492473
+transform = Transform3D(0.9365, 0, -0.3508, 0, 1, 0, 0.3508, 0, 0.9365, 29.3413, 0.05, 7.2651)
+radius = 0.553092
 height = 0.22
 sides = 7
 material = SubResource("piedra")
 
 [node name="Piedra5" type="CSGCylinder3D" parent="Decorado"]
-transform = Transform3D(0.3117, 0, -0.9502, 0, 1, 0, 0.9502, 0, 0.3117, 11.4174, 0.05, 5.2647)
-radius = 0.706275
+transform = Transform3D(0.3117, 0, -0.9502, 0, 1, 0, 0.9502, 0, 0.3117, 27.8707, 0.05, 8.424)
+radius = 0.820344
 height = 0.22
 sides = 7
 material = SubResource("piedra_oscura")
 
 [node name="Piedra6" type="CSGCylinder3D" parent="Decorado"]
-transform = Transform3D(0.8552, 0, 0.5183, 0, 1, 0, -0.5183, 0, 0.8552, 9.4302, 0.05, 4.1522)
-radius = 0.57394
+transform = Transform3D(0.8552, 0, 0.5183, 0, 1, 0, -0.5183, 0, 0.8552, 25.6105, 0.05, 9.325)
+radius = 0.654925
 height = 0.22
 sides = 7
 material = SubResource("piedra_oscura")
 
 [node name="Piedra7" type="CSGCylinder3D" parent="Decorado"]
-transform = Transform3D(0.4383, 0, 0.8988, 0, 1, 0, -0.8988, 0, 0.4383, 8.2026, 0.05, 1.9445)
-radius = 0.718681
+transform = Transform3D(0.4383, 0, 0.8988, 0, 1, 0, -0.8988, 0, 0.4383, 22.7448, 0.05, 9.3942)
+radius = 0.835851
 height = 0.22
 sides = 7
 material = SubResource("piedra")
 
 [node name="Piedra8" type="CSGCylinder3D" parent="Decorado"]
-transform = Transform3D(0.999, 0, 0.0453, 0, 1, 0, -0.0453, 0, 0.999, 8.2212, 0.05, -0.0255)
-radius = 0.485738
+transform = Transform3D(0.999, 0, 0.0453, 0, 1, 0, -0.0453, 0, 0.999, 20.9281, 0.05, 8.842)
+radius = 0.544673
 height = 0.22
 sides = 7
 material = SubResource("piedra_oscura")
 
 [node name="Piedra9" type="CSGCylinder3D" parent="Decorado"]
-transform = Transform3D(0.5778, 0, -0.8162, 0, 1, 0, 0.8162, 0, 0.5778, 9.0647, 0.05, -1.7493)
-radius = 0.731963
+transform = Transform3D(0.5778, 0, -0.8162, 0, 1, 0, 0.8162, 0, 0.5778, 19.378, 0.05, 7.9065)
+radius = 0.852453
 height = 0.22
 sides = 7
 material = SubResource("piedra_oscura")
 
 [node name="Piedra10" type="CSGCylinder3D" parent="Decorado"]
-transform = Transform3D(-0.9076, 0, 0.4198, 0, 1, 0, -0.4198, 0, -0.9076, 10.9475, 0.05, -3.117)
-radius = 0.615578
+transform = Transform3D(-0.9076, 0, 0.4198, 0, 1, 0, -0.4198, 0, -0.9076, 17.6828, 0.05, 6.0426)
+radius = 0.706973
 height = 0.22
 sides = 7
 material = SubResource("piedra_oscura")
 
 [node name="Piedra11" type="CSGCylinder3D" parent="Decorado"]
-transform = Transform3D(0.873, 0, 0.4877, 0, 1, 0, -0.4877, 0, 0.873, 12.6733, 0.05, -3.3966)
-radius = 0.572045
+transform = Transform3D(0.873, 0, 0.4877, 0, 1, 0, -0.4877, 0, 0.873, 16.9994, 0.05, 4.6909)
+radius = 0.652556
 height = 0.22
 sides = 7
 material = SubResource("piedra")
 
 [node name="Piedra12" type="CSGCylinder3D" parent="Decorado"]
-transform = Transform3D(-0.3038, 0, -0.9527, 0, 1, 0, 0.9527, 0, -0.3038, 14.9664, 0.05, -2.6438)
-radius = 0.848989
+transform = Transform3D(-0.3038, 0, -0.9527, 0, 1, 0, 0.9527, 0, -0.3038, 16.5003, 0.05, 2.0679)
+radius = 0.998736
 height = 0.22
 sides = 7
 material = SubResource("piedra_oscura")
 
 [node name="Piedra13" type="CSGCylinder3D" parent="Decorado"]
-transform = Transform3D(-0.8536, 0, 0.5209, 0, 1, 0, -0.5209, 0, -0.8536, 16.2075, 0.05, -1.3695)
-radius = 0.719512
+transform = Transform3D(-0.8536, 0, 0.5209, 0, 1, 0, -0.5209, 0, -0.8536, 16.65, 0.05, 0.5077)
+radius = 0.836889
+height = 0.22
+sides = 7
+material = SubResource("piedra")
+
+[node name="Piedra14" type="CSGCylinder3D" parent="Decorado"]
+transform = Transform3D(0.4046, 0, 0.9145, 0, 1, 0, -0.9145, 0, 0.4046, 17.4172, 0.05, -1.5939)
+radius = 0.816332
+height = 0.22
+sides = 7
+material = SubResource("piedra_oscura")
+
+[node name="Piedra15" type="CSGCylinder3D" parent="Decorado"]
+transform = Transform3D(0.8247, 0, -0.5656, 0, 1, 0, 0.5656, 0, 0.8247, 19.0013, 0.05, -3.5913)
+radius = 0.794384
+height = 0.22
+sides = 7
+material = SubResource("piedra")
+
+[node name="Piedra16" type="CSGCylinder3D" parent="Decorado"]
+transform = Transform3D(-0.1718, 0, 0.9851, 0, 1, 0, -0.9851, 0, -0.1718, 20.2455, 0.05, -4.4926)
+radius = 0.530805
+height = 0.22
+sides = 7
+material = SubResource("piedra")
+
+[node name="Piedra17" type="CSGCylinder3D" parent="Decorado"]
+transform = Transform3D(-0.4876, 0, 0.8731, 0, 1, 0, -0.8731, 0, -0.4876, 23.0783, 0.05, -5.4431)
+radius = 0.93105
+height = 0.22
+sides = 7
+material = SubResource("piedra")
+
+[node name="Piedra18" type="CSGCylinder3D" parent="Decorado"]
+transform = Transform3D(-0.6232, 0, 0.7821, 0, 1, 0, -0.7821, 0, -0.6232, 24.4891, 0.05, -5.484)
+radius = 0.729509
+height = 0.22
+sides = 7
+material = SubResource("piedra")
+
+[node name="Piedra19" type="CSGCylinder3D" parent="Decorado"]
+transform = Transform3D(-0.0949, 0, -0.9955, 0, 1, 0, 0.9955, 0, -0.0949, 26.4167, 0.05, -5.1)
+radius = 0.982237
+height = 0.22
+sides = 7
+material = SubResource("piedra_oscura")
+
+[node name="Piedra20" type="CSGCylinder3D" parent="Decorado"]
+transform = Transform3D(-0.4353, 0, 0.9003, 0, 1, 0, -0.9003, 0, -0.4353, 29.5051, 0.05, -3.0935)
+radius = 0.509094
+height = 0.22
+sides = 7
+material = SubResource("piedra_oscura")
+
+[node name="Piedra21" type="CSGCylinder3D" parent="Decorado"]
+transform = Transform3D(-0.2694, 0, 0.963, 0, 1, 0, -0.963, 0, -0.2694, 29.9494, 0.05, -2.5667)
+radius = 0.825961
+height = 0.22
+sides = 7
+material = SubResource("piedra")
+
+[node name="Piedra22" type="CSGCylinder3D" parent="Decorado"]
+transform = Transform3D(-0.0003, 0, 1, 0, 1, 0, -1, 0, -0.0003, 31.0197, 0.05, -0.6409)
+radius = 0.722071
 height = 0.22
 sides = 7
 material = SubResource("piedra")
 
 [node name="Paso1" type="CSGCylinder3D" parent="Decorado"]
-transform = Transform3D(0.8572, 0, 0.515, 0, 1, 0, -0.515, 0, 0.8572, -4, 0.03, -13)
+transform = Transform3D(0.8572, 0, 0.515, 0, 1, 0, -0.515, 0, 0.8572, 18, 0.03, -25)
 radius = 1.05
 height = 0.1
 sides = 8
 material = SubResource("piedra")
 
 [node name="Paso2" type="CSGCylinder3D" parent="Decorado"]
-transform = Transform3D(0.4695, 0, 0.8829, 0, 1, 0, -0.8829, 0, 0.4695, -1.8, 0.03, -10.2)
+transform = Transform3D(0.4695, 0, 0.8829, 0, 1, 0, -0.8829, 0, 0.4695, 14.5, 0.03, -22.6)
 radius = 1.05
 height = 0.1
 sides = 8
 material = SubResource("piedra")
 
 [node name="Paso3" type="CSGCylinder3D" parent="Decorado"]
-transform = Transform3D(-0.0523, 0, 0.9986, 0, 1, 0, -0.9986, 0, -0.0523, 0.6, 0.03, -7.6)
+transform = Transform3D(-0.0523, 0, 0.9986, 0, 1, 0, -0.9986, 0, -0.0523, 10.8, 0.03, -20.6)
 radius = 1.05
 height = 0.1
 sides = 8
 material = SubResource("piedra")
 
 [node name="Paso4" type="CSGCylinder3D" parent="Decorado"]
-transform = Transform3D(-0.5592, 0, 0.829, 0, 1, 0, -0.829, 0, -0.5592, 2.8, 0.03, -13.4)
+transform = Transform3D(-0.5592, 0, 0.829, 0, 1, 0, -0.829, 0, -0.5592, 7, 0.03, -18.4)
+radius = 1.05
+height = 0.1
+sides = 8
+material = SubResource("piedra")
+
+[node name="Paso5" type="CSGCylinder3D" parent="Decorado"]
+transform = Transform3D(-0.9063, 0, 0.4226, 0, 1, 0, -0.4226, 0, -0.9063, 3.6, 0.03, -15.6)
+radius = 1.05
+height = 0.1
+sides = 8
+material = SubResource("piedra")
+
+[node name="Paso6" type="CSGCylinder3D" parent="Decorado"]
+transform = Transform3D(-0.9945, 0, -0.1045, 0, 1, 0, 0.1045, 0, -0.9945, 1.2, 0.03, -12)
+radius = 1.05
+height = 0.1
+sides = 8
+material = SubResource("piedra")
+
+[node name="Paso7" type="CSGCylinder3D" parent="Decorado"]
+transform = Transform3D(-0.7986, 0, -0.6018, 0, 1, 0, 0.6018, 0, -0.7986, -1.5, 0.03, -8.6)
+radius = 1.05
+height = 0.1
+sides = 8
+material = SubResource("piedra")
+
+[node name="Paso8" type="CSGCylinder3D" parent="Decorado"]
+transform = Transform3D(-0.3746, 0, -0.9272, 0, 1, 0, 0.9272, 0, -0.3746, -22, 0.03, -4)
+radius = 1.05
+height = 0.1
+sides = 8
+material = SubResource("piedra")
+
+[node name="Paso9" type="CSGCylinder3D" parent="Decorado"]
+transform = Transform3D(0.1564, 0, -0.9877, 0, 1, 0, 0.9877, 0, 0.1564, -25.4, 0.03, -1.6)
+radius = 1.05
+height = 0.1
+sides = 8
+material = SubResource("piedra")
+
+[node name="Paso10" type="CSGCylinder3D" parent="Decorado"]
+transform = Transform3D(0.6428, 0, -0.766, 0, 1, 0, 0.766, 0, 0.6428, -28.4, 0.03, 1.4)
+radius = 1.05
+height = 0.1
+sides = 8
+material = SubResource("piedra")
+
+[node name="Paso11" type="CSGCylinder3D" parent="Decorado"]
+transform = Transform3D(0.9455, 0, -0.3256, 0, 1, 0, 0.3256, 0, 0.9455, -30.5, 0.03, 5)
 radius = 1.05
 height = 0.1
 sides = 8
@@ -789,12 +1264,12 @@ material = SubResource("piedra")
 [node name="Bambues" type="Node3D" parent="Decorado"]
 
 [node name="Bambu1" type="Node3D" parent="Decorado/Bambues"]
-transform = Transform3D(-0.617, 0.0203, 0.7867, 0, 0.9997, -0.0259, -0.7869, -0.016, -0.6168, -22.1081, 0, 15.0579)
+transform = Transform3D(-0.6534, -0.0036, 0.757, 0, 1, 0.0047, -0.757, 0.0031, -0.6534, -46.7055, 0, 29.6661)
 
 [node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.9053, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.0958, 0)
 radius = 0.15
-height = 7.81068
+height = 12.1917
 sides = 8
 material = SubResource("bambu")
 
@@ -819,13 +1294,34 @@ height = 0.1
 sides = 8
 material = SubResource("nudo")
 
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo6" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
 [node name="Bambu2" type="Node3D" parent="Decorado/Bambues"]
-transform = Transform3D(0.8054, -0.0272, 0.5921, 0, 0.9989, 0.0459, -0.5928, -0.037, 0.8045, -22.2712, 0, 14.0531)
+transform = Transform3D(-0.9009, 0.0028, -0.434, 0, 1, 0.0064, 0.434, 0.0057, -0.9009, -43.4783, 0, 28.309)
 
 [node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.1413, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.2782, 0)
 radius = 0.15
-height = 8.28268
+height = 10.5563
 sides = 8
 material = SubResource("bambu")
 
@@ -857,13 +1353,20 @@ height = 0.1
 sides = 8
 material = SubResource("nudo")
 
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
 [node name="Bambu3" type="Node3D" parent="Decorado/Bambues"]
-transform = Transform3D(0.079, -0.0176, 0.9967, 0, 0.9998, 0.0177, -0.9969, -0.0014, 0.079, -21.8166, 0, 14.5153)
+transform = Transform3D(0.9246, 0.0095, 0.3809, 0, 0.9997, -0.0248, -0.381, 0.023, 0.9243, -42.9174, 0, 31.1364)
 
 [node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu3"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.9577, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.7253, 0)
 radius = 0.15
-height = 7.91548
+height = 9.45066
 sides = 8
 material = SubResource("bambu")
 
@@ -888,13 +1391,20 @@ height = 0.1
 sides = 8
 material = SubResource("nudo")
 
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
 [node name="Bambu4" type="Node3D" parent="Decorado/Bambues"]
-transform = Transform3D(-0.3252, -0.0392, -0.9448, 0, 0.9991, -0.0414, 0.9457, -0.0135, -0.3249, -22.4902, 0, 15.4315)
+transform = Transform3D(-0.9581, -0.0025, -0.2864, 0, 1, -0.0087, 0.2864, -0.0083, -0.9581, -42.6469, 0, 29.5591)
 
 [node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu4"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.8551, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.0844, 0)
 radius = 0.15
-height = 7.71016
+height = 12.1687
 sides = 8
 material = SubResource("bambu")
 
@@ -919,13 +1429,34 @@ height = 0.1
 sides = 8
 material = SubResource("nudo")
 
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu4"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu4"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo6" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu4"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
 [node name="Bambu5" type="Node3D" parent="Decorado/Bambues"]
-transform = Transform3D(0.9935, -0.0025, 0.114, 0, 0.9998, 0.0221, -0.114, -0.022, 0.9932, -21.8833, 0, 13.9642)
+transform = Transform3D(-0.2663, 0.0501, 0.9626, 0, 0.9986, -0.052, -0.9639, -0.0139, -0.266, -47.3221, 0, 28.8285)
 
 [node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu5"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.4095, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.125, 0)
 radius = 0.15
-height = 10.819
+height = 10.25
 sides = 8
 material = SubResource("bambu")
 
@@ -965,12 +1496,12 @@ sides = 8
 material = SubResource("nudo")
 
 [node name="Bambu6" type="Node3D" parent="Decorado/Bambues"]
-transform = Transform3D(0.9372, -0.0044, -0.3487, 0, 0.9999, -0.0126, 0.3487, 0.0118, 0.9372, -21.7945, 0, 14.8433)
+transform = Transform3D(-0.927, -0.0003, 0.375, 0, 1, 0.0008, -0.375, 0.0008, -0.927, -46.4987, 0, 30.8543)
 
 [node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu6"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.432, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.2806, 0)
 radius = 0.15
-height = 10.864
+height = 12.5613
 sides = 8
 material = SubResource("bambu")
 
@@ -1009,13 +1540,20 @@ height = 0.1
 sides = 8
 material = SubResource("nudo")
 
+[node name="Nudo6" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu6"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
 [node name="Bambu7" type="Node3D" parent="Decorado/Bambues"]
-transform = Transform3D(-0.939, -0.0131, 0.3436, 0, 0.9993, 0.0381, -0.3438, 0.0357, -0.9384, 22.8545, 0, 15.1937)
+transform = Transform3D(-0.899, -0.013, 0.4378, 0, 0.9996, 0.0298, -0.438, 0.0268, -0.8986, -45.2825, 0, 29.4282)
 
 [node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu7"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.1359, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.7667, 0)
 radius = 0.15
-height = 10.2717
+height = 9.53343
 sides = 8
 material = SubResource("bambu")
 
@@ -1047,20 +1585,13 @@ height = 0.1
 sides = 8
 material = SubResource("nudo")
 
-[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu7"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
-radius = 0.19
-height = 0.1
-sides = 8
-material = SubResource("nudo")
-
 [node name="Bambu8" type="Node3D" parent="Decorado/Bambues"]
-transform = Transform3D(0.9983, -0.0028, 0.0589, 0, 0.9989, 0.0477, -0.059, -0.0476, 0.9971, 21.384, 0, 14.9699)
+transform = Transform3D(-0.987, -0.0046, -0.1606, 0, 0.9996, -0.0285, 0.1606, -0.0281, -0.9866, -47.316, 0, 30.6892)
 
 [node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu8"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.2633, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.657, 0)
 radius = 0.15
-height = 8.52654
+height = 9.31397
 sides = 8
 material = SubResource("bambu")
 
@@ -1093,12 +1624,12 @@ sides = 8
 material = SubResource("nudo")
 
 [node name="Bambu9" type="Node3D" parent="Decorado/Bambues"]
-transform = Transform3D(-0.2507, -0.0408, 0.9672, 0, 0.9991, 0.0422, -0.9681, 0.0106, -0.2505, 21.7758, 0, 14.9196)
+transform = Transform3D(0.7746, 0.0123, -0.6323, 0, 0.9998, 0.0194, 0.6324, -0.015, 0.7745, -46.1916, 0, 30.46)
 
 [node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu9"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.8391, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.46, 0)
 radius = 0.15
-height = 7.67827
+height = 10.9199
 sides = 8
 material = SubResource("bambu")
 
@@ -1123,13 +1654,27 @@ height = 0.1
 sides = 8
 material = SubResource("nudo")
 
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu9"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu9"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
 [node name="Bambu10" type="Node3D" parent="Decorado/Bambues"]
-transform = Transform3D(0.9313, -0.017, 0.3639, 0, 0.9989, 0.0466, -0.3643, -0.0434, 0.9303, 22.5673, 0, 15.1673)
+transform = Transform3D(-0.5726, -0.0318, -0.8192, 0, 0.9992, -0.0388, 0.8198, -0.0222, -0.5722, -44.6515, 0, 28.4192)
 
 [node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu10"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.4635, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.409, 0)
 radius = 0.15
-height = 10.927
+height = 8.81799
 sides = 8
 material = SubResource("bambu")
 
@@ -1161,20 +1706,13 @@ height = 0.1
 sides = 8
 material = SubResource("nudo")
 
-[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu10"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
-radius = 0.19
-height = 0.1
-sides = 8
-material = SubResource("nudo")
-
 [node name="Bambu11" type="Node3D" parent="Decorado/Bambues"]
-transform = Transform3D(0.9672, -0.0002, 0.2541, 0, 1, 0.001, -0.2541, -0.0009, 0.9672, 22.011, 0, 15.2606)
+transform = Transform3D(-0.9051, 0.0191, 0.4247, 0, 0.999, -0.045, -0.4252, -0.0407, -0.9042, -47.2975, 0, 30.2601)
 
 [node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu11"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.8373, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.5107, 0)
 radius = 0.15
-height = 7.67468
+height = 13.0215
 sides = 8
 material = SubResource("bambu")
 
@@ -1199,13 +1737,41 @@ height = 0.1
 sides = 8
 material = SubResource("nudo")
 
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu11"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu11"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo6" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu11"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo7" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu11"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
 [node name="Bambu12" type="Node3D" parent="Decorado/Bambues"]
-transform = Transform3D(-0.9832, -0.0052, -0.1826, 0, 0.9996, -0.0287, 0.1827, -0.0282, -0.9828, 21.3052, 0, 15.3044)
+transform = Transform3D(-0.2863, -0.0029, 0.9582, 0, 1, 0.003, -0.9582, 0.0009, -0.2863, -42.7793, 0, 30.9705)
 
 [node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu12"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.9981, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.0031, 0)
 radius = 0.15
-height = 7.99623
+height = 12.0061
 sides = 8
 material = SubResource("bambu")
 
@@ -1230,13 +1796,34 @@ height = 0.1
 sides = 8
 material = SubResource("nudo")
 
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu12"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu12"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo6" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu12"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
 [node name="Bambu13" type="Node3D" parent="Decorado/Bambues"]
-transform = Transform3D(0.0511, -0.0093, 0.9986, 0, 1, 0.0094, -0.9987, -0.0005, 0.0511, -21.3272, 0, -14.7356)
+transform = Transform3D(0.2167, 0.0308, 0.9758, 0, 0.9995, -0.0316, -0.9762, 0.0068, 0.2166, 45.9248, 0, 30.156)
 
 [node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu13"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.3186, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.1524, 0)
 radius = 0.15
-height = 8.63728
+height = 14.3049
 sides = 8
 material = SubResource("bambu")
 
@@ -1268,13 +1855,34 @@ height = 0.1
 sides = 8
 material = SubResource("nudo")
 
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu13"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo6" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu13"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo7" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu13"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
 [node name="Bambu14" type="Node3D" parent="Decorado/Bambues"]
-transform = Transform3D(0.7677, -0.0222, -0.6404, 0, 0.9994, -0.0347, 0.6408, 0.0266, 0.7672, -22.5733, 0, -15.1023)
+transform = Transform3D(-0.9997, 0.0009, 0.0227, 0, 0.9993, -0.0375, -0.0227, -0.0375, -0.999, 45.8073, 0, 30.245)
 
 [node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu14"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5737, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.8039, 0)
 radius = 0.15
-height = 7.14748
+height = 13.6077
 sides = 8
 material = SubResource("bambu")
 
@@ -1299,13 +1907,41 @@ height = 0.1
 sides = 8
 material = SubResource("nudo")
 
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu14"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu14"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo6" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu14"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo7" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu14"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
 [node name="Bambu15" type="Node3D" parent="Decorado/Bambues"]
-transform = Transform3D(0.0478, -0.0305, 0.9984, 0, 0.9995, 0.0306, -0.9989, -0.0015, 0.0478, -23.4304, 0, -15.093)
+transform = Transform3D(-0.7894, 0.0077, 0.6139, 0, 0.9999, -0.0125, -0.6139, -0.0099, -0.7893, 44.3607, 0, 30.888)
 
 [node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu15"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.4972, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.9803, 0)
 radius = 0.15
-height = 8.99432
+height = 9.96057
 sides = 8
 material = SubResource("bambu")
 
@@ -1337,13 +1973,20 @@ height = 0.1
 sides = 8
 material = SubResource("nudo")
 
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu15"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
 [node name="Bambu16" type="Node3D" parent="Decorado/Bambues"]
-transform = Transform3D(0.9486, 0.0142, 0.3163, 0, 0.999, -0.0448, -0.3166, 0.0425, 0.9476, 21.5866, 0, -15.2733)
+transform = Transform3D(0.6849, -0.0143, -0.7285, 0, 0.9998, -0.0197, 0.7286, 0.0135, 0.6848, 46.1528, 0, 28.7598)
 
 [node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu16"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.9629, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.6839, 0)
 radius = 0.15
-height = 7.92587
+height = 13.3677
 sides = 8
 material = SubResource("bambu")
 
@@ -1368,13 +2011,41 @@ height = 0.1
 sides = 8
 material = SubResource("nudo")
 
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu16"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu16"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo6" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu16"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo7" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu16"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
 [node name="Bambu17" type="Node3D" parent="Decorado/Bambues"]
-transform = Transform3D(0.8125, -0.0094, -0.5829, 0, 0.9999, -0.0161, 0.5829, 0.0131, 0.8124, 21.3207, 0, -14.8553)
+transform = Transform3D(-0.7723, 0.0198, 0.635, 0, 0.9995, -0.0312, -0.6353, -0.0241, -0.7719, 45.1391, 0, 30.2081)
 
 [node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu17"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.6307, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.626, 0)
 radius = 0.15
-height = 9.26138
+height = 11.252
 sides = 8
 material = SubResource("bambu")
 
@@ -1406,13 +2077,27 @@ height = 0.1
 sides = 8
 material = SubResource("nudo")
 
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu17"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo6" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu17"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
 [node name="Bambu18" type="Node3D" parent="Decorado/Bambues"]
-transform = Transform3D(0.8344, -0.0167, 0.5509, 0, 0.9995, 0.0303, -0.5512, -0.0253, 0.834, 21.8616, 0, -14.7091)
+transform = Transform3D(-0.0461, -0.0109, 0.9989, 0, 0.9999, 0.0109, -0.9989, 0.0005, -0.0461, 46.7163, 0, 29.548)
 
 [node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu18"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.0817, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.7392, 0)
 radius = 0.15
-height = 10.1634
+height = 9.47837
 sides = 8
 material = SubResource("bambu")
 
@@ -1444,7 +2129,936 @@ height = 0.1
 sides = 8
 material = SubResource("nudo")
 
-[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu18"]
+[node name="Bambu19" type="Node3D" parent="Decorado/Bambues"]
+transform = Transform3D(0.9442, 0.0155, 0.3289, 0, 0.9989, -0.0472, -0.3293, 0.0446, 0.9432, 45.5946, 0, 30.7885)
+
+[node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu19"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.6942, 0)
+radius = 0.15
+height = 13.3884
+sides = 8
+material = SubResource("bambu")
+
+[node name="Nudo1" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu19"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo2" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu19"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo3" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu19"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu19"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu19"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo6" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu19"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo7" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu19"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Bambu20" type="Node3D" parent="Decorado/Bambues"]
+transform = Transform3D(-0.9242, -0.0114, -0.3818, 0, 0.9996, -0.0298, 0.3819, -0.0275, -0.9238, 44.4586, 0, 28.881)
+
+[node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu20"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.5667, 0)
+radius = 0.15
+height = 9.13331
+sides = 8
+material = SubResource("bambu")
+
+[node name="Nudo1" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu20"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo2" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu20"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo3" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu20"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu20"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Bambu21" type="Node3D" parent="Decorado/Bambues"]
+transform = Transform3D(-0.3362, 0.0382, -0.941, 0, 0.9992, 0.0405, 0.9418, 0.0136, -0.3359, 45.3018, 0, 31.2472)
+
+[node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu21"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.2033, 0)
+radius = 0.15
+height = 14.4066
+sides = 8
+material = SubResource("bambu")
+
+[node name="Nudo1" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu21"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo2" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu21"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo3" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu21"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu21"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu21"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo6" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu21"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo7" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu21"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo8" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu21"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 12.8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Bambu22" type="Node3D" parent="Decorado/Bambues"]
+transform = Transform3D(0.9664, -0.0113, 0.2568, 0, 0.999, 0.044, -0.2571, -0.0425, 0.9655, 46.2152, 0, 29.0228)
+
+[node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu22"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.9628, 0)
+radius = 0.15
+height = 11.9256
+sides = 8
+material = SubResource("bambu")
+
+[node name="Nudo1" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu22"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo2" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu22"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo3" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu22"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu22"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu22"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo6" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu22"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Bambu23" type="Node3D" parent="Decorado/Bambues"]
+transform = Transform3D(-0.572, -0.0365, 0.8195, 0, 0.999, 0.0445, -0.8203, 0.0255, -0.5714, 42.9748, 0, 30.5498)
+
+[node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu23"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.0768, 0)
+radius = 0.15
+height = 14.1535
+sides = 8
+material = SubResource("bambu")
+
+[node name="Nudo1" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu23"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo2" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu23"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo3" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu23"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu23"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu23"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo6" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu23"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo7" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu23"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Bambu24" type="Node3D" parent="Decorado/Bambues"]
+transform = Transform3D(0.9892, 0.0017, -0.1467, 0, 0.9999, 0.0117, 0.1467, -0.0115, 0.9891, -45.2312, 0, -30.8429)
+
+[node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu24"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.3595, 0)
+radius = 0.15
+height = 14.7191
+sides = 8
+material = SubResource("bambu")
+
+[node name="Nudo1" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu24"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo2" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu24"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo3" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu24"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu24"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu24"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo6" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu24"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo7" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu24"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo8" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu24"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 12.8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Bambu25" type="Node3D" parent="Decorado/Bambues"]
+transform = Transform3D(0.8847, 0.0203, 0.4658, 0, 0.9991, -0.0435, -0.4662, 0.0385, 0.8838, -43.2226, 0, -30.2198)
+
+[node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu25"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.6555, 0)
+radius = 0.15
+height = 13.311
+sides = 8
+material = SubResource("bambu")
+
+[node name="Nudo1" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu25"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo2" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu25"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo3" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu25"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu25"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu25"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo6" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu25"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo7" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu25"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Bambu26" type="Node3D" parent="Decorado/Bambues"]
+transform = Transform3D(-0.8636, 0.0112, 0.5041, 0, 0.9998, -0.0221, -0.5042, -0.0191, -0.8634, -45.6706, 0, -28.3013)
+
+[node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu26"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.7942, 0)
+radius = 0.15
+height = 13.5885
+sides = 8
+material = SubResource("bambu")
+
+[node name="Nudo1" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu26"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo2" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu26"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo3" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu26"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu26"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu26"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo6" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu26"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo7" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu26"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Bambu27" type="Node3D" parent="Decorado/Bambues"]
+transform = Transform3D(-0.6521, -0.0341, -0.7573, 0, 0.999, -0.045, 0.7581, -0.0293, -0.6515, -44.357, 0, -28.4897)
+
+[node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu27"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.5548, 0)
+radius = 0.15
+height = 11.1097
+sides = 8
+material = SubResource("bambu")
+
+[node name="Nudo1" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu27"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo2" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu27"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo3" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu27"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu27"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu27"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Bambu28" type="Node3D" parent="Decorado/Bambues"]
+transform = Transform3D(-0.6919, -0.0255, 0.7216, 0, 0.9994, 0.0353, -0.722, 0.0244, -0.6914, -46.9091, 0, -29.7135)
+
+[node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu28"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.6754, 0)
+radius = 0.15
+height = 11.3507
+sides = 8
+material = SubResource("bambu")
+
+[node name="Nudo1" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu28"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo2" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu28"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo3" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu28"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu28"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu28"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo6" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu28"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Bambu29" type="Node3D" parent="Decorado/Bambues"]
+transform = Transform3D(-0.0541, 0.0495, 0.9973, 0, 0.9988, -0.0496, -0.9985, -0.0027, -0.054, -45.8672, 0, -28.7486)
+
+[node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu29"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4735, 0)
+radius = 0.15
+height = 12.9471
+sides = 8
+material = SubResource("bambu")
+
+[node name="Nudo1" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu29"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo2" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu29"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo3" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu29"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu29"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu29"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo6" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu29"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo7" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu29"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Bambu30" type="Node3D" parent="Decorado/Bambues"]
+transform = Transform3D(0.7249, -0.0281, 0.6883, 0, 0.9992, 0.0407, -0.6889, -0.0295, 0.7243, -46.6565, 0, -29.4261)
+
+[node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu30"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.0171, 0)
+radius = 0.15
+height = 8.03415
+sides = 8
+material = SubResource("bambu")
+
+[node name="Nudo1" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu30"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo2" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu30"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo3" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu30"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu30"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Bambu31" type="Node3D" parent="Decorado/Bambues"]
+transform = Transform3D(-0.9915, 0.0012, -0.1298, 0, 1, 0.0093, 0.1298, 0.0092, -0.9915, 44.495, 0, -29.8158)
+
+[node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu31"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.7518, 0)
+radius = 0.15
+height = 13.5035
+sides = 8
+material = SubResource("bambu")
+
+[node name="Nudo1" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu31"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo2" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu31"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo3" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu31"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu31"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu31"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo6" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu31"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo7" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu31"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Bambu32" type="Node3D" parent="Decorado/Bambues"]
+transform = Transform3D(0.6563, 0.0394, -0.7534, 0, 0.9986, 0.0522, 0.7545, -0.0342, 0.6555, 46.354, 0, -30.9227)
+
+[node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu32"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.0271, 0)
+radius = 0.15
+height = 10.0542
+sides = 8
+material = SubResource("bambu")
+
+[node name="Nudo1" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu32"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo2" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu32"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo3" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu32"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu32"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu32"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Bambu33" type="Node3D" parent="Decorado/Bambues"]
+transform = Transform3D(0.8415, -0.016, -0.5401, 0, 0.9996, -0.0296, 0.5403, 0.0249, 0.8411, 42.9618, 0, -29.7589)
+
+[node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu33"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.1852, 0)
+radius = 0.15
+height = 8.37044
+sides = 8
+material = SubResource("bambu")
+
+[node name="Nudo1" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu33"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo2" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu33"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo3" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu33"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu33"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Bambu34" type="Node3D" parent="Decorado/Bambues"]
+transform = Transform3D(-0.9315, 0.0045, 0.3637, 0, 0.9999, -0.0123, -0.3637, -0.0115, -0.9314, 42.8163, 0, -29.8787)
+
+[node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu34"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.9892, 0)
+radius = 0.15
+height = 11.9784
+sides = 8
+material = SubResource("bambu")
+
+[node name="Nudo1" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu34"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo2" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu34"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo3" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu34"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu34"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu34"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo6" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu34"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Bambu35" type="Node3D" parent="Decorado/Bambues"]
+transform = Transform3D(0.9961, 0.0015, -0.0885, 0, 0.9999, 0.0167, 0.0885, -0.0167, 0.9959, 46.2415, 0, -29.5893)
+
+[node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu35"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.3713, 0)
+radius = 0.15
+height = 10.7426
+sides = 8
+material = SubResource("bambu")
+
+[node name="Nudo1" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu35"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo2" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu35"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo3" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu35"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu35"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu35"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Bambu36" type="Node3D" parent="Decorado/Bambues"]
+transform = Transform3D(-0.7198, 0.0156, -0.694, 0, 0.9997, 0.0225, 0.6942, 0.0162, -0.7196, 44.4719, 0, -29.3388)
+
+[node name="Cana" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu36"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.5169, 0)
+radius = 0.15
+height = 11.0338
+sides = 8
+material = SubResource("bambu")
+
+[node name="Nudo1" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu36"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo2" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu36"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo3" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu36"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo4" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu36"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+radius = 0.19
+height = 0.1
+sides = 8
+material = SubResource("nudo")
+
+[node name="Nudo5" type="CSGCylinder3D" parent="Decorado/Bambues/Bambu36"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
 radius = 0.19
 height = 0.1
@@ -1456,35 +3070,35 @@ material = SubResource("nudo")
 [node name="Base" type="CSGBox3D" parent="Afuera"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.35, 0)
 cast_shadow = 0
-size = Vector3(52.4, 1.7, 36.4)
+size = Vector3(100.4, 1.7, 68.4)
 material = SubResource("marco")
 
 [node name="Poste1" type="CSGBox3D" parent="Afuera"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -25.1, 5.8, -17.1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -49.1, 7.8, -33.1)
 cast_shadow = 0
-size = Vector3(1.3, 14, 1.3)
+size = Vector3(1.3, 18, 1.3)
 material = SubResource("marco")
 
 [node name="Poste2" type="CSGBox3D" parent="Afuera"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.1, 5.8, -17.1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 49.1, 7.8, -33.1)
 cast_shadow = 0
-size = Vector3(1.3, 14, 1.3)
+size = Vector3(1.3, 18, 1.3)
 material = SubResource("marco")
 
 [node name="Poste3" type="CSGBox3D" parent="Afuera"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -25.1, 5.8, 17.1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -49.1, 7.8, 33.1)
 cast_shadow = 0
-size = Vector3(1.3, 14, 1.3)
+size = Vector3(1.3, 18, 1.3)
 material = SubResource("marco")
 
 [node name="Poste4" type="CSGBox3D" parent="Afuera"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.1, 5.8, 17.1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 49.1, 7.8, 33.1)
 cast_shadow = 0
-size = Vector3(1.3, 14, 1.3)
+size = Vector3(1.3, 18, 1.3)
 material = SubResource("marco")
 
 [node name="Mesa" type="CSGBox3D" parent="Afuera"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.2, 0)
 cast_shadow = 0
-size = Vector3(150, 2, 110)
+size = Vector3(260, 2, 190)
 material = SubResource("mesa")
