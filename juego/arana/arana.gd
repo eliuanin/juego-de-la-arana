@@ -192,6 +192,7 @@ var _mirando := 0.0            # cuánto falta para volver a mirar hacia donde c
 var _aturdida := 0.0
 var _corriendo := false        # está corriendo de verdad
 var _dash_lleva := -1.0       # cuánto lleva apretado el botón del dash, -1 si está suelto
+var _dash_ya := false          # este toque del dash ya salió (en el aire, al apretar)
 var _giro_ataque := INF       # hacia dónde girar de golpe para el próximo ataque (ver _apuntar_ataque)
 var _giro_ataque_vence := 0.0
 var _sin_aire := false         # se quedó sin estamina corriendo: hasta que suelte no vuelve a correr
@@ -1359,9 +1360,13 @@ func _leer_controles() -> void:
 
 ## El botón del dash, como en los Souls: al soltarlo rápido hace el dash; mantenido corre (devuelve
 ## true mientras corre). Pegada a una pared o al techo el toque no hace nada, pero mantenido corre igual.
+## En el aire no se puede correr, así que ahí el dash sale apenas se aprieta, aunque se lo mantenga.
 func _boton_dash(e: Vector2, cam: Camera3D) -> bool:
 	if Input.is_action_just_pressed("dash"):
 		_dash_lleva = 0.0
+		_dash_ya = en_aire and not pegada  # en el aire no se corre: sale al apretar, aunque lo mantenga
+		if _dash_ya:
+			salto.pedir(_lado_del_dash(e, cam))
 	if _dash_lleva < 0.0:
 		return false
 	var lleva := _dash_lleva
@@ -1369,7 +1374,7 @@ func _boton_dash(e: Vector2, cam: Camera3D) -> bool:
 		_dash_lleva += get_physics_process_delta_time()
 		return lleva >= TOQUE_DASH
 	_dash_lleva = -1.0
-	if lleva < TOQUE_DASH and not pegada:
+	if lleva < TOQUE_DASH and not pegada and not _dash_ya:
 		salto.pedir(_lado_del_dash(e, cam))
 	return false
 
