@@ -1,5 +1,6 @@
 # Exporta el juego para el navegador y lo publica en GitHub Pages (rama gh-pages).
-# Corre solo cada vez que se sube algo a la rama principal (main), o a mano desde la pestaña Actions.
+# También arma el juego para Windows en un .zip y lo deja en la versión "ultima" de Releases, siempre con
+# el mismo link de descarga. Corre cada vez que se sube algo a la rama principal (main), o a mano desde Actions.
 name: Juego en el navegador
 
 on:
@@ -30,10 +31,10 @@ jobs:
           unzip -q "Godot_v${GODOT}_linux.x86_64.zip"
           mv "Godot_v${GODOT}_linux.x86_64" godot
           wget -q "$base/Godot_v${GODOT}_export_templates.tpz"
-          unzip -q "Godot_v${GODOT}_export_templates.tpz" "templates/version.txt" "templates/web_nothreads_*"
+          unzip -q "Godot_v${GODOT}_export_templates.tpz" "templates/version.txt" "templates/web_nothreads_*" "templates/windows_release_x86_64.exe" "templates/windows_debug_x86_64.exe"
           destino="$HOME/.local/share/godot/export_templates/$(cat templates/version.txt)"
           mkdir -p "$destino"
-          mv templates/web_nothreads_* "$destino/"
+          mv templates/web_nothreads_* templates/windows_*_x86_64.exe "$destino/"
           rm -f *.tpz *.zip
 
       - name: Exportar
@@ -53,3 +54,24 @@ jobs:
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "Juego para el navegador (${GITHUB_SHA::7})"
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages
+
+      - name: Exportar para Windows
+        run: |
+          mkdir -p build/windows
+          cd juego
+          ../godot --headless --export-release "Windows Desktop" ../build/windows/juego-de-la-arana.exe
+          test -f ../build/windows/juego-de-la-arana.exe
+          version=$(grep -o 'v[0-9.]*' arana/version.gd | head -1)
+          cd ../build/windows
+          printf 'Juego de la araña %s\r\n\r\nAbrir juego-de-la-arana.exe. Windows puede avisar que no conoce el programa: Más información, Ejecutar de todas formas.\r\n' "$version" > LEEME.txt
+          zip -q -9 ../juego-de-la-arana-windows.zip juego-de-la-arana.exe LEEME.txt
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Subir el zip a Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          notas="Versión ${VERSION} (${GITHUB_SHA::7}). Para Windows: bajar juego-de-la-arana-windows.zip, descomprimir y abrir juego-de-la-arana.exe. En el navegador: https://eliuanin.github.io/juego-de-la-arana/"
+          gh release view ultima >/dev/null 2>&1 || gh release create ultima --title "Juego de la araña (última versión)" --notes "$notas" --target "$GITHUB_SHA"
+          gh release upload ultima build/juego-de-la-arana-windows.zip --clobber
+          gh release edit ultima --title "Juego de la araña ${VERSION}" --notes "$notas"
