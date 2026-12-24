@@ -119,7 +119,20 @@ def tambor():
     for a in np.linspace(0, 2*pi, 6, endpoint=False)+.35: P += papel(a, H/2-.03, .30, panza(H/2)+.075)
     # dos argollas a los costados, de donde se ata
     for w in (-1, 1): P.append(tubo('argolla', [(w*(panza(H/2)+.09+.05*cos(a)), .05*sin(a), H/2) for a in np.linspace(0, 2*pi, 17)], .016, 'laton', 6, cerrado=True))
-    return juntar('tambor', P)
+    return formas(juntar('tambor', P))
+
+def formas(o):
+    """dos formas para animarlo en el juego: "vuelan", los papeles flotan para arriba; "late", el parche se hincha"""
+    me = o.data; de = {}
+    for q in me.polygons:
+        for i in q.vertices: de[i] = me.materials[q.material_index].name
+    o.shape_key_add(name='Basis'); vuelan, late = o.shape_key_add(name='vuelan').data, o.shape_key_add(name='late').data; arriba = H/2-.03
+    for i, v in enumerate(me.vertices):
+        x, y, z = v.co; r = (x*x+y*y)**.5; m = de[i]
+        if m == 'papel':                          # gira desde donde cuelga, cada vez mas para arriba
+            b = arriba-z; a = 2.1*min(1, .55+b); d = Vector((x/r, y/r, 0)); vuelan[i].co = Vector((x, y, arriba))+d*b*sin(a)*1.15+Vector((0, 0, -b*cos(a)*1.15))
+        if z > H-.001 and r < R-.035: late[i].co.z = z+.10*(1-(r/(R-.035))**2)
+    return o
 
 # Donde va puesto, en ejes de la arana (los del .glb): la misma cuenta esta en tambor.gd
 LUGAR, ESCALA, ATRAS = Vector((0, 1.30, 1.09)), .92, .80

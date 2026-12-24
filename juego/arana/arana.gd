@@ -568,6 +568,7 @@ func llevar_tambor(si: bool) -> void:
 		llevar_sombrero(false)
 	if si and not tambor:
 		tambor = TamborArana.poner(patas.esqueleto)
+		tambor.arana = self
 	elif not si and tambor:
 		tambor.queue_free()
 		tambor = null

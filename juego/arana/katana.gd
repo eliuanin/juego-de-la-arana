@@ -103,6 +103,7 @@ const LANZA := 2.4
 const COLA_JUNTA := 0.30
 const COLA_ARMADA := 0.80
 const COLA_PEGA := -0.30
+const COLA_REBOTA := 0.55
 ## Un toque hecho un poco antes de tiempo igual cuenta.
 const MEMORIA := 0.35
 const ALCANCE_AYUDA := 4.6
@@ -394,7 +395,12 @@ func cola() -> float:
 	var s: float = (_t - g.prep) / g.corte
 	if s < 1.0:
 		return lerpf(COLA_ARMADA, COLA_PEGA, s * s)
-	return lerpf(COLA_PEGA, 0.0, smoothstep(0.25, 1.0, (_t - g.prep - g.corte) / g.vuelta))
+	# un rebote por cada ola que sale: pum, pum, pum
+	var pasa: float = _t - g.prep - g.corte
+	var golpes := OndaTambor.SEPARA * (OndaTambor.TICKS - 1)
+	if pasa < golpes:
+		return COLA_PEGA + COLA_REBOTA * absf(sin(PI * pasa / OndaTambor.SEPARA))
+	return lerpf(COLA_PEGA, 0.0, smoothstep(0.1, 1.0, (pasa - golpes) / (g.vuelta - golpes)))
 
 
 ## La cola llegó al piso: suena el tambor y sale la onda.
