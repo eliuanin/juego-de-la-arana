@@ -75,6 +75,19 @@ var _pegado := 0.0              # de 0 (parada normal) a 1 (pegada), para darse 
 var _base := Transform3D.IDENTITY
 var _pos_previa := Vector3.ZERO
 const RAPIDEZ_PEGARSE := 6.0
+## Al pasar de una superficie a otra (o darse vuelta en el techo) "pared" cambia de golpe. El cuerpo sale
+## de donde estaba y se acomoda en un ratito: esto es lo que le falta, en lugar y en giro.
+const RAPIDEZ_PASAR := 10.0
+const SALTO_LUGAR := 0.15
+const SALTO_GIRO := 0.05
+var _pared_previa := Transform3D.IDENTITY
+var _falta_lugar := Vector3.ZERO
+var _falta_giro := Quaternion.IDENTITY
+## Se inclina hacia donde arranca o dobla, y se echa atrás al frenar. Radianes por unidad de aceleración.
+const INERCIA := 0.005
+const INERCIA_MAX := 0.13
+var _inercia := Vector3.ZERO
+var _velocidad_previa := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -138,9 +151,13 @@ func actualizar(delta: float, velocidad: Vector3, katana := Transform3D.IDENTITY
 	var parada := Transform3D(Basis(Vector3.UP, _perfil.x), _base.origin)
 	if _pegado > 0.0:
 		var arriba := (get_parent() as Node3D).global_transform * parada
-		global_transform = arriba.interpolate_with(pared, smoothstep(0.0, 1.0, _pegado))
+		_seguir_pared(delta)
+		var agarrada := Transform3D(Basis(_falta_giro) * pared.basis, pared.origin + _falta_lugar)
+		global_transform = arriba.interpolate_with(agarrada, smoothstep(0.0, 1.0, _pegado))
 	else:
 		transform = parada
+		_pared_previa = Transform3D()
+	_sentir_inercia(delta, velocidad)
 	var rapidez := velocidad.length()
 	_marcha = lerpf(_marcha, clampf(rapidez / 3.0, 0.0, 1.0), 1.0 - exp(-8.0 * delta))
 	_vuelo = lerpf(_vuelo, clampf(velocidad.y * 0.045, -0.45, 0.6) if en_aire else 0.0, 1.0 - exp(-9.0 * delta))
@@ -154,6 +171,31 @@ func actualizar(delta: float, velocidad: Vector3, katana := Transform3D.IDENTITY
 	_empunar(katana)
 	for p in patas:
 		_doblar(p)
+
+
+func _seguir_pared(delta: float) -> void:
+	if _pared_previa == Transform3D():  # recién se pega: no viene de otra superficie
+		_falta_lugar = Vector3.ZERO
+		_falta_giro = Quaternion.IDENTITY
+	else:
+		var giro := (_pared_previa.basis * pared.basis.inverse()).get_rotation_quaternion()
+		var lugar := _pared_previa.origin - pared.origin
+		if giro.get_angle() > SALTO_GIRO or lugar.length() > SALTO_LUGAR:
+			_falta_giro = (_falta_giro * giro).normalized()
+			_falta_lugar += lugar
+	_pared_previa = pared
+	var queda := exp(-RAPIDEZ_PASAR * delta)
+	_falta_lugar *= queda
+	_falta_giro = Quaternion.IDENTITY.slerp(_falta_giro, queda)
+
+
+func _sentir_inercia(delta: float, velocidad: Vector3) -> void:
+	var empuje := (velocidad - _velocidad_previa) / delta
+	_velocidad_previa = velocidad
+	if pegada or en_aire:
+		empuje = Vector3.ZERO
+	empuje = global_basis.inverse() * Vector3(empuje.x, 0, empuje.z) * INERCIA
+	_inercia = _inercia.lerp(empuje.limit_length(INERCIA_MAX), 1.0 - exp(-10.0 * delta))
 
 
 # ---- suelo
@@ -369,7 +411,7 @@ func _acomodar_cuerpo(delta: float, torso: float) -> void:
 		_normal = _normal.lerp(n, 1.0 - exp(-8.0 * delta)).normalized()
 
 	var local := (esqueleto.global_transform.basis.inverse() * _normal).normalized()
-	var inclinar := Basis(Quaternion(Vector3.UP, local)) * Basis(Vector3.UP, torso) * Basis(Vector3.RIGHT, -_cabeceo - _vuelo - _perfil.y)
+	var inclinar := Basis(Quaternion(Vector3.UP, local)) * Basis(Vector3.UP, torso) * Basis(Vector3.RIGHT, _inercia.z - _cabeceo - _vuelo - _perfil.y) * Basis(Vector3.BACK, -_inercia.x)
 	_aplaste = lerpf(_aplaste, 0.0, 1.0 - exp(-9.0 * delta))
 	_cabeceo = lerpf(_cabeceo, 0.0, 1.0 - exp(-10.0 * delta))
 	var respira := sin(_tiempo * 1.9)
