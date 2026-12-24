@@ -25,6 +25,13 @@ func _esperar(s: float) -> void:
 		await physics_frame
 
 
+func _tecla(codigo: Key, apretada: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = codigo
+	e.pressed = apretada
+	Input.parse_input_event(e)
+
+
 func _caer() -> float:
 	for i in 480:
 		await physics_frame
@@ -140,6 +147,42 @@ func _probar() -> void:
 	arana.salto.pedir(Vector3.RIGHT)
 	await _esperar(0.05)
 	_comprobar(arana.salto.esquivando() and not arana.en_aire, "en el piso el dash es el de siempre")
+
+	# con el botón: en el aire sale al apretar, aunque se lo mantenga; en el piso mantenido sigue siendo correr
+	arana.colocar(LIBRE)
+	arana.controlada = true
+	await _esperar(0.6)
+	_tecla(KEY_SPACE, true)
+	await _esperar(0.05)
+	_tecla(KEY_SPACE, false)
+	await _esperar(0.1)
+	estamina = arana.estamina.actual
+	_tecla(KEY_SHIFT, true)
+	var salio := false
+	for i in 12:  # 0.1 s: mucho menos que lo que hay que mantenerlo para correr
+		await physics_frame
+		salio = salio or (arana.salto.esquivando() and arana.en_aire)
+	_comprobar(salio, "en el aire el dash sale al apretar, sin soltar")
+	await _esperar(0.4)
+	_tecla(KEY_SHIFT, false)
+	await _esperar(0.05)
+	_comprobar(arana.estamina.actual >= estamina - EstaminaArana.DASH * 1.5, "al soltarlo no sale otro dash")
+	await _caer()
+	await _esperar(0.3)
+	_tecla(KEY_SHIFT, true)
+	await _esperar(0.12)
+	_comprobar(not arana.salto.esquivando(), "en el piso apretarlo no tira el dash enseguida")
+	await _esperar(0.4)
+	_comprobar(not arana.salto.esquivando(), "y mantenido no hace dash (es para correr)")
+	_tecla(KEY_SHIFT, false)
+	await _esperar(0.1)
+	_comprobar(not arana.salto.esquivando(), "ni al soltarlo después de mantenerlo")
+	_tecla(KEY_SHIFT, true)
+	await _esperar(0.05)
+	_tecla(KEY_SHIFT, false)
+	await _esperar(0.03)
+	_comprobar(arana.salto.esquivando(), "un toque corto en el piso sigue siendo el dash")
+	arana.controlada = false
 
 	print("OK" if fallas == 0 else "%d FALLAS" % fallas)
 	quit(mini(fallas, 1))
