@@ -16,7 +16,7 @@ extends CharacterBody3D
 
 ## Hacia dónde ir en el mundo (x, z), largo de 0 a 1.
 var direccion := Vector2.ZERO
-## Quiere correr (Shift). Corre de verdad mientras le quede estamina: ver _corre().
+## Quiere correr (dash mantenido: Shift o B; o L3). Corre de verdad mientras le quede estamina: ver _corre().
 var corriendo := false
 ## El enemigo que tiene fijado la cámara, o null. Lo pone camara_arana.gd.
 ## Mientras haya uno, camina mirándolo; si corre, mira hacia donde corre.
@@ -51,6 +51,8 @@ const PASO_COMIENDO := 0.28
 const TORPE_COMIENDO := 0.25
 ## Lo que gasta correr, por segundo: con la barra llena corre unos cinco segundos y medio.
 const ESTAMINA_CORRER := 18.0
+## El botón del dash (Shift o B): un toque más corto que esto es un dash; mantenido es correr.
+const TOQUE_DASH := 0.22
 ## Con menos que esto no arranca a correr.
 const ESTAMINA_ARRANCAR := 10.0
 ## Radio y alto del choque del cuerpo, para frenar justo antes de la pared o el techo.
@@ -133,6 +135,9 @@ var _mira := Vector2.ZERO      # hacia dónde sale el golpe o la telaraña
 var _mirando := 0.0            # cuánto falta para volver a mirar hacia donde camina
 var _aturdida := 0.0
 var _corriendo := false        # está corriendo de verdad
+var _dash_lleva := -1.0       # cuánto lleva apretado el botón del dash, -1 si está suelto
+var _giro_ataque := INF       # hacia dónde girar de golpe para el próximo ataque (ver _apuntar_ataque)
+var _giro_ataque_vence := 0.0
 var _sin_aire := false         # se quedó sin estamina corriendo: hasta que suelte no vuelve a correr
 
 
@@ -205,6 +210,13 @@ func _physics_process(delta: float) -> void:
 		velocity = salto.velocidad()
 	else:
 		velocity = Vector3(velocity.x, 0, velocity.z).move_toward(meta, _cambio(meta) * delta)
+	_giro_ataque_vence -= delta
+	if _giro_ataque != INF and not katana.en_corte() and vida.actual > 0.0:
+		rotation.y = _giro_ataque
+		mirar_hacia(Vector2(sin(_giro_ataque), cos(_giro_ataque)))
+		_giro_ataque = INF
+	elif _giro_ataque_vence <= 0.0:
+		_giro_ataque = INF
 	_mirando -= delta
 	if (not katana.atacando() or katana.cargando) and _mirando <= 0.0:
 		_mira = Vector2.ZERO
@@ -252,7 +264,7 @@ func _cambio(meta: Vector3) -> float:
 
 
 ## Si en este paso corre, y gasta la estamina. Quieta, defendiendo, atacando o comiendo no corre.
-## En el aire no gasta: con Shift apretado salta más lejos, como siempre, salvo que se haya quedado sin aire.
+## En el aire no gasta: saltando con el dash mantenido llega más lejos, como siempre, salvo que se haya quedado sin aire.
 func _corre(delta: float, d: Vector2) -> bool:
 	if not corriendo:
 		_sin_aire = false
@@ -768,6 +780,20 @@ func _impulsar() -> void:
 	velocity += global_basis.z * KatanaArana.GOLPES[katana.golpe].impulso
 
 
+## Cada ataque sale para donde mira la cámara, pero solo de costado: la araña gira de golpe hacia ese
+## lado y pega derecho para adelante, nunca para arriba ni para abajo. Así, pegando, se puede revolear
+## la cámara y el próximo golpe sale al instante para el nuevo lado. Si está en medio de un corte, gira
+## apenas termina. Con un enemigo fijado pega hacia él, y pegada a la pared sale la caída de siempre.
+func _apuntar_ataque(cam: Camera3D) -> void:
+	if not cam or pegada or is_instance_valid(fijado):
+		return
+	var frente := -cam.global_basis.z
+	if Vector2(frente.x, frente.z).length() < 0.1:
+		frente = cam.global_basis.y  # mirando derecho para abajo: lo de arriba de la pantalla es adelante
+	_giro_ataque = atan2(frente.x, frente.z)
+	_giro_ataque_vence = 0.5
+
+
 ## Atacar. Trepada a una pared o al techo, se despega y el golpe sale en caída: cuanto más alto, más fuerte.
 ## Sin estamina para ese golpe se queda pegada.
 func pedir_ataque() -> void:
@@ -782,32 +808,48 @@ func _leer_controles() -> void:
 	var e := Input.get_vector("mover_izquierda", "mover_derecha", "mover_adelante", "mover_atras")
 	var cam := get_viewport().get_camera_3d()
 	if Input.is_action_just_pressed("atacar"):
+		_apuntar_ataque(cam)
 		pedir_ataque()
 	katana.apretado = Input.is_action_pressed("atacar")
 	if Input.is_action_just_pressed("saltar"):
 		if pegada:
 			soltarse()
 		else:
-			salto.pedir(_lado_del_dash(e, cam))
+			salto.pedir()
+	var mantiene := _boton_dash(e, cam)
 	if Input.is_action_just_pressed("comer"):
 		moscas.pedir()
 	if Input.is_action_just_pressed("desviar"):
 		desvio.pedir()
 	if Input.is_action_just_pressed("telarana"):
 		tirar_telarana(_punto_apuntado())
-	corriendo = Input.is_action_pressed("correr")
+	corriendo = mantiene or Input.is_action_pressed("correr")
 	direccion = e.rotated(-_frente(cam)) if cam else e
 
 
-## Espacio con una dirección apretada hace el dash para ese lado de la pantalla (adelante, atrás,
-## los costados o en diagonal). Sin dirección salta para arriba. Corriendo para adelante también
-## salta, así se puede saltar lejos.
+## El botón del dash, como en los Souls: al soltarlo rápido hace el dash; mantenido corre (devuelve
+## true mientras corre). Pegada a una pared o al techo el toque no hace nada, pero mantenido corre igual.
+func _boton_dash(e: Vector2, cam: Camera3D) -> bool:
+	if Input.is_action_just_pressed("dash"):
+		_dash_lleva = 0.0
+	if _dash_lleva < 0.0:
+		return false
+	var lleva := _dash_lleva
+	if Input.is_action_pressed("dash"):
+		_dash_lleva += get_physics_process_delta_time()
+		return lleva >= TOQUE_DASH
+	_dash_lleva = -1.0
+	if lleva < TOQUE_DASH and not pegada:
+		salto.pedir(_lado_del_dash(e, cam))
+	return false
+
+
+## El dash va para el lado de la pantalla que se aprieta (adelante, atrás, los costados o en diagonal).
+## Sin dirección se tira para atrás, alejándose de lo que tiene adelante.
 func _lado_del_dash(e: Vector2, cam: Camera3D) -> Vector3:
-	if not cam or e.length() < 0.5:
-		return Vector3.ZERO
-	if Input.is_action_pressed("correr") and -e.y > absf(e.x):
-		return Vector3.ZERO
-	var hacia := e.rotated(-_frente(cam))
+	if e.length() < 0.5:
+		e = Vector2(0, 1)
+	var hacia := e.rotated(-_frente(cam)) if cam else e
 	return Vector3(hacia.x, 0, hacia.y)
 
 
