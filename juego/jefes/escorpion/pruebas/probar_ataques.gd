@@ -168,6 +168,7 @@ func _cortes() -> void:
 		var contacto := t_golpe
 		await _armar(nombre, 4.9)
 		await _pasar(contacto - 12)
+		esc.postura.gastada = esc.vida.postura() - 1  # este desvío se la rompe
 		arana.desvio.pedir()
 		var antes: float = esc.vida.actual
 		var desde := -1
@@ -179,7 +180,7 @@ func _cortes() -> void:
 			if desde > 0 and esc.estado != esc.Estado.DESVIADO:
 				hasta = t
 				break
-		_comprobar(desvios == 1 and cortes >= 2 and golpes.is_empty(), "tras desviar %s queda descubierto %.2f s y entran %d cortes (%d de daño)" % [nombre, (hasta - desde) / 120.0, cortes, antes - esc.vida.actual])
+		_comprobar(desvios == 1 and cortes >= 4 and golpes.is_empty(), "si pierde la postura con %s queda descubierto %.2f s y entran %d cortes (%d de daño)" % [nombre, (hasta - desde) / 120.0, cortes, antes - esc.vida.actual])
 	# los cortes no interrumpen
 	await _armar("aguijonazo", 4.9)
 	arana.katana.atacar()
