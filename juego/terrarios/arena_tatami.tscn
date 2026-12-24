@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://terrarios/mantis/arena_tatami.gd" id="arena"]
 [ext_resource type="Script" path="res://terrarios/mantis/pared_bambu.gd" id="bambu"]
 [ext_resource type="Script" path="res://terrarios/mantis/marco_tatami.gd" id="marco"]
+[ext_resource type="Shader" path="res://terrarios/mantis/mesa_tatami.gdshader" id="mesa"]
+[ext_resource type="Texture2D" path="res://terrarios/escorpion/tabla.png" id="tabla"]
 [ext_resource type="Shader" path="res://terrarios/mantis/piso_tatami.gdshader" id="piso"]
 [ext_resource type="Shader" path="res://terrarios/vidrio.gdshader" id="vidrio"]
 [ext_resource type="Texture2D" path="res://terrarios/mantis/estrellas.png" id="estrellas"]
@@ -20,6 +22,14 @@ shader = ExtResource("vidrio")
 [sub_resource type="PlaneMesh" id="techo_malla"]
 material = SubResource("techo")
 size = Vector2(48, 38)
+
+[sub_resource type="ShaderMaterial" id="mesa"]
+shader = ExtResource("mesa")
+shader_parameter/tabla = ExtResource("tabla")
+
+[sub_resource type="BoxMesh" id="mesa_malla"]
+material = SubResource("mesa")
+size = Vector3(104, 3, 84)
 
 [sub_resource type="ShaderMaterial" id="vineta"]
 shader = ExtResource("vineta")
@@ -121,6 +131,11 @@ mesh = SubResource("techo_malla")
 
 [node name="Marco" type="Node3D" parent="Afuera"]
 script = ExtResource("marco")
+
+[node name="Mesa" type="MeshInstance3D" parent="Afuera"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.8, 0)
+cast_shadow = 0
+mesh = SubResource("mesa_malla")
 
 [node name="Ambiente" type="WorldEnvironment" parent="."]
 environment = SubResource("noche")
