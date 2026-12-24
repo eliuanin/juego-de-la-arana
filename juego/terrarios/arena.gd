@@ -68,10 +68,21 @@ func _ready() -> void:
 	if has_node("Afuera"):
 		for malla: MeshInstance3D in $Afuera.find_children("*", "MeshInstance3D", true, false):
 			malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_poner_capas()
 	_poner_luces()
 	_juntar_piezas.call_deferred()  # las formas CSG recién tienen tamaño después de armarse
 	if OS.has_feature("web"):
 		_aliviar()
+
+
+## Los choques que trae un modelo salen en la capa 1 (la araña). Si la pieza dice otra cosa en su dato "capa", va esa:
+## 9 = además tapa los ataques del sapo, 17 = además lo frena.
+func _poner_capas() -> void:
+	for pieza in modelo.find_children("*", "Node3D"):
+		if pieza.has_meta("capa"):
+			for cuerpo: StaticBody3D in pieza.find_children("*", "StaticBody3D", true, false):
+				if not cuerpo.has_meta("capa"):
+					cuerpo.collision_layer = pieza.get_meta("capa")
 
 
 ## Los faroles alumbran pintados: le dicen a cada material dónde están. La arena de los médanos es la del piso.
@@ -80,7 +91,10 @@ func _poner_luces() -> void:
 	for f: Node3D in modelo.find_children("Farol*", "", false):
 		var p := f.position + Vector3.UP * 2.1
 		focos.append(Vector4(p.x, p.y, p.z, 4.6))
+	if has_node("Decorado/Lomas"):
+		_vestir_jardin()
 	if focos.is_empty() or not has_node("Decorado/Medanos"):
+		EstiloMundo.poner_focos(PackedVector4Array())  # los materiales se comparten: que no queden los de otra arena
 		return
 	EstiloMundo.poner_focos(focos)
 	focos.resize(4)
@@ -88,6 +102,18 @@ func _poner_luces() -> void:
 	arena.set_shader_parameter("focos", focos)
 	for malla: MeshInstance3D in $Decorado/Medanos.find_children("*", "MeshInstance3D", true, false):
 		malla.material_override = arena
+
+
+## El jardín del sapo: las lomas llevan la misma pintura que el piso, que ya sabe dónde está cada farol.
+func _vestir_jardin() -> void:
+	var piso := ($Modelo/Piso as CSGBox3D).material as ShaderMaterial
+	var faroles := PackedVector3Array()
+	for f: Node3D in $Modelo/Faroles.get_children():
+		faroles.append(Vector3(f.position.x, f.position.z, 4.4))
+	faroles.resize(8)
+	piso.set_shader_parameter("faroles", faroles)
+	for malla: MeshInstance3D in $Decorado/Lomas.find_children("*", "MeshInstance3D", true, false):
+		malla.material_override = piso
 
 
 ## En el navegador cada luz vuelve a dibujar todo lo que alumbra: la de la lámpara es decorado y se
@@ -100,7 +126,7 @@ func _aliviar() -> void:
 	if sol:  # una sola pasada de sombra (las divisiones dibujan todo otra vez) y solo cerca de la pelea
 		sol.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 		sol.directional_shadow_max_distance = 35.0
-	if has_node("Decorado/Medanos"):  # los adornos ya tienen su sombra pintada en la arena
+	if has_node("Decorado/Medanos") or has_node("Decorado/Lomas"):  # los adornos ya tienen su sombra pintada en la arena
 		for malla: MeshInstance3D in $Decorado.find_children("*", "MeshInstance3D", true, false):
 			malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -131,7 +157,10 @@ func _juntar_piezas() -> void:
 				_sumar_pieza(n, "", true, false)
 
 
+## Con el dato "fija" la pieza nunca se esconde (los juncos y piedras del estanque, que son una sola malla ancha y baja).
 func _sumar_pieza(nodo: Node3D, lado: String, del_piso: bool, tapa_al_jefe: bool) -> void:
+	if nodo.has_meta("fija"):
+		return
 	var p := Pieza.new()
 	p.nodo = nodo
 	p.lado = lado
