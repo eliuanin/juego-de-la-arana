@@ -1,6 +1,6 @@
 extends Node3D
-## La cola del escorpión, colgada del techo del terrario con dos sogas. Es de adorno: no choca con nada.
-## Aparece después de vencerlo. El origen es el techo, así se hamaca desde ahí.
+## La cola del escorpión, colgada con dos sogas de su percha, atrás del sombrero. Es de adorno: no choca con nada.
+## Aparece después de vencerlo. El origen es la viga de la percha, así se hamaca desde ahí.
 
 const MODELO := preload("res://trofeos/cola.glb")
 const PINTURA := preload("res://jefes/escorpion/escorpion_escorpion_pintura.jpg")

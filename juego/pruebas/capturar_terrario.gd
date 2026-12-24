@@ -11,7 +11,7 @@ func _capturar() -> void:
 	var t: Node3D = load("res://terrarios/terrario_base.tscn").instantiate()
 	root.add_child(t)
 	var cam: CamaraTerrario = t.get_node("Camara")
-	var vistas := {"inicio": [-24, 14, 30], "costado": [85, 12, 32], "arriba": [0, 56, 36], "cerca": [-20, 18, 9]}
+	var vistas := {"inicio": [-24, 14, 58], "costado": [85, 12, 62], "arriba": [0, 56, 70], "cerca": [-20, 18, 9]}
 	for v in vistas:
 		cam.giro = vistas[v][0]
 		cam.altura = vistas[v][1]

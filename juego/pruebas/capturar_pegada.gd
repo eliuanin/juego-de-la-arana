@@ -31,7 +31,7 @@ func _capturar() -> void:
 	casa.add_child(cerca)
 	# [nombre, a dónde tira, cámara de cerca de frente, cámara de cerca de costado]
 	for c: Array in [["p1_pared", Vector3(-8, 5.5, 0), Vector3(-3, 5.5, 0), Vector3(-7.3, 5.5, 5)],
-			["p2_techo", Vector3(1, 7.2, 1), Vector3(1, 2.5, 1.5), Vector3(6, 6.4, 1)],
+			["p2_techo", Vector3(1, 11.2, 1), Vector3(1, 6.5, 1.5), Vector3(6, 10.4, 1)],
 			["p3_fondo", Vector3(2, 4, -5), Vector3(2, 4, 0), Vector3(7, 4, -4.4)]]:
 		arana.colocar(Vector3.ZERO)
 		await _esperar(40)

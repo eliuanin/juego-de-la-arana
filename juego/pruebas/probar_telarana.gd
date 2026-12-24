@@ -31,15 +31,15 @@ func _probar() -> void:
 	await _esperar(30)
 
 	var destinos := {
-		"pared del fondo": [Vector3(1, 3, -13), 2, -8.67], "frente": [Vector3(1, 3, 13), 2, 8.67],
-		"pared izquierda": [Vector3(-17, 3, 0), 0, -13.17], "pared derecha": [Vector3(17, 3, 0), 0, 13.17],
-		"techo": [Vector3(0.5, 12, 0.5), 1, 7.17], "piso": [Vector3(2.5, 0, 2.5), 1, 0.0]}
+		"pared del fondo": [Vector3(1, 3, -21), 2, -17.17], "frente": [Vector3(1, 3, 21), 2, 17.17],
+		"pared izquierda": [Vector3(-30, 3, 0), 0, -26.17], "pared derecha": [Vector3(30, 3, 0), 0, 26.17],
+		"techo": [Vector3(0.5, 16, 0.5), 1, 11.17], "piso": [Vector3(2.5, 0, 2.5), 1, 0.0]}
 	for nombre: String in destinos:
 		ultima = []
 		arana.colocar(Vector3.ZERO)
 		var d: Array = destinos[nombre]
 		arana.tirar_telarana(d[0])
-		await _esperar(80)
+		await _esperar(160)
 		_comprobar(not ultima.is_empty() and absf(ultima[0][d[1]] - d[2]) < 0.08, "se pega en: %s %s" % [nombre, ultima[0] if ultima else "nada"])
 
 	ultima = []
@@ -71,11 +71,11 @@ func _probar() -> void:
 	arana.colocar(Vector3.ZERO)
 
 	# la puntería no se confunde con el vidrio que está pegado a la cámara
-	var afuera := terrario.punto_apuntado(Vector3(0, 3, 20), Vector3(0, 0, -1))
-	_comprobar(absf(afuera.z + 8.5) < 0.1, "apuntando desde afuera llega a la pared de enfrente %s" % afuera)
+	var afuera := terrario.punto_apuntado(Vector3(0, 3, 28), Vector3(0, 0, -1))
+	_comprobar(absf(afuera.z + 17.0) < 0.1, "apuntando desde afuera llega a la pared de enfrente %s" % afuera)
 	var adentro := terrario.punto_apuntado(Vector3(0, 3, 0), Vector3(1, 0, 0))
-	_comprobar(absf(adentro.x - 13.0) < 0.1, "apuntando desde adentro también %s" % adentro)
-	var vacio := terrario.punto_apuntado(Vector3(0, 3, 20), Vector3(0, 1, -0.1).normalized())
+	_comprobar(absf(adentro.x - 26.0) < 0.1, "apuntando desde adentro también %s" % adentro)
+	var vacio := terrario.punto_apuntado(Vector3(0, 3, 28), Vector3(0, 1, -0.1).normalized())
 	_comprobar(Terrario.INTERIOR.grow(0.1).has_point(vacio), "apuntando al vacío elige un lugar del terrario")
 
 	print("OK" if fallas == 0 else "%d FALLAS" % fallas)
@@ -99,14 +99,14 @@ func _se_ve(arana: Arana, destino: Vector3) -> float:
 
 
 func _duracion(arana: Arana, casa: Node3D) -> void:
-	var pared: float = await _se_ve(arana, Vector3(13, 5, 0))
+	var pared: float = await _se_ve(arana, Vector3(26, 5, 0))
 	_comprobar(absf(pared - TelaranaArana.DURA) < 0.1, "la tela de la pared se borra sola (%.2f s)" % pared)
 	var enemigo: float = await _se_ve(arana, casa.get_node("Muneco").global_position + Vector3.UP * 1.2)
 	_comprobar(absf(enemigo - TelaranaArana.DURA_ENEMIGO) < 0.1, "la de un enemigo, mucho antes (%.2f s)" % enemigo)
 	arana.colocar(Vector3.ZERO)
 	for i in 10:
-		arana.tirar_telarana(Vector3(13, 3, 0))
-	await _esperar(80)
+		arana.tirar_telarana(Vector3(26, 3, 0))
+	await _esperar(160)
 	_comprobar(arana.telarana.telas.size() == 1, "hay que esperar entre una y otra")
 	await _esperar(400)
 	_comprobar(arana.telarana.telas.is_empty() and arana.telarana._hilos.is_empty(), "no queda ninguna")
@@ -123,7 +123,7 @@ func _aterrizar(arana: Arana) -> int:
 		await physics_frame
 		var p := arana.global_position
 		# pegada en lo alto puede llegar casi hasta el techo; al soltarse de la pared puede rozarla
-		if absf(p.x) > 11.7 or absf(p.z) > 7.2 or p.y < -0.1 or p.y > 6.3 or not p.is_finite():
+		if absf(p.x) > 24.7 or absf(p.z) > 15.7 or p.y < -0.1 or p.y > 10.3 or not p.is_finite():
 			_fuera += 1
 			if _fuera == 1:
 				print("  dato: afuera en ", p, " pegada ", arana.pegada)
@@ -136,9 +136,9 @@ func _aterrizar(arana: Arana) -> int:
 func _enganches(arana: Arana, casa: Node3D) -> void:
 	# [destino, dónde tiene que terminar, desde dónde]
 	var casos := {
-		"una pared baja": [Vector3(13, 1.5, 0), Vector2(11.4, 0)], "una pared alta": [Vector3(-13, 5.5, 0), Vector2(-11.4, 0)],
-		"el fondo": [Vector3(2, 3, -8.5), Vector2(2, -6.9)], "el techo": [Vector3(1, 7.2, 1), Vector2(1, 1)],
-		"el piso": [Vector3(4, 0, -1.5), Vector2(4, -1.5)], "una esquina": [Vector3(13, 2, -8.5), Vector2(11.3, -6.8)]}
+		"una pared baja": [Vector3(26, 1.5, 0), Vector2(24.4, 0)], "una pared alta": [Vector3(-26, 5.5, 0), Vector2(-24.4, 0)],
+		"el fondo": [Vector3(2, 3, -17), Vector2(2, -15.4)], "el techo": [Vector3(1, 11.2, 1), Vector2(1, 1)],
+		"el piso": [Vector3(4, 0, -1.5), Vector2(4, -1.5)], "una esquina": [Vector3(26, 2, -17), Vector2(24.3, -15.3)]}
 	for nombre: String in casos:
 		arana.colocar(Vector3.ZERO)
 		await _esperar(50)
@@ -166,11 +166,11 @@ func _enganches(arana: Arana, casa: Node3D) -> void:
 
 	arana.colocar(Vector3.ZERO)
 	await _esperar(50)
-	arana.tirar_telarana(Vector3(13, 5, 0))
-	await _esperar(48)
+	arana.tirar_telarana(Vector3(26, 5, 0))
+	await _esperar(110)
 	var en_vuelo := arana.en_aire
-	arana.tirar_telarana(Vector3(-13, 5, 0))
-	await _esperar(300)  # puede quedar pegada un momento a la primera pared antes de que llegue el hilo nuevo
+	arana.tirar_telarana(Vector3(-26, 5, 0))
+	await _esperar(420)  # puede quedar pegada un momento a la primera pared antes de que llegue el hilo nuevo
 	_comprobar(en_vuelo and arana.position.x < -4.0, "puede tirar otra en el aire y cambiar de rumbo (x = %.1f)" % arana.position.x)
 	arana.soltarse()
 	await _aterrizar(arana)

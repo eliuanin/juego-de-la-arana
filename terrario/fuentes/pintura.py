@@ -16,10 +16,23 @@ def hexa(c): return np.array([int(c[i:i+2], 16) for i in (1, 3, 5)], 'uint8')
 def tonos(n, cortes, colores): return np.array([hexa(c) for c in colores])[np.digitize(n, cortes)]
 TINTA = (38, 22, 28)
 
+class Sigue:
+    """dibuja igual que ImageDraw, pero lo que se sale por un borde entra por el otro: la pintura se repite sin costura"""
+    def __init__(s, im): s.d = ImageDraw.Draw(im); s.w, s.h = im.size
+    def _hacer(s, que, caja, *a, **k):
+        q = [float(v) for v in caja]; x, y = q[::2], q[1::2]; g = 10
+        for i in (-1, 0, 1):
+            for j in (-1, 0, 1):
+                if max(x)+i*s.w > -g and min(x)+i*s.w < s.w+g and max(y)+j*s.h > -g and min(y)+j*s.h < s.h+g:
+                    getattr(s.d, que)([v+(j*s.h if n % 2 else i*s.w) for n, v in enumerate(q)], *a, **k)
+    def line(s, *a, **k): s._hacer('line', *a, **k)
+    def ellipse(s, *a, **k): s._hacer('ellipse', *a, **k)
+    def arc(s, *a, **k): s._hacer('arc', *a, **k)
+
 def tierra(w=3072, h=1920):
     n = .62*ruido(w, h, 70, 55) + .38*ruido(w, h, 14, 11)
     im = Image.fromarray(tonos(n, [.33, .46, .62], ['#a4673f', '#b57748', '#c28552', '#cf9661']))
-    d = ImageDraw.Draw(im)
+    d = Sigue(im)
     flujo = ruido(w, h, 260, 260)
     px = np.asarray(im).astype(int)
     for _ in range(5200):                       # pinceladas

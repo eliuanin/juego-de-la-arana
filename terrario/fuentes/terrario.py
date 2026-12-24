@@ -3,7 +3,7 @@ Medidas: 1 unidad = la misma escala que arana.glb. El piso esta en z=0 y el fren
 import bpy, sys, numpy as np
 from math import pi, sin, cos
 out = sys.argv[1]
-X, Y, H, B = 13., 8.5, 7., -1.3        # medio ancho, medio fondo, alto, base del suelo
+X, Y, H, B = 26., 17., 11., -1.3       # medio ancho, medio fondo, alto, base del suelo
 P = .38                                # grosor de los postes
 rng = np.random.default_rng(5)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -120,23 +120,23 @@ q = Pieza('tapa', (0, 0, ZT)); t0, t1, tx, ty = ZT+.04, ZT+.24, XO-.12, YO-.12
 for s_ in (-1, 1):
     q.caja((-tx, s_*ty, t0), (tx, s_*(ty-.42), t1)); q.caja((s_*tx, -ty+.42, t0), (s_*(tx-.42), ty-.42, t1))
 q.caja((-.2, -ty+.42, t0), (.2, ty-.42, t1))
-mx, my = int((X-.6)/.37)*.37, int((Y-.5)/.37)*.37   # la malla, repartida desde el centro
-for u in np.arange(-mx, mx+.01, .37):
+mx, my = int((X-.6)/.5)*.5, int((Y-.5)/.5)*.5   # la malla, repartida desde el centro
+for u in np.arange(-mx, mx+.01, .5):
     if abs(u) > .25: q.caja((u-.016, -ty+.4, t0+.08), (u+.016, ty-.4, t0+.11), 'malla', .005)
-for u in np.arange(-my, my+.01, .37): q.caja((-tx+.4, u-.016, t0+.05), (tx-.4, u+.016, t0+.08), 'malla', .005)
+for u in np.arange(-my, my+.01, .5): q.caja((-tx+.4, u-.016, t0+.05), (tx-.4, u+.016, t0+.08), 'malla', .005)
 q.caja((-.9, -.09, t1+.22), (.9, .09, t1+.36), 'laton', .04, (1, 1))
 for s_ in (-1, 1): q.caja((s_*.9, -.09, t1-.02), (s_*.74, .09, t1+.30), 'laton', .04, (1, 1))
 q.hacer()
 
 # ---- suelo: plano en el centro (z=0) y con lomitas contra los vidrios
-nx, ny = int(X*14), int(Y*14); gx, gy = np.linspace(-X, X, nx+1), np.linspace(-Y, Y, ny+1); GX, GY = np.meshgrid(gx, gy)
+nx, ny = int(X*7), int(Y*7); gx, gy = np.linspace(-X, X, nx+1), np.linspace(-Y, Y, ny+1); GX, GY = np.meshgrid(gx, gy)
 f = lambda s1, s2: np.sin(GX*s1+GY*.6+s2)*np.cos(GY*s1*1.2-GX*.35+s2*2)
-d = np.maximum((np.abs(GX)-X+2.1)/2.1, (np.abs(GY)-Y+1.7)/1.7).clip(0, 1); k = d*d*(3-2*d)
+d = np.maximum((np.abs(GX)-X+2.6)/2.6, (np.abs(GY)-Y+2.2)/2.2).clip(0, 1); k = d*d*(3-2*d)
 Z = k*(.20+.16*f(.8, .4)+.10*f(1.9, 2.)+.03*f(5., 1.)) + (1-k)*.012*(f(2.3, .7)-1)
 Z += k*.12*(GY > 0)
 q = Pieza('suelo', (0, 0, 0)); I = lambda i, j: j*(nx+1)+i
-V = np.stack([GX, GY, Z], -1).reshape(-1, 3); F = [[I(i, j), I(i+1, j), I(i+1, j+1), I(i, j+1)] for j in range(ny) for i in range(nx)]
-q.caras(V, F, [[((V[a][0]+X)/(2*X), (V[a][1]+Y)/(2*Y)) for a in c] for c in F], 'tierra')
+V = np.stack([GX, GY, Z], -1).reshape(-1, 3); F = [[I(i, j), I(i+1, j), I(i+1, j+1), I(i, j+1)] for j in range(ny) for i in range(nx)]   # la pintura cubre 26 x 17 y se repite
+q.caras(V, F, [[((V[a][0]+X)/26, (V[a][1]+Y)/17) for a in c] for c in F], 'tierra')
 lados = [([I(i, 0) for i in range(nx+1)], 0), ([I(nx, j) for j in range(ny+1)], 1), ([I(i, ny) for i in range(nx, -1, -1)], 0), ([I(0, j) for j in range(ny, -1, -1)], 1)]
 for n, (L, e) in enumerate(lados):
     T = V[L]; W = np.r_[T, np.c_[T[:, :2], np.full(len(T), B)]]; m_ = len(T); r = np.abs(T[:, e]-T[0, e])/16+n*.37
@@ -154,7 +154,7 @@ def choque(n, a, b):
 choque('choque_fondo-convcolonly', (-X-.5, Y, B), (X+.5, Y+.5, ZT)); choque('choque_frente-convcolonly', (-X-.5, -Y-.5, B), (X+.5, -Y, ZT))
 choque('choque_izquierda-convcolonly', (-X-.5, -Y, B), (-X, Y, ZT)); choque('choque_derecha-convcolonly', (X, -Y, B), (X+.5, Y, ZT))
 choque('choque_techo-convcolonly', (-X-.5, -Y-.5, H+.2), (X+.5, Y+.5, ZT+.3))
-s2 = 2; gi, gj = range(0, nx+1, s2), range(0, ny+1, s2); a_, b2 = len(gi), len(gj)
+s2 = 1; gi, gj = range(0, nx+1, s2), range(0, ny+1, s2); a_, b2 = len(gi), len(gj)
 me = bpy.data.meshes.new('choque_suelo-colonly'); me.from_pydata([V_ for j in gj for V_ in [(gx[i], gy[j], Z[j, i]) for i in gi]], [], [(j*a_+i, j*a_+i+1, (j+1)*a_+i+1, (j+1)*a_+i) for j in range(b2-1) for i in range(a_-1)]); me.update()
 o = bpy.data.objects.new('choque_suelo-colonly', me); sc.collection.objects.link(o); cols.append(o)
 

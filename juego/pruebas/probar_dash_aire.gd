@@ -3,8 +3,8 @@ extends SceneTree
 ## godot --headless --path juego --fixed-fps 120 --script res://pruebas/probar_dash_aire.gd
 
 const LIBRE := Vector3(-4, 0, 0)
-const DESDE := Vector3(8, 0, 0)
-const PARED := Vector3(-13, 5.5, 0)
+const DESDE := Vector3(-5, 0, -4)
+const PARED := Vector3(-26, 5.5, -4)
 
 var arana: Arana
 var fallas := 0
