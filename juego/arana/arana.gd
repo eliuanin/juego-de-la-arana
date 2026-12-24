@@ -675,10 +675,10 @@ func llevar(lugar: Vector3) -> void:
 	global_position = lugar
 
 
-## La tira. "de" es quien la tenía: hasta que cae no choca con él.
-func lanzar(vuelo: Vector3, de: CharacterBody3D) -> void:
+## La tira. "de" es quien la tenía: hasta que cae no choca con él, y si va a salvo, nadie le pega.
+func lanzar(vuelo: Vector3, de: CharacterBody3D, a_salvo := true) -> void:
 	agarrada = false
-	_lanzada = true
+	_lanzada = a_salvo
 	velocity = vuelo
 	_atraviesa = de
 	add_collision_exception_with(de)

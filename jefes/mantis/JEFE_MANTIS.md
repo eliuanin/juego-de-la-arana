@@ -70,3 +70,23 @@ Las hace `fuentes/ataques_hoces.py` (`python3 ataques_hoces.py CARPETA`, siempre
 
 ## Propuesto, sin confirmar
 Los cuernos del ceño, los colmillos por debajo de la máscara, la bufanda, las escamas del ruedo, el escudo de dos hoces en la espalda y la faja ocre.
+
+## La pelea (v0.98)
+
+`mantis.gd` decide qué hace; `combate_mantis.gd` lleva el ataque que está haciendo; `ataques_mantis.gd` tiene los tiempos
+y los daños; `efecto_hoz.gd`, las medialunas y las hoces del piso. Los números los eligió Claude: son para ajustar jugando.
+
+- **Daño** (la araña tiene 100): combo 9, 9, 10, 10, 18. Contesta 22. Desenvaine 24. Tijera 9, 9 y la roja 26. Ráfaga
+  8 cuatro veces y 12. Fase 2: contesta 26, combo largo 9, 9, 10, 10, 10, 16, 18, medialunas 12 cada una y 20 el remate,
+  clavada 16 y 26 las del piso, gancho 10, 12 (la levanta) y 20 en el aire. Después de un golpe de lleno la araña no
+  recibe otro por 0,6 s, así que un combo entero no entra completo.
+- **Avisos**: la hoja brilla crema 0,35 s antes de cada golpe que se desvía, y roja 0,62 s antes de los que no.
+- **Elige** por distancia y peso, sin repetir el último. En la fase 2 ataca dos veces antes de alejarse. Después de cada
+  ataque descansa 1,0 s (0,7 en la fase 2): ahí se le pega.
+- **Se cubre** si le entran 3 cortes en 3 s y no está atacando, como mucho cada 5 s: desvía lo que venga de frente y
+  contesta. Por atrás le entra, y el ataque cargado le rompe la guardia.
+- **Postura**: aguanta 3. Desviarle un golpe fuerte gasta 1, uno de los chicos 0,3. Al perderla queda 2,4 s descubierta.
+- **Honor**: si le desvían el remate inclina la cabeza; si vence a la araña, la despide con una reverencia.
+
+Pruebas: `probar_ataques_mantis.gd -- golpes|desvio|cubre|pelea` (se pueden correr a la vez) y `probar_mantis.gd`.
+Video: `filmar_pelea_mantis.gd`.

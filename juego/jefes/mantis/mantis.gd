@@ -1,9 +1,10 @@
 class_name Mantis
 extends CharacterBody3D
-## La mantis ninja. TODAVÍA NO ATACA: por ahora tiene su carácter, de asesina callada con honor. Se presenta desde
-## la neblina (entrada_mantis.gd) y la espera en guardia; después la mide caminando en círculo, se queda quieta y de golpe aparece al lado; después vuelve a su distancia.
-## No ruge ni se inmuta. A media vida pasa a la fase 2: se le caen los brazos, silencio, y le salen las hoces.
-## Los ataques que falta programar están en jefes/mantis/JEFE_MANTIS.md. El origen está en el piso y mira a +Z.
+## La mantis ninja: asesina callada, con honor. Se presenta desde la neblina (entrada_mantis.gd) y la espera en guardia.
+## Después la mide caminando en círculo, se queda quieta, y de golpe ataca. Si la cortan mucho se cubre: ahí desvía y
+## contesta. Un buen desvío se lo reconoce con la cabeza, y si le desvían demasiado pierde la postura y queda descubierta.
+## No ruge ni se inmuta. A media vida pasa a la fase 2 (cambio_mantis.gd): se le caen los brazos y le salen las hoces.
+## Cada ataque lo lleva combate_mantis.gd. El origen está en el piso y mira a +Z.
 
 const EntradaMantis := preload("res://jefes/mantis/entrada_mantis.gd")
 const CambioMantis := preload("res://jefes/mantis/cambio_mantis.gd")
@@ -23,9 +24,9 @@ const SALUDO := 0.9
 ## Medirla: a qué distancia da la vuelta, a qué velocidad y cuánto tiempo, entre dos valores.
 const RONDA := 6.8
 const RONDA_VELOCIDAD := 2.0
-const RONDA_DURA := Vector2(2.6, 4.2)
+const RONDA_DURA := Vector2(1.3, 2.4)
 ## Quieta y agazapada antes de lanzarse: es el aviso.
-const ACECHO := 0.7
+const ACECHO := 0.55
 ## Lanzarse: a qué distancia de ella frena, cuánto se corre al costado (en radianes) y con qué rapidez va.
 const AL_LADO := 3.3
 const COSTADO := 0.75
@@ -40,8 +41,43 @@ const BORDE := 4.0
 ## La fase 2: desde qué parte de la vida. El cambio está en cambio_mantis.gd.
 const FASE2_DESDE := 0.5
 
-## Si es falso, se queda en su lugar.
+## Las capas de su cuerpo y de donde se le pega.
+const CAPA := 8
+const CAPA_ZONAS := 4
+## Los ataques de cada fase. peso: qué tan seguido. desde y hasta: a qué distancia de la araña lo arranca; si está más
+## lejos, primero se lanza al lado. Nunca repite el último.
+const ATAQUES := [
+	{
+		"combo": {"peso": 4.0, "desde": 0.0, "hasta": 4.6},
+		"tijera": {"peso": 3.0, "desde": 0.0, "hasta": 4.6},
+		"rafaga": {"peso": 3.0, "desde": 3.0, "hasta": 8.0},
+		"desenvaine": {"peso": 3.0, "desde": 4.0, "hasta": 12.0}},
+	{
+		"combo_largo": {"peso": 4.0, "desde": 0.0, "hasta": 5.5},
+		"gancho": {"peso": 3.0, "desde": 0.0, "hasta": 5.5},
+		"medialunas": {"peso": 3.0, "desde": 4.5, "hasta": 14.0},
+		"clavada": {"peso": 2.5, "desde": 0.0, "hasta": 14.0}},
+]
+## Cuánto queda quieta después de atacar, por fase: es el momento de pegarle. En la fase 2 ataca dos veces antes de alejarse.
+const DESCANSO := [1.0, 0.7]
+const SEGUIDOS := [1, 2]
+## Si le entran tantos cortes en este rato, y no está atacando, cruza las hojas. Como mucho una vez cada tantos segundos.
+const HARTA_CORTES := 3
+const HARTA_RATO := 3.0
+const CUBRE_CADA := 5.0
+## Mientras las tiene cruzadas desvía lo que venga de frente (en grados, para cada lado). El ataque cargado la rompe.
+const CUBRE_DESDE := 0.12
+const CUBRE_FRENTE := 80.0
+const CUBRE_AGUANTA := 2.0
+## Cuánto queda descubierta cuando pierde la postura.
+const POSTURA_ROTA := 2.4
+## Más arriba que esto no la alcanza, y espera a que baje.
+const ALTURA := 2.6
+
+## Si es falso, se queda en su lugar y no ataca.
 @export var se_mueve := true
+## Si es falso, hace todo menos pegar.
+@export var ataca := true
 
 var fase := 1
 var estado := "ronda"
@@ -53,15 +89,28 @@ var _meta := Vector3.ZERO
 var _girando := false
 var _entrada: EntradaMantis
 var _cambio: CambioMantis
+var _sigue := ""            # el ataque que hace cuando llega al lado
+var _ultimo := ""
+var _van := 0               # cuántos lleva sin alejarse
+var _cortes: Array[float] = []
+var _reloj := 0.0
+var _cubrio := -INF
+var combate: CombateMantis
+var zonas: Array[ZonaGolpeable] = []
 
 @onready var vida: Vida = $Vida
 @onready var modelo: ModeloMantis = $Modelo
+@onready var postura := Postura.new(vida)
 
 
 func _ready() -> void:
 	vida.defensa = _defender
 	vida.golpeada.connect(_al_golpear)
-	vida.agotada.connect(modelo.caer)
+	vida.agotada.connect(_caer)
+	vida.suena = "golpe_caparazon"
+	zonas.assign($Zonas.get_children())
+	combate = CombateMantis.new(self)
+	add_child(combate)
 
 
 ## La pelea arranca con la presentación.
@@ -81,7 +130,10 @@ func _physics_process(delta: float) -> void:
 	var arana := get_tree().get_first_node_in_group("aranas") as Arana
 	velocity = Vector3.ZERO
 	if vida.actual <= 0.0 or not arana:
+		combate.quieta()
 		return
+	_reloj += delta
+	postura.actualizar(delta)
 	modelo.mirar_a = arana.global_position
 	if fase == 1 and estado != "entrada" and vida.actual <= vida.maxima * FASE2_DESDE:
 		_transformarse()
@@ -93,7 +145,12 @@ func _physics_process(delta: float) -> void:
 			_rondar()
 	else:
 		_t += delta
-		_comportarse(delta, arana.global_position)
+		if estado == "ataque":
+			_atacar(delta, arana)
+		else:
+			_comportarse(delta, arana.global_position)
+	if estado != "ataque":
+		combate.quieta()
 	modelo.velocidad = velocity
 
 
@@ -101,9 +158,17 @@ func _comportarse(delta: float, ella: Vector3) -> void:
 	var de_ella := (global_position - ella) * Vector3(1, 0, 1)
 	var lejos := de_ella.length()
 	var afuera := de_ella / lejos if lejos > 0.01 else Vector3.BACK
-	if estado != "saludo":
+	if estado not in ["saludo", "rota"]:
 		_mirarla(delta, ella)
+	if estado == "rota":
+		if _t >= _dura:
+			modelo.vencido = 0.0
+			_alejarse(ella, afuera)
+		return
 	if not se_mueve and estado not in ["saludo", "entrada"]:
+		return
+	if estado in ["ronda", "encima", "descanso"] and _harta(lejos):
+		_empezar_ataque("guardia" if fase == 1 else "guardia_2")
 		return
 	match estado:
 		"entrada":
@@ -125,11 +190,18 @@ func _comportarse(delta: float, ella: Vector3) -> void:
 			_andar((afuera.cross(Vector3.UP) * _lado + afuera * clampf(RONDA - lejos, -1.0, 1.0)).limit_length() * paso, delta)
 			if antes.distance_to(global_position) < paso * delta * 0.4:
 				_lado = -_lado  # llegó a una pared
-			if _t >= _dura and lejos < RONDA * 1.6:
+			if _t >= _dura and lejos < RONDA * 1.6 and ella.y - global_position.y < ALTURA and not _vencio():
+				_sigue = _elegir()
 				_pasar("acecho", ACECHO)
 				modelo.agazapada = 1.0
+			elif _vencio() and _t >= _dura:  # con honor: la despide con una reverencia
+				modelo.reverencia(0.8, 2.6)
+				_pasar("despide", INF)
 		"acecho":
-			if _t >= _dura:
+			if _t >= _dura and _sigue and _a_tiro(_sigue, lejos):
+				modelo.agazapada = 0.0
+				_empezar_ataque(_sigue)
+			elif _t >= _dura:
 				_meta = _al_lado(ella, afuera)
 				_pasar("lanzada", 0.6)
 				modelo.agazapada = 0.4
@@ -140,16 +212,124 @@ func _comportarse(delta: float, ella: Vector3) -> void:
 				_pasar("encima", ENCIMA)
 				modelo.agazapada = 0.0
 				modelo.inclinada = 0.0
+				if _sigue:
+					_empezar_ataque(_sigue if _a_tiro(_sigue, lejos) else _elegir(lejos))
 		"encima":
 			if _t >= _dura:
-				_meta = _adentro(ella + afuera * RONDA)
-				_pasar("vuelve", 0.8)
-				modelo.inclinada = -0.6
-				Sonidos.tocar(self, "dash", -4.0, 0.9)
+				_alejarse(ella, afuera)
+		"descanso":
+			if _t >= _dura:
+				if _van < SEGUIDOS[fase - 1] and lejos < RONDA * 1.6 and ella.y - global_position.y < ALTURA and not _vencio():
+					_empezar_ataque(_elegir(lejos))
+				else:
+					_alejarse(ella, afuera)
 		"vuelve":
 			if _ir_a(_meta, VUELVE, delta) or _t >= _dura:
 				modelo.inclinada = 0.0
 				_rondar()
+
+
+func _alejarse(ella: Vector3, afuera: Vector3) -> void:
+	_van = 0
+	_meta = _adentro(ella + afuera * RONDA)
+	_pasar("vuelve", 0.8)
+	modelo.inclinada = -0.6
+	Sonidos.tocar(self, "dash", -4.0, 0.9)
+
+
+# ---- atacar
+
+func _vencio() -> bool:
+	var arana := get_tree().get_first_node_in_group("aranas") as Arana
+	return arana and arana.vida.actual <= 0.0
+
+
+## Con la distancia elige solo entre los que llegan desde ahí; sin ella, entre todos. Si no hay ninguno, el primero.
+func _elegir(lejos := -1.0) -> String:
+	if not ataca:
+		return ""
+	var lista: Dictionary = ATAQUES[fase - 1]
+	var puede := lista.keys().filter(func(n: String) -> bool: return n != _ultimo and (lejos < 0.0 or _a_tiro(n, lejos)))
+	var suma := 0.0
+	for n: String in puede:
+		suma += lista[n].peso
+	var toca := azar.randf() * suma
+	for n: String in puede:
+		toca -= lista[n].peso
+		if toca <= 0.0:
+			return n
+	return lista.keys()[0]
+
+
+func _a_tiro(nombre: String, lejos: float) -> bool:
+	var a: Dictionary = ATAQUES[fase - 1][nombre]
+	return lejos >= a.desde and lejos <= a.hasta
+
+
+func _empezar_ataque(nombre: String) -> void:
+	if not nombre:
+		_alejarse(global_position, -global_basis.z)
+		return
+	if ATAQUES[fase - 1].has(nombre):
+		_ultimo = nombre
+		_van += 1
+	_sigue = ""
+	modelo.agazapada = 0.0
+	modelo.inclinada = 0.0
+	_pasar("ataque", 0.0)
+	combate.empezar(nombre)
+
+
+func _atacar(delta: float, arana: Arana) -> void:
+	if combate.pasar(delta, arana) or estado != "ataque":  # o le rompieron la postura recién
+		return
+	if combate.remate_desviado:
+		modelo.reverencia(0.35, 0.8)  # buen desvío
+	_pasar("descanso", 0.15 if combate.nombre.begins_with("guardia") else DESCANSO[fase - 1])
+
+
+## Le desviaron un golpe: lo sigue, pero le gasta la postura. Cuando se le termina queda descubierta.
+func al_ser_desviado(golpe: Golpe) -> void:
+	if golpe.de_lejos or estado != "ataque":
+		return
+	var cuanto := combate.anotar_desvio()
+	if cuanto > 0.0 and postura.gastar(cuanto):
+		_romper()
+
+
+func _romper() -> void:
+	combate.cortar()
+	postura.reponer()
+	collision_layer = CAPA
+	_cortes.clear()
+	_pasar("rota", POSTURA_ROTA)
+	modelo.encajar(1.5)
+	create_tween().tween_property(modelo, "vencido", 0.85, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	Sonidos.tocar(self, "golpe_caparazon", 4.0, 0.7)
+
+
+# ---- cubrirse
+
+func _harta(lejos: float) -> bool:
+	return ataca and _cortes.size() >= HARTA_CORTES and _reloj - _cortes[-HARTA_CORTES] < HARTA_RATO \
+		and _reloj - _cubrio > CUBRE_CADA and lejos < 5.0
+
+
+func _cubierta() -> bool:
+	return estado == "ataque" and combate.nombre.begins_with("guardia") and combate.t > CUBRE_DESDE
+
+
+## Desvía un corte: contesta enseguida.
+func _contestar(golpe: Golpe) -> void:
+	golpe.suena_desviado = "desvio"
+	_empezar_ataque.call_deferred("contesta" if fase == 1 else "contesta_2")
+
+
+func _caer() -> void:
+	combate.cortar()
+	modelo.vencido = 0.0
+	collision_layer = CAPA
+	modelo.caer()
 
 
 func _pasar(cual: String, dura: float) -> void:
@@ -208,6 +388,14 @@ func _adentro(lugar: Vector3) -> Vector3:
 func _defender(golpe: Golpe) -> Golpe.Resultado:
 	if estado in ["entrada", "cambio"]:
 		return Golpe.Resultado.IGNORADO
+	if _cubierta() and golpe.autor is Arana:
+		var d := to_local((golpe.autor as Node3D).global_position)
+		if absf(atan2(d.x, d.z)) < deg_to_rad(CUBRE_FRENTE):
+			_cubrio = _reloj
+			if golpe.fuerza < CUBRE_AGUANTA:
+				_contestar(golpe)
+				return Golpe.Resultado.DESVIADO
+			_romper()
 	if fase == 1:
 		golpe.dano = minf(golpe.dano, vida.actual - 1.0)
 	return Golpe.Resultado.RECIBIDO
@@ -215,12 +403,21 @@ func _defender(golpe: Golpe) -> Golpe.Resultado:
 
 func _al_golpear(golpe: Golpe) -> void:
 	modelo.encajar(golpe.fuerza)
+	if golpe.autor is Arana and estado != "rota":
+		_cortes.append(_reloj)
 
 
 func _transformarse() -> void:
 	if estado == "saludo":
 		se_presento.emit()
+	combate.cortar()
+	collision_layer = CAPA
+	postura.reponer()
+	_cortes.clear()
+	_ultimo = ""
+	_van = 0
 	fase = 2
+	modelo.vencido = 0.0
 	modelo.inclinada = 0.0
 	_pasar("cambio", 0.0)
 	_cambio = CambioMantis.new()
