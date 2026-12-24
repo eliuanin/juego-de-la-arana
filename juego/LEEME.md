@@ -1,6 +1,8 @@
 # Juego de la araña: prueba de controles
 
-**Jugar en el navegador:** https://eliuanin.github.io/juego-de-la-arana/ (se actualiza solo con cada cambio en la rama principal, `main`).
+**Jugar en el navegador:** https://eliuanin.github.io/juego-de-la-arana/
+**Bajar para Windows, sin Godot:** https://github.com/eliuanin/juego-de-la-arana/releases/download/ultima/juego-de-la-arana-windows.zip
+Los dos se actualizan solos con cada cambio en la rama principal (`main`).
 
 Hecho en Godot 4.8. Para jugar: en Godot, **Import**, elegir `project.godot` de esta carpeta y apretar **F5**.
 
