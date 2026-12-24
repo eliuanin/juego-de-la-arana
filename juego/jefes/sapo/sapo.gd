@@ -18,10 +18,11 @@ extends CharacterBody3D
 ## Las zonas que reciben golpes son las de la escena, con las mismas formas que el choque.
 
 ## Los golpes de tambor: hacia dónde sale cada onda (en grados), cuándo pega la mano y cómo son.
+## "ambar" es el color del agua: celeste el golpe común, ámbar los más fuertes.
 const TAMBORES := {
-	"golpe_tambor": {"pega": 1.0, "abanico": [0.0], "dano": 10.0, "fuerza": 0.8, "color": Color("5ab8bd"),
+	"golpe_tambor": {"pega": 1.0, "abanico": [0.0], "dano": 10.0, "fuerza": 0.8, "ambar": false,
 		"sonido": "sapo_tambor"},
-	"golpe_doble": {"pega": 1.4, "abanico": [-36.0, 0.0, 36.0], "dano": 12.0, "fuerza": 1.0, "color": Color("e39a35"),
+	"golpe_doble": {"pega": 1.4, "abanico": [-36.0, 0.0, 36.0], "dano": 12.0, "fuerza": 1.0, "ambar": true,
 		"sonido": "sapo_tambor_doble"},
 }
 ## Cuánto antes del golpe deja de apuntar: lo que se mueva después, ya no lo sigue.
@@ -123,6 +124,7 @@ var _golpe_lengua: Golpe
 var _anteriores: Array[String] = []
 var _lengua := LenguaSapo.new()
 var _sombra := MeshInstance3D.new()
+var _aura := AuraSapo.new()
 var _la_vencio := false
 var _por_rugir := false    # se enojó en medio de un ataque: ruge al terminarlo
 
@@ -137,6 +139,8 @@ func _ready() -> void:
 	vida.defensa = _defender
 	add_child(_lengua)
 	_armar_sombra()
+	_aura.sapo = self
+	add_child(_aura)
 	estomago.top_level = true
 	estomago.position = PANZA
 	add_child(estomago)
@@ -276,6 +280,7 @@ func _tocar(delta: float) -> void:
 		_hecho = true
 		for grados: float in a.abanico:
 			_largar(a, deg_to_rad(grados))
+		_aura.golpear(a.fuerza, a.ambar)
 		Sonidos.tocar(self, a.sonido)
 		get_tree().call_group("camara_accion", "sacudir", 0.10 * a.fuerza)
 	if _t >= modelo.duracion(ataque) / _ritmo:
@@ -298,11 +303,35 @@ func _redoblar(delta: float) -> void:
 		_apuntar(delta)
 	if _t >= a.pega / ritmo:
 		_largar(a, 0.0)
+		_aura.golpear(a.fuerza, a.ambar)
 		Sonidos.tocar(self, a.sonido, 0.0, 1.0 + 0.06 * _numero)
 		get_tree().call_group("camara_accion", "sacudir", 0.08)
 		_numero += 1
 		_hecho = false
 		_t = 0.0 if _numero >= REDOBLE.size() else 0.25 / ritmo
+
+
+## Cuánto lleva cargado del golpe que viene, de 0 a 1. 0 si no está por pegar con el tambor ni por saltar.
+func carga() -> float:
+	if ataque == "salto":
+		return 0.0 if _hecho else clampf(_t / SALTO_AVISO, 0.0, 1.0)
+	if ataque == "redoble":
+		return 0.0 if _numero >= REDOBLE.size() else clampf(_t * REDOBLE[_numero] / TAMBORES.golpe_tambor.pega, 0.0, 1.0)
+	if TAMBORES.has(ataque) and not _hecho:
+		return clampf(_t * _ritmo / TAMBORES[ataque].pega, 0.0, 1.0)
+	return 0.0
+
+
+## Con qué manos va a pegar en el tambor.
+func manos() -> Array[String]:
+	match ataque:
+		"golpe_tambor":
+			return ["L"]
+		"golpe_doble":
+			return ["L", "R"]
+		"redoble":
+			return ["R" if _numero % 2 else "L"]
+	return []
 
 
 func _largar(a: Dictionary, desvio: float) -> void:
@@ -316,7 +345,7 @@ func _largar(a: Dictionary, desvio: float) -> void:
 	var onda := OndaRecta.new()
 	onda.dano = a.dano
 	onda.fuerza = a.fuerza
-	onda.color = a.color
+	onda.ambar = a.ambar
 	onda.autor = self
 	onda.direccion = hacia.normalized().rotated(Vector3.UP, desvio)
 	onda.position = desde
@@ -428,6 +457,7 @@ func _caer() -> void:
 	modelo.hacer("salto_cae", modelo.REPOSO, 0.03)
 	Sonidos.tocar(self, "sapo_aplasta")
 	get_tree().call_group("camara_accion", "sacudir", 0.45)
+	_aura.caer()
 	_hacer_lugar()
 	if vida.actual <= 0.0:  # lo vencieron en el aire
 		_vencido()
