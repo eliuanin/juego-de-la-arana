@@ -115,16 +115,16 @@ func _probar() -> void:
 	var al_borde := _blanco(sale + f * 7.0 + lado * 1.6)
 	var costado := _blanco(sale + f * 6.0 + lado * 3.2)
 	var atras := _blanco(inicio - f * 2.5 + Vector3.UP)
-	var bien_lejos := _blanco(sale + f * 10.3)
-	var lejos := _blanco(sale + f * 13.5)
+	var bien_lejos := _blanco(sale + f * 13.3)
+	var lejos := _blanco(sale + f * 16.5)
 	var alto := _blanco(sale + f * 4.0 + Vector3.UP * 4.0)
 	await _esperar(0.1)
 	_ver("cargado común: no hay onda", not await _cargar(arana, 1.2) and medio.actual == 500.0)
 	_ver("un poco más: sale el coletazo", await _cargar(arana, 1.9))
 	_ver("salen tres olas, una atrás de la otra", _olas_vistas == 3, _olas_vistas)
-	_ver("las tres le pegan al de adelante: un tercio cada una", absf(medio.actual - 450.0) < 0.01, medio.actual)
-	_ver("al del borde de la línea también", absf(al_borde.actual - 450.0) < 0.01, al_borde.actual)
-	_ver("llega a más de 10 metros", absf(bien_lejos.actual - 450.0) < 0.01, bien_lejos.actual)
+	_ver("las tres le pegan al de adelante: un tercio cada una", absf(medio.actual - 425.0) < 0.01, medio.actual)
+	_ver("al del borde de la línea también", absf(al_borde.actual - 425.0) < 0.01, al_borde.actual)
+	_ver("llega a más de 13 metros", absf(bien_lejos.actual - 425.0) < 0.01, bien_lejos.actual)
 	_ver("no le pega al del costado ni al de atrás", costado.actual == 500.0 and atras.actual == 500.0, [costado.actual, atras.actual])
 	_ver("no llega al que está lejos ni al que está en alto", lejos.actual == 500.0 and alto.actual == 500.0)
 	_ver("no se lastima ella", arana.vida.actual == arana.vida.maxima)
@@ -140,7 +140,7 @@ func _probar() -> void:
 	pared.position = sale + f * 3.4
 	current_scene.add_child(pared)
 	await _cargar(arana, 1.9)
-	_ver("atrás de una pared queda a cubierto", absf(medio.actual - 450.0) < 0.01 and absf(bien_lejos.actual - 450.0) < 0.01, [medio.actual, bien_lejos.actual])
+	_ver("atrás de una pared queda a cubierto", absf(medio.actual - 425.0) < 0.01 and absf(bien_lejos.actual - 425.0) < 0.01, [medio.actual, bien_lejos.actual])
 	pared.queue_free()
 	await _esperar(0.1)
 
@@ -151,7 +151,7 @@ func _probar() -> void:
 	arana.katana.cancelar()
 	arana.katana.apretado = false
 	await _esperar(0.8)
-	_ver("cortado a la mitad no larga onda", absf(medio.actual - 450.0) < 0.01 and absf(arana.patas._alza) < 0.02)
+	_ver("cortado a la mitad no larga onda", absf(medio.actual - 425.0) < 0.01 and absf(arana.patas._alza) < 0.02)
 
 	for escena: String in ["pelea_sapo", "pelea_escorpion"]:
 		arana = await _ir_a(escena)
@@ -167,7 +167,7 @@ func _probar() -> void:
 		await _esperar(0.6)
 		var antes: float = jefe.vida.actual
 		await _cargar(arana, 1.9)
-		_ver("las tres olas le pegan al jefe", absf(antes - jefe.vida.actual - 50.0) < 0.01, antes - jefe.vida.actual)
+		_ver("las tres olas le pegan al jefe", absf(antes - jefe.vida.actual - 75.0) < 0.01, antes - jefe.vida.actual)
 	DirAccess.remove_absolute(ARCHIVO)
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
 	quit(mini(fallas, 1))

@@ -58,7 +58,7 @@ const GOLPES := [
 			[Vector3(0.0, 0.95, 1.20), Vector3(0.0, -0.10, 1.0), Vector3(0, -1, -0.1)]],
 	},
 	{ # el coletazo: la katana se cruza adelante, la cola sube (ver cola()) y baja con el tambor. No corta: pega la onda
-		"dano": 50.0, "fuerza": 2.4, "prep": 0.26, "corte": 0.10, "vuelta": 0.60, "impulso": 0.0, "torso": [0.0, 0.0],
+		"dano": 75.0, "fuerza": 2.4, "prep": 0.26, "corte": 0.10, "vuelta": 0.60, "impulso": 0.0, "torso": [0.0, 0.0],
 		"poses": [[Vector3(-0.05, 0.86, 1.02), Vector3(-0.95, 0.28, 0.10), Vector3(0.1, 0.3, 1)],
 			[Vector3(-0.05, 0.98, 1.04), Vector3(-0.95, 0.18, 0.15), Vector3(0.1, 0.3, 1)],
 			[Vector3(-0.05, 1.05, 1.00), Vector3(-0.95, 0.10, 0.20), Vector3(0.1, 0.3, 1)]],
