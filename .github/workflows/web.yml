@@ -1,7 +1,8 @@
-# Exporta el juego para el navegador y lo publica en GitHub Pages (rama gh-pages).
-# También arma el juego para Windows en un .zip y lo deja en la versión "ultima" de Releases, siempre con
-# el mismo link de descarga. Corre cada vez que se sube algo a la rama principal (main), o a mano desde Actions.
-name: Juego en el navegador
+# Arma el juego para Windows en un .zip y lo deja en la versión "ultima" de Releases, siempre con el mismo
+# link de descarga. Corre cada vez que se sube algo a la rama principal (main).
+# La versión del navegador (GitHub Pages, rama gh-pages) NO se publica sola: solo sale al lanzar esto a mano,
+# en Actions > "Juego para descargar" > Run workflow.
+name: Juego para descargar
 
 on:
   push:
@@ -37,16 +38,22 @@ jobs:
           mv templates/web_nothreads_* templates/windows_*_x86_64.exe "$destino/"
           rm -f *.tpz *.zip
 
-      - name: Exportar
+      - name: Importar el proyecto
+        run: |
+          cd juego
+          ../godot --headless --import || true
+
+      - name: Exportar para el navegador (solo a mano)
+        if: github.event_name == 'workflow_dispatch'
         run: |
           mkdir -p build/web
           cd juego
-          ../godot --headless --import || true
           ../godot --headless --export-release "Web" ../build/web/index.html
           test -f ../build/web/index.pck
           touch ../build/web/.nojekyll
 
-      - name: Publicar en gh-pages
+      - name: Publicar en gh-pages (solo a mano)
+        if: github.event_name == 'workflow_dispatch'
         run: |
           cd build/web
           git init -q -b gh-pages
@@ -71,7 +78,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          notas="Versión ${VERSION} (${GITHUB_SHA::7}). Para Windows: bajar juego-de-la-arana-windows.zip, descomprimir y abrir juego-de-la-arana.exe. En el navegador: https://eliuanin.github.io/juego-de-la-arana/"
+          notas="Versión ${VERSION} (${GITHUB_SHA::7}). Para Windows: bajar juego-de-la-arana-windows.zip, descomprimir y abrir juego-de-la-arana.exe."
           gh release view ultima >/dev/null 2>&1 || gh release create ultima --title "Juego de la araña (última versión)" --notes "$notas" --target "$GITHUB_SHA"
           gh release upload ultima build/juego-de-la-arana-windows.zip --clobber
           gh release edit ultima --title "Juego de la araña ${VERSION}" --notes "$notas"
