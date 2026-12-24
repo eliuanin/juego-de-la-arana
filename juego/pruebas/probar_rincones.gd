@@ -1,7 +1,8 @@
 extends SceneTree
-## Comprueba que la araña no pueda quedar encajada entre dos cosas de la arena del escorpión: la suelta desde
-## arriba por toda la orilla, donde están los adornos, y a los pocos segundos tiene que estar parada en algún lado.
+## Comprueba que la araña no pueda quedar encajada entre dos cosas de la arena: la suelta desde arriba por toda
+## la orilla, donde están los adornos, y a los pocos segundos tiene que estar parada en algún lado.
 ## godot --headless --path juego --fixed-fps 120 --script res://pruebas/probar_rincones.gd
+## Con "-- sapo" revisa la del sapo; "-- sapo 0 4" hace solo la primera de cuatro partes, para correrlas a la vez.
 
 const ALTOS: Array[float] = [4.2, 7.0]
 const ESPERA := 4.0
@@ -14,13 +15,17 @@ func _initialize() -> void:
 
 
 func _probar() -> void:
-	var e: Node3D = load("res://terrarios/pelea_escorpion.tscn").instantiate()
+	var pide := OS.get_cmdline_user_args()
+	var del_sapo := pide.size() > 0 and pide[0] == "sapo"
+	var parte := int(pide[1]) if pide.size() > 2 else 0
+	var partes := int(pide[2]) if pide.size() > 2 else 1
+	var e: Node3D = load("res://terrarios/pelea_%s.tscn" % ("sapo" if del_sapo else "escorpion")).instantiate()
 	root.add_child(e)
 	await physics_frame
 	e.get_node("Salida").free()
 	var arana: Arana = e.get_node("Arana")
 	arana.controlada = false
-	var esc: Node3D = e.get_node("Escorpion")
+	var esc: Node3D = e.get_node("Sapo" if del_sapo else "Escorpion")
 	esc.position = Vector3.ZERO
 	esc.process_mode = Node.PROCESS_MODE_DISABLED
 	var choque: CollisionShape3D = arana.get_node("Choque")
@@ -28,12 +33,21 @@ func _probar() -> void:
 	q.shape = choque.shape
 	q.exclude = [arana.get_rid()]
 	q.collision_mask = arana.collision_mask
+	var cerca := PhysicsShapeQueryParameters3D.new()  # en el patio del sapo hay cosas: se mira qué hay alrededor
+	cerca.shape = BoxShape3D.new()
+	cerca.shape.size = Vector3(7.0, 10.0, 7.0)
+	cerca.collision_mask = 1
+	cerca.exclude = [arana.get_rid()]
 	var zona := Terrario.INTERIOR.grow(-Arana.RADIO)
 	var tiros := 0
 	for alto in ALTOS:
 		for x in range(ceili(zona.position.x), floori(zona.end.x) + 1):
 			for z in range(ceili(zona.position.z), floori(zona.end.z) + 1):
-				if absi(x) < 15 and absi(z) < 11:
+				if del_sapo:
+					cerca.transform.origin = Vector3(x, 5.5, z)
+					if posmod(x, partes) != parte or not arana.get_world_3d().direct_space_state.intersect_shape(cerca, 1):
+						continue
+				elif absi(x) < 15 and absi(z) < 11:
 					continue
 				var desde := Vector3(x, alto, z)
 				q.transform.origin = desde + choque.position
