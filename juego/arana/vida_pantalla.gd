@@ -33,7 +33,7 @@ func _draw() -> void:
 	Trazo.forma(self, PackedVector2Array([HOJA + Vector2(-3, -12), HOJA + Vector2(12, -11), HOJA + Vector2(12, 11), HOJA + Vector2(-3, 12)]), ORO.darkened(0.25), 2.0, 0.0)
 	Trazo.forma(self, Trazo.ovalo(HOJA + Vector2(-6, 0), Vector2(6, 23)), ORO, 2.5)
 	draw_colored_polygon(Trazo.ovalo(HOJA + Vector2(-8, -4), Vector2(1.6, 13)), ORO.lightened(0.5))
-	Trazo.escribir(self, HOJA + Vector2(24, 7), numeros(), 17)
+	Trazo.cifras(self, HOJA + Vector2(24, 6), numeros(), 16)
 	draw_set_transform(Vector2.ZERO)
 
 

@@ -38,9 +38,9 @@ func _draw() -> void:
 		_hojas(origen + Vector2(LARGO, 0))
 		_tambor(origen)
 	var izquierda := origen.x + (24.0 if forma == Forma.BAMBU else 4.0)
-	Trazo.escribir(self, Vector2(izquierda, origen.y - 21), nombre, 26)
+	Trazo.escribir(self, Vector2(izquierda, origen.y - 21), nombre, 22)
 	var n := numeros()
-	Trazo.escribir(self, Vector2(origen.x + LARGO - 26.0 - Trazo.ancho(n, 17), origen.y - 20), n, 17)
+	Trazo.cifras(self, Vector2(origen.x + LARGO - 26.0 - Trazo.ancho_cifras(n, 16), origen.y - 20), n, 16)
 	draw_set_transform(Vector2.ZERO)
 
 

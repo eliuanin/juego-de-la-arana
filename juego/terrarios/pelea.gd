@@ -4,6 +4,9 @@ extends Node3D
 ## El jefe: cualquier nodo con una "vida".
 @export var jefe: Node3D
 @export var nombre := "Escorpión"
+## Si el nombre es de alguien ("El Viejo Rey de la Arena") y no de un bicho ("Sapo"): los carteles
+## no le agregan "EL" adelante, y usan solo lo que va antes de una coma si la tiene.
+@export var nombre_propio := false
 ## La forma de su barra de vida.
 @export var barra := BarraJefe.Forma.COLA
 
@@ -27,12 +30,15 @@ func _ready() -> void:
 	cartel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cartel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cartel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cartel.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cartel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_letra(cartel, 64)
 	cartel.hide()
 	$Textos.add_child(cartel)
-	arana.vida.agotada.connect(_terminar.bind("TE VENCIÓ EL " + nombre.to_upper()))
-	jefe.vida.agotada.connect(_terminar.bind("¡VENCISTE AL %s!" % nombre.to_upper()))
+	var corto := nombre.get_slice(",", 0).strip_edges().to_upper()
+	arana.vida.agotada.connect(_terminar.bind(("TE VENCIÓ " if nombre_propio else "TE VENCIÓ EL ") + corto))
+	var vencido := ("¡VENCISTE A %s!" if nombre_propio else "¡VENCISTE AL %s!") % corto
+	jefe.vida.agotada.connect(_terminar.bind(vencido.replace("¡VENCISTE A EL ", "¡VENCISTE AL ")))
 
 
 func _unhandled_input(evento: InputEvent) -> void:

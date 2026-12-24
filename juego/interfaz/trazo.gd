@@ -8,6 +8,8 @@ const PAPEL := Color(0.84, 0.80, 0.70)
 const VACIO := Color(0.11, 0.105, 0.11)
 const ROJO := Color(0.55, 0.09, 0.08)
 const LETRA := preload("res://interfaz/liberation_serif.ttf")
+## Los números de las barras, con su propia letra y un poco separados.
+static var NUMEROS: FontVariation = _numeros()
 ## Cuánto más finas que el grosor pedido salen las líneas (antes eran trazos gruesos de historieta).
 const FINO := 0.4
 
@@ -85,6 +87,23 @@ static func cerrar(puntos: PackedVector2Array) -> PackedVector2Array:
 static func escribir(c: CanvasItem, donde: Vector2, texto: String, tamano: int, color := PAPEL) -> void:
 	c.draw_string_outline(LETRA, donde, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamano, 4, Color(TINTA, 0.85))
 	c.draw_string(LETRA, donde, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamano, color)
+
+
+static func _numeros() -> FontVariation:
+	var f := FontVariation.new()
+	f.base_font = preload("res://interfaz/caladea.ttf")
+	f.spacing_glyph = 1
+	return f
+
+
+## Los números (vida que queda / total), más chicos y en tono hueso.
+static func cifras(c: CanvasItem, donde: Vector2, texto: String, tamano: int) -> void:
+	c.draw_string_outline(NUMEROS, donde, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamano, 4, Color(TINTA, 0.85))
+	c.draw_string(NUMEROS, donde, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamano, PAPEL.darkened(0.08))
+
+
+static func ancho_cifras(texto: String, tamano: int) -> float:
+	return NUMEROS.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamano).x
 
 
 static func ancho(texto: String, tamano: int) -> float:

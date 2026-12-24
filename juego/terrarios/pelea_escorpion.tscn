@@ -11,6 +11,8 @@
 [node name="PeleaEscorpion" type="Node3D" node_paths=PackedStringArray("jefe")]
 script = ExtResource("5")
 jefe = NodePath("Escorpion")
+nombre = "El Viejo Rey de la Arena"
+nombre_propio = true
 
 [node name="Terrario" parent="." instance=ExtResource("1")]
 
