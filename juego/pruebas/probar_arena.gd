@@ -82,8 +82,6 @@ func _probar() -> void:
 			_ver("se queda pegada en %s" % meta, pego)
 		_ver("engancha en %s" % meta, volo and minimo < 3.4 and not arana.en_aire and zona.grow(0.2).has_point(arana.global_position), arana.global_position)
 
-	esc.ataca = true
-
 	# subir: tela a la pared, encima de cada saliente, y queda parada arriba.
 	# A los bajos se llega con la cámara como viene (hasta 3,7 de alto); a los otros, apuntando más arriba.
 	for grupo: String in ["Izquierda", "Derecha", "Frente", "Fondo"]:
@@ -108,6 +106,7 @@ func _probar() -> void:
 				arana.soltarse()
 				await _esperar(1.5)
 			_ver("sube a %s/%s" % [grupo, s.name], not arana.en_aire and absf(arana.global_position.y - techo) < (0.9 if s.name == "CuevaTecho" else 0.3), arana.global_position)
+	esc.ataca = true
 
 	# trepar saltando de un saliente al siguiente, subir a la rama, cruzarla y dejarse caer
 	esc.colocar(Vector3(0, 0, 8))

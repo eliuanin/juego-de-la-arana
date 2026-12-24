@@ -229,6 +229,7 @@ func cerrar() -> void:
 
 func _reiniciar() -> void:
 	get_tree().paused = false
+	get_tree().call_group("pelea", "al_reiniciar")
 	get_tree().reload_current_scene()
 
 

@@ -90,6 +90,8 @@ var cola_baja := 0.0
 ## Cuánto gira cada segmento, de la base al aguijón: la base se acuesta y el resto se enrosca sobre el lomo.
 const GIRO_BAJA := [-0.95, 0.0, 0.6, 0.4, 0.0, -0.4]
 const ALTO_COLA := 5.6 * TAMANO
+## De 0 a 1: la cola estirada para atrás, a ras del piso, para pasar por un lugar bajo (la entrada).
+var cola_tendida := 0.0
 var esqueleto: Skeleton3D
 var animacion: AnimationPlayer
 ## Zona de la que no puede salir un pie, en el mundo. Sin tamaño = sin límite.
@@ -283,6 +285,9 @@ func _estirar_cola() -> void:
 			giro = giro.slerp(Basis.IDENTITY, enterrada * 0.8)
 		elif cola_baja > 0.0:
 			giro = giro * Basis(Vector3.RIGHT, GIRO_BAJA[i] * smoothstep(0.0, 1.0, cola_baja))
+		if cola_tendida > 0.0:  # al levantarla se enrosca primero la punta: si no, barrería lo que tiene atrás
+			var suelta := smoothstep(0.0, 1.0, clampf((cola_tendida - 0.65 + 0.13 * (_cola.size() - 1 - i)) / 0.35, 0.0, 1.0))
+			giro = giro.slerp(Basis.IDENTITY, suelta)
 		esqueleto.set_bone_pose(_cola[i], Transform3D(Basis.from_scale(Vector3.ONE / previo) * giro * Basis.from_scale(estirada), pose.origin))
 		previo = estirada
 
