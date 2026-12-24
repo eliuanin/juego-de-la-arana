@@ -201,6 +201,11 @@ func lugar_boca() -> Vector3:
 	return _huesos.global_transform * _huesos.get_bone_global_pose(_lengua).origin + Vector3.UP * 0.45
 
 
+## Dónde está una mano ("L" o "R"), en el mundo.
+func lugar_mano(lado: String) -> Vector3:
+	return _huesos.global_transform * _huesos.get_bone_global_pose(_huesos.find_bone("mano_" + lado)) * Vector3(0, 0.4, 0)
+
+
 func _vestir(malla: MeshInstance3D) -> void:
 	var original := malla.mesh.surface_get_material(0) as BaseMaterial3D
 	var pintura := EstiloComic.pintura(original.albedo_texture)
