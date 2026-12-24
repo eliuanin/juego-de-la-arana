@@ -41,6 +41,12 @@ const GIRO_MIRANDO := 16.0
 const GRACIA_BORDE := 0.10
 const VELOCIDAD_ENGANCHE := 18.0
 const ACELERACION_ENGANCHE := 130.0
+## Enganchada y tocando algo: si en este rato no se acercó al menos esto, algo le corta el paso y el hilo
+## se rompe. No alcanza con mirar la velocidad: contra una repisa vibra rápido sin avanzar.
+const HILO_TRABADO := 0.12
+## Lo mismo si solo roza algo de costado: más rato, porque dar la vuelta contra una pared también tarda.
+const HILO_ROZANDO := 0.35
+const AVANCE_MINIMO := 0.3
 const GRAVEDAD := 26.0
 ## Cuánto queda sin poder hacer nada después de un golpe de lleno.
 const ATURDIDA := 0.5
@@ -123,6 +129,10 @@ var _contra: Node3D
 var _contra_desde := Vector3.ZERO
 var _hueco := Vector3.ZERO      # para qué lado se cae del borde
 var _frenada := 0.0
+var _cerca := INF               # lo más cerca que estuvo de donde va, y hace cuánto que no se acerca más
+var _sin_avanzar := 0.0
+var _toco := false              # desde que dejó de acercarse, tocó algo...
+var _choco := false             # ... o le chocó de frente
 var _trabada := 0.0
 var _atraviesa: CharacterBody3D  # el bicho en el que se había trabado, hasta caer al piso
 var _ayuda_lista := false       # ya pegó o ya tocó a alguien en esta caída: no se corre más
@@ -445,6 +455,10 @@ func _enganchar(punto: Vector3, normal: Vector3, contra: Node3D) -> void:
 	_borde = 0.0
 	_t_vuelo = 0.0
 	_frenada = 0.0
+	_cerca = INF
+	_sin_avanzar = 0.0
+	_toco = false
+	_choco = false
 
 
 ## Altura del piso debajo de un punto.
@@ -768,6 +782,22 @@ func _suelta_del_bicho() -> bool:
 	return false
 
 
+## Enganchada, algo que está en el medio no la deja avanzar.
+func _hilo_trabado(delta: float) -> bool:
+	var falta := global_position.distance_to(_meta_vuelo)
+	if falta < _cerca - AVANCE_MINIMO:
+		_cerca = falta
+		_sin_avanzar = 0.0
+		_toco = false
+		_choco = false
+	var hacia := (_meta_vuelo - global_position).normalized()
+	for i in get_slide_collision_count():
+		_toco = true
+		_choco = _choco or get_slide_collision(i).get_normal().dot(hacia) < -0.15
+	_sin_avanzar = _sin_avanzar + delta if _toco else 0.0
+	return _sin_avanzar > (HILO_TRABADO if _choco else HILO_ROZANDO)
+
+
 func _revisar_llegada(delta: float, suelo: float) -> void:
 	if pegada:
 		return
@@ -777,10 +807,11 @@ func _revisar_llegada(delta: float, suelo: float) -> void:
 		if _arriba.is_finite() and global_position.distance_to(_meta_vuelo) < 0.5:
 			_meta_vuelo = _arriba
 			_arriba = Vector3.INF
+			_cerca = INF
 			return
 		# llega, o algo no la deja avanzar más
 		_frenada = _frenada + delta if _t_vuelo > 0.1 and get_real_velocity().length() < 4.0 else 0.0
-		if global_position.distance_to(_meta_vuelo) < 0.35 or _frenada > 0.06 or _t_vuelo > 2.0 or _suelta_del_bicho():
+		if global_position.distance_to(_meta_vuelo) < 0.35 or _frenada > 0.06 or _t_vuelo > 2.0 or _hilo_trabado(delta) or _suelta_del_bicho():
 			_enganchada = false
 			telarana.soltar()
 			if _pegable and global_position.distance_to(_meta_vuelo) < 1.0:
