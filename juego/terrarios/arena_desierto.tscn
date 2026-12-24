@@ -123,7 +123,7 @@ shader = ExtResource("vineta")
 points = PackedVector3Array(-26.14, 0.45, -1.3, -26.14, 0.45, 1.3, -26.14, 0.05, 1.5, -26.14, -0.35, 1.45, -26.14, -0.72, 0.7, -26.14, -0.72, -0.7, -26.14, -0.35, -1.45, -26.14, 0.05, -1.5, 26.14, 0.45, -1.3, 26.14, 0.45, 1.3, 26.14, 0.05, 1.5, 26.14, -0.35, 1.45, 26.14, -0.72, 0.7, 26.14, -0.72, -0.7, 26.14, -0.35, -1.45, 26.14, 0.05, -1.5)
 
 [sub_resource type="BoxShape3D" id="tope_lampara"]
-size = Vector3(3.6, 1.0, 3.6)
+size = Vector3(2.6, 0.4, 2.6)
 
 [sub_resource type="Environment" id="noche"]
 background_mode = 1
@@ -444,7 +444,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 16.8, 10)
 
 [node name="Tope" type="StaticBody3D" parent="Modelo/Lampara"]
 editor_description = "Tapa el hueco entre la lámpara y el techo: ahí la araña quedaba encajada."
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, 0)
 
 [node name="Forma" type="CollisionShape3D" parent="Modelo/Lampara/Tope"]
 shape = SubResource("tope_lampara")
