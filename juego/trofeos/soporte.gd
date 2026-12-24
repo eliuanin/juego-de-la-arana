@@ -57,6 +57,7 @@ func _guardar(_si: bool) -> void:
 func _ready() -> void:
 	if not Progreso.vencido(_jefe()):
 		queue_free()
+		set_process(false)  # se va recién al final del cuadro, y todavía no tiene nada armado
 		return
 	var modelo := _modelo()
 	EstiloMundo.vestir(modelo)

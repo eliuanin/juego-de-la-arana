@@ -126,10 +126,12 @@ func _probar() -> void:
 			await _pasar(1)
 			alto = maxf(alto, _alto())
 			adentro = adentro and Terrario.INTERIOR.grow(0.2).has_point(arana.global_position)
-			salto = maxf(salto, antes.distance_to(arana.global_position))
+			var movio := arana.global_position - antes
+			if not arana.agarrada:  # en las pinzas la lleva él; y para arriba no cuenta: cae sobre un saliente y se acomoda
+				salto = maxf(salto, Vector2(movio.x, movio.z).length())
 			antes = arana.global_position
 		_ver("fase %d: peleando, la cola no llega a la rama" % fase, alto < bajo_rama - HUECO, "llega a %.1f" % alto)
-		_ver("fase %d: la cola no la saca del terrario ni la hace saltar de golpe" % fase, adentro and salto < 0.6, "lo más que se movió en un paso: %.2f" % salto)
+		_ver("fase %d: la cola no la saca del terrario ni la hace saltar de golpe" % fase, adentro and salto < 0.3, "lo más que se movió en un paso: %.2f" % salto)
 
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
 	quit(mini(fallas, 1))
