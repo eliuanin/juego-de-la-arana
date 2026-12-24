@@ -3,8 +3,13 @@ extends Node3D
 ## La onda chica del tambor: sale derecho hacia donde estaba parada la araña, como un rayo, y no dobla.
 ## Se esquiva corriéndose al costado, con el dash o saltándola. También se puede desviar.
 ## Si la araña está trepada, va por el aire en línea recta hasta ahí.
+## Si se choca con algo (una piedra, un farol, un tronco, una pared) termina ahí: lo de atrás queda a cubierto.
 
-const VELOCIDAD := 22.0
+const VELOCIDAD := 32.0
+## Con qué se choca: el terrario, los estorbos (piedras, faroles, torii) y lo que hay para trepar.
+const CAPAS_FRENAN := 1 | 8 | 16
+## A qué altura de la onda mira si se choca: lo que está más abajo no la frena.
+const ALTURA_CHOQUE := 0.45
 ## Medio ancho de lo que se ve, y cuánto le suma el cuerpo de la araña.
 const MEDIO := 1.0
 const CUERPO := 0.6
@@ -39,13 +44,25 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	var antes := global_position
-	global_position += direccion * VELOCIDAD * delta
+	var choque := _choque(antes, antes + direccion * VELOCIDAD * delta)
+	global_position = choque.position - Vector3.UP * ALTURA_CHOQUE if choque else antes + direccion * VELOCIDAD * delta
 	_recorrido += VELOCIDAD * delta
 	if not _paso:
 		_buscar(antes)
+	if choque:
+		queue_free()
+		return
 	var terrario := get_tree().get_first_node_in_group("terrario") as Terrario
 	if _recorrido > LARGO or not Terrario.INTERIOR.grow(0.5).has_point(global_position - terrario.global_position):
 		queue_free()
+
+
+## Lo primero que se interpone entre donde estaba y donde va a estar, sin contar al sapo.
+func _choque(desde: Vector3, hasta: Vector3) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(desde + Vector3.UP * ALTURA_CHOQUE, hasta + Vector3.UP * ALTURA_CHOQUE, CAPAS_FRENAN)
+	if autor is CollisionObject3D:
+		q.exclude = [(autor as CollisionObject3D).get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(q)
 
 
 func _buscar(antes: Vector3) -> void:
