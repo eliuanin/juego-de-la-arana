@@ -63,7 +63,7 @@ func _probar() -> void:
 	arana.controlada = false
 	_ver("aparecen la mesita y la cola", current_scene.has_node("Mesita") and current_scene.has_node("ColaEscorpion"))
 	var mesita: Node3D = current_scene.get_node("Mesita")
-	var apoyado: Node3D = mesita._sombrero
+	var apoyado: Node3D = mesita._objeto
 	_ver("el sombrero está en la mesita, no puesto", apoyado.visible and arana.sombrero == null)
 	await _apretar("usar")
 	_ver("de lejos no se lo pone", arana.sombrero == null)
@@ -84,11 +84,11 @@ func _probar() -> void:
 	arana = await _ir_a("casa")
 	arana.controlada = false
 	mesita = current_scene.get_node("Mesita")
-	_ver("al volver sigue puesto y la mesita vacía", arana.sombrero != null and not mesita._sombrero.visible)
+	_ver("al volver sigue puesto y la mesita vacía", arana.sombrero != null and not mesita._objeto.visible)
 	arana.colocar(mesita.position + Vector3(-3.2, 0, 0))
 	await _esperar(0.3)
 	await _apretar("usar")
-	_ver("con T lo deja en la mesita", arana.sombrero == null and mesita._sombrero.visible and not Progreso.sombrero_puesto())
+	_ver("con T lo deja en la mesita", arana.sombrero == null and mesita._objeto.visible and not Progreso.sombrero_puesto())
 	DirAccess.remove_absolute(ARCHIVO)
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
 	quit(mini(fallas, 1))

@@ -9,6 +9,8 @@ signal carga_llena
 signal carga_soltada(fuerza: float)
 ## Con el sombrero del escorpión: siguió cargando después de llena y el corte se volvió aguijón.
 signal carga_envenenada
+## Con el tambor del sapo: lo mismo, y el corte se volvió coletazo.
+signal carga_retumba
 
 ## Cada pose: dónde está la mano, hacia dónde apunta la hoja y hacia dónde mira el filo.
 ## Ejes de la araña: +Z adelante, +X su izquierda.
@@ -55,6 +57,12 @@ const GOLPES := [
 			[Vector3(0.0, 1.20, 0.98), Vector3(0.0, 0.0, 1.0), Vector3(0, -1, 0)],
 			[Vector3(0.0, 0.95, 1.20), Vector3(0.0, -0.10, 1.0), Vector3(0, -1, -0.1)]],
 	},
+	{ # el coletazo: la katana se cruza adelante, la cola sube (ver cola()) y baja con el tambor. No corta: pega la onda
+		"dano": 50.0, "fuerza": 2.4, "prep": 0.26, "corte": 0.10, "vuelta": 0.60, "impulso": 0.0, "torso": [0.0, 0.0],
+		"poses": [[Vector3(-0.05, 0.86, 1.02), Vector3(-0.95, 0.28, 0.10), Vector3(0.1, 0.3, 1)],
+			[Vector3(-0.05, 0.98, 1.04), Vector3(-0.95, 0.18, 0.15), Vector3(0.1, 0.3, 1)],
+			[Vector3(-0.05, 1.05, 1.00), Vector3(-0.95, 0.10, 0.20), Vector3(0.1, 0.3, 1)]],
+	},
 ]
 ## El orden del combo en el piso. En el aire sale EN_CAIDA o CLAVADA.
 const COMBO := [0, 1, 4, 2]
@@ -62,6 +70,7 @@ const EN_CAIDA := 2
 const CLAVADA := 3
 const CARGADO := 5
 const AGUIJON := 6
+const RETUMBO := 7
 const MANO := Vector3(0.14, 0.66, 1.06)
 const HOJA := Vector3(0.50, 0.86, 0.12)
 const FILO := Vector3(0.86, -0.50, 0.0)
@@ -88,6 +97,12 @@ const CARGA_VENENO := 0.6
 const VENENO := 30.0
 ## Cuánto más allá de la hoja llega la punta del aguijón al clavar, en metros. La dibuja aura_carga.gd.
 const LANZA := 2.4
+## Con el tambor del sapo atado a la cola: el mismo rato de más, y al soltar da un coletazo contra el piso.
+## Sale una onda redonda que le pega una vez a todo lo que esté alrededor (ver combate/onda_tambor.gd).
+## Cuánto levanta la cola mientras junta fuerza, armada, y al pegar, en radianes.
+const COLA_JUNTA := 0.30
+const COLA_ARMADA := 0.80
+const COLA_PEGA := -0.30
 ## Un toque hecho un poco antes de tiempo igual cuenta.
 const MEMORIA := 0.35
 const ALCANCE_AYUDA := 4.6
@@ -114,6 +129,8 @@ var apretado := false
 var estamina: EstaminaArana
 ## Lleva el sombrero del escorpión: el cargado puede envenenar. Lo pone arana.gd.
 var venenosa := false
+## Lleva el tambor del sapo: el cargado puede terminar en coletazo. Lo pone arana.gd.
+var con_tambor := false
 var cargando := false      ## junta fuerza para el cargado, hasta que se suelte
 var bloqueada := false     ## mientras defiende o está aturdida, no arranca ningún corte
 var en_aire := false
@@ -177,7 +194,7 @@ func atacando() -> bool:
 
 ## La hoja ya salió y todavía no terminó de cortar.
 func en_corte() -> bool:
-	return golpe >= 0 and not cargando and _t >= GOLPES[golpe].prep and _t < GOLPES[golpe].prep + GOLPES[golpe].corte
+	return golpe >= 0 and golpe != RETUMBO and not cargando and _t >= GOLPES[golpe].prep and _t < GOLPES[golpe].prep + GOLPES[golpe].corte
 
 
 ## De 0 a 1: cuánto lleva cargado.
@@ -185,13 +202,13 @@ func carga() -> float:
 	return clampf(_carga / CARGA_LLENA, 0.0, 1.0)
 
 
-## De 0 a 1: cuánto le falta al cargado lleno para volverse aguijón. Sin el sombrero, siempre 0.
+## De 0 a 1: cuánto lleva el cargado lleno para volverse aguijón o coletazo. Sin sombrero ni tambor, siempre 0.
 func carga_de_veneno() -> float:
 	return clampf(_veneno / CARGA_VENENO, 0.0, 1.0)
 
 
 func _es_cargado() -> bool:
-	return golpe == CARGADO or golpe == AGUIJON
+	return golpe in [CARGADO, AGUIJON, RETUMBO]
 
 
 func _al_pegar(zona: ZonaGolpeable, g: Golpe) -> void:
@@ -326,10 +343,13 @@ func _cargar(delta: float) -> void:
 	if antes < CARGA_LLENA and _carga >= CARGA_LLENA:
 		Sonidos.tocar(arana, "cargada")
 		carga_llena.emit()
-	elif apretado and antes >= CARGA_LLENA and venenosa and golpe != AGUIJON:
+	elif apretado and antes >= CARGA_LLENA and golpe == CARGADO and (venenosa or con_tambor):
 		_veneno += delta
 		if _veneno >= CARGA_VENENO:
-			_volverse_aguijon()
+			if con_tambor:
+				_volverse_coletazo()
+			else:
+				_volverse_aguijon()
 	if apretado:
 		return
 	cargando = false
@@ -351,6 +371,41 @@ func _volverse_aguijon() -> void:
 	Sonidos.tocar(arana, "cargada", 0.0, 0.75)
 	Sonidos.tocar(arana, "veneno_escupe")
 	carga_envenenada.emit()
+
+
+func _volverse_coletazo() -> void:
+	golpe = RETUMBO
+	_t = 0.0
+	_partir_de_aca()
+	Sonidos.tocar(arana, "cargada", 0.0, 0.6)
+	Sonidos.tocar(arana, "tambor", -8.0, 1.5)
+	carga_retumba.emit()
+
+
+## Cuánto levanta la cola (radianes; negativo, contra el piso). Solo con el tambor.
+func cola() -> float:
+	if golpe == CARGADO and cargando and con_tambor:
+		return COLA_JUNTA * carga_de_veneno()
+	if golpe != RETUMBO:
+		return 0.0
+	var g: Dictionary = GOLPES[RETUMBO]
+	if cargando or _t < g.prep:
+		return lerpf(COLA_JUNTA, COLA_ARMADA, smoothstep(0.0, 1.0, _t / g.prep))
+	var s: float = (_t - g.prep) / g.corte
+	if s < 1.0:
+		return lerpf(COLA_ARMADA, COLA_PEGA, s * s)
+	return lerpf(COLA_PEGA, 0.0, smoothstep(0.25, 1.0, (_t - g.prep - g.corte) / g.vuelta))
+
+
+## La cola llegó al piso: suena el tambor y sale la onda.
+func _retumbar() -> void:
+	var g: Dictionary = GOLPES[RETUMBO]
+	var extra := _multiplicador()
+	arana.patas.hundir(0.30)
+	OndaTambor.soltar(arana, g.dano * extra, g.fuerza)
+	Sonidos.tocar(arana, "tambor_doble", 2.0)
+	Sonidos.tocar(arana, "sapo_cae", -6.0, 1.25)
+	get_tree().call_group("camara_accion", "sacudir", 0.34)
 
 
 ## Mientras carga, el zumbido sube. Llena, además chisporrotea.
@@ -455,7 +510,8 @@ func _animar() -> void:
 			if golpe == AGUIJON:
 				nuevo.veneno = VENENO
 				filo.veneno = true
-			filo.empezar(nuevo)
+			if golpe != RETUMBO:
+				filo.empezar(nuevo)
 			if _es_cargado():
 				get_tree().call_group("camara_accion", "sacudir", 0.22 * extra)
 				carga_soltada.emit(filo.carga)
@@ -470,6 +526,9 @@ func _animar() -> void:
 		_mezclar(p[i][0], _orientar(p[i]), p[i + 1][0], _orientar(p[i + 1]), s - i)
 		_torso = lerpf(g.torso[0], g.torso[1], s / 2.0)
 	else:
+		if golpe == RETUMBO and _cortando:
+			_cortando = false
+			_retumbar()
 		filo.terminar()
 		var s: float = (_t - g.prep - g.corte) / g.vuelta
 		s = smoothstep(0.55 if _es_cargado() else 0.25, 1.0, s)  # el cargado se queda un momento en la pose
@@ -479,6 +538,9 @@ func _animar() -> void:
 
 ## En el combo cada corte suena un poco más agudo que el anterior; el cierre, el de caída y el cargado son pesados.
 func _sonar_corte(extra: float) -> void:
+	if golpe == RETUMBO:
+		Sonidos.tocar(arana, "dash", 0.0, 0.7)
+		return
 	if golpe == AGUIJON:
 		Sonidos.tocar(arana, "veneno_escupe")
 	if _es_cargado() and filo.carga > 0.4:
