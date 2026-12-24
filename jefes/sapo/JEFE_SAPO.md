@@ -45,7 +45,7 @@ La misma del coletazo de la araña (`juego/trofeos/agua_tambor.gd`, modelada en 
 - `brazo_L/R`, `antebrazo_L/R`, `mano_L/R`, `muslo_L/R`, `pantorrilla_L/R`, `pie_L/R`
 - `tambor`, `papel_00` a `papel_16`, `borla_0` a `borla_4`
 
-`L` es el costado izquierdo del sapo, el de piedra. El hueso `lengua` es la lengua que cuelga de la boca; la que ataca la dibuja `juego/jefes/sapo/lengua.gd`. `tambor` cuelga de `raiz`: las manos lo agarran por cuentas, no por peso.
+`L` es el costado izquierdo del sapo, el de piedra. El hueso `lengua` es la lengua que cuelga de la boca; la que ataca es `juego/jefes/sapo/lengua.glb` (mallas `tallo` y `punta`) y la mueve `lengua.gd`. Las dos se modelan en `fuentes/lengua.py`. `tambor` cuelga de `raiz`: las manos lo agarran por cuentas, no por peso.
 
 ## Prueba
 `godot --headless --path juego --script res://jefes/sapo/pruebas/probar_modelo_sapo.gd`
