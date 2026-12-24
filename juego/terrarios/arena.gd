@@ -100,6 +100,9 @@ func _aliviar() -> void:
 	if sol:  # una sola pasada de sombra (las divisiones dibujan todo otra vez) y solo cerca de la pelea
 		sol.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 		sol.directional_shadow_max_distance = 35.0
+	if has_node("Decorado/Medanos"):  # los adornos ya tienen su sombra pintada en la arena
+		for malla: MeshInstance3D in $Decorado.find_children("*", "MeshInstance3D", true, false):
+			malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Todo lo que puede tapar: lo que hay en el modelo y en el decorado, menos piso, paredes y tapa.
