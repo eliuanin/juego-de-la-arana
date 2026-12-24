@@ -428,6 +428,7 @@ metadata/capa = 17
 [node name="ColganteFondo" parent="Modelo" instance=ExtResource("colgante")]
 transform = Transform3D(-0.1392, 0, 0.9903, 0, 1, 0, -0.9903, 0, -0.1392, 3, 11.8, -19)
 metadata/capa = 17
+metadata/sin_sombra = true
 
 [node name="Sogas" type="StaticBody3D" parent="Modelo/ColganteFondo"]
 collision_layer = 16
@@ -445,6 +446,7 @@ shape = SubResource("cuerda_choque")
 [node name="ColganteIzquierdo" parent="Modelo" instance=ExtResource("colgante")]
 transform = Transform3D(0.9848, 0, -0.1736, 0, 1, 0, 0.1736, 0, 0.9848, -28, 11.8, 5)
 metadata/capa = 17
+metadata/sin_sombra = true
 
 [node name="Sogas" type="StaticBody3D" parent="Modelo/ColganteIzquierdo"]
 collision_layer = 16
@@ -462,6 +464,7 @@ shape = SubResource("cuerda_choque")
 [node name="ColganteDerecho" parent="Modelo" instance=ExtResource("colgante")]
 transform = Transform3D(0.8192, 0, 0.5736, 0, 1, 0, -0.5736, 0, 0.8192, 26, 11.8, -12)
 metadata/capa = 17
+metadata/sin_sombra = true
 
 [node name="Sogas" type="StaticBody3D" parent="Modelo/ColganteDerecho"]
 collision_layer = 16
