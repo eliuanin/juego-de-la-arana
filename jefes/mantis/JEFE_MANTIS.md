@@ -28,7 +28,7 @@ Según el dibujo de DrSaper: pierde los dos brazos, las mangas quedan vacías, l
 - `pruebas/capturar_fase2_mantis.gd` arma y captura la escena; ahí está el tamaño (1,25 veces la fase 1, elección de Claude).
 - `mantis_fases.blend`: las dos fases lado a lado, con colores, tinta, esqueletos y la animación de reposo de cada una. Lo hace `fuentes/fases.py` (`python3 fases.py mantis.blend CARPETA [render]`) y es solo para ver y editar: el juego usa los `.glb`.
 
-## En el juego (v0.90, todavía sin ataques)
+## En el juego (v0.90; los ataques, abajo en "La pelea")
 - Se entra por el círculo violeta del terrario de la casa: `juego/terrarios/pelea_mantis.tscn`. La arena es `arena_tatami.tscn`.
 - Personalidad elegida por DrSaper: entre asesina callada y maestra con honor.
 - `entrada_mantis.gd`: la presentación. Una neblina densa cubre casi toda la arena y ella aparece cerca, con los ojos encendidos; acecha, se va caminando hacia atrás y espera en guardia. Al empezar de nuevo solo inclina la cabeza.
@@ -37,7 +37,7 @@ Según el dibujo de DrSaper: pierde los dos brazos, las mangas quedan vacías, l
 - `modelo_mantis.gd`: el aspecto, la mirada, los pies que pisan y la transformación.
 - Pruebas: `pruebas/probar_mantis.gd`, `pruebas/capturar_mantis.gd` y `pruebas/filmar_mantis.gd`.
 
-## Ataques de la fase 1 (animaciones hechas, todavía sin daño)
+## Ataques de la fase 1
 Las poses están en `fuentes/ataques.py` (`python3 ataques.py CARPETA`, unos segundos; después copiar `mantis.blend` y `mantis.glb`). Si se rehace el modelo con `armar.py`, hay que correrlo después. Los tiempos de cada golpe y cuánto avanza están en `juego/jefes/mantis/ataques_mantis.gd`; si cambia una pose, revisar los dos.
 - `combo`: dos tajos, pausa con las dos hojas arriba, dos cruzados y un remate con las dos.
 - `guardia` y `contesta`: espera con las hojas cruzadas, desvía, y contesta con un golpe fuerte.
@@ -47,7 +47,7 @@ Las poses están en `fuentes/ataques.py` (`python3 ataques.py CARPETA`, unos seg
 
 Se filman con `pruebas/filmar_ataques_mantis.gd`. 
 
-## Ataques de la fase 2 (animaciones hechas, todavía sin daño)
+## Ataques de la fase 2
 Las hace `fuentes/ataques_hoces.py` (`python3 ataques_hoces.py CARPETA`, siempre después de `ataques.py`): el cuerpo va a `mantis.glb` y las hoces a `hoces.glb`, con los mismos nombres. `hoces.blend` es el de las hoces. `hoces.py` solo da la malla: el `hoces.glb` del juego sale de `ataques_hoces.py`.
 - `guardia_2` y `contesta_2`: el parry, con las hoces cruzadas adelante.
 - `combo_largo`: dos, pausa, tres más y dos remates con las dos hoces.
