@@ -10,7 +10,9 @@ Todavía no pelea ni está en ningún terrario: es solo el modelo.
 - `mantis_vistas.jpg`: capturas en Godot con el estilo cómic del juego.
 - `fuentes/`: el código que lo genera. `python3 armar.py CARPETA` rehace todo en menos de un minuto (`pip install bpy numpy scipy scikit-image opencv-python-headless`). Las formas y proporciones están en `piezas.py`; los colores y dibujos, en `pintura.py`.
 
-Parada mide unas 8 unidades hasta la cabeza y 9,6 con las antenas; `reposo` la agacha 0,7 (`AGACHA` en `armar.py`). El origen está en el piso. En Blender mira hacia -Y; en Godot, hacia +Z.
+**Tamaño en el juego:** casi el de la araña, a pedido de DrSaper, para que sea un duelo mano a mano. El importador de Godot la achica a 0,38 (`nodes/root_scale` en `mantis.glb.import`): queda de unas 3 de alto y 3,7 de largo. Para cambiarlo alcanza con ese número y volver a importar. `capturar_tamano_mantis.gd` la muestra frente a la araña.
+
+En el archivo, parada mide unas 8 unidades hasta la cabeza y 9,6 con las antenas; `reposo` la agacha 0,7 (`AGACHA` en `armar.py`). El origen está en el piso. En Blender mira hacia -Y; en Godot, hacia +Z.
 
 ## Mallas
 - `cuerpo`: cabeza, ojos, colmillos, capucha y máscara, tórax, abdomen y las cuatro patas de andar.

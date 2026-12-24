@@ -35,7 +35,7 @@ func _probar() -> void:
 		_comprobar(n in nombres, "está la malla " + n)
 	for n: String in HUESOS:
 		_comprobar(sk.find_bone(n) >= 0, "está el hueso " + n)
-	_comprobar(absf(caja.position.y) < 0.1 and caja.end.y > 9.0 and caja.end.y < 10.5, "apoyada en el piso, unas 9,8 de alto con antenas")
+	_comprobar(absf(caja.position.y) < 0.1 and caja.end.y > 3.3 and caja.end.y < 4.0, "apoyada en el piso, unas 3,6 de alto con antenas: casi como la araña")
 	_comprobar(an.has_animation("reposo") and absf(an.get_animation("reposo").length - 5.0) < 0.05, "reposo dura 5 s")
 	an.play("reposo")
 	var pies := ["pieM_L", "pieM_R", "pieT_L", "pieT_R"]

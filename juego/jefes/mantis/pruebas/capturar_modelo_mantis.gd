@@ -9,9 +9,10 @@ const VISTAS := [
 	["costado", Vector3(19, 5.0, 0), Vector3(0, 4.2, -0.9), 34.0],
 	["atras", Vector3(-9, 7.5, -17), Vector3(0, 4.0, -1.0), 34.0],
 	["cara", Vector3(1.6, 5.3, 9.5), Vector3(0, 6.2, 0.9), 26.0],
-	["tamano", Vector3(20, 6.0, 13), Vector3(0, 3.6, 4.0), 42.0],
 	["abierta", Vector3(11, 6.0, 15), Vector3(0, 4.6, 0.4), 38.0],
 ]
+## Cuánto la achica el importador (nodes/root_scale en mantis.glb.import). Acá se la ve en su tamaño de origen.
+const ESCALA := 0.38
 ## Giros para abrir las patas de adelante: prueba que el esqueleto las lleva bien.
 const ABIERTA := {"coxa": -0.5, "femur": 0.55, "hoja": -1.9}
 
@@ -23,10 +24,7 @@ func _initialize() -> void:
 func _capturar(destino: String) -> void:
 	var mantis: Node3D = load("res://jefes/mantis/mantis.glb").instantiate()
 	_vestir(mantis)
-	var arana: Node3D = load("res://arana/modelos/arana.glb").instantiate()
-	_vestir(arana)
-	arana.position = Vector3(0, 0, 8.5)
-	arana.rotation.y = PI
+	mantis.scale = Vector3.ONE / ESCALA
 	var amb := WorldEnvironment.new()
 	amb.environment = Environment.new()
 	amb.environment.background_mode = Environment.BG_COLOR
@@ -52,7 +50,6 @@ func _capturar(destino: String) -> void:
 	an.seek(0.0, true)
 	an.pause()
 	for v: Array in VISTAS:
-		arana.visible = v[0] == "tamano"
 		if v[0] == "abierta":
 			for hueso: String in ABIERTA:
 				for lado: String in ["_L", "_R"]:
