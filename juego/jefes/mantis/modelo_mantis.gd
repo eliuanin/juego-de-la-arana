@@ -44,6 +44,8 @@ const ENCAJE := 0.14
 
 ## A dónde va, en el mundo: los pasos caen un poco más adelante.
 var velocidad := Vector3.ZERO
+## A cuántas veces su tiempo van las animaciones y los gestos.
+var rapidez := 1.0
 ## De 0 a 1: agazapada, a punto de saltar. De -1 a 1: tirada para atrás o para adelante.
 var agazapada := 0.0
 var inclinada := 0.0
@@ -115,12 +117,12 @@ func _al_modelo() -> Transform3D:
 
 func _process(delta: float) -> void:
 	_huesos.reset_bone_poses()  # los gestos se suman a la animación, no a los del cuadro anterior
-	_animacion.advance(delta)
-	_gestos(delta)
+	_animacion.advance(delta * rapidez)
+	_gestos(delta * rapidez)
 	_caminar(delta)
 	if _hoces.visible:
 		_huesos_hoces.reset_bone_poses()
-		_vuelan.advance(delta)
+		_vuelan.advance(delta * rapidez)
 		_abrir_brazos_de_hoces()
 		_poner_hoces()
 

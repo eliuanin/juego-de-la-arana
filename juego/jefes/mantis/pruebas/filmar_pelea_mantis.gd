@@ -59,10 +59,10 @@ func _jugar() -> void:
 		var c := mantis.combate
 		for g: Array in c._datos.golpes:
 			var cual := "%s %s %d" % [c.nombre, g[0], c.get_instance_id()]
-			if c.t < 0.05:
+			if c.t < 0.08:
 				_vistos.erase(cual)
 			var roja := is_equal_approx(c._datos.get("roja", -1.0), g[0])
-			if c.t > g[0] - (0.3 if roja else 0.12) and c.t < g[0] and not _vistos.has(cual):
+			if c.t > g[0] - (0.3 if roja else 0.12) * Mantis.RAPIDEZ and c.t < g[0] and not _vistos.has(cual):
 				_vistos[cual] = true
 				_golpes += 1
 				if roja:

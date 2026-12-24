@@ -8,7 +8,7 @@ const Destello := preload("res://jefes/escorpion/destello.gd")
 const CREMA := Color(1.0, 0.95, 0.72)
 const ROJO := Color(1.0, 0.23, 0.18)
 const VIOLETA := Color("c79bff")
-## Cuánto antes del golpe brilla la hoja; la roja avisa más.
+## Cuánto antes del golpe brilla la hoja, en segundos de verdad; la roja avisa más.
 const AVISA := 0.35
 const AVISA_ROJA := 0.62
 ## La hoja corta desde un poco antes hasta un poco después del momento del golpe.
@@ -25,6 +25,8 @@ const FIJA := 0.13
 ## El desenvaine pasa de largo: cuánto más allá de ella, y entre qué distancias.
 const PASA := 5.0
 const CRUZA := Vector2(7.0, 15.0)
+## El golpe de adentro de un combo la aturde menos, así llega a desviar el que sigue.
+const ATURDE := 0.25
 ## El gancho: con qué fuerza la sube, y cuánto tarda en poder moverse en el aire para salvarse del segundo golpe.
 const SUBE := 11.0
 const SUBE_ATURDE := 0.25
@@ -120,6 +122,10 @@ func _toca(que: String, cuando: float) -> bool:
 	return true
 
 
+func _levanta(g: Array) -> bool:
+	return is_equal_approx(_datos.get("levanta", -1.0), g[0])
+
+
 func _roja(g: Array) -> bool:
 	return is_equal_approx(_datos.get("roja", -1.0), g[0])
 
@@ -166,6 +172,7 @@ func _empezar_golpe(i: int, g: Array) -> void:
 	_cual = i
 	_golpe = Golpe.new(g[2], clampf(g[2] / 12.0, 0.7, 2.0), mantis)
 	_golpe.desviable = not _roja(g)
+	_golpe.remata = i == _datos.golpes.size() - 1 or _levanta(g)
 	for lado: String in _filos:
 		if lado in g[1]:
 			_filos[lado].tono = VIOLETA if mantis.fase == 2 else Color(1.0, 0.97, 0.88)
@@ -193,7 +200,7 @@ func _mover_hojas() -> void:
 		var brilla := 0.0
 		var color := CREMA
 		for g: Array in _datos.golpes:
-			var antes := AVISA_ROJA if _roja(g) else AVISA
+			var antes := (AVISA_ROJA if _roja(g) else AVISA) * Mantis.RAPIDEZ
 			var falta: float = g[0] - t
 			if lado in g[1] and falta > 0.05 and falta < antes:
 				brilla = 1.0 - falta / antes
@@ -207,13 +214,15 @@ func _mover_hojas() -> void:
 
 ## El primer toque resuelve el golpe, aunque venga con las dos hojas.
 func _al_tocar(zona: ZonaGolpeable, golpe: Golpe) -> void:
-	var levanta := _cual >= 0 and is_equal_approx(_datos.get("levanta", -1.0), _datos.golpes[_cual][0])
+	var levanta := _cual >= 0 and _levanta(_datos.golpes[_cual])
 	_terminar_golpe()
 	Impacto.mostrar(mantis.get_parent(), golpe)
 	if golpe.resultado == Golpe.Resultado.IGNORADO:
 		return
 	pego.emit(golpe)
 	var arana := zona.vida.get_parent() as Arana
+	if arana and golpe.resultado == Golpe.Resultado.RECIBIDO and not golpe.remata:
+		arana._aturdida = minf(arana._aturdida, ATURDE)
 	if levanta and arana and golpe.resultado == Golpe.Resultado.RECIBIDO and arana.vida.actual > 0.0:
 		arana.agarrar()
 		arana.lanzar(mantis.global_basis.z * 1.5 + Vector3.UP * SUBE, mantis, false)

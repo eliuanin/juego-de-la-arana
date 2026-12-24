@@ -12,6 +12,8 @@ var punto := Vector3.ZERO
 var autor: Node
 var desviable := true      ## falso = ni desvío ni guardia sirven (la tenaza del escorpión)
 var de_lejos := false     ## algo que tiró (el veneno): desviarlo no le gasta la postura
+## Entra aunque la araña esté en el respiro de otro golpe: los que rematan un combo rápido. Igual se desvía y se esquiva.
+var remata := false
 ## Daño que sigue entrando de a poco después del golpe, en total (el aguijón cargado del escorpión).
 var veneno := 0.0
 var resultado := Resultado.RECIBIDO

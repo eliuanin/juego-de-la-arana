@@ -6,7 +6,7 @@ extends Node3D
 const PIEZAS := preload("res://jefes/mantis/efectos_hoces.glb")
 const ROJO := Color(1.0, 0.16, 0.12)
 ## La medialuna: con qué rapidez vuela, cuánto vive y a qué altura va.
-const VUELA := 15.0
+const VUELA := 26.0
 const VIVE := 1.3
 const ALTO := 1.0
 ## Las del piso: cuánto antes se marca el lugar, cuánto quedan afuera y qué tan ancha es la marca.

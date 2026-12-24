@@ -41,6 +41,11 @@ const BORDE := 4.0
 ## La fase 2: desde qué parte de la vida. El cambio está en cambio_mantis.gd.
 const FASE2_DESDE := 0.5
 
+## Qué tan rápido pelea: ataques, movimientos y descansos. Los tiempos de abajo y los de ataques_mantis.gd son a rapidez 1.
+## DrSaper la pidió "casi el doble, 0.75 más". No apura lo que la araña necesita: verla presentarse, el rato que está
+## descubierta sin postura y el que se cubre.
+const RAPIDEZ := 1.75
+
 ## Las capas de su cuerpo y de donde se le pega.
 const CAPA := 8
 const CAPA_ZONAS := 4
@@ -144,14 +149,23 @@ func _physics_process(delta: float) -> void:
 			_cambio = null
 			_rondar()
 	else:
-		_t += delta
+		var rapidez := _rapidez()
+		modelo.rapidez = rapidez
+		_t += delta * rapidez
 		if estado == "ataque":
-			_atacar(delta, arana)
+			_atacar(delta * rapidez, arana)
 		else:
-			_comportarse(delta, arana.global_position)
+			_comportarse(delta * rapidez, arana.global_position)
+		velocity *= rapidez
 	if estado != "ataque":
 		combate.quieta()
 	modelo.velocidad = velocity
+
+
+func _rapidez() -> float:
+	if estado in ["entrada", "saludo", "espera", "rota", "despide"] or estado == "ataque" and combate.nombre.begins_with("guardia"):
+		return 1.0
+	return RAPIDEZ
 
 
 func _comportarse(delta: float, ella: Vector3) -> void:
@@ -328,6 +342,7 @@ func _contestar(golpe: Golpe) -> void:
 func _caer() -> void:
 	combate.cortar()
 	modelo.vencido = 0.0
+	modelo.rapidez = 1.0
 	collision_layer = CAPA
 	modelo.caer()
 
@@ -417,6 +432,7 @@ func _transformarse() -> void:
 	_ultimo = ""
 	_van = 0
 	fase = 2
+	modelo.rapidez = 1.0
 	modelo.vencido = 0.0
 	modelo.inclinada = 0.0
 	_pasar("cambio", 0.0)
