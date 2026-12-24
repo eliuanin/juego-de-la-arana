@@ -106,6 +106,7 @@ func _probar() -> void:
 				arana.soltarse()
 				await _esperar(1.5)
 			_ver("sube a %s/%s" % [grupo, s.name], not arana.en_aire and absf(arana.global_position.y - techo) < (0.9 if s.name == "CuevaTecho" else 0.3), arana.global_position)
+	esc.ataca = true
 
 	# trepar saltando de un saliente al siguiente, subir a la rama, cruzarla y dejarse caer
 	esc.colocar(Vector3(0, 0, 8))

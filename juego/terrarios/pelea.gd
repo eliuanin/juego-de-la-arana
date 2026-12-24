@@ -17,6 +17,9 @@ extends Node3D
 @onready var texto: Label = $Textos/Vida
 
 var cartel := Label.new()
+var _barra: BarraJefe
+## Se empezó de nuevo: la entrada del jefe ya se vio, va la corta.
+static var _de_nuevo := false
 
 
 func _ready() -> void:
@@ -25,7 +28,9 @@ func _ready() -> void:
 	texto.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 20)
 	texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	texto.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	add_to_group("pelea")
 	var de_jefe := BarraJefe.new()
+	_barra = de_jefe
 	de_jefe.vida = jefe.vida
 	de_jefe.nombre = nombre
 	de_jefe.forma = barra
@@ -42,10 +47,46 @@ func _ready() -> void:
 	arana.vida.agotada.connect(_terminar.bind(("TE VENCIÓ " if nombre_propio else "TE VENCIÓ EL ") + corto))
 	var vencido := ("¡VENCISTE A %s!" if nombre_propio else "¡VENCISTE AL %s!") % corto
 	jefe.vida.agotada.connect(_terminar.bind(vencido.replace("¡VENCISTE A EL ", "¡VENCISTE AL ")))
+	var otra_vez := _de_nuevo
+	_de_nuevo = false
+	# solo jugando: una prueba que arma la escena suelta encuentra al jefe ya listo
+	if jefe.has_method("entrar") and get_tree().current_scene == self:
+		_barra.modulate.a = 0.0
+		jefe.se_presento.connect(_presentar.bind(otra_vez))
+		jefe.entrar.call_deferred(otra_vez)
+
+
+## Antes de volver a cargar la pelea.
+func al_reiniciar() -> void:
+	_de_nuevo = true
+
+
+## El jefe terminó de entrar: aparece su barra y, la primera vez, su nombre en grande.
+func _presentar(otra_vez: bool) -> void:
+	_barra.create_tween().tween_property(_barra, "modulate:a", 1.0, 0.4)
+	if otra_vez:
+		return
+	var titulo := Label.new()
+	titulo.name = "Titulo"
+	titulo.text = nombre.to_upper()
+	titulo.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	titulo.offset_top = -190.0
+	titulo.offset_bottom = -110.0
+	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	titulo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_letra(titulo, 58)
+	titulo.modulate.a = 0.0
+	$Textos.add_child(titulo)
+	var pasa := titulo.create_tween()
+	pasa.tween_property(titulo, "modulate:a", 1.0, 0.15)
+	pasa.tween_interval(1.9)
+	pasa.tween_property(titulo, "modulate:a", 0.0, 0.5)
+	pasa.tween_callback(titulo.queue_free)
 
 
 func _unhandled_input(evento: InputEvent) -> void:
 	if evento.is_action_pressed("reiniciar"):
+		al_reiniciar()
 		get_tree().reload_current_scene()
 
 

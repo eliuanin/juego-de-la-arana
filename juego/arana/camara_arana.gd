@@ -11,6 +11,9 @@ extends CamaraTerrario
 
 @export var objetivo: Node3D
 @export var terrario: Terrario
+## Desde dónde mira al empezar, si tiene que mostrar algo.
+@export var giro_inicial := 155.0
+@export var altura_inicial := 26.0
 
 const VISTA_ARANA := {"centro": Vector3(0, 1.0, 0), "giro": 155.0, "altura": 26.0, "distancia": 8.5}
 
@@ -55,6 +58,9 @@ const FOV_BASE := 58.0
 const FOV_RAPIDA := 70.0
 ## Cuánto se cierra el campo de visión con el ataque cargado lleno.
 const FOV_TENSION := 9.0
+## Cuánto se cierra y sube para mostrar la entrada de un jefe por encima de la araña. La cámara se sigue manejando igual.
+const FOV_ENCUADRE := 14.0
+const SUBE_ENCUADRE := 1.5
 
 var siguiendo := true
 ## A quién mira. null = cámara libre.
@@ -66,6 +72,9 @@ var _centro_meta: Vector3
 ## La pone el ataque cargado: de 0 a 1 se cierra sobre la araña; al soltar, negativa, se abre de golpe.
 var tension := 0.0
 var _tension := 0.0
+## De 0 a 1, la pone la entrada del jefe.
+var encuadre := 0.0
+var _encuadre := 0.0
 var _sacudon := 0.0
 var _mira := Control.new()
 var _sin_tocar := 0.0
@@ -75,6 +84,8 @@ var _mira_color := MIRA_NO
 func _ready() -> void:
 	_guardada = {"giro": giro, "altura": altura, "distancia": distancia, "min": distancia_min, "max": distancia_max, "centro": centro}
 	_seguir()
+	giro = giro_inicial
+	altura = altura_inicial
 	_centro_meta = objetivo.global_position + VISTA_ARANA.centro
 	centro = _centro_meta
 	arrastre = MOUSE_BUTTON_MASK_RIGHT  # el izquierdo es para atacar
@@ -201,11 +212,15 @@ func _process(delta: float) -> void:
 		_centro_meta += _adelanto() + Vector3.UP * SUBE_GRANDE * _grandote()
 		_girar_alrededor(delta)
 		_marca.global_position = _pecho()
+	if siguiendo:
+		_centro_meta.y += SUBE_ENCUADRE * encuadre
 	centro = centro.lerp(_centro_meta, 1.0 - exp(-9.0 * delta))
 	super(delta)
 	_sacudon = _sacudon * exp(-11.0 * delta)
 	fov += (_tension - tension) * FOV_TENSION * (1.0 - exp(-9.0 * delta))
 	_tension = lerpf(_tension, tension, 1.0 - exp(-9.0 * delta))
+	fov += (_encuadre - encuadre) * FOV_ENCUADRE * (1.0 - exp(-4.0 * delta))
+	_encuadre = lerpf(_encuadre, encuadre, 1.0 - exp(-4.0 * delta))
 	h_offset = sin(Time.get_ticks_msec() * 0.071) * _sacudon
 	v_offset = cos(Time.get_ticks_msec() * 0.093) * _sacudon
 	if terrario:
@@ -278,7 +293,7 @@ func _ubicar() -> void:
 ## Gira sola detrás de la araña cuando no se toca la cámara, y abre el campo de visión con la velocidad.
 func _seguir_sola(delta: float) -> void:
 	var arana := objetivo as Arana
-	var cierra := _tension * FOV_TENSION
+	var cierra := _tension * FOV_TENSION + _encuadre * FOV_ENCUADRE
 	if not arana or not siguiendo:
 		fov = lerpf(fov, FOV_BASE - cierra, 1.0 - exp(-4.0 * delta))
 		return

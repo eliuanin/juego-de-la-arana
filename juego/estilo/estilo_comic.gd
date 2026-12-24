@@ -3,6 +3,8 @@ class_name EstiloComic
 
 const COMIC := preload("res://estilo/comic.gdshader")
 const TINTA := preload("res://estilo/tinta.gdshader")
+const COMIC_CORTE := preload("res://estilo/comic_corte.gdshader")
+const TINTA_CORTE := preload("res://estilo/tinta_corte.gdshader")
 
 
 static func pintura(textura: Texture2D, color := Color.WHITE, brillo := 0.0, corte := 0.95) -> ShaderMaterial:
@@ -76,3 +78,21 @@ static func agregar_tinta_animada(malla: MeshInstance3D, grosor: float, distanci
 	borde.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	malla.get_parent().add_child(borde)
 	borde.skeleton = malla.skeleton
+
+
+## Deja de dibujar lo que un personaje tiene detrás de ese z del mundo, para que salga de una pared sin que
+## se lo vea del otro lado. Con -INF vuelve a dibujarse entero.
+static func cortar_detras(raiz: Node, z: float) -> void:
+	var entero := z == -INF
+	for malla: MeshInstance3D in raiz.find_children("*", "MeshInstance3D", true, false):
+		var m := malla.material_override as ShaderMaterial
+		if not m:
+			continue
+		if m.shader in [COMIC, COMIC_CORTE]:
+			m.shader = COMIC if entero else COMIC_CORTE
+		elif m.shader in [TINTA, TINTA_CORTE]:
+			m.shader = TINTA if entero else TINTA_CORTE
+		else:
+			continue
+		if not entero:
+			m.set_shader_parameter("corte_z", z)

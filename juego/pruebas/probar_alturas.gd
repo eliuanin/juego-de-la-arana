@@ -65,6 +65,7 @@ func _probar() -> void:
 	var esc: Node3D = e.get_node("Escorpion")
 	esc.set_physics_process(false)
 	esc.position = Vector3(0, 0, 9)
+	esc.rotation.y = PI / 2.0
 	var modelo := e.get_node("Terrario/Modelo")
 
 	# el borde de cada saliente
