@@ -36,7 +36,16 @@ Según el dibujo de DrSaper: pierde los dos brazos, las mangas quedan vacías, l
 - `cambio_mantis.gd`: el cambio de fase, 4,8 segundos (los tiempos y los empujones están arriba del archivo). Empuja a la araña sin sacarle vida, se le caen los brazos y queda vencida; la arena se oscurece, se le encienden los ojos en rojo, junta violeta y estallan las hoces con otro empujón; las cruza en el aire y sigue. Mientras dura no le baja la vida, ni con golpes ni con veneno, y de la fase 1 no se la puede matar de un golpe. Se filma con `filmar_mantis.gd -- CARPETA 6.5 cambio [costado]`.
 - `modelo_mantis.gd`: el aspecto, la mirada, los pies que pisan y la transformación.
 - Pruebas: `pruebas/probar_mantis.gd`, `pruebas/capturar_mantis.gd` y `pruebas/filmar_mantis.gd`.
-- Ataques elegidos por DrSaper: 1 (dos tajos, pausa, tres tajos), 2 (desvía y contesta fuerte), gancho que levanta y segundo golpe (fase 2), y frenar un segundo y cinco golpes para adelante (fase 1).
+
+## Ataques de la fase 1 (animaciones hechas, todavía sin daño)
+Las poses están en `fuentes/ataques.py` (`python3 ataques.py CARPETA`, unos segundos; después copiar `mantis.blend` y `mantis.glb`). Si se rehace el modelo con `armar.py`, hay que correrlo después. Los tiempos de cada golpe y cuánto avanza están en `juego/jefes/mantis/ataques_mantis.gd`; si cambia una pose, revisar los dos.
+- `combo`: dos tajos, pausa con las dos hojas arriba, dos cruzados y un remate con las dos.
+- `guardia` y `contesta`: espera con las hojas cruzadas, desvía, y contesta con un golpe fuerte.
+- `desenvaine`: agazapada y quieta, cruza la arena de un tajo y queda de espaldas plegando la hoja.
+- `tijera`: dos golpes, abre las dos hojas y las cierra. Es la roja: no se desvía.
+- `rafaga`: frena un segundo con los brazos abiertos y mete cinco seguidos avanzando; al final queda vencida un rato.
+
+Se filman con `pruebas/filmar_ataques_mantis.gd`. Faltan los de la fase 2: combo largo, medialunas, clavada roja, gancho y su parry.
 
 ## Huesos
 - `raiz`, `cadera`, `pecho`, `cuello`, `cabeza`, `mandibula_L/R`, `antena1..3_L/R`, `abdomen_1..3`
