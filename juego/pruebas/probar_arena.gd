@@ -140,7 +140,6 @@ func _probar() -> void:
 	_ver("se baja de la rama al piso", absf(arana.global_position.y) < 0.1 and not arana.en_aire, arana.global_position)
 
 	# el escorpión da la vuelta a la arena por debajo de todo
-	esc.ataca = true
 	var trabado := 0
 	arana.colocar(Vector3(19, 0, 0))
 	esc.colocar(Vector3(0, 0, 0))
