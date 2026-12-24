@@ -39,6 +39,8 @@ class Pieza:
 	var nodo: Node3D
 	var mallas: Array[GeometryInstance3D] = []
 	var sombras: Array[int] = []
+	var capas: Array[int] = []
+	var velos: Array[MeshInstance3D] = []  # las copias translúcidas; se arman la primera vez
 	var caja: AABB          # todo lo que se ve, en los ejes de la pieza
 	var techo: AABB         # donde se puede parar la araña
 	var lado := ""          # la pared de la que sale, si es un saliente
@@ -46,6 +48,7 @@ class Pieza:
 	var tapa_al_jefe := false
 	var choca := false      # tiene choque propio
 	var escondida := false
+	var velada := false     # escondida, pero se ve translúcida
 
 	func esconder(si: bool) -> void:
 		if si == escondida:
@@ -53,11 +56,26 @@ class Pieza:
 		escondida = si
 		for i in mallas.size():
 			if sombras[i] == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-				mallas[i].visible = not si
+				mallas[i].layers = 0 if si else capas[i]
 			else:  # deja la sombra
 				mallas[i].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if si else sombras[i]
 
+	func velar(si: bool, arena: Arena) -> void:
+		if si == velada:
+			return
+		velada = si
+		if velos.is_empty():
+			for malla in mallas:
+				if malla is MeshInstance3D and capas[mallas.find(malla)] != 0:
+					velos.append(arena._velo_de(malla))
+		for velo in velos:
+			velo.visible = si
+
+## Cuánto se ve la pieza de la que está agarrada la araña cuando se mete en el medio (0 = nada, 1 = entera).
+const VELO := 0.38
+
 var _piezas: Array[Pieza] = []
+var _velados := {}  # cada material y su versión translúcida
 
 
 func _ready() -> void:
@@ -179,6 +197,7 @@ func _sumar_pieza(nodo: Node3D, lado: String, del_piso: bool, tapa_al_jefe: bool
 			malla.cast_shadow = nodo.cast_shadow  # el modelo colgado hace la sombra que diga su caja
 		p.mallas.append(malla)
 		p.sombras.append(malla.cast_shadow)
+		p.capas.append(malla.layers)
 	if not p.mallas:
 		return
 	p.techo = (nodo as CSGShape3D).get_aabb() if nodo is CSGShape3D else p.caja
@@ -224,9 +243,64 @@ func despejar_vista(camara: Vector3, _activo := true) -> void:
 	if tapa:  # mirando desde arriba del terrario, el tejido no molesta
 		tapa.visible = p.y < INTERIOR.end.y
 	var arana := get_tree().get_first_node_in_group("aranas") as Node3D
+	var agarre := _agarre(arana)
 	for pieza in _piezas:
 		pieza.esconder(_molesta(pieza, camara, arana, ocultas.get(pieza.lado, false)))
+		# aquella de la que está agarrada no se borra: queda translúcida, así no parece flotar
+		pieza.velar(pieza.escondida and agarre != null and (pieza.nodo == agarre or pieza.nodo.is_ancestor_of(agarre)), self)
+		if pieza.velada:
+			for m: Material in _velados.values():
+				_centrar_velo(m, arana.global_position + Vector3.UP)
 	_despejar_postes(camara, arana)
+
+
+## El choque del que está agarrada la araña, si está trepada a algo.
+func _agarre(arana: Node3D) -> Node:
+	if not arana or not arana.get("pegada"):
+		return null
+	var punto: Vector3 = arana.get("_punto_pared")
+	var normal: Vector3 = arana.get("_normal_pared")
+	var q := PhysicsRayQueryParameters3D.create(punto + normal * 0.5, punto - normal * 0.5, 1 | 8 | 16)
+	return get_world_3d().direct_space_state.intersect_ray(q).get("collider")
+
+
+## Una copia translúcida de esa malla. La sombra la sigue haciendo la original.
+func _velo_de(malla: MeshInstance3D) -> MeshInstance3D:
+	var velo := MeshInstance3D.new()
+	velo.name = "Velo"
+	velo.mesh = malla.mesh
+	velo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in malla.mesh.get_surface_count():
+		velo.set_surface_override_material(i, _velar_material(malla.get_active_material(i)))
+	malla.add_child(velo)
+	return velo
+
+
+func _velar_material(original: Material) -> Material:
+	if not _velados.has(original):
+		_velados[original] = _hacer_velado(original)
+	return _velados[original]
+
+
+func _centrar_velo(m: Material, cuerpo: Vector3) -> void:
+	if m is ShaderMaterial:
+		m.set_shader_parameter("arana", cuerpo)
+	if m.next_pass:
+		_centrar_velo(m.next_pass, cuerpo)
+
+
+func _hacer_velado(original: Material) -> Material:
+	var m: Material = original.duplicate() if original else StandardMaterial3D.new()
+	if m is BaseMaterial3D:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color.a = VELO
+	elif m is ShaderMaterial:
+		m.shader = EstiloMundo.translucido(m.shader)
+		m.set_shader_parameter("velo", VELO)
+	if m.next_pass:  # la tinta va después: queda solo el contorno, no se ve por adentro
+		m.next_pass = _hacer_velado(m.next_pass)
+		m.next_pass.render_priority = m.render_priority + 1
+	return m
 
 
 func _molesta(pieza: Pieza, camara: Vector3, arana: Node3D, sin_pared: bool) -> bool:

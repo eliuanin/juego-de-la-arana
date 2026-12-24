@@ -89,7 +89,12 @@ const PLANOS := {"negro": "06050a", "foco": "fff0b0", "brasa": "ff8a2b", "lumbre
 const CASCADA := preload("res://terrarios/sapo/cascada.gdshader")
 const AGUA := preload("res://terrarios/escorpion/agua_plato.gdshader")
 
+const ACLARAR := """	vec3 al_cuerpo = normalize((VIEW_MATRIX * vec4(arana, 1.0)).xyz);
+	ALPHA = velo * mix(0.3, 1.0, smoothstep(1.0, 3.2, length(cross(VERTEX, al_cuerpo))));
+"""
+
 static var _hechos := {}
+static var _translucidos := {}
 static var _focos := PackedVector4Array()
 
 
@@ -122,6 +127,21 @@ static func material(nombre: String) -> Material:
 	if not _hechos.has(nombre):
 		_hechos[nombre] = _hacer(nombre)
 	return _hechos[nombre]
+
+
+## El mismo sombreador, pero translúcido: se maneja con el parámetro "velo". Escribe profundidad y muestra
+## solo las caras de adelante, para que no se vea la pieza por adentro. Alrededor de la "arana" (en el mundo)
+## se aclara más, así a ella se la ve bien.
+static func translucido(original: Shader) -> Shader:
+	if not _translucidos.has(original):
+		var codigo := original.code
+		codigo = codigo.replace("cull_disabled", "cull_back")
+		codigo = codigo.replace("shader_type spatial;", "shader_type spatial;\nrender_mode depth_draw_always;\nuniform float velo = 0.4;\nuniform vec3 arana;")
+		codigo = codigo.replace("void fragment() {", "void fragment() {\n" + ACLARAR)
+		var s := Shader.new()
+		s.code = codigo
+		_translucidos[original] = s
+	return _translucidos[original]
 
 
 static func _pintura(nombre: String) -> Texture2D:
