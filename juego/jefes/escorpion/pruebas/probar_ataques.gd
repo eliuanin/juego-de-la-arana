@@ -322,7 +322,12 @@ func _pelea() -> void:
 	var cuenta := {}
 	var orden: Array[String] = []
 	esc.ataco.connect(func(n: String) -> void: cuenta[n] = cuenta.get(n, 0) + 1)
-	esc.empezo_patron.connect(func(n: String) -> void: orden.append(n))
+	var habia_otro: Array[bool] = []  # si en ese momento le llegaba algún otro patrón: solo ahí no puede insistir
+	esc.empezo_patron.connect(func(n: String) -> void:
+		orden.append(n)
+		var lista: Dictionary = Ataques.PATRONES[esc.fase - 1]
+		habia_otro.append(lista.keys().any(func(o: String) -> bool:
+			return o != n and lista[o].pasos.all(func(p: String) -> bool: return esc._puede(p)) and esc._le_llega(lista[o].pasos[0]))))
 	var azar := RandomNumberGenerator.new()
 	azar.seed = 11
 	var afuera := 0.0
@@ -361,10 +366,11 @@ func _pelea() -> void:
 	var peor_racha := 1
 	for i in range(1, orden.size()):
 		racha = racha + 1 if orden[i] == orden[i - 1] else 1
-		peor_racha = maxi(peor_racha, racha)
+		if habia_otro[i]:
+			peor_racha = maxi(peor_racha, racha)
 	print("  en 4 minutos: %s; recibió %d golpes; cortes a él %d; lo más que tardó en volver a atacar %.1f s; la araña estuvo trepada %d s" % [cuenta, golpes.size(), cortes, peor_espera / 120.0, arriba / 120])
 	_comprobar(cuenta.size() == 4, "usa los cuatro ataques")
-	_comprobar(peor_racha <= 2, "no repite el mismo patrón más de %d seguidas" % peor_racha)
+	_comprobar(peor_racha <= 2, "no repite el mismo patrón más de %d seguidas si tiene otro para elegir" % peor_racha)
 	_comprobar(peor_espera < 120 * 20, "no se queda trabado")
 	_comprobar(afuera < 0.5 and arana_afuera < 0.2, "ninguno sale de la arena")
 	_comprobar(arma_afuera < 0.4, "pinzas y cola no atraviesan las paredes (%.2f)" % arma_afuera)
