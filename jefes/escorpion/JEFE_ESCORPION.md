@@ -35,7 +35,7 @@ Los cuadros de daño y las distancias son una propuesta para empezar a probar. L
 - Los colores: azul petróleo y ocre, con el aguijón verde veneno para que se vea venir.
 - La pinza derecha es más grande y pega más fuerte.
 
-## Cómo se carga cada ataque (rehechas en la v0.46)
+## Cómo se carga cada ataque (rehechas en la v0.47)
 Cada carga tiene una silueta distinta, para saber cuál viene sin mirar el color. Cuando pega y hasta dónde llega no cambió.
 - `aguijonazo`: la cola se aprieta, cae por un costado y se para al lado de la cabeza como una cobra, temblando; latigazo adelante, queda clavada, tironea dos veces y sale de un salto. Va de costado porque parada para arriba se sale de la pantalla.
 - `pinzazo`: se para de manos con la pinza grande en alto y se deja caer. Es el único con una pinza en alto.
