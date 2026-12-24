@@ -11,6 +11,7 @@
 
 [ext_resource type="Script" path="res://trofeos/pedestal.gd" id="pedestal"]
 [ext_resource type="Script" path="res://trofeos/percha.gd" id="percha"]
+[ext_resource type="Script" path="res://trofeos/lengua_colgada.gd" id="lengua"]
 [ext_resource type="PackedScene" path="res://trofeos/percha_escorpion.glb" id="percha_escorpion"]
 [ext_resource type="PackedScene" path="res://trofeos/percha_sapo.glb" id="percha_sapo"]
 
@@ -93,6 +94,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 0, -14.9)
 script = ExtResource("percha")
 jefe = "sapo"
 modelo = ExtResource("percha_sapo")
+
+[node name="LenguaSapo" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 6.65, -14.9)
+script = ExtResource("lengua")
 
 [node name="Ambiente" type="Node" parent="."]
 script = ExtResource("ambiente")

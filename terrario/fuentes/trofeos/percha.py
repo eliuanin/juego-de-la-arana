@@ -1,5 +1,5 @@
 """Las perchas donde cuelga lo que deja cada jefe, atras del mueble con su prenda: la del escorpion, de madera y laton;
-la del sapo, un torii rojo chico. Uso: python percha.py   (necesita bpy; escribe los .glb en juego/trofeos y percha.blend aca al lado)
+la del sapo, un torii rojo chico. Y la lengua del sapo, doblada sobre el torii. Uso: python percha.py   (necesita bpy; escribe los .glb en juego/trofeos y percha.blend aca al lado)
 Ejes de Blender: Z arriba, el frente mira a -Y. El nombre de cada material es el que viste EstiloMundo."""
 import bpy, os
 import numpy as np
@@ -87,6 +87,34 @@ def percha_sapo():
     return terminar('percha_sapo', P)
 
 
-a = percha_escorpion(); b = percha_sapo(); b.location = (0, 6, 0)
+# ---- la lengua: la misma que lanza el sapo (juego/jefes/sapo/lengua.glb), estirada y doblada sobre el travesano del torii.
+# El origen es el centro del travesano. La raiz cae por atras y la punta, por adelante, enroscada para arriba.
+ATRAS, RADIO, ADELANTE, ROSCA, VUELTA = .7, .50, 1.9, 3.7, .80*pi
+
+def camino(s):
+    """a lo largo s: punto (y, z) del medio de la cinta y su direccion"""
+    s = np.asarray(s, float); t = np.linspace(-.5, 14, 6000); arco = pi*RADIO; baja = ATRAS+arco+ADELANTE
+    k = np.where((t > ATRAS) & (t < ATRAS+arco), 1/RADIO, 0.)                                    # la vuelta sobre el travesano
+    q = np.clip((t-baja)/ROSCA, 0, None); k = k-np.where((q > 0) & (q < 1), 2*VUELTA/ROSCA*q, 0.)   # la rosca de la punta, cada vez mas cerrada
+    a = pi/2+np.r_[0, np.cumsum(k[1:]*np.diff(t))]                                               # arranca subiendo
+    y, z = [np.r_[0, np.cumsum(f(a[1:])*np.diff(t))] for f in (np.cos, np.sin)]
+    i = np.searchsorted(t, 0); j = np.searchsorted(t, ATRAS); y += RADIO-y[j]; z -= z[j]
+    return [np.interp(s, t, f) for f in (y, z, a)]
+
+def lengua():
+    antes = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=SALIDA+'../jefes/sapo/lengua.glb'); nuevos = [o for o in bpy.data.objects if o not in antes]
+    largo = ATRAS+pi*RADIO+ADELANTE-.6; P = []                                                    # lo que mide el tallo; despues va la punta
+    for n in ('tallo', 'punta'):
+        me = next(o for o in nuevos if o.type == 'MESH' and o.name.startswith(n)).data; V = np.array([v.co[:] for v in me.vertices]); arriba = np.array([v.normal.z for v in me.vertices])
+        s = -V[:, 1]*(largo if n == 'tallo' else 1)+(0 if n == 'tallo' else largo); y, z, a = camino(s); alto = V[:, 2]
+        W = np.stack([V[:, 0], y+alto*np.sin(a), z-alto*np.cos(a)], 1); F = [tuple(p.vertices) for p in me.polygons]; ix = [i for f in F for i in f]
+        o = objeto(W, F, 'lengua', np.c_[np.array([me.uv_layers[0].data[l].uv[0] for p in me.polygons for l in p.loop_indices]), 1-s[ix]/3.3])   # el dibujo sigue de corrido: 3,3 por vuelta
+        o.data.uv_layers.new(name='lado').data.foreach_set('uv', np.c_[arriba[ix], np.zeros(len(ix))].ravel()); P.append(o)      # que cara mira afuera, para lengua_colgada.gd
+    for o in nuevos: bpy.data.objects.remove(o)
+    print('lengua: baja hasta', round(min(v.co.z for o in P for v in o.data.vertices), 2))
+    return terminar('lengua_colgada', P)
+
+
+a = percha_escorpion(); b = percha_sapo(); b.location = (0, 6, 0); c = lengua(); c.location = (0, 6, ALTO-.95)
 bpy.context.preferences.filepaths.save_version = 0
 bpy.ops.wm.save_as_mainfile(filepath=AQUI+'/percha.blend', compress=True)

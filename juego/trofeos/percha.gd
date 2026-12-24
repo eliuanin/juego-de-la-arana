@@ -1,7 +1,7 @@
 extends StaticBody3D
 ## La percha donde cuelga lo que dejó un jefe (la cola del escorpión, la lengua del sapo), atrás del mueble con su
 ## prenda. Regla del terrario: cada jefe vencido deja algo de su cuerpo atrás y, adelante, lo que la araña se pone.
-## Aparece después de vencerlo. Los modelos salen de terrario/fuentes/trofeos/percha.py.
+## Aparece después de vencerlo. Lo que cuelga es colgado.gd. Los modelos salen de terrario/fuentes/trofeos/percha.py.
 
 ## De qué jefe es ("escorpion"), y su modelo.
 @export var jefe := ""
