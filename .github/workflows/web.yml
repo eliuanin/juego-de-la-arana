@@ -61,7 +61,7 @@ jobs:
           cd juego
           ../godot --headless --export-release "Windows Desktop" ../build/windows/juego-de-la-arana.exe
           test -f ../build/windows/juego-de-la-arana.exe
-          version=$(grep -o 'v[0-9.]*' arana/version.gd | head -1)
+          version=$(grep -o 'v[0-9][0-9.]*' arana/version.gd | head -1)
           cd ../build/windows
           printf 'Juego de la araña %s\r\n\r\nAbrir juego-de-la-arana.exe. Windows puede avisar que no conoce el programa: Más información, Ejecutar de todas formas.\r\n' "$version" > LEEME.txt
           zip -q -9 ../juego-de-la-arana-windows.zip juego-de-la-arana.exe LEEME.txt
