@@ -10,6 +10,7 @@ Hecho en Godot 4.8. Para jugar: en Godot, **Import**, elegir `project.godot` de 
 | Cámara | Mouse, rueda para acercar | Palanca derecha |
 | Correr (gasta estamina) | Shift | Apretar la palanca izquierda |
 | Comer una mosca envuelta en seda: cura 40, hay tres por pelea | G | Y |
+| Usar la mesita de tu terrario: ponerte o dejar el sombrero del escorpión (aparece al vencerlo) | T | Cruceta para abajo |
 | Saltar | Espacio | A |
 | Katana: combo de 4 cortes con toques seguidos | Clic izquierdo | X |
 | Ataque cargado | Mantener clic izquierdo y soltar | Mantener X y soltar |

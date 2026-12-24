@@ -18,7 +18,7 @@ const CONTROLES := [
 	["mover_izquierda", "Izquierda"], ["mover_derecha", "Derecha"],
 	["saltar", "Saltar / soltarse"], ["dash", "Dash (mantener: correr)"],
 	["atacar", "Atacar"], ["desviar", "Desviar"], ["telarana", "Telaraña"],
-	["comer", "Comer una mosca"], ["fijar", "Fijar enemigo"], ["cambiar_camara", "Cambiar cámara"],
+	["comer", "Comer una mosca"], ["usar", "Usar (mesita)"], ["fijar", "Fijar enemigo"], ["cambiar_camara", "Cambiar cámara"],
 	["pausa", "Pausa"],
 ]
 const SOLO_TECLA := ["mover_adelante", "mover_atras", "mover_izquierda", "mover_derecha"]
