@@ -285,50 +285,6 @@ def golpe_arana():
     return sumar((_trompada(66, 16), 0, .95), (granos(.1, 26, 700, 3000, 210, lambda n: azar.beta(1, 3, n)), 0, .7), (banda(ruido(.2), 250, 1500) * cae(T(.2), 28), 0, .4))
 
 
-# ---- escorpión
-
-@sonido('escorpion', 6, .5)
-def escorpion_paso():
-    def una():
-        b = al(.85, 1.15)
-        return sumar((modos(.12, [(330 * b, 1, 50), (720 * b, .6, 75), (1350 * b, .35, 110)]), 0, .6), (aire(.2, 1900, .8, lambda t: cae(t, 24, .006)), 0, .2), (_trompada(60, 30, .15), 0, .5))
-    return _patitas(una, .07)
-
-def _cascabel(d, ritmo0, ritmo1):
-    s = np.zeros(int(SR * (d + .1))); en = 0.
-    while en < d:
-        p = en / d; g = granos(.012, 5, 1700, 5200, 330) * (np.sin(np.pi * min(p * 1.15, 1)) ** .6 + .05) * al(.6, 1)
-        i = int(en * SR); s[i:i + len(g)] += g[:len(s) - i]; en += 1 / (ritmo0 + (ritmo1 - ritmo0) * p) * al(.85, 1.15)
-    return s
-
-@sonido('escorpion', 4, .6)
-def escorpion_amenaza():
-    """frota las patas y sisea: va a atacar"""
-    d = al(.42, .55)
-    return sala(sumar((_cascabel(d, 34, 74), 0, .8), (aire(d, lambda t: 2400 + 3400 * t, .5, lambda t: np.sin(np.pi * np.minimum(t / d, 1)) ** 2), 0, .16)), .3, .15)
-
-@sonido('escorpion', 3, .8)
-def escorpion_pinza():
-    b = al(.9, 1.1); chas = lambda k: modos(.18, [(900 * b * k, 1, 48), (1720 * b * k, .8, 60), (2900 * b * k, .5, 80)]) + .8 * np.pad(banda(ruido(.02), 2000) * cae(T(.02), 220, .0004), (0, int(SR * .18) - int(SR * .02)))
-    return sala(sumar((aire(.25, lambda t: 500 + 1700 * lomo(t, .07, .04), .7, lambda t: lomo(t, .07, .045)), 0, .5), (chas(1.), .085, .6), (chas(.82), .102, .35), (_trompada(85, 26, .2), .085, .6)), .3, .15)
-
-@sonido('escorpion', 2, .95)
-def escorpion_tenaza():
-    s = [(aire(.3, lambda t: 300 + 1500 * lomo(t, .08, .05), .8, lambda t: lomo(t, .08, .055)), 0, .6), (_trompada(58, 12), .09, .9)]
-    for en, k in ((.09, .7), (.105, .8)): s.append((modos(.3, [(640 * k, 1, 26), (1230 * k, .8, 36), (2300 * k, .5, 60)]), en, .6))
-    s.append((granos(.14, 34, 700, 4000, 260, lambda n: azar.beta(1, 3, n)), .09, .6)); return sala(sumar(*s), .4, .18)
-
-@sonido('escorpion', 3, .85)
-def escorpion_cola():
-    p = .11
-    return sala(sumar((aire(.55, lambda t: 170 + 1100 * np.exp(-((t - p) / .07) ** 2), .85, lambda t: lomo(t, p, .06) + .2 * lomo(t, p + .15, .1)), 0, .85),
-                      (tono(curva(.5, (0, 50), (.25, 105), (1, 40))) * lomo(T(.5), p, .09), 0, .55), (_cascabel(.16, 60, 40), .03, .3)), .4, .15)
-
-@sonido('escorpion', 3, .85)
-def escorpion_latigo():
-    p = .1
-    return sala(sumar((aire(.2, lambda t: 500 * 2 ** (t * 24), .5, lambda t: (t / p).clip(0, 1) ** 2 * (t < p)), 0, .3), (banda(ruido(.05), 1100) * cae(T(.05), 95, .0003), p, 1.), (_trompada(120, 34, .15), p, .5)), .6, .3, 8000)
-
 @sonido('escorpion', 3, .65)
 def veneno_escupe():
     f0 = al(.9, 1.1)
@@ -342,50 +298,8 @@ def veneno_salpica():
         d = al(.03, .06); f = al(500, 1500); s.append((tono(np.linspace(f, f * al(1.5, 2.3), int(SR * d))) * np.hanning(int(SR * d)), al(.01, .3), al(.1, .35)))
     return sumar(*s)
 
-@sonido('escorpion', 2, .8)
-def escorpion_escarba():
-    """la cola se mete en la arena y avanza por abajo"""
-    d = 1.05; t = T(d); rumor = banda(ruido(d), 35, 150, 3)
-    return sumar((unir(rumor) * np.minimum(t / .25, 1) * (.6 + .4 * np.sin(2 * np.pi * al(10, 13) * t)) * np.minimum((d - t) / .08, 1), 0, .9),
-                 (aire(d, lambda t: 1300 + 900 * t, .9, lambda t: (.25 + .75 * t / d) * np.minimum((d - t).clip(0) / .08, 1)), 0, .2), (granos(d * .95, 110, 300, 2400, 190, lambda n: azar.beta(2, 1.2, n)), 0, .5))
 
-@sonido('escorpion', 2, 1.)
-def escorpion_pua():
-    """el aguijón revienta el piso"""
-    return sala(sumar((_trompada(50, 7, .8), 0, 1.), (granos(.4, 110, 250, 3200, 130, lambda n: azar.beta(1, 3.2, n)), 0, .8), (aire(.9, lambda t: 2400 - 1700 * t.clip(0, 1), .9, lambda t: cae(t, 5, .01)), .01, .22),
-                      (modos(.3, [(700, 1, 24), (1370, .6, 34)]), .01, .3)), .6, .2)
-
-@sonido('escorpion', 2, .95)
-def escorpion_chillido():
-    d = 1.; t = T(d); f = curva(d, (0, al(500, 580)), (.18, al(900, 1040)), (.5, al(760, 850)), (1, 330))
-    voz = garganta(d, f, [(1500, 420, 1), (2900, 700, .9), (5200, 1400, .6)], .08, .7); grave = garganta(d, f / 4, [(420, 160, 1), (900, 300, .6)], .06, .2)
-    return sala(sumar((unir(voz) * cae(t, 2.2, .03), 0, .6), (unir(grave) * cae(t, 2.6, .02), 0, .6), (_cascabel(d * .9, 60, 28), 0, .45)), .9, .3)
-
-@sonido('escorpion', 2, .95)
-def escorpion_quiebra():
-    """se le corta una parte"""
-    return sala(sumar((modos(.3, [(480, 1, 24), (910, .9, 32), (1660, .7, 45), (2700, .5, 60)]), 0, .7), (granos(.32, 90, 500, 5000, 210, lambda n: azar.beta(1, 2.2, n)), 0, .9), (_trompada(62, 13), 0, .8),
-                      (aire(.4, lambda t: 1500 * np.exp(-t * 3), .8, lambda t: cae(t, 9)), .05, .25), (_trompada(75, 22, .3), .52, .5)), .5, .2)
-
-@sonido('escorpion', 1, 1.)
-def escorpion_muerte():
-    d = 1.9; t = T(d); f = curva(d, (0, 700), (.1, 880), (.55, 400), (1, 110))
-    voz = garganta(d, f, [(1200, 400, 1), (2500, 700, .8), (4300, 1300, .4)], .12, .8)
-    return sala(sumar((unir(voz) * cae(t, 1.7, .02), 0, .7), (_cascabel(2., 60, 8), .1, .6), (_trompada(44, 6, .9), 1.55, 1.), (aire(1., 1500, 1., lambda t: cae(t, 4, .02)), 1.55, .2), (granos(.5, 50, 300, 2400, 150, lambda n: azar.beta(1, 2.5, n)), 1.55, .7)), 1.1, .3)
-
-@sonido('escorpion', 4, .45)
-def cria():
-    s = []; en = 0
-    for _ in range(azar.integers(2, 5)):
-        d = al(.035, .06); f = al(2300, 3300); n = int(SR * d); s.append((tono(np.linspace(f, f * al(1.2, 1.5), n)) * np.hanning(n) * signal.square(2 * np.pi * 140 * T(d)[:n], .6), en, .6)); en += d + al(.015, .04)
-    return sumar(*s, (granos(en, 14, 2500, 6000, 420), 0, .3))
-
-@sonido('escorpion', 3, .6)
-def cria_muere():
-    d = .16; n = int(SR * d); return sumar((tono(np.linspace(al(2700, 3200), 900, n)) * cae(T(d)[:n], 15), 0, .4), (granos(.09, 30, 1200, 5200, 330, lambda n: azar.beta(1, 2.5, n)), .02, .9), (_trompada(130, 40, .12), .02, .5))
-
-
-# ---- sapo
+# ---- los que usa la araña con lo que les sacó a los jefes: el tambor en la cola y el veneno
 
 def _taiko(dur, f, apaga, palo=.6, sala_=1.4):
     """cuero grande tensado sobre un barril: el tono baja al soltarse, los modos del parche no son armónicos
@@ -409,27 +323,6 @@ def _croar(d, f0, f1, golpes, boca=1.):
     x = garganta(d, f, [(260 * boca, 90, 1.2), (560 * boca, 150, 1), (1150 * boca, 320, .5), (2300 * boca, 700, .16)], .05, .15)
     return unir(x) * (.25 + .75 * pulso) * np.sin(np.pi * np.minimum(t / d, 1)) ** .45
 
-@sonido('sapo', 4, .75)
-def sapo_croa():
-    d = al(.55, .8); return sala(sumar((_croar(d, al(66, 76), al(88, 100), al(20, 26)), 0, 1.), (tono(np.full(int(SR * d), 75.)) * np.sin(np.pi * T(d) / d), 0, .14)), .9, .25, 3000)
-
-@sonido('sapo', 1, 1.)
-def sapo_furia():
-    return sala(sumar((_croar(1.5, 58, 120, 17, 1.25), 0, 1.), (_croar(1.5, 87, 176, 17, 1.5), 0, .4), (_taiko(1.8, 50, 2.6), .02, .8), (aire(1.5, 700, 1., lambda t: np.sin(np.pi * (t / 1.5).clip(0, 1)) ** 2), 0, .12)), 1.4, .3, 4000)
-
-@sonido('sapo', 3, .8)
-def sapo_lengua():
-    f0 = al(.9, 1.1)
-    return sumar((tono(f0 * curva(.22, (0, 140), (.35, 620), (1, 380))) * cae(T(.22), 13, .006), 0, .5), (aire(.36, lambda t: f0 * (700 + 2300 * lomo(t, .1, .06)), .7, lambda t: lomo(t, .09, .055)), 0, .55),
-                 (granos(.12, 16, 500, 2000, 130), 0, .6), (banda(ruido(.02), 800, 5000) * cae(T(.02), 200), 0, .5))
-
-@sonido('sapo', 2, .85)
-def sapo_agarra():
-    return sumar((_trompada(90, 22, .25), 0, .6), (aire(.35, lambda t: 500 + 1500 * np.exp(-t * 16), .7, lambda t: cae(t, 12)), 0, .5), (granos(.28, 34, 350, 1700, 110), 0, .7), (tono(curva(.3, (0, 420), (1, 160))) * cae(T(.3), 10, .02), .04, .25))
-
-@sonido('sapo', 2, .85)
-def sapo_salta():
-    return sumar((_croar(.35, 95, 130, 30), 0, .45), (aire(.9, lambda t: 220 + 900 * lomo(t, .28, .16), .9, lambda t: lomo(t, .25, .14)), .05, .7), (_trompada(55, 13), .1, .9), (granos(.25, 40, 200, 1500, 120, lambda n: azar.beta(1, 2.5, n)), .1, .5))
 
 @sonido('sapo', 2, 1.)
 def sapo_cae():
@@ -438,45 +331,255 @@ def sapo_cae():
     return sala(sumar((duro(tono(38 + 95 * np.exp(-t * 9)) * cae(t, 3.4, .003), 4), 0, 1.), (_taiko(1.6, 47, 3), 0, .55), (granos(.7, 130, 150, 2200, 95, lambda n: azar.beta(1, 3.5, n)), .01, .8),
                       (aire(1.5, lambda t: 1500 * np.exp(-t * 1.6) + 200, 1., lambda t: cae(t, 3.6, .02)), .01, .28)), 1.3, .28, 3000)
 
-@sonido('sapo', 2, .8)
+
+# ---- bichos: grandes, roncos y sin notas limpias. Nada de tonos que suben ni gorjeos: eso los hace simpáticos.
+
+def _bestia(d, frec, formas, ronco=.5, aire_=.5, rasga=.4, fuerza=3.):
+    """gruñido: pulsos desparejos, uno fuerte y uno flojo (eso lo hace ronco), que pasan por un pecho grande y se
+    rompen de tan fuertes. frec: curva de frecuencias. formas: (frecuencia, ancho, volumen)"""
+    n = int(SR * d); f = np.asarray(frec)[:n]
+    f = f * (1 + ronco * .16 * unir(banda(azar.standard_normal(n), None, 28)))
+    vueltas = np.cumsum(f) / SR; k = vueltas.astype(int); fase = vueltas - k
+    cada = azar.uniform(1 - ronco * .7, 1, k[-1] + 2) * np.where(np.arange(k[-1] + 2) % 2, 1 - ronco * .5, 1)
+    x = np.exp(-fase * 9) * cada[k]; x = x - banda(x, None, 25)
+    x = x + aire_ * azar.standard_normal(n) * (.15 + np.exp(-fase * 5)) * cada[k]
+    x = np.tanh(x * 1.6); s = .12 * banda(x, None, 900)
+    for ff, ancho, v in formas:
+        b, a = signal.iirpeak(ff, ff / ancho, fs=SR); s = s + v * signal.lfilter(b, a, x)
+    s = s * (1 - rasga * np.clip(unir(banda(azar.standard_normal(n), 25, 75)) * 1.6, 0, 1))
+    return np.tanh(unir(s) * fuerza) / np.tanh(fuerza)
+
+PECHO = [(170, 90, 1.1), (410, 160, 1.), (860, 300, .7), (1700, 700, .35)]
+FAUCES = [(260, 120, 1.), (640, 220, 1.), (1350, 420, .8), (2500, 900, .5)]
+
+def _raspa(d, base, ritmo, octavas=1.):
+    """quitina arrastrada contra quitina: se traba y se suelta, chirría sin dar ninguna nota"""
+    n = int(SR * d); s = np.zeros(n); en = 0.
+    while en < d - .002:
+        s[int(en * SR)] = al(.3, 1) * azar.choice((-1, 1)); en += 1 / (ritmo(en / d) if callable(ritmo) else ritmo) * al(.45, 1.7)
+    s = s + azar.standard_normal(n) * .012; y = np.zeros(n)
+    for r, v in ((1, 1), (1.37, .8), (1.93, .75), (2.71, .5), (3.66, .35)):
+        ff = base * r * al(.94, 1.06); b, a = signal.iirpeak(ff, 11, fs=SR); y += v * signal.lfilter(b, a, s)
+    return duro(banda(y, base * .5, base * 2 ** (1.6 + octavas)), 2.5)
+
+def _sube(d, entra=.05, sale=.35):
+    t = T(d); return np.minimum(t / entra, 1) * np.minimum((d - t) / (d * sale), 1) ** 1.3
+
+def _mazazo(f, k, n=.6, g=3.5):
+    """golpe grave que igual se oye en un parlante chico: va saturado"""
+    t = T(n); return duro(tono(f + f * 2.4 * np.exp(-t * 30)) * cae(t, k, .001), g)
+
+def _hueso(n, dur, grave=1.):
+    return granos(dur, n, 180 * grave, 2100 * grave, 130, lambda m: azar.beta(1, 2.6, m))
+
+
+# ---- escorpión
+
+@sonido('escorpion', 6, .6)
+def escorpion_paso():
+    """una púa que se clava en la arena, con peso encima"""
+    def una():
+        b = al(.85, 1.15)
+        return sumar((modos(.12, [(190 * b, 1, 42), (430 * b, .6, 60), (880 * b, .3, 95)]), 0, .55), (_mazazo(52, 24, .2), 0, .6), (aire(.2, 900, .9, lambda t: cae(t, 22, .008)), .004, .22), (_hueso(6, .05), 0, .4))
+    return _patitas(una, .08, 3)
+
+@sonido('escorpion', 4, .8)
+def escorpion_amenaza():
+    """un gruñido que sale del pecho, con las placas raspando"""
+    d = al(.62, .8); f = al(50, 60)
+    return sala(sumar((_bestia(d, curva(d, (0, f), (.35, f * 1.45), (1, f * .8)), PECHO, .8, .6) * _sube(d, .04), 0, .75),
+                      (_raspa(d, al(620, 760), lambda p: 26 + 50 * p) * _sube(d, .08, .25), 0, .34), (aire(d, 1500, .8, lambda t: np.sin(np.pi * (t / d).clip(0, 1)) ** 2), 0, .06)), .6, .22, 2600)
+
+def _chas(k):
+    """pinza que cierra: seca, gruesa y con el hueso atrás"""
+    b = al(.92, 1.08) * k
+    return sumar((modos(.3, [(340 * b, 1, 26), (715 * b, .9, 34), (1290 * b, .6, 50), (2150 * b, .35, 80)]), 0, .6), (banda(ruido(.03), 700, 7000) * cae(T(.03), 150, .0004), 0, .7), (_mazazo(74 * k, 17, .35), 0, .75))
+
+@sonido('escorpion', 3, .9)
+def escorpion_pinza():
+    return sala(sumar((aire(.25, lambda t: 260 + 950 * lomo(t, .07, .04), .8, lambda t: lomo(t, .07, .045)), 0, .55), (_raspa(.09, 900, 150) * T(.09) / .09, 0, .22), (_chas(1.), .085, .8), (_hueso(22, .1), .09, .5)), .45, .2, 3000)
+
+@sonido('escorpion', 2, 1.)
+def escorpion_tenaza():
+    """las dos pinzas juntas: una guillotina"""
+    return sala(sumar((aire(.3, lambda t: 160 + 800 * lomo(t, .08, .05), .9, lambda t: lomo(t, .08, .055)), 0, .6), (_raspa(.1, 640, 130) * T(.1) / .1, 0, .3), (_chas(.62), .09, .9), (_chas(.7), .112, .7),
+                      (_mazazo(46, 7.5, .9), .09, .9), (_hueso(60, .28, .8), .095, .8)), .8, .28, 2600)
+
+@sonido('escorpion', 3, .95)
+def escorpion_cola():
+    """algo muy pesado que corta el aire, y un gruñido de esfuerzo"""
+    p = .11
+    return sala(sumar((aire(.65, lambda t: 110 + 620 * np.exp(-((t - p) / .075) ** 2), .95, lambda t: lomo(t, p, .065) + .28 * lomo(t, p + .16, .11)), 0, .9),
+                      (tono(curva(.5, (0, 46), (.25, 92), (1, 34))) * lomo(T(.5), p, .1), 0, .6), (_bestia(.42, curva(.42, (0, 80), (.3, 105), (1, 52)), FAUCES, .8, .8) * _sube(.42, .03), 0, .34)), .6, .2, 2800)
+
+@sonido('escorpion', 3, .95)
+def escorpion_latigo():
+    p = .1
+    return sala(sumar((aire(.2, lambda t: 260 * 2 ** (t * 24), .6, lambda t: (t / p).clip(0, 1) ** 2 * (t < p)), 0, .35), (banda(ruido(.08), 450, 9000) * cae(T(.08), 55, .0003), p, .9), (_mazazo(88, 13, .4), p, .8), (_hueso(20, .12), p, .5)), .8, .3, 4200)
+
+@sonido('escorpion', 3, .85)
+def escorpion_veneno():
+    """arcada: junta el veneno en la garganta y lo larga"""
+    return sala(sumar((_bestia(.3, curva(.3, (0, 95), (.3, 130), (1, 48)), FAUCES, 1., 1.) * _sube(.3, .01), 0, .7), (aire(.38, lambda t: 420 + 1300 * np.exp(-t * 9), .8, lambda t: cae(t, 10, .01)), 0, .5), (_hueso(26, .2, 1.1), .01, .55), (_mazazo(70, 18, .3), 0, .5)), .35, .15, 3000)
+
+@sonido('escorpion', 3, .8)
+def escorpion_veneno_cae():
+    """revienta y se come lo que toca"""
+    d = 1.1; hierve = granos(d, 240, 900, 6000, 420, lambda n: azar.beta(1, 1.9, n))
+    return sumar((aire(.3, lambda t: 350 + 1100 * np.exp(-t * 22), .8, lambda t: cae(t, 16)), 0, .7), (_mazazo(80, 20, .3), 0, .5), (_hueso(24, .16), 0, .5), (hierve, .04, .4), (aire(d, 3300, .8, lambda t: cae(t, 3.6, .06)), .03, .16))
+
+@sonido('escorpion', 2, .95)
+def escorpion_escarba():
+    """algo enorme se mueve abajo de la arena"""
+    d = 1.15; t = T(d); rumor = duro(banda(ruido(d), 45, 210, 3) * (.45 + .55 * np.abs(np.sin(2 * np.pi * al(4, 6) * t))), 3.)
+    return sumar((rumor * np.minimum(t / .2, 1) * np.minimum((d - t) / .15, 1), 0, .85), (_bestia(d, np.full(len(t), al(36, 42)), PECHO, 1., .9) * _sube(d, .3, .25), 0, .4),
+                 (aire(d, lambda t: 600 + 500 * t, .9, lambda t: (.3 + .7 * t / d) * np.minimum((d - t).clip(0) / .1, 1)), 0, .2), (_raspa(d, 330, 45) * _sube(d, .2, .2), 0, .25), (granos(d * .95, 120, 160, 1300, 110, lambda n: azar.beta(2, 1.2, n)), 0, .5))
+
+@sonido('escorpion', 2, 1.)
+def escorpion_pua():
+    """el aguijón revienta el piso"""
+    return sala(sumar((_mazazo(48, 5.5, 1.1, 4.5), 0, 1.), (_hueso(140, .5), 0, 1.), (aire(1.1, lambda t: 1700 * np.exp(-t * 2.2) + 150, 1., lambda t: cae(t, 4.4, .008)), .005, .32), (_raspa(.25, 700, 160) * cae(T(.25), 13), 0, .4), (_bestia(.6, curva(.6, (0, 110), (1, 48)), FAUCES, .9, .8) * _sube(.6, .02), .03, .35)), 1., .28, 2600)
+
+def _bramido(d, f0, f1, f2):
+    """el grito del escorpión: rugido abajo, y arriba un chirrido de metal que no da nota"""
+    f = curva(d, (0, f0), (.16, f1), (.55, f1 * .86), (1, f2)); e = _sube(d, .05, .5)
+    return [(_bestia(d, f, FAUCES, .9, .9, .55, 4.) * e, 0, .9), (_bestia(d, f * .5, PECHO, 1., .5) * e, 0, .6),
+            (_raspa(d, 980, lambda p: 190 - 110 * p, 1.) * e, 0, .45), (_raspa(d, 1420, lambda p: 150 - 90 * p, .7) * e, .015, .28)]
+
+@sonido('escorpion', 3, 1.)
+def escorpion_chillido():
+    d = al(1.25, 1.5); f = al(.93, 1.07); return sala(sumar(*_bramido(d, 100 * f, 172 * f, 58 * f)), 1.5, .38, 3000)
+
+@sonido('escorpion', 2, 1.)
+def escorpion_quiebra():
+    """se le arranca una parte: cruje, se desgarra y cae"""
+    return sala(sumar((_chas(.55), 0, .8), (_hueso(130, .42), 0, 1.), (_raspa(.3, 520, 120) * cae(T(.3), 8), 0, .4), (aire(.5, lambda t: 850 * np.exp(-t * 3), .8, lambda t: cae(t, 7)), .04, .45),
+                      (granos(.35, 30, 220, 900, 70), .08, .5), (_mazazo(56, 11), 0, .8), (_mazazo(62, 14, .45), .52, .7), (_hueso(24, .12), .52, .4)), .7, .24, 2800)
+
+@sonido('escorpion', 1, 1.)
+def escorpion_muerte():
+    """se le va el aire, se desploma y todavía mueve las patas"""
+    return sala(sumar(*_bramido(1.9, 150, 185, 34), (_mazazo(42, 4.2, 1.4, 4.5), 1.7, 1.), (_hueso(90, .6, .8), 1.7, .9), (aire(1.2, 700, 1., lambda t: cae(t, 3.6, .02)), 1.7, .28),
+                      (_bestia(1.5, curva(1.5, (0, 44), (1, 21)), PECHO, 1., 1.2) * _sube(1.5, .15, .7), 2.05, .5), (_raspa(.9, 600, lambda p: 34 - 26 * p) * _sube(.9, .05, .6), 2.3, .22)), 1.8, .34, 2600)
+
+@sonido('escorpion', 2, .75)
+def escorpion_chasquido():
+    """cierra las pinzas dos veces, despacio, avisando"""
+    return sala(sumar((_chas(.95), 0, .8), (_chas(.8), .13, 1.)), .5, .24, 2600)
+
+@sonido('escorpion', 2, .95)
+def escorpion_agarra():
+    """la tiene entre las pinzas y aprieta"""
+    d = .95
+    return sala(sumar((_chas(.7), 0, .8), (_raspa(d, 420, lambda p: 22 + 75 * p) * _sube(d, .06, .15), .03, .5), (_bestia(d, curva(d, (0, 52), (1, 96)), PECHO, .9, .7) * _sube(d, .1, .15), 0, .7), (_hueso(30, .8, .8), .1, .55)), .6, .2, 2600)
+
+@sonido('escorpion', 2, .85)
+def escorpion_cruza():
+    """cruza las pinzas adelante: se cierra el portón"""
+    return sala(sumar((_chas(.75), 0, .7), (_chas(.58), .075, .9), (_raspa(.42, 540, lambda p: 95 - 60 * p) * cae(T(.42), 5, .02), .08, .42)), .7, .25, 2600)
+
+@sonido('escorpion', 4, .6)
+def cria():
+    """patitas que corren y un bufido con dientes"""
+    d = al(.24, .36); f = al(120, 150)
+    return sumar((_bestia(d, curva(d, (0, f), (.3, f * 1.5), (1, f * .8)), [(480, 200, 1.), (1100, 380, 1.), (2300, 800, .5)], 1., .8, .7) * _sube(d, .01), 0, .6), (_raspa(d, 1500, lambda p: 60 + 60 * p, .6) * _sube(d, .02), 0, .35), (granos(d, 22, 900, 3200, 260), 0, .4))
+
+@sonido('escorpion', 3, .75)
+def cria_muere():
+    """se aplasta: cáscara y jugo"""
+    return sumar((_hueso(46, .13, 1.7), 0, 1.), (aire(.26, lambda t: 380 + 1200 * np.exp(-t * 26), .7, lambda t: cae(t, 18)), .008, .6), (_mazazo(96, 24, .25), 0, .6), (_bestia(.2, curva(.2, (0, 230), (1, 90)), FAUCES, 1., 1.2) * cae(T(.2), 14), 0, .4))
+
+
+# ---- sapo
+
+def _guerra(dur, f, apaga, eco=2.):
+    """tambor de guerra: el cuero se rompe de tan fuerte, y abajo le contesta el pecho del sapo"""
+    t = T(dur); s = _taiko(dur, f, apaga, 1.2, .1)[:len(t)]
+    s = duro(s, 3.2) * np.exp(-t * apaga * .25)
+    pecho = _bestia(min(dur, .9), curva(min(dur, .9), (0, f * .95), (1, f * .55)), PECHO, .7, .5) * _sube(min(dur, .9), .02, .7)
+    return sala(sumar((s, 0, 1.), (pecho, .01, .32), (_hueso(26, .1), 0, .5), (aire(.7, lambda t: 420 * np.exp(-t * 2) + 90, .9, lambda t: cae(t, 6, .01)), 0, .25)), eco, .34, 1700, .025)
+
+@sonido('sapo', 4, 1.)
+def sapo_tambor(): return _guerra(1.5, al(54, 59), 3.4)
+@sonido('sapo', 3, 1.)
+def sapo_tambor_doble(): return sumar((_guerra(1.9, 47, 2.6, 2.4), .02, 1.), (_guerra(1.3, al(66, 70), 4.), 0, .5))
+
+@sonido('sapo', 4, .9)
+def sapo_croa():
+    """no croa: gruñe desde la panza, casi se cuentan los golpes de la garganta"""
+    d = al(.95, 1.25); f = al(34, 41)
+    return sala(sumar((_bestia(d, curva(d, (0, f), (.3, f * 1.7), (.7, f * 1.4), (1, f * .7)), PECHO, .75, .5, .2, 3.5) * _sube(d, .06, .45), 0, 1.), (_bestia(d, curva(d, (0, f * 2), (.3, f * 3.1), (1, f * 1.5)), [(300, 140, 1.), (720, 260, .6)], .9, .9) * _sube(d, .1, .5), .01, .3)), 1.3, .3, 1900)
+
+@sonido('sapo', 1, 1.)
+def sapo_furia():
+    """el rugido: se abre de a poco y tapa todo"""
+    d = 2.3; f = curva(d, (0, 46), (.22, 118), (.6, 104), (1, 40)); e = _sube(d, .12, .5)
+    return sala(sumar((_bestia(d, f, FAUCES, .85, .9, .45, 4.5) * e, 0, 1.), (_bestia(d, f * .5, PECHO, 1., .5, .2, 4.) * e, 0, .8), (_bestia(d, f * 1.41, [(520, 240, 1.), (1500, 600, .6)], 1., 1.1, .7) * e, .03, .35), (_guerra(1.6, 46, 2.8), .02, .6)), 2.2, .4, 2400)
+
+@sonido('sapo', 3, .9)
+def sapo_lengua():
+    """un latigazo de carne"""
+    return sala(sumar((aire(.4, lambda t: 200 + 1050 * lomo(t, .1, .06), .9, lambda t: lomo(t, .09, .06)), 0, .8), (_bestia(.32, curva(.32, (0, 70), (.3, 120), (1, 50)), FAUCES, .9, .9) * _sube(.32, .01), 0, .5), (granos(.2, 34, 240, 1100, 90), 0, .6), (_mazazo(84, 20, .3), .07, .5)), .5, .18, 2400)
+
+@sonido('sapo', 2, .95)
+def sapo_agarra():
+    """la carne se cierra encima"""
+    return sala(sumar((_mazazo(66, 14, .4), 0, .8), (aire(.45, lambda t: 260 + 800 * np.exp(-t * 14), .8, lambda t: cae(t, 9)), 0, .7), (granos(.4, 60, 170, 900, 75), 0, .9), (_bestia(.55, curva(.55, (0, 60), (1, 38)), PECHO, 1., .8) * _sube(.55, .05), .03, .5)), .5, .2, 1900)
+
+@sonido('sapo', 2, .95)
+def sapo_salta():
+    return sala(sumar((_bestia(.45, curva(.45, (0, 58), (.4, 110), (1, 60)), FAUCES, .85, .8) * _sube(.45, .02), 0, .6), (_mazazo(48, 9, .7), .1, 1.), (_hueso(60, .3, .8), .1, .7), (aire(1., lambda t: 130 + 520 * lomo(t, .3, .17), 1., lambda t: lomo(t, .28, .16)), .05, .8)), .9, .25, 2200)
+
+@sonido('sapo', 2, 1.)
+def sapo_aplasta():
+    """le cae el mundo encima"""
+    t = T(2.2)
+    return sala(sumar((duro(tono(40 + 120 * np.exp(-t * 11)) * cae(t, 2.6, .002), 6.), 0, 1.), (_mazazo(74, 12, .5, 5.), 0, .7), (_hueso(190, .8, .8), .005, 1.), (aire(1.8, lambda t: 900 * np.exp(-t * 2) + 110, 1.1, lambda t: cae(t, 2.8, .01)), 0, .45),
+                      (granos(1.3, 60, 200, 1500, 110, lambda n: azar.beta(1.6, 2.4, n)), .3, .35), (_bestia(.8, curva(.8, (0, 72), (1, 34)), PECHO, .9, .8) * _sube(.8, .02), .04, .5)), 2., .36, 1900, .02)
+
+@sonido('sapo', 2, .9)
 def sapo_infla():
-    d = .7; t = T(d)
-    return sumar((aire(d, lambda t: 350 + 900 * t / d, .6, lambda t: np.sin(np.pi * (t / d).clip(0, 1)) ** .8), 0, .4), (tono(curva(d, (0, 62), (1, 165)) * (1 + .02 * np.sin(2 * np.pi * 26 * t))) * np.sin(np.pi * t / d) ** .6, 0, .6),
-                 (granos(d * .9, 36, 350, 1100, 90, lambda n: azar.beta(2, 1.3, n)), 0, .45))
+    """junta aire y el cuero se estira hasta casi romperse"""
+    d = .85
+    return sala(sumar((aire(d, lambda t: 240 + 420 * t / d, .7, lambda t: np.sin(np.pi * (t / d).clip(0, 1)) ** .8), 0, .5), (_bestia(d, curva(d, (0, 34), (1, 66)), PECHO, .8, 1.) * _sube(d, .15, .15), 0, .7), (_raspa(d, 260, lambda p: 18 + 40 * p) * _sube(d, .2, .1), 0, .45)), .7, .2, 1900)
 
-@sonido('sapo', 2, .7)
+@sonido('sapo', 2, .85)
 def sapo_desinfla():
-    d = .9; t = T(d)
-    return sumar((aire(d, lambda t: 1500 * np.exp(-t * 1.8), .6, lambda t: cae(t, 3.2, .03) * (.7 + .3 * np.sin(2 * np.pi * 27 * t))), 0, .5), (unir(garganta(d, curva(d, (0, 150), (1, 48)), [(330, 120, 1), (800, 260, .5)], .07, .4)) * cae(t, 3., .02), 0, .5))
+    d = 1.2
+    return sala(sumar((aire(d, lambda t: 850 * np.exp(-t * 1.6), .8, lambda t: cae(t, 2.6, .02)), 0, .6), (_bestia(d, curva(d, (0, 74), (1, 24)), FAUCES, 1., 1.2) * _sube(d, .03, .8), 0, .7)), .7, .2, 2200)
 
-@sonido('sapo', 3, .95)
+@sonido('sapo', 3, 1.)
 def sapo_rebota():
-    """el corte rebota en la panza inflada"""
-    t = T(.7); f = al(92, 104)
-    return sala(sumar((tono(f * (1 + .55 * np.exp(-t * 14) + .06 * np.sin(2 * np.pi * 13 * t) * np.exp(-t * 4))) * cae(t, 5.5), 0, .9), (tono(2.1 * f * (1 + .5 * np.exp(-t * 14))) * cae(t, 9), 0, .35), (banda(ruido(.06), 300, 2500) * cae(T(.06), 70), 0, .5)), .6, .2)
+    """el corte pega en la panza dura y la fuerza vuelve"""
+    t = T(.8); f = al(56, 63)
+    return sala(sumar((duro(tono(f * (1 + 1.8 * np.exp(-t * 34))) * cae(t, 6., .001), 5.), 0, 1.), (_taiko(.7, f * 1.6, 9, 1.4, .1), 0, .45), (_hueso(20, .06), 0, .5), (_bestia(.4, curva(.4, (0, 88), (1, 50)), PECHO, .8, .6) * _sube(.4, .02), .04, .4)), 1., .28, 2000)
 
-@sonido('sapo', 1, .95)
+@sonido('sapo', 1, 1.)
 def sapo_traga():
-    g = lambda d, a, b: tono(curva(d, (0, a), (.5, b), (1, a * .6))) * np.sin(np.pi * T(d) / d)
-    return sala(sumar((g(.2, 170, 90), 0, .7), (g(.32, 95, 230), .2, .9), (granos(.5, 40, 250, 1200, 90), .02, .6), (aire(.6, 480, .7, lambda t: lomo(t, .28, .16)), 0, .35), (_trompada(48, 9, .6), .45, .8)), .7, .3, 1600)
+    """la garganta se cierra, y baja"""
+    nudo = lambda f, k: _mazazo(f, k, .5)
+    return sala(sumar((_bestia(.5, curva(.5, (0, 82), (1, 36)), FAUCES, 1., 1.) * _sube(.5, .02), 0, .6), (nudo(74, 13), .16, .8), (granos(.8, 90, 130, 700, 60), .05, .8), (nudo(56, 9), .42, 1.), (aire(.9, 300, .8, lambda t: lomo(t, .36, .2)), 0, .5), (_bestia(.9, curva(.9, (0, 38), (1, 25)), PECHO, .9, .6) * _sube(.9, .1, .6), .6, .5)), 1.1, .35, 1300)
 
 @sonido('sapo', 1, 1.)
 def sapo_escupe():
-    return sala(sumar((_croar(.6, 80, 145, 13, 1.3), 0, .7), (aire(.7, lambda t: 500 + 1800 * lomo(t, .16, .1), .8, lambda t: lomo(t, .15, .1)), 0, .6), (granos(.45, 60, 350, 1900, 110, lambda n: azar.beta(1.3, 2, n)), .05, .7), (_trompada(55, 10, .6), .1, .9)), .7, .2)
+    d = .9
+    return sala(sumar((_bestia(d, curva(d, (0, 44), (.25, 128), (1, 46)), FAUCES, 1., 1.2, .5, 4.) * _sube(d, .04), 0, .9), (granos(.6, 110, 180, 1200, 80, lambda n: azar.beta(1.3, 2, n)), .06, .9), (_mazazo(54, 8, .7), .13, .9), (aire(.8, lambda t: 260 + 850 * lomo(t, .18, .11), .9, lambda t: lomo(t, .17, .11)), 0, .6)), 1., .25, 2200)
 
 @sonido('sapo', 1, 1.)
 def sapo_muerte():
-    return sala(sumar((_croar(1.7, 105, 40, 15, 1.1), 0, .9), (_taiko(1.8, 60, 3), 1.25, .5), (_taiko(1.8, 54, 3), 1.6, .65), (_taiko(2.6, 52, 2.), 2.1, 1.), (granos(.7, 80, 150, 1600, 95, lambda n: azar.beta(1, 3, n)), 2.1, .6)), 1.8, .3, 3000)
+    d = 2.3
+    return sala(sumar((_bestia(d, curva(d, (0, 105), (.15, 122), (.6, 58), (1, 22)), FAUCES, 1., 1., .5, 4.) * _sube(d, .05, .6), 0, .9), (_bestia(d, curva(d, (0, 52), (1, 20)), PECHO, 1., .6) * _sube(d, .05, .5), 0, .7), (_guerra(1.4, 52, 3.4), 1.5, .5), (_mazazo(40, 3., 1.8, 5.5), 2.25, 1.), (_guerra(2.4, 42, 2.), 2.25, .8), (_hueso(120, .8, .8), 2.25, .8),
+                      (_bestia(1.6, curva(1.6, (0, 34), (1, 17)), PECHO, 1., 1.3) * _sube(1.6, .3, .7), 2.9, .35)), 2.4, .36, 1900)
 
-@sonido('sapo', 1, .55, repite=True)
+@sonido('sapo', 1, .7, repite=True)
 def estomago():
-    """adentro de la panza: el corazón, los jugos y todo apagado"""
-    d = 6.; s = [(np.zeros(int(SR * d)), 0, 1.)]
+    """adentro de la panza: un corazón enorme muy cerca, carne que se mueve y el gruñido que viene de todos lados"""
+    d = 6.; n = int(SR * d); s = [(np.zeros(n), 0, 1.)]
     for i in range(6):
-        for en, v in ((0, 1.), (.24, .7)): s.append((_trompada(42, 13, .35), i + en, v))
-    for _ in range(46):
-        k = al(.05, .16); f = al(110, 420); n = int(SR * k); s.append((tono(np.linspace(f, f * al(1.3, 2.4), n)) * np.hanning(n), al(0, d - .2), al(.08, .35)))
-    return sumar(*s)[:int(SR * d)] + _vuelta(aire(d + .5, 190, .8, .09), .5)
+        for en, v in ((0, 1.), (.26, .75)): s.append((_mazazo(44, 12, .4, 4.), i + en, v))
+    for _ in range(26): k = al(.15, .45); s.append((granos(k, int(k * 70), 110, 520, 50), al(0, d - .6), al(.15, .45)))
+    gru = _bestia(d + .5, 29 + 5 * np.sin(2 * np.pi * T(d + .5) / 3), PECHO, .8, .8) * (.5 + .5 * np.sin(2 * np.pi * T(d + .5) / 3 - 1.2)) ** 1.5
+    return sumar(*s)[:n] + _vuelta(gru, .5) * .3 + _vuelta(aire(d + .5, 170, .9, .09), .5)
 
 
 # ---- el juego

@@ -12,10 +12,12 @@ const NIVEL := {
 	"tela_tira": -5.0, "tela_pega": -5.0, "comer": -5.0, "curar": -8.0, "herida": -7.0,
 	"corte": -7.0, "corte_fuerte": -5.0, "corte_cargado": -2.0, "cargada": -4.0, "carga": -12.0, "chispazo": -13.0,
 	"desvio": -2.0, "guardia": -4.0, "golpe_arana": -4.0,
-	"escorpion_paso": -13.0, "escorpion_amenaza": -7.0, "escorpion_pua": -3.0, "escorpion_chillido": -4.0,
-	"escorpion_muerte": -3.0, "escorpion_chasquido": -8.0, "cria": -9.0, "cria_muere": -6.0,
-	"tambor": -4.0, "tambor_doble": -3.0, "sapo_croa": -7.0, "sapo_cae": -2.0, "sapo_furia": -3.0, "sapo_muerte": -3.0,
-	"estomago": -8.0, "boton": -8.0, "portal": -7.0, "victoria": -5.0, "derrota": -5.0,
+	"escorpion_paso": -12.0, "escorpion_amenaza": -6.0, "escorpion_pua": -2.0, "escorpion_chillido": -1.0,
+	"escorpion_muerte": -2.0, "escorpion_chasquido": -11.0, "escorpion_pinza": -4.0, "escorpion_tenaza": -3.0, "escorpion_cola": -4.0,
+	"escorpion_veneno": -4.0, "escorpion_veneno_cae": -5.0, "escorpion_agarra": -3.0, "escorpion_cruza": -4.0, "cria": -9.0, "cria_muere": -6.0,
+	"tambor": -4.0, "tambor_doble": -3.0, "sapo_cae": -2.0,
+	"sapo_tambor": -4.0, "sapo_tambor_doble": -3.0, "sapo_croa": -5.0, "sapo_aplasta": -1.0, "sapo_furia": 0.0, "sapo_muerte": -2.0,
+	"sapo_rebota": -4.0, "estomago": -6.0, "boton": -8.0, "portal": -7.0, "victoria": -5.0, "derrota": -5.0,
 	"desierto": -11.0, "estanque": -8.0, "casa": -9.0, "rafaga": -13.0, "gota": -13.0, "bambu": -13.0, "madera_cruje": -16.0,
 }
 const TONO_AZAR := 0.05
