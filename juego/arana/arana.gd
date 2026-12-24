@@ -140,6 +140,9 @@ const TOPE_CAIDA := 3.0
 ## Encajada: en el aire, queriendo caer, y sin moverse más que esto en este tiempo. Ahí se la saca a un lugar libre.
 const ENCAJADA_TIEMPO := 0.45
 const ENCAJADA_PASO := 0.06
+## Cuánto tiene que pasarse del piso o del vidrio para volver adentro, y hasta dónde se le busca un lugar libre.
+const AFUERA := 0.4
+const VOLVER_HASTA := 14.0
 
 var _enganchada := false
 var _saltando := false
@@ -328,7 +331,7 @@ func _physics_process(delta: float) -> void:
 ## Nunca queda arriba de la tapa del terrario ni encajada en el aire entre dos cosas (como entre la lámpara y el
 ## techo): si pasa, vuelve adentro o al lugar libre más cercano, y sigue cayendo.
 func _no_quedar_atrapada(delta: float) -> bool:
-	if _bajo_la_tapa():
+	if _volver_adentro() or _bajo_la_tapa():
 		return true
 	if not en_aire or pegada or _enganchada:
 		_quieta_en_aire = 0.0
@@ -350,6 +353,52 @@ func _no_quedar_atrapada(delta: float) -> bool:
 	velocity = Vector3(0, minf(velocity.y, 0.0), 0)
 	_lugar_en_aire = global_position
 	return true
+
+
+## Si algo la metió abajo del piso o del otro lado del vidrio, la vuelve al piso, en el lugar libre más cercano:
+## de afuera no se puede salir sola. Devuelve si la movió.
+func _volver_adentro() -> bool:
+	var terrario := get_tree().get_first_node_in_group("terrario") as Node3D
+	if not terrario:
+		return false
+	var zona := Terrario.INTERIOR
+	var p := terrario.to_local(global_position)
+	var hundida := p.y < zona.position.y - AFUERA
+	if not hundida and p.x > zona.position.x - AFUERA and p.x < zona.end.x + AFUERA \
+			and p.z > zona.position.z - AFUERA and p.z < zona.end.z + AFUERA:
+		return false
+	if hundida:
+		p.y = zona.position.y
+	p.y = minf(p.y, zona.end.y - ALTO - 0.1)
+	soltarse()
+	telarana.cortar()
+	salto.cortar()
+	_enganchada = false
+	_saltando = false
+	_envion = false
+	global_position = _libre_alrededor(_lejos_del_vidrio(terrario.to_global(p)) + Vector3.UP * 0.1)
+	velocity = Vector3.ZERO
+	en_aire = true
+	_lugar_en_aire = global_position
+	return true
+
+
+## El lugar más cercano a esa altura donde entra el cuerpo, sin pasarse del vidrio. Si no hay, el mismo.
+func _libre_alrededor(lugar: Vector3) -> Vector3:
+	var choque: CollisionShape3D = $Choque
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = choque.shape
+	q.collision_mask = collision_mask
+	q.exclude = [get_rid()]
+	var radio := 0.0
+	while radio <= VOLVER_HASTA:
+		for k in 1 if radio == 0.0 else 16:
+			var otro := _lejos_del_vidrio(lugar + Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 16.0) * radio)
+			q.transform = Transform3D(global_basis, otro + global_basis * choque.position)
+			if get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+				return otro
+		radio += 1.0
+	return lugar
 
 
 ## Si quedó arriba de la tapa del terrario (o metida en ella), la vuelve adentro, cayendo. Devuelve si la movió.
