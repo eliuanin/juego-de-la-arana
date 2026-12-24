@@ -26,7 +26,7 @@ practica = true
 [node name="CamaraArana" type="Camera3D" parent="." node_paths=PackedStringArray("objetivo", "terrario")]
 fov = 45.0
 near = 0.2
-far = 180.0
+far = 320.0
 script = ExtResource("3")
 distancia = 30.0
 objetivo = NodePath("../Arana")
