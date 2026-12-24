@@ -1,6 +1,6 @@
 [gd_scene load_steps=7 format=3]
 
-[ext_resource type="PackedScene" path="res://terrarios/arena_desierto.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://terrarios/arena_tatami.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://arana/arana.tscn" id="2"]
 [ext_resource type="Script" path="res://arana/camara_arana.gd" id="3"]
 [ext_resource type="PackedScene" path="res://jefes/mantis/mantis.tscn" id="4"]
@@ -18,10 +18,10 @@ barra = 0
 [node name="Terrario" parent="." instance=ExtResource("1")]
 
 [node name="Arana" parent="." instance=ExtResource("2")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 6)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 7)
 
 [node name="Mantis" parent="." instance=ExtResource("4")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3.3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -4)
 
 [node name="CamaraArana" type="Camera3D" parent="." node_paths=PackedStringArray("objetivo", "terrario")]
 fov = 45.0
@@ -33,7 +33,7 @@ distancia_max = 85.0
 objetivo = NodePath("../Arana")
 terrario = NodePath("../Terrario")
 giro_inicial = 0.0
-altura_inicial = 15.0
+altura_inicial = 9.0
 
 [node name="Textos" type="CanvasLayer" parent="."]
 
@@ -48,7 +48,7 @@ theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 22
 
 [node name="Salida" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 0, 14)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 0, 16.2)
 script = ExtResource("circulo")
 destino = "res://terrarios/casa.tscn"
 texto = "Volver"
@@ -56,7 +56,7 @@ color = Color(0.3, 0.9, 1, 1)
 
 [node name="Ambiente" type="Node" parent="."]
 script = ExtResource("ambiente")
-fondo = "desierto"
-sueltos = Array[String](["rafaga"])
-cada = Vector2(7, 15)
-pasos = "paso_arena"
+fondo = "estanque"
+sueltos = Array[String](["gota", "bambu", "madera_cruje"])
+cada = Vector2(4, 10)
+pasos = "paso_tierra"
