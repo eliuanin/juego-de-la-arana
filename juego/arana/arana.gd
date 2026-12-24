@@ -261,6 +261,12 @@ func _poner_barra() -> void:
 	version.add_theme_constant_override("outline_size", 6)
 	version.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	capa.add_child(version)
+	if OS.has_feature("web"):  # en el navegador muestra también los cuadros por segundo, para saber cómo anda
+		var reloj := Timer.new()
+		reloj.wait_time = 0.5
+		reloj.autostart = true
+		reloj.timeout.connect(func() -> void: version.text = "%s  %d fps" % [Version.TEXTO, Engine.get_frames_per_second()])
+		capa.add_child(reloj)
 	add_child(capa)
 	add_child(MenuPausa.new())
 
