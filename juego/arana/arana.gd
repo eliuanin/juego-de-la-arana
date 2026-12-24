@@ -46,6 +46,13 @@ const GIRO_MIRANDO := 16.0
 const GRACIA_BORDE := 0.10
 const VELOCIDAD_ENGANCHE := 18.0
 const ACELERACION_ENGANCHE := 130.0
+## Yendo por la telaraña, saltar corta el viaje: sigue de largo con el envión que traía (por esta parte),
+## sube como un salto (un poco más si iba subiendo, hasta este tope) y en el aire se maneja sin perder
+## el envión: apretando para adelante no frena, para atrás frena y vuelve (así cae donde uno quiere).
+const ENVION_TELA := 1.1
+const ALTO_TELA := 16.0
+const CONTROL_ENVION := 12.0
+const FRENO_ENVION := 26.0
 ## Enganchada y tocando algo: si en este rato no se acercó al menos esto, algo le corta el paso y el hilo
 ## se rompe. No alcanza con mirar la velocidad: contra una repisa vibra rápido sin avanzar.
 const HILO_TRABADO := 0.12
@@ -125,6 +132,7 @@ const TOPE_CAIDA := 3.0
 
 var _enganchada := false
 var _saltando := false
+var _envion := false            # saltó en medio de una telaraña: vuela con ese envión hasta caer
 var _meta_vuelo := Vector3.ZERO
 var _arriba := Vector3.INF      # a dónde pasa después de llegar al borde
 var _t_vuelo := 0.0
@@ -211,7 +219,7 @@ func _physics_process(delta: float) -> void:
 		_empuje = 0.0
 	estamina.actualizar(delta)
 	seda.actualizar(delta)
-	salto.actualizar(delta, not aturdida() and (not en_aire or (_borde > 0.0 and salto.quiere_saltar())) and not katana.en_corte() and not moscas.comiendo())
+	salto.actualizar(delta, not aturdida() and (not en_aire or ((_borde > 0.0 or _enganchada) and salto.quiere_saltar())) and not katana.en_corte() and not moscas.comiendo())
 	var esquivando := salto.esquivando()
 	desvio.actualizar(delta, not aturdida() and not en_aire and not esquivando and not moscas.comiendo())
 	moscas.actualizar(delta, not aturdida() and not en_aire and not esquivando and not katana.atacando() and not desvio.ocupado())
@@ -417,6 +425,7 @@ func colocar(lugar: Vector3) -> void:
 	en_aire = false
 	_enganchada = false
 	_saltando = false
+	_envion = false
 	pegada = false
 	patas.en_aire = false
 	patas.pegada = false
@@ -439,6 +448,7 @@ func agarrar() -> void:
 	en_aire = true
 	_enganchada = false
 	_saltando = false
+	_envion = false
 	_borde = 0.0
 	velocity = Vector3.ZERO
 
@@ -479,9 +489,23 @@ func _saltar() -> void:
 	desvio.bajar()
 	en_aire = true
 	_borde = 0.0
-	_enganchada = false
 	_saltando = true
+	if _enganchada:  # corta el viaje por la telaraña y sale volando con lo que traía
+		telarana.soltar()
+		_enganchada = false
+		_pegable = false
+		_arriba = Vector3.INF
+		_contra = null
+		_envion = true
+		var plano := Vector3(velocity.x, 0, velocity.z) * ENVION_TELA
+		velocity = Vector3(plano.x, minf(maxf(velocity.y, 0.0) * 0.5 + SaltoArana.IMPULSO, ALTO_TELA), plano.z)
+		return
 	velocity = Vector3(velocity.x * SaltoArana.AVANCE, SaltoArana.IMPULSO, velocity.z * SaltoArana.AVANCE)
+
+
+## Saltó de la telaraña y todavía no tocó nada.
+func en_envion() -> bool:
+	return _envion
 
 
 ## Sigue mirando a quien tiene cerca, así cae lista para pegar.
@@ -527,6 +551,7 @@ func _enganchar(punto: Vector3, normal: Vector3, contra: Node3D) -> void:
 		_contra_desde = _contra.global_position
 	salto.cortar()
 	_saltando = false
+	_envion = false
 	_enganchada = true
 	en_aire = true
 	_borde = 0.0
@@ -609,6 +634,7 @@ func _probar_trepar(delta: float, d: Vector2) -> void:
 	salto.cortar()
 	en_aire = true
 	_saltando = false
+	_envion = false
 	_enganchada = false
 	_pegarse()
 	global_position = _lugar_pegada()
@@ -781,6 +807,10 @@ func _volar(delta: float, meta: Vector3) -> void:
 		var blanco := _blanco_caida()
 		if blanco:
 			plano = plano.move_toward(_hacia_el_blanco(blanco, delta), AYUDA_ACELERACION * delta)
+		elif _envion:  # sin apretar nada sigue de largo; apretando, dobla o frena sin perder rapidez
+			var rapidez := maxf(plano.length(), meta.length() * SaltoArana.AVANCE)
+			var hacia := meta.normalized() * rapidez if meta.length() > 0.1 else plano
+			plano = plano.move_toward(hacia, (FRENO_ENVION if meta.dot(plano) < 0.0 else CONTROL_ENVION) * delta)
 		else:
 			plano = plano.move_toward(meta * (SaltoArana.AVANCE if _saltando else 1.0), 9.0 * delta)
 		velocity = Vector3(plano.x, velocity.y - (SaltoArana.GRAVEDAD if _saltando else GRAVEDAD) * delta, plano.z)
@@ -900,6 +930,7 @@ func _revisar_llegada(delta: float, suelo: float) -> void:
 		en_aire = false
 		_dejar_de_atravesar()
 		_saltando = false
+		_envion = false
 		patas.en_aire = false
 		patas.aterrizar(clampf(-velocity.y / 14.0, 0.2, 1.0))
 		velocity.y = 0.0
