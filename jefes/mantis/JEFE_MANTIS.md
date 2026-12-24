@@ -28,11 +28,13 @@ Según el dibujo de DrSaper: pierde los dos brazos, las mangas quedan vacías, l
 - `pruebas/capturar_fase2_mantis.gd` arma y captura la escena; ahí está el tamaño (1,25 veces la fase 1, elección de Claude).
 - `mantis_fases.blend`: las dos fases lado a lado, con colores, tinta, esqueletos y la animación de reposo de cada una. Lo hace `fuentes/fases.py` (`python3 fases.py mantis.blend CARPETA [render]`) y es solo para ver y editar: el juego usa los `.glb`.
 
-## En el juego (v0.82, todavía sin ataques)
-- Se entra por el círculo violeta del terrario de la casa: `juego/terrarios/pelea_mantis.tscn`. La arena es la del escorpión, prestada hasta que se elija su lugar.
-- `mantis.gd`: gira para tener a la araña de frente, recibe golpes (400 de vida, provisorio) y a media vida pasa a la fase 2.
-- `modelo_mantis.gd`: el aspecto, la mirada, los pasos para girar y la transformación.
-- Pruebas: `pruebas/probar_mantis.gd` y `pruebas/capturar_mantis.gd`.
+## En el juego (v0.90, todavía sin ataques)
+- Se entra por el círculo violeta del terrario de la casa: `juego/terrarios/pelea_mantis.tscn`. La arena es `arena_tatami.tscn`.
+- Personalidad elegida por DrSaper: entre asesina callada y maestra con honor.
+- `entrada_mantis.gd`: la presentación. Una neblina densa cubre casi toda la arena y ella aparece cerca, con los ojos encendidos; acecha, se va caminando hacia atrás y espera en guardia. Al empezar de nuevo solo inclina la cabeza.
+- `mantis.gd`: la mide caminando en círculo, acecha agazapada, se le aparece al lado de golpe y vuelve a su distancia. Recibe golpes (400 de vida, provisorio) y a media vida pasa a la fase 2, donde hace lo mismo más rápido.
+- `modelo_mantis.gd`: el aspecto, la mirada, los pies que pisan y la transformación.
+- Pruebas: `pruebas/probar_mantis.gd`, `pruebas/capturar_mantis.gd` y `pruebas/filmar_mantis.gd`.
 - Ataques elegidos por DrSaper: 1 (dos tajos, pausa, tres tajos), 2 (desvía y contesta fuerte), gancho que levanta y segundo golpe (fase 2), y frenar un segundo y cinco golpes para adelante (fase 1).
 
 ## Huesos

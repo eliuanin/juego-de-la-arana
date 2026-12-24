@@ -1,5 +1,5 @@
 extends SceneTree
-## La mantis en su arena, sin ataques: gira, recibe golpes, no traba a la araña, cambia de fase y se la vence.
+## La mantis en su arena, sin ataques: se presenta en la neblina, la mide en círculo, se le aparece al lado, gira, recibe golpes, no traba a la araña, cambia de fase y se la vence.
 ## godot --headless --path juego --fixed-fps 120 --script res://jefes/mantis/pruebas/probar_mantis.gd
 
 var fallas := 0
@@ -20,6 +20,66 @@ func _esperar(segundos: float) -> void:
 		await physics_frame
 
 
+func _probar_caracter(arana: Arana, mantis: Mantis) -> void:
+	var presento := [false]
+	mantis.se_presento.connect(func() -> void: presento[0] = true)
+	var inicio := mantis.position
+	arana.colocar(Vector3(0, 0, 7))
+	mantis.entrar(false)
+	await _esperar(2.0)
+	_ver("se presenta cerca, con los ojos encendidos en la neblina", mantis.position.distance_to(arana.global_position) < 6.0 \
+		and mantis.modelo._ojos.material_override.albedo_color.a > 0.9, mantis.position.distance_to(arana.global_position))
+	mantis.vida.recibir(Golpe.new(10.0))
+	_ver("mientras se presenta no le entra nada", mantis.vida.actual == mantis.vida.maxima)
+	var salto := false
+	var de_frente := true
+	for i in 120 * 5:
+		await physics_frame
+		salto = salto or mantis.position.y > 0.01
+		var a := mantis.to_local(arana.global_position)
+		de_frente = de_frente and absf(atan2(a.x, a.z)) < 0.55
+	_ver("se va caminando hacia atrás, sin saltar y sin dejar de mirarla", not salto and de_frente)
+	_ver("llega a su lugar, avisa y espera en guardia", presento[0] and mantis.estado == "espera" and mantis.position == inicio, [mantis.estado, mantis.position])
+	_ver("con los ojos de siempre", mantis.modelo._ojos.material_override.albedo_texture != null)
+	arana.colocar(Vector3(0, 0, 1.5))
+	mantis.entrar(false)
+	await _esperar(1.0)
+	arana.colocar(mantis.position + Vector3(0, 0, 3.0))
+	await _esperar(0.3)
+	_ver("si se le acerca en la neblina, se va antes", mantis._entrada._se_fue > 0.0)
+	await _esperar(5.0)
+	mantis.entrar(true)
+	await _esperar(1.2)
+	_ver("al empezar de nuevo, solo saluda con la cabeza", mantis.estado == "ronda" and not mantis._entrada and mantis.position.y == 0.0, mantis.estado)
+	for caso: Array in [["en el medio", Vector3(0, 0, 3)], ["en un rincón", Vector3(20, 0, 15)]]:
+		arana.colocar(caso[1])
+		var vistos := {}
+		var cerca := INF
+		var lejos_del_borde := true
+		var pie_lejos := 0.0
+		var ronda := 0.0
+		var empujada := 0.0
+		for i in 120 * 16:
+			await physics_frame
+			vistos[mantis.estado] = true
+			var d := mantis.position.distance_to(arana.global_position)
+			cerca = minf(cerca, d)
+			if mantis.estado == "ronda":
+				ronda = d
+			lejos_del_borde = lejos_del_borde and Terrario.INTERIOR.grow(-3.9).has_point(mantis.position + Vector3.UP * 5)
+			empujada = maxf(empujada, arana.global_position.distance_to(caso[1]))
+			if mantis.estado != "ronda" or mantis._t < 0.3:  # lanzada, los pies van a la rastra
+				continue
+			for p in mantis.modelo._pies:
+				pie_lejos = maxf(pie_lejos, p.lugar.distance_to(mantis.modelo._huesos.global_transform * mantis.modelo._huesos.get_bone_global_pose(p.pie).origin))
+		_ver("%s: mide, acecha, se lanza y vuelve" % caso[0], vistos.has_all(["ronda", "acecho", "lanzada", "encima", "vuelve"]), vistos.keys())
+		_ver("%s: se le aparece al lado sin meterse adentro" % caso[0], cerca > 2.6 and cerca < 4.0, cerca)
+		_ver("%s: no se va del tatami" % caso[0], lejos_del_borde)
+		_ver("%s: no empuja a la araña" % caso[0], empujada < 0.2, empujada)
+		_ver("%s: los pies llegan a donde pisan" % caso[0], pie_lejos < 0.12, pie_lejos)
+	arana.colocar(Vector3(0, 0, 7))
+
+
 func _probar() -> void:
 	var e: Node3D = load("res://terrarios/pelea_mantis.tscn").instantiate()
 	root.add_child(e)
@@ -28,6 +88,10 @@ func _probar() -> void:
 	arana.controlada = false
 	var mantis: Mantis = e.get_node("Mantis")
 	var modelo := mantis.modelo
+	await _probar_caracter(arana, mantis)
+	mantis.se_mueve = false
+	mantis.position = Vector3(0, 0, -4)
+	modelo.plantar()
 	var lugar := mantis.position
 	mantis.vida.golpeada.connect(func(_g: Golpe) -> void: golpes += 1)
 	_ver("arranca en la fase 1, con brazos y sin hoces", modelo._brazos[0].visible and not modelo._hoces.visible)
