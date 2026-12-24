@@ -71,7 +71,12 @@ Las hace `fuentes/ataques_hoces.py` (`python3 ataques_hoces.py CARPETA`, siempre
 ## Propuesto, sin confirmar
 Los cuernos del ceño, los colmillos por debajo de la máscara, la bufanda, las escamas del ruedo, el escudo de dos hoces en la espalda y la faja ocre.
 
-## La pelea (v0.98)
+## La pelea (v0.99)
+
+Pelea a 1,75 veces los tiempos que figuran en este archivo y en el código (`RAPIDEZ` en `mantis.gd`, pedido de DrSaper):
+ataques, movimientos y descansos. No se apuran su presentación, el rato que está cubierta ni el que queda sin postura, y
+los brillos de aviso se cuentan en segundos de verdad. El remate de cada combo entra aunque la araña esté en el respiro
+del golpe anterior (`Golpe.remata`); los del medio la aturden solo 0,25 s, para que llegue a desviar el que sigue.
 
 `mantis.gd` decide qué hace; `combate_mantis.gd` lleva el ataque que está haciendo; `ataques_mantis.gd` tiene los tiempos
 y los daños; `efecto_hoz.gd`, las medialunas y las hoces del piso. Los números los eligió Claude: son para ajustar jugando.

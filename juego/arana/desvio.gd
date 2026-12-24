@@ -114,7 +114,7 @@ func _levantar() -> void:
 
 ## Lo que pregunta la vida antes de restar.
 func defender(golpe: Golpe) -> Golpe.Resultado:
-	if _respiro > 0.0 and (golpe.desviable or _quien(golpe) == _la_golpeo):
+	if _respiro > 0.0 and not golpe.remata and (golpe.desviable or _quien(golpe) == _la_golpeo):
 		return Golpe.Resultado.IGNORADO
 	if not golpe.desviable or not activo() or not _de_frente(golpe):
 		return Golpe.Resultado.RECIBIDO

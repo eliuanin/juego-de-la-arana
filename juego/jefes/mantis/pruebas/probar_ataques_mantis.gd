@@ -101,7 +101,7 @@ func _desviar() -> void:
 	var c := mantis.combate
 	if mantis.estado == "ataque":
 		for g: Array in c._datos.golpes:
-			if c.t >= g[0] - 0.12 and c.t < g[0] - 0.12 + 1.0 / 120.0:  # una sola vez
+			if c.t >= g[0] - 0.12 * Mantis.RAPIDEZ and c.t < g[0] - 0.12 * Mantis.RAPIDEZ + Mantis.RAPIDEZ / 120.0:  # una sola vez
 				arana.desvio.pedir()
 
 
@@ -190,7 +190,9 @@ func _probar_pelea() -> void:
 	_ver("no se queda trabada", mas_quieta < 9.0, mas_quieta)
 	_ver("le pega a la que solo camina", llegan.size() > 10, llegan.size())
 	arana.vida.inmortal = false
-	arana.vida.recibir(Golpe.new(999.0))
+	var ultimo := Golpe.new(999.0)
+	ultimo.remata = true
+	arana.vida.recibir(ultimo)
 	for i in 120 * 12:
 		await physics_frame
 	_ver("si la vence, la despide con una reverencia", mantis.estado == "despide", mantis.estado)
