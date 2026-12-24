@@ -10,8 +10,8 @@ const CODO := Vector2(26, 150)
 const HASTA := Vector2(258, 138)
 const LUGARES := [0.50, 0.69, 0.85]
 const CUELGA := [16.0, 12.0, 15.0]
-const HILO := Color(0.62, 0.58, 0.68)
-const CABEZA := Color(0.23, 0.20, 0.27)
+const HILO := Color(0.55, 0.53, 0.56)
+const CABEZA := Color(0.16, 0.15, 0.17)
 
 var moscas: MoscasArana
 var _reloj := 0.0
@@ -96,7 +96,7 @@ class Colgada extends Node2D:
 		var c := Vector2(0, cuelga + TAMANO.y)
 		var cabeza := c + Vector2(0, TAMANO.y + 1)
 		for lado: float in [-1.0, 1.0]:  # alas
-			Trazo.forma(self, Trazo.ovalo(c + Vector2(11 * lado, 3), Vector2(5, 11), -0.45 * lado), Color(0.81, 0.89, 0.93), 2.0)
+			Trazo.forma(self, Trazo.ovalo(c + Vector2(11 * lado, 3), Vector2(5, 11), -0.45 * lado), Color(0.62, 0.66, 0.68), 2.0)
 		Trazo.forma(self, Trazo.ovalo(cabeza, Vector2(7.5, 6.5)), CABEZA, 2.0)
 		for lado: float in [-1.0, 1.0]:
 			draw_colored_polygon(Trazo.ovalo(cabeza + Vector2(4.6 * lado, 1), Vector2(3.4, 4.2), 0.3 * lado), Trazo.ROJO)

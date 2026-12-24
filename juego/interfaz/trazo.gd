@@ -1,12 +1,15 @@
 class_name Trazo
 ## Lo que comparten las barras de la pantalla: los colores, la letra y cómo se dibuja una forma con
-## borde de tinta y un filo de papel afuera, para que se lea igual en un terrario claro o en uno oscuro.
+## borde fino y un filo apenas más claro afuera, para que se lea igual en un terrario claro o en uno oscuro.
+## Estilo sobrio, de hierro y hueso: líneas finas, colores apagados y letra con serifa.
 
-const TINTA := Color(0.106, 0.071, 0.094)
-const PAPEL := Color(1, 0.97, 0.88)
-const VACIO := Color(0.20, 0.15, 0.19)
-const ROJO := Color(0.80, 0.17, 0.15)
-const LETRA := preload("res://interfaz/reggae_one.ttf")
+const TINTA := Color(0.05, 0.045, 0.05)
+const PAPEL := Color(0.84, 0.80, 0.70)
+const VACIO := Color(0.11, 0.105, 0.11)
+const ROJO := Color(0.55, 0.09, 0.08)
+const LETRA := preload("res://interfaz/liberation_serif.ttf")
+## Cuánto más finas que el grosor pedido salen las líneas (antes eran trazos gruesos de historieta).
+const FINO := 0.4
 
 
 ## Una forma entera: filo de papel, tinta y color.
@@ -23,14 +26,15 @@ static func forma_tira(c: CanvasItem, puntos: PackedVector2Array, color: Color, 
 
 static func _bordes(c: CanvasItem, puntos: PackedVector2Array, tinta: float, filo: float) -> void:
 	var vuelta := cerrar(puntos)
+	tinta *= FINO
 	if filo > 0.0:
-		c.draw_polyline(vuelta, Color(PAPEL, 0.8), (tinta + filo) * 2.0, true)
+		c.draw_polyline(vuelta, Color(PAPEL, 0.22), (tinta + filo * FINO) * 2.0, true)
 	c.draw_polyline(vuelta, TINTA, tinta * 2.0, true)
 
 
 ## Solo la línea de tinta, para tapar el borde del color después de llenar.
 static func contorno(c: CanvasItem, puntos: PackedVector2Array, ancho := 2.0, color := TINTA) -> void:
-	c.draw_polyline(cerrar(puntos), color, ancho, true)
+	c.draw_polyline(cerrar(puntos), color, maxf(ancho * 0.55, 1.0), true)
 
 
 ## Un pedazo de barra acostada, de "desde" a "hasta" (0 a 1). "borde" recibe el lugar (0 a 1) y devuelve
@@ -79,7 +83,7 @@ static func cerrar(puntos: PackedVector2Array) -> PackedVector2Array:
 
 
 static func escribir(c: CanvasItem, donde: Vector2, texto: String, tamano: int, color := PAPEL) -> void:
-	c.draw_string_outline(LETRA, donde, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamano, 7, TINTA)
+	c.draw_string_outline(LETRA, donde, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamano, 4, Color(TINTA, 0.85))
 	c.draw_string(LETRA, donde, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamano, color)
 
 
