@@ -28,6 +28,9 @@ var en_aire := false
 ## Pegada a una pared o al techo, con las patas contra la superficie, después de una telaraña.
 ## Se suelta con Espacio, con otra telaraña o si la golpean.
 var pegada := false
+## En las pinzas de alguien, que la lleva (ver agarrar). No hace nada ni recibe golpes hasta que la tiran.
+var agarrada := false
+var _lanzada := false          # la tiraron: hasta que cae o se engancha no le pegan
 var _con_mando := false
 ## El sombrero del escorpión, si lo lleva puesto.
 var sombrero: SombreroArana
@@ -193,6 +196,10 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if controlada:
 		_leer_controles()
+	if agarrada:
+		_estar_agarrada(delta)
+		return
+	_lanzada = _lanzada and en_aire and not _enganchada and not pegada
 	var d := direccion.limit_length(1.0)
 	_aturdida -= delta
 	_borde -= delta
@@ -405,6 +412,8 @@ func colocar(lugar: Vector3) -> void:
 	_dejar_de_atravesar()
 	global_position = lugar
 	velocity = Vector3.ZERO
+	agarrada = false
+	_lanzada = false
 	en_aire = false
 	_enganchada = false
 	_saltando = false
@@ -418,6 +427,48 @@ func colocar(lugar: Vector3) -> void:
 	_sin_aire = false
 	seda.llenar()
 	patas.apoyar()
+
+
+# ---- que la agarren
+
+func agarrar() -> void:
+	soltarse()
+	_dejar_de_atravesar()
+	telarana.cortar()
+	agarrada = true
+	en_aire = true
+	_enganchada = false
+	_saltando = false
+	_borde = 0.0
+	velocity = Vector3.ZERO
+
+
+## Quien la tiene la pone en su lugar en cada paso.
+func llevar(lugar: Vector3) -> void:
+	global_position = lugar
+
+
+## La tira. "de" es quien la tenía: hasta que cae no choca con él.
+func lanzar(vuelo: Vector3, de: CharacterBody3D) -> void:
+	agarrada = false
+	_lanzada = true
+	velocity = vuelo
+	_atraviesa = de
+	add_collision_exception_with(de)
+	_aturdida = ATURDIDA
+
+
+func _estar_agarrada(delta: float) -> void:
+	_aturdida = ATURDIDA
+	estamina.actualizar(delta)
+	seda.actualizar(delta)
+	katana.bloqueada = true
+	katana.actualizar(delta)
+	patas.en_aire = true
+	patas.pegada = false
+	patas.actualizar(delta, Vector3.ZERO, katana.pose(), katana.torso())
+	katana.despues_de_mover(patas.katana_en_mundo)
+	moscas.despues_de_mover(patas.mano_en_mundo)
 
 
 # ---- saltar y esquivar
@@ -442,6 +493,8 @@ func _esquivar() -> void:
 
 
 func _defender(golpe: Golpe) -> Golpe.Resultado:
+	if agarrada or _lanzada:
+		return Golpe.Resultado.IGNORADO
 	if salto.a_salvo() and golpe.desviable:
 		return Golpe.Resultado.IGNORADO
 	return desvio.defender(golpe)
