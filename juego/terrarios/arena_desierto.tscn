@@ -5,8 +5,6 @@
 [ext_resource type="Shader" path="res://terrarios/vidrio.gdshader" id="3"]
 [ext_resource type="Shader" path="res://terrarios/tejido.gdshader" id="4"]
 [ext_resource type="Texture2D" path="res://terrarios/escorpion/campos.png" id="campos"]
-[ext_resource type="Texture2D" path="res://terrarios/escorpion/fondo.png" id="fondo"]
-[ext_resource type="Texture2D" path="res://terrarios/escorpion/habitacion.png" id="habitacion"]
 [ext_resource type="PackedScene" path="res://terrarios/escorpion/tronco.glb" id="tronco"]
 [ext_resource type="PackedScene" path="res://terrarios/escorpion/medio_tronco.glb" id="medio_tronco"]
 [ext_resource type="PackedScene" path="res://terrarios/escorpion/repisa_a.glb" id="repisa_a"]
@@ -17,7 +15,7 @@
 [ext_resource type="PackedScene" path="res://terrarios/escorpion/cactus_bola.glb" id="cactus_bola"]
 [ext_resource type="PackedScene" path="res://terrarios/escorpion/nopal.glb" id="nopal"]
 [ext_resource type="PackedScene" path="res://terrarios/escorpion/marco.glb" id="marco"]
-[ext_resource type="PackedScene" path="res://terrarios/escorpion/mesa.glb" id="mesa"]
+[ext_resource type="PackedScene" path="res://terrarios/dormitorio/dormitorio.tscn" id="dormitorio"]
 [ext_resource type="PackedScene" path="res://terrarios/escorpion/lampara.glb" id="lampara"]
 [ext_resource type="PackedScene" path="res://terrarios/escorpion/detalles.glb" id="detalles"]
 [ext_resource type="PackedScene" path="res://terrarios/escorpion/craneo.glb" id="craneo"]
@@ -56,27 +54,6 @@ shader = ExtResource("3")
 
 [sub_resource type="ShaderMaterial" id="tapa"]
 shader = ExtResource("4")
-
-[sub_resource type="StandardMaterial3D" id="lamina"]
-shading_mode = 0
-albedo_texture = ExtResource("fondo")
-
-[sub_resource type="QuadMesh" id="lamina_malla"]
-material = SubResource("lamina")
-size = Vector2(52, 18)
-
-[sub_resource type="StandardMaterial3D" id="cuarto"]
-shading_mode = 0
-cull_mode = 1
-albedo_texture = ExtResource("habitacion")
-
-[sub_resource type="CylinderMesh" id="cuarto_malla"]
-material = SubResource("cuarto")
-top_radius = 88.0
-bottom_radius = 88.0
-height = 110.0
-cap_top = false
-cap_bottom = false
 
 [sub_resource type="StandardMaterial3D" id="hierro"]
 shading_mode = 0
@@ -172,11 +149,6 @@ use_collision = true
 collision_layer = 1
 size = Vector3(54, 18, 1)
 material = SubResource("pared")
-
-[node name="Lamina" type="MeshInstance3D" parent="Modelo/ParedFondo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.52)
-cast_shadow = 0
-mesh = SubResource("lamina_malla")
 
 [node name="ParedFrente" type="CSGBox3D" parent="Modelo"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9, 21.5)
@@ -672,10 +644,4 @@ shape = SubResource("limite_FrenteDerecha")
 [node name="Marco" parent="Afuera" instance=ExtResource("marco")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 
-[node name="Mesa" parent="Afuera" instance=ExtResource("mesa")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
-
-[node name="Cuarto" type="MeshInstance3D" parent="Afuera"]
-transform = Transform3D(-0.173648, 0, 0.984808, 0, 1, 0, -0.984808, 0, -0.173648, 0, 22, 0)
-cast_shadow = 0
-mesh = SubResource("cuarto_malla")
+[node name="Dormitorio" parent="Afuera" instance=ExtResource("dormitorio")]
