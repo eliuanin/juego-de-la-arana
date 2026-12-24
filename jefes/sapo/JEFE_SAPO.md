@@ -3,10 +3,10 @@
 Pedido por DrSaper: un sapo gordo, tipo tanque, de mitología japonesa, con tambor. Solemne, pero depredador: la araña del jugador es una tarántula, y los sapos comen tarántulas.
 
 ## Archivos
-- `sapo.glb`: el mismo que usa el juego en `juego/jefes/sapo/sapo.glb`. Malla, textura, 43 huesos y 3 animaciones. 78 mil triángulos.
+- `sapo.glb`: el mismo que usa el juego en `juego/jefes/sapo/sapo.glb`. Malla, textura, 43 huesos y 21 animaciones. 78 mil triángulos.
 - `sapo.blend`: para Blender, con las mismas animaciones (en el Action Editor).
 - `sapo_vistas.jpg`: capturas en Godot con el estilo cómic del juego.
-- `fuentes/`: el código que lo genera. `bash hacer.sh CARPETA`.
+- `fuentes/`: el código que lo genera. `bash hacer.sh CARPETA` rehace todo. Para cambiar solo los movimientos: editar las poses en `movimientos.py` y correr `python3 reanimar.py CARPETA`, que no toca malla, textura ni huesos.
 
 Escala: 1 unidad del archivo es 1 unidad del juego; mide unas 5,7 de alto. El origen está en el piso, en el centro del sapo; el centro del tambor queda 3,95 adelante. En Blender mira hacia -Y; en Godot, hacia +Z.
 
@@ -14,23 +14,37 @@ Mallas: `piel` (cuerpo y lengua), `ojos`, `tambor` y `adornos` (soga, papeles y 
 
 ## Animaciones (30 cuadros por segundo)
 
-| Animación | Dura | Aviso | Golpe | Manos que pegan |
-|---|---|---|---|---|
-| `reposo` | 3,00 s, en bucle (el bucle se prende en Godot) | | | |
-| `golpe_tambor` | 2,20 s | 0 a 0,87 s | 1,00 s | `mano_L`, la del costado de piedra |
-| `golpe_doble` | 2,87 s | 0 a 1,27 s | 1,40 s | `mano_L` y `mano_R` |
+Cuándo pega cada ataque lo decide `juego/jefes/sapo/sapo.gd`; las animaciones siguen esos tiempos. Si se cambia uno, cambiar el otro (`probar_modelo_sapo.gd` avisa si no coinciden).
 
-Los dos golpes arrancan y terminan en la pose de reposo. La onda que sale del tambor no está en el modelo.
+| Animación | Dura | Qué hace |
+|---|---|---|
+| `reposo` | 6,00 s, en bucle | respira, pasa el peso de un lado al otro, croa bajito, tamborilea |
+| `golpe_tambor` | 2,20 s | avisa hasta 0,87 s, pega a 1,00 s con `mano_L`, la de piedra |
+| `golpe_tambor_R` | 2,20 s | el mismo golpe con la otra mano: el redoble las alterna |
+| `golpe_doble` | 2,87 s | avisa hasta 1,27 s, pega a 1,40 s con las dos |
+| `salto_carga`, `salto_vuelo`, `salto_cae` | 0,77 + 1,30 + 1,47 s | se agacha y abraza el tambor; lo sube sobre la cabeza; cae clavándolo |
+| `lengua`, `lengua_tira` (bucle), `lengua_fin` | 0,87 + 0,67 + 0,87 s | infla la garganta y se lanza (la lengua sale a 0,70 s); tironea; traga |
+| `postura_rota`, `mareado` (bucle) | 0,60 + 1,60 s | perdió la postura: cabezazo atrás, y queda bamboleándose con la lengua afuera |
+| `traga`, `escupe` | 1,20 + 0,93 s | boca al cielo y traga (cierra a 0,40 s); la larga con una arcada y sigue `mareado` |
+| `inflar`, `inflado` (bucle), `desinflar` | 0,57 + 1,20 + 1,40 s | traga aire, aguanta redondo, lo larga y queda cansado |
+| `girar` | 0,73 s, en bucle | pasos pesados en el lugar |
+| `furia` | 1,60 s | se levanta con los brazos abiertos y ruge |
+| `reverencia` | 2,00 s | palmas juntas y se inclina |
+| `vencido` | 3,20 s | tambalea, se sienta, junta las manos sobre el tambor y baja la cabeza; queda así |
+
+En los dos golpes los pies no se mueven. Los gestos chicos (parpadeo, mirarla, acomodarse) los suma `modelo_sapo.gd` encima.
 
 ## Huesos
 - `raiz`, `cadera`, `pecho`, `cabeza`, `mandibula`, `lengua`, `ojo_L/R`
 - `brazo_L/R`, `antebrazo_L/R`, `mano_L/R`, `muslo_L/R`, `pantorrilla_L/R`, `pie_L/R`
 - `tambor`, `papel_00` a `papel_16`, `borla_0` a `borla_4`
 
-`L` es el costado izquierdo del sapo, el de piedra. La lengua ya tiene su hueso, pero sin ataque todavía.
+`L` es el costado izquierdo del sapo, el de piedra. El hueso `lengua` es la lengua que cuelga de la boca; la que ataca la dibuja `juego/jefes/sapo/lengua.gd`. `tambor` cuelga de `raiz`: las manos lo agarran por cuentas, no por peso.
 
 ## Prueba
 `godot --headless --path juego --script res://jefes/sapo/pruebas/probar_modelo_sapo.gd`
+
+Para filmar todos los movimientos: `juego/jefes/sapo/pruebas/capturar_animaciones_sapo.gd`.
 
 ## Propuesto, sin confirmar
 - Que la piedra le tome el lomo y un costado entero, para distinguirlo de la araña.

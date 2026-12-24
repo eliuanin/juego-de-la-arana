@@ -4,10 +4,20 @@ extends SceneTree
 
 ## Animación -> duración y momento del golpe, en segundos, y manos que pegan.
 const ANIMACIONES := {
-	"reposo": [3.0, -1.0, []],
+	"reposo": [6.0, -1.0, []],
 	"golpe_tambor": [2.2, 1.0, ["mano_L"]],
+	"golpe_tambor_R": [2.2, 1.0, ["mano_R"]],
 	"golpe_doble": [86.0 / 30.0, 1.4, ["mano_L", "mano_R"]],
 }
+## Las que siguen un tiempo de la pelea: tienen que durar lo mismo, o el cuerpo va por un lado y el ataque por otro.
+const TIEMPOS := {
+	"salto_carga": Sapo.SALTO_AVISO, "salto_vuelo": Sapo.SALTO_VUELO, "inflar": Sapo.INFLAR_AVISO,
+	"desinflar": Sapo.DESCANSO.inflar, "reverencia": Sapo.ARRANQUE,
+}
+const BUCLES := ["reposo", "girar", "lengua_tira", "mareado", "inflado"]
+## Una termina donde empieza la otra.
+const SEGUIDAS := [["salto_carga", "salto_vuelo"], ["salto_vuelo", "salto_cae"], ["inflar", "inflado"], ["inflado", "desinflar"],
+	["postura_rota", "mareado"], ["escupe", "mareado"]]
 const PASO := 1.0 / 60.0
 
 var fallas := 0
@@ -56,19 +66,31 @@ func _probar() -> void:
 		_comprobar(pie < 0.02, "%s: los pies no se mueven (%.3f)" % [nombre, pie])
 		for mano: String in datos[2]:
 			_comprobar(absf(bajo[mano][1] - datos[1]) < 0.05, "%s: %s pega a los %.2f s" % [nombre, mano, bajo[mano][1]])
-		if nombre == "reposo":
-			_comprobar(_salto(sk, an, datos[0]) < 0.005, "reposo cierra el bucle sin salto")
+	for nombre: String in TIEMPOS:
+		var dura := an.get_animation(nombre).length
+		_comprobar(absf(dura - TIEMPOS[nombre]) < 0.04, "%s dura lo que en la pelea (%.2f y %.2f s)" % [nombre, dura, TIEMPOS[nombre]])
+	for nombre: String in BUCLES:
+		var peor := _distancia(_pose(sk, an, nombre, 0.0), _pose(sk, an, nombre, 1.0))
+		_comprobar(peor < 0.005, "%s cierra el bucle sin salto (%.3f)" % [nombre, peor])
+	for par: Array in SEGUIDAS:
+		var peor := _distancia(_pose(sk, an, par[0], 1.0), _pose(sk, an, par[1], 0.0))
+		_comprobar(peor < 0.35, "%s sigue en %s sin salto (%.3f)" % [par[0], par[1], peor])
 	print("FALLAS: ", fallas)
 	quit(fallas)
 
 
-func _salto(sk: Skeleton3D, an: AnimationPlayer, largo: float) -> float:
-	an.seek(0.0, true)
-	var antes: Array[Vector3] = []
+## Dónde está cada hueso en una parte (0 a 1) de la animación.
+func _pose(sk: Skeleton3D, an: AnimationPlayer, nombre: String, parte: float) -> Array[Vector3]:
+	an.play(nombre)
+	an.seek(an.get_animation(nombre).length * parte, true)
+	var sale: Array[Vector3] = []
 	for b in sk.get_bone_count():
-		antes.append(sk.get_bone_global_pose(b).origin)
-	an.seek(largo, true)
+		sale.append(sk.get_bone_global_pose(b).origin)
+	return sale
+
+
+func _distancia(a: Array[Vector3], b: Array[Vector3]) -> float:
 	var peor := 0.0
-	for b in sk.get_bone_count():
-		peor = maxf(peor, antes[b].distance_to(sk.get_bone_global_pose(b).origin))
+	for i in a.size():
+		peor = maxf(peor, a[i].distance_to(b[i]))
 	return peor
