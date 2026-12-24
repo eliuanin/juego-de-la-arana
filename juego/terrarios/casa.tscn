@@ -9,6 +9,12 @@
 [ext_resource type="Script" path="res://trofeos/mesita.gd" id="mesita"]
 [ext_resource type="Script" path="res://trofeos/cola_colgada.gd" id="cola"]
 
+[ext_resource type="Script" path="res://trofeos/pedestal.gd" id="pedestal"]
+
+[sub_resource type="CylinderShape3D" id="choque_pedestal"]
+height = 1.0
+radius = 1.3
+
 [sub_resource type="CylinderShape3D" id="choque_mesita"]
 height = 1.0
 radius = 1.35
@@ -52,6 +58,14 @@ script = ExtResource("mesita")
 [node name="Choque" type="CollisionShape3D" parent="Mesita"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
 shape = SubResource("choque_mesita")
+
+[node name="Pedestal" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 0, -5.4)
+script = ExtResource("pedestal")
+
+[node name="Choque" type="CollisionShape3D" parent="Pedestal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+shape = SubResource("choque_pedestal")
 
 [node name="ColaEscorpion" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 7.2, -6.6)

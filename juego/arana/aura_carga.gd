@@ -9,6 +9,9 @@ const DORADO := Color(1.0, 0.74, 0.16)
 const BLANCO := Color(1.0, 0.98, 0.88)
 const VERDE := Color(0.46, 0.86, 0.12)
 const VERDE_CLARO := Color(0.90, 1.0, 0.62)
+## Con el tambor del sapo: el color de las ondas de su tambor.
+const AGUA := Color(0.16, 0.72, 0.76)
+const AGUA_CLARA := Color(0.80, 1.0, 0.96)
 const TIERRA := Color(0.80, 0.42, 0.24)
 
 ## Cuánto duran el estallido de la carga llena, la medialuna, la marca que deja en el piso y las líneas
@@ -40,6 +43,7 @@ var _desde_corte := INF
 var _verde := 0.0          # 0 dorado, 1 aguijón: tiñe todo
 var _cola := 0.0           # cuánto creció la cola
 var _clavo := false        # el último corte fue el del aguijón
+var _barrio := true        # el último corte fue el cargado común: deja medialuna y marca
 var _fuerza := 0.0         # con cuánta carga salió el corte
 var _lugar := Transform3D.IDENTITY   # dónde estaba la araña al cortar
 var _alturas := PackedFloat32Array() # el piso debajo de la marca
@@ -68,6 +72,7 @@ func _ready() -> void:
 	katana.carga_llena.connect(_al_llenar)
 	katana.carga_soltada.connect(_al_soltar)
 	katana.carga_envenenada.connect(_al_envenenar)
+	katana.carga_retumba.connect(_al_envenenar)
 	var capa := CanvasLayer.new()
 	_borde.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_borde.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -86,13 +91,14 @@ func _al_llenar() -> void:
 
 
 func _al_envenenar() -> void:
-	_al_llenar()  # el mismo estallido, ya verde
+	_al_llenar()  # el mismo estallido, ya verde (o color agua, con el tambor)
 	_verde = 1.0
 
 
 func _al_soltar(fuerza: float) -> void:
 	_clavo = katana.golpe == KatanaArana.AGUIJON
-	_verde = 1.0 if _clavo else 0.0
+	_barrio = katana.golpe == KatanaArana.CARGADO
+	_verde = 0.0 if _barrio else 1.0
 	_desde_corte = 0.0
 	_fuego = 0.0
 	_fuerza = fuerza
@@ -109,7 +115,7 @@ func _process(delta: float) -> void:
 	var carga := katana.filo.carga if encendida() else 0.0
 	_fuego = carga if carga > _fuego else move_toward(_fuego, carga, 6.0 * delta)
 	if encendida():
-		_verde = 1.0 if katana.golpe == KatanaArana.AGUIJON else katana.carga_de_veneno() * 0.6
+		_verde = 1.0 if katana.golpe != KatanaArana.CARGADO else katana.carga_de_veneno() * 0.6
 	var crece := encendida() and katana.golpe == KatanaArana.AGUIJON
 	_cola = move_toward(_cola, 1.0 if crece else 0.0, delta * (5.0 if crece else 8.0))
 	var tension := carga
@@ -125,8 +131,10 @@ func _process(delta: float) -> void:
 		return
 	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	var ojo := cam.global_position
-	if _desde_corte < MARCA and not _clavo:
+	if _desde_corte < MARCA and _barrio:
 		_dibujar_marca()
+	if encendida() and katana.golpe == KatanaArana.RETUMBO:
+		_dibujar_latidos()
 	if _fuego > 0.0:
 		if encendida():
 			_dibujar_piedras(ojo)
@@ -140,7 +148,7 @@ func _process(delta: float) -> void:
 		_dibujar_cola(ojo, _cola, 0.0, 1.0)
 	if _desde_llena < ESTALLIDO:
 		_dibujar_estallido(cam)
-	if _desde_corte < MEDIALUNA and not _clavo:
+	if _desde_corte < MEDIALUNA and _barrio:
 		_dibujar_medialuna()
 	# siempre hay algo: una superficie vacía da error
 	_triangulo(ojo, ojo, ojo, Color(0, 0, 0, 0))
@@ -234,17 +242,24 @@ func _dibujar_rayos(ojo: Vector3) -> void:
 
 # ---- el aguijón
 
+## Armado el coletazo, el tambor late: aros que se abren por el piso hasta donde va a llegar la onda.
+func _dibujar_latidos() -> void:
+	var centro := katana.arana.global_position
+	for i in 2:
+		var fase := fposmod(_t * 1.1 + i * 0.5, 1.0)
+		var radio := lerpf(1.2, OndaTambor.RADIO, 1.0 - pow(1.0 - fase, 2.0))
+		for capa: Array in [[0.10, TINTA], [0.055, AGUA]]:
+			var ancho: float = capa[0] * (1.0 - fase * 0.5)
+			_aro(centro, radio - ancho, radio + ancho, Color(capa[1], 0.75 * (1.0 - fase * fase)))
+
+
 ## Una cola de escorpión hecha de veneno, que sale de atrás de la araña y se arquea sobre ella.
 ## "crece" la hace salir, "clava" la lleva de la guardia al golpe y "queda" la deshace.
 func _dibujar_cola(ojo: Vector3, crece: float, clava: float, queda: float) -> void:
 	var lugar := Transform3D(katana.arana.global_basis.orthonormalized(), katana.arana.global_position)
-	var rumbo := Vector3(0, sin(katana.inclinacion), cos(katana.inclinacion))
 	var p: Array[Vector3] = []
 	for i in 4:
-		var fin: Vector3 = COLA_CLAVA[i]
-		if i == 3:  # la punta va para donde apunta la katana
-			fin = Vector3(0, 0.95, 1.0) + rumbo * 2.3
-		var q: Vector3 = COLA[i].lerp(fin, clava * clava)
+		var q: Vector3 = COLA[i].lerp(COLA_CLAVA[i], clava * clava)
 		if clava == 0.0:  # en guardia se mece, más cuanto más cerca de la punta
 			q += Vector3(sin(_t * 3.1 + i) * 0.05, sin(_t * 4.3 + i * 0.7) * 0.05, 0.0) * i
 		p.append(lugar * q)
@@ -260,7 +275,6 @@ func _dibujar_cola(ojo: Vector3, crece: float, clava: float, queda: float) -> vo
 	# la bolsa del veneno y la púa
 	var bolsa := _curva(p, 0.90 * crece)
 	var hacia := (_curva(p, crece) - _curva(p, 0.88 * crece)).normalized()
-	hacia = hacia.slerp((lugar.basis * rumbo).normalized(), clava)
 	var abajo := (Vector3.DOWN - hacia * hacia.dot(Vector3.DOWN)).normalized()
 	# al clavar, la púa se estira derecha como una lanza: su punta es hasta donde llega el golpe
 	var ancho_pua := ancho * lerpf(0.62, 1.0, clava)
@@ -344,11 +358,11 @@ func _pua(desde: Vector3, hacia: Vector3, abajo: Vector3, ojo: Vector3, ancho: f
 
 
 func _oro() -> Color:
-	return DORADO.lerp(VERDE, _verde)
+	return DORADO.lerp(AGUA if katana.con_tambor else VERDE, _verde)
 
 
 func _blanco() -> Color:
-	return BLANCO.lerp(VERDE_CLARO, _verde)
+	return BLANCO.lerp(AGUA_CLARA if katana.con_tambor else VERDE_CLARO, _verde)
 
 
 # ---- se llenó
