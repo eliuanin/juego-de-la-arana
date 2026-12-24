@@ -345,14 +345,26 @@ func _lugar_libre_cerca() -> Vector3:
 	q.exclude = [get_rid()]
 	q.margin = 0.05
 	var espacio := get_world_3d().direct_space_state
+	var terrario := get_tree().get_first_node_in_group("terrario") as Node3D
+	var adentro := Terrario.INTERIOR.grow(-RADIO)
+	var centro := global_position + global_basis * choque.position
 	for radio: float in [0.0, 1.0, 2.0, 3.0, 4.5]:
 		var vueltas := 1 if radio == 0.0 else 12
 		for bajada: float in [0.6, 1.5, 3.0, 0.0]:
 			for k in vueltas:
 				var a := TAU * k / vueltas
 				var lugar := global_position + Vector3(cos(a) * radio, -bajada, sin(a) * radio)
+				if terrario:  # nunca del otro lado del vidrio
+					var p := terrario.to_local(lugar)
+					if p.x < adentro.position.x or p.x > adentro.end.x or p.z < adentro.position.z or p.z > adentro.end.z:
+						continue
 				q.transform = Transform3D(global_basis, lugar + global_basis * choque.position)
-				if espacio.intersect_shape(q, 1).is_empty():
+				if not espacio.intersect_shape(q, 1).is_empty():
+					continue
+				# y que se llegue de donde está sin atravesar nada
+				var r := PhysicsRayQueryParameters3D.create(centro, lugar + global_basis * choque.position, collision_mask)
+				r.exclude = [get_rid()]
+				if espacio.intersect_ray(r).is_empty():
 					return lugar
 	return Vector3.INF
 
