@@ -4,9 +4,9 @@ extends Node
 ## La barra que se ve en pantalla está en barra_estamina.gd. Los números son para ajustar jugando.
 
 const MAXIMO := 100.0
-## Lo que cuesta cada dash. Con la barra llena salen tres.
-const DASH := 30.0
-## Lo que devuelve un desvío (parry) bien hecho: casi un dash.
+## Lo que cuesta cada dash. Con la barra llena salen seis.
+const DASH := 15.0
+## Lo que devuelve un desvío (parry) bien hecho: más de un dash y medio.
 const DESVIO := 25.0
 
 ## Cuánto recupera por segundo, y cuánto espera después de gastar antes de empezar.

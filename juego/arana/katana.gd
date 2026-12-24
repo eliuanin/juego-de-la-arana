@@ -66,7 +66,7 @@ const GRACIA := 0.35
 ## Mantener apretado: si se suelta antes de CARGA_MINIMA sale el corte común; en CARGA_LLENA pega lo máximo.
 ## Se puede aguantar cargada todo lo que se quiera.
 ## Cada corte gasta su "estamina" al arrancar, y si no alcanza no sale. El combo entero gasta 66: con la
-## barra llena sale uno y queda para un dash, pero no salen dos seguidos. Cargar gasta además esto por
+## barra llena sale uno y quedan dos dashes, pero no salen dos seguidos. Cargar gasta además esto por
 ## segundo hasta llenarse (40 en total con el corte del que sale); si se acaba, la carga queda por ahí.
 const ESTAMINA_CARGA := 26.0
 const CARGA_MINIMA := 0.35
