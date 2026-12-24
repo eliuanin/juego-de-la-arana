@@ -141,6 +141,7 @@ func _probar(escena: String) -> void:
 ## Agarrada a una madera o a una piedra, esa pieza se ve entera o translúcida, pero nunca desaparece.
 func _agarradas() -> void:
 	var usadas := {}
+	var metidas := {}
 	var veladas := {}
 	var borradas := {}
 	var de_mas := {}
@@ -159,6 +160,11 @@ func _agarradas() -> void:
 			arana._normal_pared = r.normal
 			arana.pegada = true
 			usadas[p.nodo] = true
+			# la cámara metida adentro de la madera, sin chocar con ninguna cara
+			for hondo: float in [0.1, 0.4, 0.8]:
+				terrario.despejar_vista(r.position - r.normal * hondo)
+				if not p.escondida:
+					metidas[p.nodo] = true
 			for g in 8:
 				for altura: float in [-20.0, 20.0, 60.0]:
 					cam.centro = arana.global_position + Vector3.UP
@@ -168,11 +174,22 @@ func _agarradas() -> void:
 					if p.escondida:
 						(veladas if p.velada else borradas)[p.nodo] = true
 					for otra in terrario._piezas:
-						if otra.velada and otra != p:
+						if otra.escondida != otra.velada or (otra.escondida and otra.velos.is_empty()):
+							de_mas[otra.nodo] = true
+						elif otra.velada and otra != p and otra._fuerza > Terrario.VELO_ENTRA:
 							de_mas[otra.nodo] = true
 			arana.pegada = false
-	terrario.despejar_vista(cam.global_position)
-	var quedan := terrario._piezas.filter(func(o) -> bool: return o.velada)
+	terrario.despejar_vista(Vector3(0, 6, 0))
+	var opacos := []
+	for original: Material in terrario._velados:
+		var m: ShaderMaterial = terrario._velados[original]
+		while m:
+			if not "ALPHA = fuerza" in m.shader.code:
+				opacos.append(original)
+			m = m.next_pass
+	_ver("los %d materiales velados son translúcidos de verdad" % terrario._velados.size(), opacos.is_empty(), opacos)
+	var quedan := terrario._piezas.filter(func(o) -> bool: return o.velada != o.escondida)
 	_ver("agarrada a %d piezas, ninguna se borra (%d quedan translúcidas)" % [usadas.size(), veladas.size()], borradas.is_empty() and veladas.size() > 3, borradas.keys())
-	_ver("solo queda translúcida la que agarra", de_mas.is_empty(), de_mas.keys())
-	_ver("al soltarse no queda ninguna translúcida", quedan.is_empty())
+	_ver("con la cámara metida adentro, la pieza queda translúcida", metidas.is_empty(), metidas.keys())
+	_ver("todo lo que se esconde queda apenas visible", de_mas.is_empty(), de_mas.keys())
+	_ver("y vuelve a verse entero lo que ya no tapa", quedan.is_empty())

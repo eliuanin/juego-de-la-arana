@@ -17,11 +17,21 @@ const HUECO_VIDRIO := 0.17
 const GRUESO_POSTE := 1.7
 const MARGEN_POSTE := 0.8
 
+## Lo que tapa a la araña no se borra: queda apenas visible. Cuánto se ve (0 = nada, 1 = entero), y cuánto si es
+## la pieza de la que ella está agarrada.
+const VELO := 0.25
+const VELO_AGARRE := 0.5
+## Arranca más visible y se aclara enseguida, para que no cambie de golpe.
+const VELO_ENTRA := 0.7
+const VELO_RAPIDEZ := 12.0
+
 const TINTA := {"madera": 2.6, "laton": 2.1}
 const BRILLO := {"laton": Vector2(0.35, 0.95)}
 
 ## A quién tiene fijado la cámara, si hay alguien: tampoco lo tiene que tapar nada.
 var fijado: Node3D
+
+var _velados := {}  # cada material y su versión translúcida
 
 @onready var modelo: Node3D = $Modelo
 
@@ -112,6 +122,9 @@ func despejar_vista(camara: Vector3, activo := true) -> void:
 
 ## Con la cámara afuera, un poste de esquina del marco puede quedar justo adelante de la araña.
 func _despejar_postes(camara: Vector3, arana: Node3D) -> void:
+	if arana:
+		for m: Material in _velados.values():
+			_centrar_velo(m, arana.global_position + Vector3.UP)
 	var marcos := _marcos()
 	if not marcos:
 		return
@@ -133,14 +146,43 @@ func _despejar_postes(camara: Vector3, arana: Node3D) -> void:
 		var mallas := marco.find_children("*", "GeometryInstance3D", true, false)
 		if marco is GeometryInstance3D:
 			mallas.append(marco)
+		if suyo and not marco.has_meta("velos"):
+			marco.set_meta("velos", mallas.filter(func(m: Node) -> bool: return m is MeshInstance3D).map(_velo_de))
+		for velo: MeshInstance3D in marco.get_meta("velos", []):
+			velo.visible = suyo
+			velo.set_instance_shader_parameter("fuerza", VELO)
 		for malla: GeometryInstance3D in mallas:
+			if malla in marco.get_meta("velos", []):
+				continue
 			if not malla.has_meta("sombra"):
 				malla.set_meta("sombra", malla.cast_shadow)
+				malla.set_meta("capas", malla.layers)
 			var sombra: int = malla.get_meta("sombra")
 			if sombra == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-				malla.visible = not suyo
+				malla.layers = 0 if suyo else malla.get_meta("capas")
 			else:  # deja la sombra, así el cambio se nota menos
 				malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if suyo else sombra
+
+
+## Una copia translúcida de esa malla. La sombra la sigue haciendo la original.
+func _velo_de(malla: MeshInstance3D) -> MeshInstance3D:
+	var velo := MeshInstance3D.new()
+	velo.name = "Velo"
+	velo.mesh = malla.mesh
+	velo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in malla.mesh.get_surface_count():
+		var material := malla.get_active_material(i)
+		if not _velados.has(material):
+			_velados[material] = EstiloMundo.velar(material)
+		velo.set_surface_override_material(i, _velados[material])
+	malla.add_child(velo)
+	return velo
+
+
+func _centrar_velo(m: Material, cuerpo: Vector3) -> void:
+	(m as ShaderMaterial).set_shader_parameter("arana", cuerpo)
+	if m.next_pass:
+		_centrar_velo(m.next_pass, cuerpo)
 
 
 ## Lo que sostiene las esquinas: cada terrario tiene el suyo.

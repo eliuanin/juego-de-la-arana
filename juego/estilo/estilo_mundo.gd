@@ -90,8 +90,14 @@ const PLANOS := {"negro": "06050a", "foco": "fff0b0", "brasa": "ff8a2b", "lumbre
 const CASCADA := preload("res://terrarios/sapo/cascada.gdshader")
 const AGUA := preload("res://terrarios/escorpion/agua_plato.gdshader")
 
-const ACLARAR := """	vec3 al_cuerpo = normalize((VIEW_MATRIX * vec4(arana, 1.0)).xyz);
-	ALPHA = velo * mix(0.3, 1.0, smoothstep(1.0, 3.2, length(cross(VERTEX, al_cuerpo))));
+## Con la cámara adentro de la pieza ("adentro" = 1) se ven las caras de atrás, que son las únicas que hay
+## adelante, y la tinta no se dibuja: desde adentro taparía la pantalla entera.
+const SIN_DORSO := "	if (!FRONT_FACING && adentro < 0.5) discard;\n"
+const SIN_TINTA := "	if (adentro > 0.5) discard;\n"
+const ACLARAR := """	vec3 cuerpo = (VIEW_MATRIX * vec4(arana, 1.0)).xyz;
+	// a qué distancia del cuerpo se ve en la pantalla, esté cerca o lejos de la cámara
+	float al_lado = length(cross(normalize(VERTEX), normalize(cuerpo))) * length(cuerpo);
+	ALPHA = fuerza * mix(0.3, 1.0, smoothstep(1.2, 3.2, al_lado));
 """
 
 static var _hechos := {}
@@ -130,19 +136,64 @@ static func material(nombre: String) -> Material:
 	return _hechos[nombre]
 
 
-## El mismo sombreador, pero translúcido: se maneja con el parámetro "velo". Escribe profundidad y muestra
+## Un color parejo, para velar los materiales comunes.
+const LISO := """shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform vec4 color : source_color = vec4(1.0);
+uniform sampler2D pintura : source_color, hint_default_white;
+void fragment() {
+	ALBEDO = color.rgb * texture(pintura, UV).rgb;
+}
+"""
+static var _liso: Shader
+
+
+## La versión translúcida de un material, con su tinta si la tiene.
+static func velar(original: Material) -> ShaderMaterial:
+	var m: ShaderMaterial
+	if original is ShaderMaterial:
+		m = original.duplicate()
+	else:
+		if not _liso:
+			_liso = Shader.new()
+			_liso.code = LISO
+		m = ShaderMaterial.new()
+		m.shader = _liso
+		if original is BaseMaterial3D:
+			m.set_shader_parameter("color", original.albedo_color)
+			m.set_shader_parameter("pintura", original.albedo_texture)
+	m.shader = translucido(m.shader)
+	if original and original.next_pass:  # la tinta va después: queda solo el contorno, no se ve por adentro
+		m.next_pass = velar(original.next_pass)
+		m.next_pass.render_priority = m.render_priority + 1
+	return m
+
+
+## El mismo sombreador, pero translúcido: cada malla dice cuánto se ve con "fuerza". Escribe profundidad y muestra
 ## solo las caras de adelante, para que no se vea la pieza por adentro. Alrededor de la "arana" (en el mundo)
 ## se aclara más, así a ella se la ve bien.
 static func translucido(original: Shader) -> Shader:
 	if not _translucidos.has(original):
-		var codigo := original.code
-		codigo = codigo.replace("cull_disabled", "cull_back")
-		codigo = codigo.replace("shader_type spatial;", "shader_type spatial;\nrender_mode depth_draw_always;\nuniform float velo = 0.4;\nuniform vec3 arana;")
-		codigo = codigo.replace("void fragment() {", "void fragment() {\n" + ACLARAR)
+		var codigo := _con_incluidos(original.code)
+		var es_tinta := "cull_front" in codigo
+		codigo = codigo.replace("shader_type spatial;", "shader_type spatial;\nrender_mode depth_draw_always;\ninstance uniform float fuerza = 0.25;\ninstance uniform float adentro = 0.0;\nuniform vec3 arana;")
+		codigo = codigo.replace("void fragment() {", "void fragment() {\n" + (SIN_TINTA if es_tinta else SIN_DORSO) + ACLARAR)
+		assert("ALPHA = fuerza" in codigo, "Este sombreador no se puede velar: " + original.resource_path)
 		var s := Shader.new()
 		s.code = codigo
 		_translucidos[original] = s
 	return _translucidos[original]
+
+
+## El código con sus #include ya puestos adentro, para poder tocarlo.
+static func _con_incluidos(codigo: String) -> String:
+	var busca := RegEx.create_from_string("#include \"([^\"]+)\"")
+	var hallado := busca.search(codigo)
+	while hallado:
+		var incluido := (load(hallado.get_string(1)) as ShaderInclude).code
+		codigo = codigo.replace(hallado.get_string(), incluido)
+		hallado = busca.search(codigo)
+	return codigo
 
 
 static func _pintura(nombre: String) -> Texture2D:
