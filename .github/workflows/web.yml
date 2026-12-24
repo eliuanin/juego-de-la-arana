@@ -81,4 +81,5 @@ jobs:
           notas="Versión ${VERSION} (${GITHUB_SHA::7}). Para Windows: bajar juego-de-la-arana-windows.zip, descomprimir y abrir juego-de-la-arana.exe."
           gh release view ultima >/dev/null 2>&1 || gh release create ultima --title "Juego de la araña (última versión)" --notes "$notas" --target "$GITHUB_SHA"
           gh release upload ultima build/juego-de-la-arana-windows.zip --clobber
-          gh release edit ultima --title "Juego de la araña ${VERSION}" --notes "$notas"
+          # El título es solo el número: es lo que muestra el botón de descarga del README.
+          gh release edit ultima --title "${VERSION}" --notes "$notas"
