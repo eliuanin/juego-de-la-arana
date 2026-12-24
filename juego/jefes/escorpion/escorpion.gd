@@ -400,7 +400,7 @@ func _entrar(delta: float) -> float:
 ## Se le cruzó en la salida: la saca volando para adelante, sin daño.
 func _apartar_arana() -> void:
 	var arana := objetivo as Arana
-	if not arana or arana._lanzada or not _estorba(global_position, rotation.y, 2):
+	if not arana or arana._lanzada or not _entrada or not _entrada.rompio() or not _estorba(global_position, rotation.y, 2):
 		return
 	var lado := 1.0 if arana.global_position.x >= global_position.x else -1.0
 	arana.agarrar()

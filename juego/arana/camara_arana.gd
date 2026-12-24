@@ -59,7 +59,7 @@ const FOV_RAPIDA := 70.0
 ## Cuánto se cierra el campo de visión con el ataque cargado lleno.
 const FOV_TENSION := 9.0
 ## Cuánto se cierra y sube para mostrar la entrada de un jefe por encima de la araña. La cámara se sigue manejando igual.
-const FOV_ENCUADRE := 14.0
+const FOV_ENCUADRE := 19.0
 const SUBE_ENCUADRE := 1.5
 
 ## Al apretar la rueda para fijar es fácil que además gire un poco. Lo que gire mientras está apretada, un
