@@ -12,8 +12,8 @@ const TICKS := 3
 const SEPARA := 0.15
 ## Desde dónde salen y hasta dónde llegan, en metros desde la araña, y cuánto tarda cada una.
 const DESDE := 1.2
-const ALCANCE := 11.0
-const DURA := 0.45
+const ALCANCE := 14.0
+const DURA := 0.5
 ## Medio ancho de cada ola.
 const MEDIO := 1.4
 ## Cuánto más ancha pega que lo que se ve: el cuerpo del que recibe.
@@ -40,7 +40,7 @@ const ALTURA_MIRA := 0.9
 const ESCALON := 1.2
 
 ## El daño de las tres juntas: cada una pega un tercio.
-var dano := 50.0
+var dano := 75.0
 var fuerza := 2.4
 var autor: Node3D
 ## Hacia dónde mira la araña al soltarla (en el plano).
