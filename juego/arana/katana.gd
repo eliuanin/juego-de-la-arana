@@ -106,7 +106,13 @@ const COLA_PEGA := -0.30
 ## Un toque hecho un poco antes de tiempo igual cuenta.
 const MEMORIA := 0.35
 const ALCANCE_AYUDA := 4.6
-const ALCANCE_AYUDA_AGUIJON := 7.5
+## La estocada del aguijón busca sola: hasta qué distancia, cuánto hacia cada lado de donde se mira, cuánto
+## pesa estar bien en el medio contra estar cerca (metros por radián), y cuánto se inclina para abajo y para arriba.
+const ALCANCE_AYUDA_AGUIJON := 11.0
+const ABERTURA_AGUIJON := deg_to_rad(55)
+const PESO_CENTRO := 8.0
+const INCLINA := Vector2(-0.40, 0.60)
+const RAPIDEZ_INCLINA := 18.0
 
 ## El zumbido de la carga: tono y volumen (en decibeles) al empezar y con la carga llena.
 const ZUMBIDO_TONO := Vector2(0.7, 1.45)
@@ -143,6 +149,9 @@ var _t := 0.0
 var _paso := 0             # por qué corte del combo va
 var _gracia := 0.0
 var _carga := 0.0          # segundos cargando
+## Cuánto apunta para arriba (o para abajo) la estocada del aguijón, en radianes.
+var inclinacion := 0.0
+var _inclina_meta := 0.0
 var _veneno := 0.0         # segundos cargando después de llena, con el sombrero
 var _pedido := 0.0
 var _desde_mano := MANO
@@ -239,7 +248,12 @@ func medio_de_la_hoja() -> Vector3:
 
 ## En la preparación todavía se puede girar; después el golpe ya salió.
 func puede_girar() -> bool:
-	return golpe < 0 or cargando or _t < GOLPES[golpe].prep
+	return golpe < 0 or cargando or _t < GOLPES[golpe].prep or _sale_la_lanza()
+
+
+## Mientras la lanza sale, todavía persigue al que busca.
+func _sale_la_lanza() -> bool:
+	return golpe == AGUIJON and not cargando and _t < GOLPES[AGUIJON].prep + GOLPES[AGUIJON].corte * 0.6
 
 
 func actualizar(delta: float) -> void:
@@ -247,6 +261,11 @@ func actualizar(delta: float) -> void:
 	if golpe < 0 or not apretado:
 		_pedido -= delta
 	_gracia -= delta
+	if golpe != AGUIJON:
+		_inclina_meta = 0.0
+	elif _sale_la_lanza():
+		apuntar()
+	inclinacion = lerpf(inclinacion, _inclina_meta, 1.0 - exp(-RAPIDEZ_INCLINA * delta))
 	if golpe >= 0:
 		_avanzar(delta)
 	elif _pedido > 0.0 and not bloqueada:
@@ -421,7 +440,7 @@ func _multiplicador() -> float:
 
 ## Cómo se movió la katana respecto de su lugar de descanso.
 func pose() -> Transform3D:
-	var b := Basis(_giro)
+	var b := Basis(Vector3.RIGHT, -inclinacion) * Basis(_giro)
 	return Transform3D(b, _mano - b * MANO)
 
 
@@ -549,7 +568,10 @@ func _marco(hoja: Vector3, corte: Vector3) -> Basis:
 
 ## Si hay alguien cerca y adelante, la araña gira hacia él. Con un enemigo fijado, siempre gira hacia ese.
 func apuntar() -> void:
-	var mejor := ALCANCE_AYUDA_AGUIJON if golpe == AGUIJON else ALCANCE_AYUDA
+	if golpe == AGUIJON:
+		_apuntar_aguijon()
+		return
+	var mejor := ALCANCE_AYUDA
 	var fijado: Node3D = arana.fijado if is_instance_valid(arana.fijado) else null
 	if fijado:
 		var f := fijado.global_position - arana.global_position
@@ -563,3 +585,47 @@ func apuntar() -> void:
 		if d.length() < mejor and (fijado or arana.global_basis.z.angle_to(d) < deg_to_rad(70)):
 			mejor = d.length()
 			arana.mirar_hacia(Vector2(d.x, d.z))
+
+
+## Elige al que está más cerca del medio de la pantalla (o de donde mira la araña, si no la maneja el jugador),
+## gira hacia él e inclina la lanza a su altura. Con un enemigo fijado, va siempre a ese.
+func _apuntar_aguijon() -> void:
+	var fijado: Node3D = arana.fijado if is_instance_valid(arana.fijado) else null
+	var frente := arana.global_basis.z
+	var cam := get_viewport().get_camera_3d()
+	if arana.controlada and cam and not fijado:
+		frente = -cam.global_basis.z
+	frente.y = 0.0
+	var mejor := INF
+	var hacia := Vector3.ZERO
+	for zona: Node3D in get_tree().get_nodes_in_group("objetivos"):
+		if arana.is_ancestor_of(zona) or (fijado and not fijado.is_ancestor_of(zona)):
+			continue
+		if zona is ZonaGolpeable and zona.vida and zona.vida.actual <= 0.0:
+			continue
+		var d := _medio_de(zona) - arana.global_position
+		var plano := Vector3(d.x, 0.0, d.z)
+		var lejos := plano.length()
+		if lejos < 0.3 or (lejos > ALCANCE_AYUDA_AGUIJON and not fijado):
+			continue
+		var angulo := frente.angle_to(plano) if not fijado else 0.0
+		if angulo > ABERTURA_AGUIJON:
+			continue
+		var puntos := lejos + angulo * PESO_CENTRO
+		if puntos < mejor:
+			mejor = puntos
+			hacia = d
+	if mejor == INF:
+		_inclina_meta = 0.0
+		return
+	arana.mirar_hacia(Vector2(hacia.x, hacia.z))
+	# desde la altura de la mano; muy cerca no se inclina de más
+	_inclina_meta = clampf(atan2(hacia.y - 0.95, maxf(Vector2(hacia.x, hacia.z).length(), 2.0)), INCLINA.x, INCLINA.y)
+
+
+## El medio de lo que recibe el golpe: el origen de la zona suele estar en el piso.
+func _medio_de(zona: Node3D) -> Vector3:
+	for n in zona.get_children():
+		if n is CollisionShape3D:
+			return n.global_position
+	return zona.global_position
