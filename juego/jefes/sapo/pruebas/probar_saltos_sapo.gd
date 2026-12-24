@@ -1,5 +1,6 @@
 extends SceneTree
-## Los saltos del sapo entre las cosas para trepar: nunca las atraviesa, no queda trabado y la onda sale igual.
+## Los saltos del sapo entre las cosas para trepar: en el aire no lo frena nada (pasa por los troncos colgados
+## y las piedras sin caerse de golpe), pero siempre cae donde entra, no queda trabado y la onda sale igual.
 ## Y que la araña pueda usarlas: treparlas caminando y llegar con la telaraña.
 ## godot --headless --path juego --fixed-fps 120 --script res://jefes/sapo/pruebas/probar_saltos_sapo.gd
 ## Con "-- planes", "-- saltos", "-- casos" o "-- trepar" corre solo esa parte.
@@ -14,6 +15,7 @@ var sapo: Sapo
 var modelo: Node3D
 var ondas := 0
 var azar := RandomNumberGenerator.new()
+var _cumbre := 0.0   # lo más alto que llegó en el último salto
 
 
 func _initialize() -> void:
@@ -87,8 +89,7 @@ func _en_zona() -> bool:
 
 ## Miles de saltos encadenados, sin esperar a que pasen: cada uno sale de donde cayó el anterior.
 func _parte_planes() -> void:
-	var cortos := 0
-	var quietos := 0
+	var pasa := 0
 	var malos := 0
 	var largos := 0.0
 	sapo.set_physics_process(false)
@@ -98,20 +99,22 @@ func _parte_planes() -> void:
 		sapo.rotation.y = atan2(a.x - de.x, a.z - de.z)
 		sapo._meta = a
 		sapo._despegar()
-		cortos += int(sapo._choca < 1.0)
-		quietos += int(sapo._cae_en.distance_to(de) < 1.0)
 		largos += sapo._cae_en.distance_to(de)
-		var bien := sapo._dura < 2.2
-		for k in 31:
+		var atraviesa := false  # antes, con algo en el camino se frenaba y caía ahí
+		for k in range(1, 30):
 			sapo.global_position = sapo._en_vuelo(sapo._dura * k / 30.0)
-			bien = bien and not _metido()
+			atraviesa = atraviesa or _metido()
+		pasa += int(atraviesa)
+		# el arco entero, sin caerse antes: a mitad del salto está arriba de todo
+		var bien := is_equal_approx(sapo._dura, Sapo.SALTO_VUELO) and absf(sapo._en_vuelo(Sapo.SALTO_VUELO / 2.0).y - Sapo.SALTO_ALTO) < 0.01
+		sapo.global_position = sapo._en_vuelo(sapo._dura)
 		sapo._volando = false
-		bien = bien and _gira_libre() and _en_zona()
+		bien = bien and not _metido() and _gira_libre() and _en_zona()
 		if not bien:
 			malos += 1
-			print("  mal: de ", de, " a ", a, " cayó en ", sapo.global_position, " choca ", sapo._choca)
-	_ver("700 saltos encadenados y ninguno atraviesa nada", malos == 0, malos)
-	_ver("frena contra algo de vez en cuando, no siempre", cortos > 10 and cortos < 350, "%d chocan, %d casi en el lugar, %.1f de largo" % [cortos, quietos, largos / 700.0])
+			print("  mal: de ", de, " a ", a, " cayó en ", sapo.global_position)
+	_ver("700 saltos encadenados: vuela entero y cae donde entra", malos == 0, malos)
+	_ver("  aunque haya algo en el camino", pasa > 10, "%d pasan por algo, %.1f de largo" % [pasa, largos / 700.0])
 
 
 ## Saltos de verdad, mirando cada cuadro.
@@ -126,9 +129,9 @@ func _parte_saltos() -> void:
 		while sapo.ataque != "" and cuadros < 600:
 			await physics_frame
 			cuadros += 1
-			metido += int(_metido())
+			metido += int(not sapo._volando and _metido())
 		trabado += int(cuadros >= 600 or not _en_zona() or not _gira_libre())
-	_ver("en 40 saltos no se mete en nada", metido == 0, metido)
+	_ver("en 40 saltos nunca queda metido en nada en el piso", metido == 0, metido)
 	_ver("  siempre termina en el piso y con lugar para girar", trabado == 0, trabado)
 	_ver("  y cada uno larga su onda", ondas == 40, ondas)
 
@@ -144,20 +147,22 @@ func _salto(de: Vector3, a: Vector3) -> bool:
 	await _esperar(0.2)
 	sapo.atacar("salto")
 	var metido := false
+	_cumbre = 0.0
 	while sapo.ataque != "":
 		await physics_frame
-		metido = metido or _metido()
+		metido = metido or (not sapo._volando and _metido())
+		_cumbre = maxf(_cumbre, sapo.global_position.y)
 	return metido
 
 
 func _parte_casos() -> void:
 	var metido := await _salto(Vector3(-6, 0, -4), Vector3(-29, 0, -25))
-	_ver("con el peñón en el medio frena antes", not metido and sapo.global_position.distance_to(Vector3(-20, 0, -16)) < 16.0, sapo.global_position)
+	_ver("hacia el peñón no se frena: hace el arco entero y cae donde entra", not metido and _cumbre > Sapo.SALTO_ALTO - 0.1 and _gira_libre(), sapo.global_position)
 	metido = await _salto(Vector3(3, 0, 0), Vector3(3, 0, -29))
-	_ver("contra el tronco colgado choca y cae ahí", not metido and sapo._choco, sapo.global_position)
+	_ver("el tronco colgado no lo tira: llega hasta el fondo", not metido and _cumbre > Sapo.SALTO_ALTO - 0.1 and sapo.global_position.distance_to(Vector3(3, 0, Sapo.ZONA_SALTO.position.y)) < 0.4, sapo.global_position)
 	_ver("  la sombra marcaba ese lugar", Vector2(sapo._sombra.global_position.x - sapo.global_position.x, sapo._sombra.global_position.z - sapo.global_position.z).length() < 0.01)
 	metido = await _salto(Vector3(-10, 0, 4), Vector3(8, 0, 2))
-	_ver("sin nada en el medio llega como siempre", not metido and not sapo._choco and sapo.global_position.distance_to(Vector3(8, 0, 2)) < 0.4, sapo.global_position)
+	_ver("sin nada en el medio llega como siempre", not metido and sapo.global_position.distance_to(Vector3(8, 0, 2)) < 0.4, sapo.global_position)
 	# al pie de cada peñón: cae al lado y no deja a la araña metida en la piedra
 	for nombre: String in PENONES:
 		var c: Vector3 = modelo.get_node(nombre).global_position

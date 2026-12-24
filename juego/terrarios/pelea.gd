@@ -8,6 +8,9 @@ extends Node3D
 ## no le agregan "EL" adelante, y usan solo lo que va antes de una coma si la tiene.
 @export var nombre_propio := false
 ## La forma de su barra de vida.
+## Con qué nombre se guarda la victoria en Progreso, y qué se gana. Vacíos: no deja trofeo.
+@export var trofeo := ""
+@export var premio := ""
 @export var barra := BarraJefe.Forma.COLA
 
 @onready var arana: Arana = $Arana
@@ -50,6 +53,9 @@ func _terminar(mensaje: String) -> void:
 	if cartel.visible:
 		return
 	cartel.text = mensaje + "\nR: empezar de nuevo"
+	if arana.vida.actual > 0.0 and trofeo and Progreso.vencer(trofeo):
+		cartel.text = mensaje + "\n" + premio
+		cartel.add_theme_font_size_override("font_size", 44)
 	cartel.show()
 	# después de que se oiga cómo cae el vencido
 	create_tween().tween_callback(Sonidos.tocar.bind(self, "derrota" if arana.vida.actual <= 0.0 else "victoria")).set_delay(1.2)

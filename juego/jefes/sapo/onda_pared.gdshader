@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 // La onda sobre el piso, las paredes y el techo: una franja donde la distancia al sapo es igual al radio.
-uniform vec3 centro;
+#include "res://jefes/sapo/onda_sombra.gdshaderinc"
 uniform float radio = 1.0;
 uniform float ancho = 1.3;
 uniform vec3 color : source_color = vec3(0.35, 0.72, 0.74);
@@ -12,6 +12,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (tapada(lugar)) {
+		discard;
+	}
 	float d = (distance(lugar, centro) - radio) / ancho;
 	// atrás de la franja quedan dos rayas finas, como la estela
 	float estela = step(abs(d + 1.1), 0.09) + step(abs(d + 1.7), 0.05);
