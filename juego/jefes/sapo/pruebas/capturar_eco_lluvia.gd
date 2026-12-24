@@ -1,5 +1,5 @@
 extends SceneTree
-## Capturas de lo nuevo del sapo: la lluvia de la segunda fase (con la cámara del juego) y la lengua colgada en la casa.
+## Captura la lluvia de la segunda fase del sapo, con la cámara del juego: antes y después de que se enoje.
 ## godot --path juego --fixed-fps 60 --script res://jefes/sapo/pruebas/capturar_eco_lluvia.gd -- CARPETA
 
 const ARCHIVO := "user://progreso_captura_lluvia.cfg"
@@ -41,19 +41,5 @@ func _capturar() -> void:
 	await _foto("lluvia")
 	sapo.vida.recibir(Golpe.new(sapo.vida.maxima, 1.0, null))
 	await _cuadros(30)
-	change_scene_to_file("res://terrarios/casa.tscn")
-	await _cuadros(40)
-	var casa := current_scene
-	for n in ["CamaraArana", "EntradaSapo", "EntradaEscorpion"]:
-		casa.get_node(n).set_process(false)
-		casa.get_node(n).set_physics_process(false)
-	var cam := Camera3D.new()
-	cam.fov = 48
-	casa.add_child(cam)
-	var lengua: Node3D = casa.get_node("LenguaSapo")
-	cam.look_at_from_position(lengua.global_position + Vector3(4.5, -3.2, 7.5), lengua.global_position + Vector3(0, -2.4, 0))
-	cam.make_current()
-	await _cuadros(30)
-	await _foto("lengua")
 	DirAccess.remove_absolute(ARCHIVO)
 	quit()

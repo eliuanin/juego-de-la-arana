@@ -173,6 +173,7 @@ func _physics_process(delta: float) -> void:
 	_t += delta
 	_reloj += delta
 	_mirarla()
+	modelo.lengua_afuera = _lengua.visible
 	_sacarla_de_adentro()
 	postura.actualizar(delta)
 	if _sin_postura and not _volando and ataque != "tragar":

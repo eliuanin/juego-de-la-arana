@@ -86,6 +86,8 @@ func _probar() -> void:
 	await _pasar(roundi((esc.PINZA_CRECE + 1.5) * 120))
 	_comprobar(esc.modelo.pinza_derecha >= esc.PINZA_NUEVA - 0.01 and esc._puede("pinzazo"), "le brota una nueva más grande (%.2f)" % esc.modelo.pinza_derecha)
 
+	_comprobar(esc.modelo.esqueleto.has_node("PinzaNueva") and esc.modelo.esqueleto.has_node("DedoNuevo"), "la que le brota es la tierna, no la de antes")
+
 	await _acomodar(10.0)
 	esc._empezar_escupir()
 	var veneno := 0

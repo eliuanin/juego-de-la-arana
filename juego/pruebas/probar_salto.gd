@@ -140,10 +140,10 @@ func _probar() -> void:
 	arana.salto.pedir(Vector3.LEFT)
 	await _esperar(0.05)
 	_comprobar(arana.salto.esquivando(), "pasada la espera, sí")
-	await _ubicar(Vector3(-12.0, 0, 1))
+	await _ubicar(Vector3(-25.0, 0, 1))
 	arana.salto.pedir(Vector3.LEFT)
 	await _esperar(0.5)
-	_comprobar(arana.global_position.x > -13.0, "contra el vidrio no lo atraviesa (x %.2f)" % arana.global_position.x)
+	_comprobar(arana.global_position.x > -26.0, "contra el vidrio no lo atraviesa (x %.2f)" % arana.global_position.x)
 
 	# protección del esquive
 	await _ubicar()

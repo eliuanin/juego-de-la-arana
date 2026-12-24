@@ -187,6 +187,7 @@ func _juntar_piezas() -> void:
 
 
 ## Con el dato "fija" la pieza nunca se esconde (los juncos y piedras del estanque, que son una sola malla ancha y baja).
+## Con el dato "sin_sombra" no hace sombra (los troncos colgantes: caía partida en pedazos en el medio de la pelea).
 func _sumar_pieza(nodo: Node3D, lado: String, del_piso: bool, tapa_al_jefe: bool) -> void:
 	if nodo.has_meta("fija"):
 		return
@@ -206,6 +207,8 @@ func _sumar_pieza(nodo: Node3D, lado: String, del_piso: bool, tapa_al_jefe: bool
 		p.caja = p.caja.merge(caja) if p.mallas else caja
 		if nodo is CSGShape3D and nodo.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			malla.cast_shadow = nodo.cast_shadow  # el modelo colgado hace la sombra que diga su caja
+		if nodo.has_meta("sin_sombra"):
+			malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		p.mallas.append(malla)
 		p.sombras.append(malla.cast_shadow)
 		p.capas.append(malla.layers)

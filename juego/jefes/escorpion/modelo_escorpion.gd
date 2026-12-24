@@ -73,6 +73,7 @@ var pinza_derecha := 1.0
 ## La cola desde cola4: 1 entera, casi 0 cuando se le parte (tercera fase).
 var cola_entera := 1.0
 const MALLA := preload("res://jefes/escorpion/escorpion.glb")
+const PinzaNueva := preload("res://jefes/escorpion/pinza_nueva.gd")
 ## Gestos por encima de la animación: hueso -> giro extra (en ejes del hueso). Los pone escorpion.gd.
 var gestos := {}
 const MALLA_SOMBRERO := preload("res://jefes/escorpion/sombrero.glb")
@@ -253,6 +254,29 @@ func pedazo(hueso: String, padre: Node) -> Node3D:
 			g = Transform3D(Basis.from_scale(Vector3.ONE * 0.001), corte)
 		sk.set_bone_global_pose(h, g)
 	return nueva
+
+
+## Cambia la pinza derecha por la tierna, la que le brota después del corte. La vieja se esconde aplastándola
+## en su hueso (con una copia de la piel, para no tocar el modelo de los demás escorpiones ni el pedazo que cae).
+func estrenar_pinza() -> void:
+	if esqueleto.has_node("PinzaNueva"):
+		return
+	for m: MeshInstance3D in get_node("Malla").find_children("*", "MeshInstance3D", true, false):
+		if not m.skin:
+			continue
+		m.skin = m.skin.duplicate()
+		for i in m.skin.get_bind_count():
+			var hueso: String = m.skin.get_bind_name(i)
+			if hueso.is_empty():
+				hueso = esqueleto.get_bone_name(m.skin.get_bind_bone(i))
+			if hueso in ["pinza_R", "dedo_R"]:
+				m.skin.set_bind_pose(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3.ZERO))
+	for c: Array in [["pinza_R", PinzaNueva.palma()], ["dedo_R", PinzaNueva.dedo()]]:
+		var union := BoneAttachment3D.new()
+		union.name = c[1].name
+		union.bone_name = c[0]
+		esqueleto.add_child(union)
+		union.add_child(c[1])
 
 
 func _cuelga_de(h: int, raiz: int) -> bool:

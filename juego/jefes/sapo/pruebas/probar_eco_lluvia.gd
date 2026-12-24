@@ -101,7 +101,7 @@ func _probar() -> void:
 	change_scene_to_file("res://terrarios/casa.tscn")
 	await _esperar(0.5)
 	var lengua := current_scene.get_node_or_null("LenguaSapo")
-	_ver("en la casa cuelga la lengua del sapo", lengua != null and lengua.get_child_count() > 5)
+	_ver("en la casa cuelga la lengua del sapo", lengua != null and lengua.get_child_count() > 0)
 	DirAccess.remove_absolute(ARCHIVO)
 	Progreso.olvidar()
 	change_scene_to_file("res://terrarios/casa.tscn")

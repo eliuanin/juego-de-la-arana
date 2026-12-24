@@ -1,0 +1,141 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://terrarios/mantis/arena_tatami.gd" id="arena"]
+[ext_resource type="Script" path="res://terrarios/mantis/pared_bambu.gd" id="bambu"]
+[ext_resource type="Shader" path="res://terrarios/mantis/piso_tatami.gdshader" id="piso"]
+[ext_resource type="Shader" path="res://terrarios/vidrio.gdshader" id="vidrio"]
+[ext_resource type="Texture2D" path="res://terrarios/mantis/estrellas.png" id="estrellas"]
+[ext_resource type="Texture2D" path="res://terrarios/sapo/musgo.png" id="musgo"]
+[ext_resource type="Shader" path="res://terrarios/vineta.gdshader" id="vineta"]
+
+[sub_resource type="ShaderMaterial" id="tatami"]
+shader = ExtResource("piso")
+shader_parameter/estrellas = ExtResource("estrellas")
+shader_parameter/musgo = ExtResource("musgo")
+
+[sub_resource type="ShaderMaterial" id="techo"]
+shader = ExtResource("vidrio")
+
+[sub_resource type="PlaneMesh" id="techo_malla"]
+material = SubResource("techo")
+size = Vector2(48, 38)
+
+[sub_resource type="ShaderMaterial" id="vineta"]
+shader = ExtResource("vineta")
+
+[sub_resource type="Environment" id="noche"]
+background_mode = 1
+background_color = Color(0.02, 0.045, 0.05, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.52, 0.8, 0.8, 1)
+ambient_light_energy = 0.42
+
+[node name="ArenaTatami" type="Node3D"]
+script = ExtResource("arena")
+interior = AABB(-24, 0, -19, 48, 15, 38)
+
+[node name="Modelo" type="Node3D" parent="."]
+
+[node name="Piso" type="CSGBox3D" parent="Modelo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+use_collision = true
+collision_layer = 1
+size = Vector3(66, 1, 56)
+material = SubResource("tatami")
+
+[node name="ParedFondo" type="CSGBox3D" parent="Modelo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.5, -19.5)
+layers = 0
+cast_shadow = 0
+use_collision = true
+collision_layer = 1
+size = Vector3(50, 15, 1)
+
+[node name="Vista" type="Node3D" parent="Modelo/ParedFondo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -7.5, 0.5)
+script = ExtResource("bambu")
+largo = 48.0
+puerta = 14.0
+semilla = 1
+
+[node name="ParedFrente" type="CSGBox3D" parent="Modelo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.5, 19.5)
+layers = 0
+cast_shadow = 0
+use_collision = true
+collision_layer = 1
+size = Vector3(50, 15, 1)
+
+[node name="Vista" type="Node3D" parent="Modelo/ParedFrente"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -7.5, -0.5)
+script = ExtResource("bambu")
+largo = 48.0
+puerta = 14.0
+semilla = 2
+
+[node name="ParedIzquierda" type="CSGBox3D" parent="Modelo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.5, 7.5, 0)
+layers = 0
+cast_shadow = 0
+use_collision = true
+collision_layer = 1
+size = Vector3(1, 15, 38)
+
+[node name="Vista" type="Node3D" parent="Modelo/ParedIzquierda"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.5, -7.5, 0)
+script = ExtResource("bambu")
+largo = 38.0
+puerta = 0.0
+semilla = 3
+
+[node name="ParedDerecha" type="CSGBox3D" parent="Modelo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.5, 7.5, 0)
+layers = 0
+cast_shadow = 0
+use_collision = true
+collision_layer = 1
+size = Vector3(1, 15, 38)
+
+[node name="Vista" type="Node3D" parent="Modelo/ParedDerecha"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -0.5, -7.5, 0)
+script = ExtResource("bambu")
+largo = 38.0
+puerta = 0.0
+semilla = 4
+
+[node name="Tapa" type="CSGBox3D" parent="Modelo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 15.25, 0)
+layers = 0
+cast_shadow = 0
+use_collision = true
+collision_layer = 1
+size = Vector3(50, 0.5, 40)
+
+[node name="Vidrio" type="MeshInstance3D" parent="Modelo/Tapa"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.26, 0)
+cast_shadow = 0
+mesh = SubResource("techo_malla")
+
+[node name="Ambiente" type="WorldEnvironment" parent="."]
+environment = SubResource("noche")
+
+[node name="Sol" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.6644, 0.5972, -0.4494, 0, 0.6013, 0.799, 0.7474, 0.5308, -0.3995, -8.5, 15, -8)
+light_color = Color(0.74, 0.9, 1, 1)
+light_energy = 0.6
+shadow_enabled = true
+shadow_blur = 0.0
+directional_shadow_mode = 0
+directional_shadow_max_distance = 80.0
+
+[node name="Bordes" type="CanvasLayer" parent="."]
+layer = -1
+
+[node name="Vineta" type="ColorRect" parent="Bordes"]
+material = SubResource("vineta")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2

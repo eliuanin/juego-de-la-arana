@@ -42,7 +42,7 @@ func _probar() -> void:
 	DirAccess.remove_absolute(ARCHIVO)
 	Progreso.olvidar()
 	var arana := await _ir_a("casa")
-	_ver("sin vencerlo no hay mesita ni cola", not current_scene.has_node("Mesita") and not current_scene.has_node("ColaEscorpion"))
+	_ver("sin vencerlo no hay mesita ni cola", not current_scene.has_node("Mesita") and not current_scene.has_node("PerchaEscorpion") and not current_scene.has_node("ColaEscorpion"))
 	_ver("ni sombrero", arana.sombrero == null)
 
 	arana = await _ir_a("pelea_escorpion")
@@ -63,6 +63,23 @@ func _probar() -> void:
 	arana.controlada = false
 	_ver("aparecen la mesita y la cola", current_scene.has_node("Mesita") and current_scene.has_node("ColaEscorpion"))
 	var mesita: Node3D = current_scene.get_node("Mesita")
+	var cola: Node3D = current_scene.get_node("ColaEscorpion")
+	var percha: Node3D = current_scene.get_node("PerchaEscorpion")
+	_ver("la cola cuelga de su percha, atrás del sombrero", absf(cola.position.x - mesita.position.x) < 1.0 and cola.position.z < mesita.position.z - 2.0 and absf(cola.position.z - percha.position.z) < 0.1)
+	_ver("lo del sapo no está hasta vencerlo", not current_scene.has_node("PerchaSapo") and not current_scene.has_node("Pedestal"))
+	for x: float in [-6.5, -4.95, 0.0, 4.95, 6.5]:  # entre la percha y el vidrio no se queda trabada
+		arana.trepa_caminando = false
+		arana.colocar(percha.position + Vector3(x, 0, 3.5))
+		arana.direccion = Vector2(0, -1)
+		await _esperar(2.0)
+		var fondo := arana.global_position
+		arana.direccion = Vector2(-signf(x), 1.0).normalized() if x else Vector2(0, 1)
+		await _esperar(1.5)
+		_ver("sale de atrás de la percha desde x %.1f" % x, arana.global_position.distance_to(fondo) > 2.0, arana.global_position - fondo)
+	arana.trepa_caminando = true
+	arana.direccion = Vector2.ZERO
+	arana.colocar(Vector3.ZERO)
+	await _esperar(0.3)
 	var apoyado: Node3D = mesita._objeto
 	_ver("el sombrero está en la mesita, no puesto", apoyado.visible and arana.sombrero == null)
 	await _apretar("usar")

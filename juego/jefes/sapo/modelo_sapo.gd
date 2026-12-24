@@ -39,6 +39,9 @@ var entrecerrado := 0.0
 ## Enojado respira más corto.
 var agitado := false
 
+## Mientras la lanza no se le ve también la de adentro de la boca.
+var lengua_afuera := false
+
 var animacion: AnimationPlayer
 var _huesos: Skeleton3D
 var _lengua := -1
@@ -140,6 +143,8 @@ func _gestos(delta: float) -> void:
 			_parpado = -1.0
 	_entrecerrado = move_toward(_entrecerrado, entrecerrado, delta)
 	cerrado = 1.0 if _ojos_cerrados else maxf(cerrado, 0.45 * _entrecerrado)
+	if lengua_afuera:  # la que cuelga de la boca se guarda: la que se ve es la lanzada (lengua.gd)
+		_huesos.set_bone_pose_scale(_lengua, Vector3.ONE * 0.01)
 	for ojo in _ojos:
 		_huesos.set_bone_pose_scale(ojo, Vector3(1.0, 1.0 - 0.88 * cerrado, 1.0))
 

@@ -7,11 +7,11 @@
 ## Medidas internas (en unidades de Godot)
 | | Desde | Hasta |
 |---|---|---|
-| Ancho (X) | -11 | 11 |
-| Fondo (Z) | -7 | 7 |
-| Alto (Y) | 0 | 7,2 (choque del techo) |
+| Ancho (X) | -26 | 26 |
+| Fondo (Z) | -17 | 17 |
+| Alto (Y) | 0 | 11,2 (choque del techo) |
 
-La zona plana llega hasta X ±8,9 y Z ±5,3. De ahí a los vidrios el suelo sube en lomitas de hasta 0,56.
+La zona plana llega hasta X ±23,4 y Z ±14,8. De ahí a los vidrios el suelo sube en lomitas de hasta 0,56.
 
 ## Piezas
 | Objeto | Qué es |
@@ -23,6 +23,6 @@ La zona plana llega hasta X ±8,9 y Z ±5,3. De ahí a los vidrios el suelo sube
 | `suelo` | Tierra, con las capas a la vista por el costado |
 | `choque_*` | Colisiones invisibles. Godot las crea solo al importar, como StaticBody3D |
 
-Unos 22.600 triángulos visibles. Los bordes de tinta y las sombras planas no van en el archivo: se hacen con shader en Godot. El visor (`fuentes/visor/index.html`) tiene un ejemplo de los dos.
+Unos 55.000 triángulos visibles. Los bordes de tinta y las sombras planas no van en el archivo: se hacen con shader en Godot. El visor (`fuentes/visor/index.html`) tiene un ejemplo de los dos.
 
 Para regenerarlo: `python pintura.py CARPETA` y después `python terrario.py CARPETA` (necesita `bpy`, `numpy` y `pillow`).
