@@ -4,6 +4,7 @@ extends CharacterBody3D
 ## - golpe_tambor: una onda recta hacia donde está parada (onda_recta.gd). Se esquiva al costado.
 ## - golpe_doble: tres ondas rectas en abanico. Se pasa entre dos, o saltando.
 ## - salto: cae sobre la sombra que marca el piso y larga una onda redonda fuerte (onda_redonda.gd). Se salta.
+##   No atraviesa lo que hay para trepar: si se lo lleva por delante frena ahí y cae (_planear_salto).
 ## - lengua: si la agarra, la arrastra hasta él (lengua.gd). Se esquiva al costado o se desvía, y queda mareado.
 ##   Cada tanto, además se la traga: hay que cortar para salir de la panza (estomago_sapo.gd).
 ## - inflar: infla la panza y los cortes rebotan contra quien pega. Hay que esperar a que se desinfle.
@@ -43,6 +44,15 @@ const SALTO_APLASTA := 6.2
 const SALTO_DANO := 24.0
 ## Dónde puede caer: lejos de los faroles, el torii y las paredes.
 const ZONA_SALTO := Rect2(-32, -17, 64, 29)
+## Capa de choque de lo que lo frena en el aire: peñones, puentes y troncos colgados del terrario.
+const CAPA_FRENA := 16
+## Lugar que necesita para caer y poder girar después sin meter el tambor en nada.
+const LUGAR_RADIO := 8.4
+const LUGAR_ALTO := 9.6
+## Volando va estirado: así de más alto.
+const VUELO_ESTIRADO := 1.16
+const VUELO_MARGEN := 0.25
+const VUELO_PASOS := 48
 
 const LENGUA_AVISO := 0.7
 const LENGUA_APUNTA_HASTA := 0.15
@@ -86,7 +96,12 @@ var _descanso := ARRANQUE
 var _hecho := false        # ya largó las ondas, saltó o tiró la lengua
 var _meta := Vector3.ZERO  # a dónde apunta
 var _desde := Vector3.ZERO
+var _cae_en := Vector3.ZERO  # dónde termina el salto
 var _volando := false
+var _alto := SALTO_ALTO     # hasta dónde sube en este salto
+var _choca := 1.0           # en qué parte del salto se choca con algo; 1 = llega
+var _dura := SALTO_VUELO    # cuánto está en el aire, con la caída después del choque
+var _choco := false
 var _agarrada := false
 var enojado := false
 var inflado := false       # los cortes le rebotan
@@ -284,14 +299,19 @@ func _saltar() -> void:
 		if _t >= SALTO_AVISO:
 			_despegar()
 		return
-	var s := clampf((_t - SALTO_AVISO) / SALTO_VUELO, 0.0, 1.0)
+	var t := _t - SALTO_AVISO
+	var s := clampf(t / _dura, 0.0, 1.0)
 	if _volando:
-		global_position = _desde.lerp(_meta, s) + Vector3.UP * SALTO_ALTO * 4.0 * s * (1.0 - s)
-		modelo.estirado = 1.16 if s < 0.8 else 1.0
+		global_position = _en_vuelo(t)
+		if not _choco and _choca < 1.0 and t >= _choca * SALTO_VUELO:
+			_choco = true
+			Sonidos.tocar(self, "sapo_cae", -4.0, 1.25)
+			get_tree().call_group("camara_accion", "sacudir", 0.2)
+		modelo.estirado = 0.9 if _choco else VUELO_ESTIRADO if s < 0.8 else 1.0
 		(_sombra.material_override as ShaderMaterial).set_shader_parameter("lleno", s)
 		if s >= 1.0:
 			_caer()
-	elif _t > SALTO_AVISO + SALTO_VUELO + 0.14:
+	elif t > _dura + 0.14:
 		_terminar()
 
 
@@ -303,15 +323,122 @@ func _despegar() -> void:
 	_meta = _desde + Vector3(paso.x, 0, paso.y)
 	_meta.x = clampf(_meta.x, ZONA_SALTO.position.x, ZONA_SALTO.end.x)
 	_meta.z = clampf(_meta.z, ZONA_SALTO.position.y, ZONA_SALTO.end.y)
+	_planear_salto()
 	_chocar(false)
-	_sombra.global_position = _meta + Vector3.UP * 0.07
+	_sombra.global_position = _cae_en + Vector3.UP * 0.07
 	_sombra.show()
 	Sonidos.tocar(self, "sapo_salta")
 
 
+## Decide el salto entero antes de despegar, así la sombra marca desde el principio dónde cae de verdad.
+## Si donde quiere caer no entra, cae más corto. Si en el camino hay algo, vuela hasta tocarlo, frena y cae ahí.
+func _planear_salto() -> void:
+	_alto = SALTO_ALTO
+	_choco = false
+	_apuntar_vuelo(_mas_cerca_donde_entra(_meta), 1.0)
+	if _vuelo_libre(_dura):
+		return
+	# el último momento del salto en que todavía no tocó nada, y desde el que además puede caer sin tocar
+	_meta = _cae_en
+	var paso := VUELO_PASOS
+	for i in VUELO_PASOS + 1:
+		if _toca(_en_vuelo(SALTO_VUELO * i / VUELO_PASOS)):
+			paso = i - 1
+			break
+	while paso > 0:
+		var s := float(paso) / VUELO_PASOS
+		_apuntar_vuelo(_mas_cerca_donde_entra(_desde.lerp(_meta, s)), s)
+		if _vuelo_libre(_dura, _choca * SALTO_VUELO):
+			return
+		paso -= 1
+	# pegado a algo: salta en el lugar, hasta donde haya aire
+	_meta = _desde
+	while _alto > 0.5:
+		_apuntar_vuelo(_desde, 1.0)
+		if _vuelo_libre(_dura):
+			return
+		_alto -= 0.5
+
+
+func _apuntar_vuelo(cae_en: Vector3, choca: float) -> void:
+	_cae_en = cae_en
+	_choca = choca
+	_dura = SALTO_VUELO
+	if choca < 1.0:
+		var gravedad := 8.0 * _alto / (SALTO_VUELO * SALTO_VUELO)
+		_dura = choca * SALTO_VUELO + maxf(sqrt(2.0 * _altura(choca) / gravedad), 0.05)
+	else:
+		_meta = cae_en
+
+
+func _altura(s: float) -> float:
+	return _alto * 4.0 * s * (1.0 - s)
+
+
+## Dónde está a los "t" segundos de despegar: el arco y, si se choca, la caída desde ahí.
+func _en_vuelo(t: float) -> Vector3:
+	var s := clampf(t / SALTO_VUELO, 0.0, 1.0)
+	if s <= _choca:
+		return _desde.lerp(_meta, s) + Vector3.UP * _altura(s)
+	var c := clampf((t - _choca * SALTO_VUELO) / (_dura - _choca * SALTO_VUELO), 0.0, 1.0)
+	return _desde.lerp(_meta, _choca).lerp(_cae_en, c) + Vector3.UP * _altura(_choca) * (1.0 - c * c)
+
+
+func _vuelo_libre(hasta: float, desde := 0.0) -> bool:
+	for i in range(1, VUELO_PASOS + 1):
+		if _toca(_en_vuelo(lerpf(desde, hasta, float(i) / VUELO_PASOS))):
+			return false
+	return true
+
+
+## Si volando por ahí, mirando para donde mira, tocaría algo de lo que lo frena.
+func _toca(lugar: Vector3) -> bool:
+	for forma: CollisionShape3D in find_children("Choque*", "CollisionShape3D", false):
+		var t := forma.transform
+		t.origin.y *= VUELO_ESTIRADO
+		if _ocupado(forma.shape, Transform3D(global_basis, lugar) * t, VUELO_MARGEN):
+			return true
+	return false
+
+
+## Volviendo de a poco hacia donde despegó, el primer lugar del piso donde entra.
+func _mas_cerca_donde_entra(lugar: Vector3) -> Vector3:
+	lugar.y = _desde.y
+	var forma := CylinderShape3D.new()
+	forma.radius = LUGAR_RADIO
+	forma.height = LUGAR_ALTO
+	var pasos := ceili(lugar.distance_to(_desde) / 0.5)
+	for i in pasos:
+		var p := lugar.lerp(_desde, float(i) / pasos)
+		if not _ocupado(forma, Transform3D(Basis.IDENTITY, p + Vector3.UP * LUGAR_ALTO / 2.0)):
+			return p
+	return _desde
+
+
+func _ocupado(forma: Shape3D, donde: Transform3D, margen := 0.0) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = forma
+	q.transform = donde
+	q.margin = margen
+	q.collision_mask = CAPA_FRENA
+	return not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## A esa distancia del sapo y para ese lado, o girando lo menos posible, donde la araña no quede metida en una piedra.
+func _lugar_para_ella(lado: Vector2, lejos: float) -> Vector2:
+	var forma := CylinderShape3D.new()
+	forma.radius = Arana.RADIO + 0.1
+	forma.height = Arana.ALTO
+	for grados: float in [0.0, 20.0, -20.0, 40.0, -40.0, 60.0, -60.0, 90.0, -90.0, 180.0]:
+		var d := lado.rotated(deg_to_rad(grados)) * lejos
+		if not _ocupado(forma, Transform3D(Basis.IDENTITY, global_position + Vector3(d.x, 0.2 + Arana.ALTO / 2.0, d.y))):
+			return d
+	return lado * lejos
+
+
 func _caer() -> void:
 	_volando = false
-	global_position = _meta
+	global_position = _cae_en
 	_chocar(true)
 	_sombra.hide()
 	modelo.estirado = 0.72
@@ -345,7 +472,8 @@ func _hacer_lugar() -> void:
 		golpe.punto = arana.global_position + Vector3.UP * 0.6
 		arana.vida.recibir(golpe)
 		Impacto.mostrar(get_parent(), golpe)
-	arana.global_position = global_position + Vector3(lado.x * libre, arana.global_position.y - global_position.y, lado.y * libre)
+	var sale := _lugar_para_ella(lado, libre)
+	arana.global_position = global_position + Vector3(sale.x, arana.global_position.y - global_position.y, sale.y)
 
 
 func _chocar(si: bool) -> void:
@@ -466,8 +594,8 @@ func _tragar() -> void:
 func _escupir() -> void:
 	if not estomago.adentro:
 		return
-	var lugar := to_global(Vector3(0, 0, 11))
-	lugar.y = 0.0
+	var sale := _lugar_para_ella(_plano(global_basis.z), 11.0)
+	var lugar := Vector3(global_position.x + sale.x, 0.0, global_position.z + sale.y)
 	_tapar()
 	_consejo.hide()
 	estomago.salir(lugar, rotation.y + PI, self)

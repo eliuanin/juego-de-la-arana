@@ -15,6 +15,10 @@ const MARGEN_VISTA := 1.2
 ## Lo que cuelga en lo alto y puede tapar la vista: se esconde y deja la sombra.
 @export var altas: Array[StringName] = [&"Rama", &"BarraLampara", &"Lampara"]
 
+## Lo macizo que llega al piso y se trepa: se esconde solo si tapa a la araña, nunca porque tape al jefe
+## fijado. Si no, desaparecería justo cuando la araña se cubre detrás.
+@export var macizas: Array[StringName] = []
+
 var _sombras := {}
 
 
@@ -26,7 +30,7 @@ func _ready() -> void:
 	if has_node("Afuera"):
 		for malla: MeshInstance3D in $Afuera.find_children("*", "MeshInstance3D", true, false):
 			malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for nombre in altas:
+	for nombre in altas + macizas:
 		_sombras[nombre] = (modelo.get_node(NodePath(nombre)) as CSGShape3D).cast_shadow
 	if OS.has_feature("web"):
 		_aliviar()
@@ -80,7 +84,7 @@ func _en_el_medio(s: CSGBox3D, camara: Vector3, arana: Node3D) -> bool:
 ## La sombra queda.
 func _despejar_lo_alto(camara: Vector3) -> void:
 	var arana := get_tree().get_first_node_in_group("aranas") as Node3D
-	for nombre in altas:
+	for nombre in altas + macizas:
 		var pieza: CSGShape3D = modelo.get_node(NodePath(nombre))
 		var tapa := false
 		if arana:
@@ -88,8 +92,11 @@ func _despejar_lo_alto(camara: Vector3) -> void:
 			var pies := pieza.to_local(arana.global_position)
 			# parada arriba de la rama no la esconde
 			if pies.y < caja.end.y - TOLERANCIA:
-				tapa = caja.grow(MARGEN_VISTA).intersects_segment(pieza.to_local(camara), pieza.to_local(arana.global_position + Vector3.UP)) != null
-				if not tapa and is_instance_valid(fijado):
+				var cuerpo := pieza.to_local(arana.global_position + Vector3.UP)
+				# trepada a la pieza está adentro del margen: ahí cuenta solo si de verdad la tapa
+				var margen := 0.0 if caja.grow(MARGEN_VISTA + Arana.RADIO).has_point(cuerpo) else MARGEN_VISTA
+				tapa = caja.grow(margen).intersects_segment(pieza.to_local(camara), cuerpo) != null
+				if not tapa and is_instance_valid(fijado) and not nombre in macizas:
 					tapa = caja.intersects_segment(pieza.to_local(camara), pieza.to_local(fijado.global_position + Vector3.UP)) != null
 		pieza.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if tapa else _sombras[pieza.name]
 		for vista: GeometryInstance3D in pieza.find_children("*", "MeshInstance3D", true, false):
