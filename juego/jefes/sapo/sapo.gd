@@ -35,6 +35,9 @@ const PARCHE := Vector3(0, 2.4, 5.9)
 const ARRANQUE := 2.0
 const DESCANSO := {"golpe_tambor": 0.7, "golpe_doble": 1.0, "salto": 1.6, "lengua": 1.0,
 	"inflar": 1.4, "redoble": 1.8, "tragar": 2.6}
+## El costado izquierdo (+X) es de piedra: un corte de katana ahí hace esta parte del daño. Desde dónde empieza.
+const PIEDRA_DANO := 0.5
+const PIEDRA_DESDE := 1.2
 ## Cuánto gira por segundo, en radianes, y con cuánto error se conforma para atacar.
 const GIRO := 1.9
 const DE_FRENTE := 0.3
@@ -721,11 +724,22 @@ func _inflar() -> void:
 
 ## Inflado, el corte rebota: a él no le hace nada y le vuelve a quien pegó.
 func _defender(golpe: Golpe) -> Golpe.Resultado:
-	if not inflado or not golpe.autor is Arana:
+	if not golpe.autor is Arana:
 		return Golpe.Resultado.RECIBIDO
-	golpe.suena_desviado = "sapo_rebota"
-	_rebotar.call_deferred(golpe.autor, minf(golpe.dano * REBOTE_PARTE, REBOTE_TOPE))
-	return Golpe.Resultado.DESVIADO
+	if inflado:
+		golpe.suena_desviado = "sapo_rebota"
+		_rebotar.call_deferred(golpe.autor, minf(golpe.dano * REBOTE_PARTE, REBOTE_TOPE))
+		return Golpe.Resultado.DESVIADO
+	if not golpe.de_lejos and en_la_piedra(golpe.punto):  # la katana contra la piedra entra poco
+		golpe.dano *= PIEDRA_DANO
+		golpe.suena = "guardia"
+	return Golpe.Resultado.RECIBIDO
+
+
+## Si ese punto (en el mundo) cae en el costado de piedra: el izquierdo, del hombro a la pata.
+## Un golpe sin punto (en cero) no dice dónde pegó: cuenta como que no.
+func en_la_piedra(punto: Vector3) -> bool:
+	return punto != Vector3.ZERO and to_local(punto).x > PIEDRA_DESDE
 
 
 func _rebotar(arana: Arana, dano: float) -> void:
