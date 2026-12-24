@@ -185,17 +185,18 @@ func _tela() -> void:
 	await _esperar(30)
 	var tela: Node3D = arana.telarana.telas.back() if arana.telarana.telas else null
 	_comprobar(tela != null and esc.is_ancestor_of(tela), "la telaraña se pega al escorpión y queda en %s" % (tela.get_parent().name if tela else "nada"))
+	if tela:  # se mueve con él mientras dura, y se borra enseguida
+		var a := tela.global_position
+		esc.colocar(esc.global_position + Vector3(0.5, 0, 0), esc.rotation.y)
+		_comprobar(tela.global_position.distance_to(a) > 0.3, "la tela se mueve con él (%.2f)" % tela.global_position.distance_to(a))
+		esc.colocar(esc.global_position - Vector3(0.5, 0, 0), esc.rotation.y)
 	var fin := 0
 	while arana.en_aire and fin < 480:
 		await _esperar(1)
 		fin += 1
 	_comprobar(fin < 480 and not esc._estorba(esc.global_position, esc.rotation.y), "la araña se engancha y queda al lado (%.2f)" % _dist())
-	if tela:
-		var a := tela.global_position
-		esc.objetivo = arana
-		arana.colocar(Vector3(8, 0, 4))
-		await _esperar(240)
-		_comprobar(tela.global_position.distance_to(a) > 0.1, "la tela se mueve con él (%.2f)" % tela.global_position.distance_to(a))
+	await _esperar(80)
+	_comprobar(not is_instance_valid(tela), "la tela se borra enseguida")
 	esc.objetivo = null
 	esc.colocar(Vector3(0, 0, 0), PI / 2)
 	arana.colocar(esc.global_position + Vector3(0.2, 4, 0.1))

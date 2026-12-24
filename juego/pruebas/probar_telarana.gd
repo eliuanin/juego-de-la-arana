@@ -49,18 +49,7 @@ func _probar() -> void:
 	_comprobar(not ultima.is_empty() and ultima[2] is Muneco, "se pega en el muñeco si está en el medio")
 
 	arana.colocar(Vector3.ZERO)
-	var antes := arana.telarana.telas.size()
-	for i in 10:
-		arana.tirar_telarana(Vector3(13, 3, 0))
-	await _esperar(80)
-	_comprobar(arana.telarana.telas.size() == antes + 1, "hay que esperar entre una y otra")
-
-	for i in 20:
-		arana.colocar(Vector3.ZERO)
-		arana.tirar_telarana(Vector3(13, 2 + i * 0.2, 0))
-		await _esperar(50)
-	await _esperar(200)
-	_comprobar(arana.telarana.telas.size() == TelaranaArana.MAXIMAS and arana.telarana._hilos.is_empty(), "las viejas desaparecen (quedan %d)" % arana.telarana.telas.size())
+	await _duracion(arana, casa)
 
 	await _enganches(arana, casa)
 
@@ -91,6 +80,36 @@ func _probar() -> void:
 
 	print("OK" if fallas == 0 else "%d FALLAS" % fallas)
 	quit(mini(fallas, 1))
+
+
+## Cuántos segundos se ve la tela después de pegarse.
+func _se_ve(arana: Arana, destino: Vector3) -> float:
+	arana.colocar(Vector3.ZERO)
+	await _esperar(400)
+	ultima = []
+	arana.tirar_telarana(destino)
+	while ultima.is_empty():
+		await physics_frame
+	var tela: Node3D = arana.telarana.telas.back()
+	var pasos := 0
+	while is_instance_valid(tela) and pasos < 1200:
+		await physics_frame
+		pasos += 1
+	return pasos / 120.0
+
+
+func _duracion(arana: Arana, casa: Node3D) -> void:
+	var pared: float = await _se_ve(arana, Vector3(13, 5, 0))
+	_comprobar(absf(pared - TelaranaArana.DURA) < 0.1, "la tela de la pared se borra sola (%.2f s)" % pared)
+	var enemigo: float = await _se_ve(arana, casa.get_node("Muneco").global_position + Vector3.UP * 1.2)
+	_comprobar(absf(enemigo - TelaranaArana.DURA_ENEMIGO) < 0.1, "la de un enemigo, mucho antes (%.2f s)" % enemigo)
+	arana.colocar(Vector3.ZERO)
+	for i in 10:
+		arana.tirar_telarana(Vector3(13, 3, 0))
+	await _esperar(80)
+	_comprobar(arana.telarana.telas.size() == 1, "hay que esperar entre una y otra")
+	await _esperar(400)
+	_comprobar(arana.telarana.telas.is_empty() and arana.telarana._hilos.is_empty(), "no queda ninguna")
 
 
 var _fuera := 0
