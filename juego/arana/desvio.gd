@@ -31,6 +31,9 @@ const BARRIDO := {"cuerpo": Vector3(-1.50, 0.34, 0.05), "mano": Vector3(0.40, 1.
 	"hoja": Vector3(-0.75, 0.60, 0.30), "filo": Vector3(-0.6, 0.0, 0.8)}
 ## Cuánto dura el barrido después de acertar. Atacar lo corta.
 const BARRER := 0.32
+## Dos desvíos al hilo (el segundo antes de este tiempo) van uno para cada lado: el segundo es el mismo gesto
+## espejado, así la katana se cruza. Pasado este tiempo vuelve a empezar por la derecha.
+const AL_HILO := 1.1
 
 var _t := INF              # desde el último toque que valió
 var _pedido := 0.0
@@ -39,6 +42,8 @@ var _acertado := false     # ya desvió con este toque: queda libre
 var _respiro := 0.0
 var _la_golpeo := 0       # de quién fue ese golpe
 var _barrido := 0.0       # cuánto le queda al gesto de haber acertado
+## 1: el gesto hacia la derecha, como siempre. -1: espejado, hacia la izquierda.
+var lado := 1.0
 
 @onready var arana: Arana = get_parent()
 
@@ -90,12 +95,14 @@ func actualizar(delta: float, puede: bool) -> void:
 
 func _posar(gesto: Dictionary) -> void:
 	var c: Vector3 = gesto.cuerpo
-	arana.patas.perfilar(c.x, c.y, c.z)
+	arana.patas.perfilar(c.x * lado, c.y, c.z)
 	var al_frente := Basis(Vector3.UP, -arana.patas.rotation.y)
-	arana.katana.sostener(gesto.mano, al_frente * gesto.hoja, al_frente * gesto.filo)
+	var espejo := Vector3(lado, 1.0, 1.0)  # la X es su izquierda: espejar es darla vuelta
+	arana.katana.sostener(gesto.mano * espejo, al_frente * (gesto.hoja * espejo), al_frente * (gesto.filo * espejo))
 
 
 func _levantar() -> void:
+	lado = -lado if _t < AL_HILO else 1.0
 	_nivel = mini(_nivel + 1, VENTANAS.size() - 1) if _t < SEGUIDO and not _acertado else 0
 	_t = 0.0
 	_pedido = 0.0

@@ -9,10 +9,12 @@ const ORO := Color(0.66, 0.54, 0.30)    # latón viejo
 const MANGO := Color(0.26, 0.08, 0.08)
 ## Con menos que esto la hoja late.
 const POCA := 0.3
+## Envenenada, la hoja se pone verde y late despacio.
+const VENENO := Color(0.42, 0.72, 0.16)
 
 
 func late() -> bool:
-	return parte() <= POCA
+	return parte() <= POCA or vida.veneno > 0.0
 
 
 func _draw() -> void:
@@ -23,8 +25,10 @@ func _draw() -> void:
 	var queda := parte()
 	Trazo.llenar(self, Trazo.tira(HOJA, LARGO, _borde, 0.0, _atras, 7.0), Trazo.PAPEL)
 	var rojo := Trazo.ROJO
-	if late():
+	if parte() <= POCA:
 		rojo = rojo.lerp(Color(0.80, 0.30, 0.20), 0.5 + 0.5 * sin(_reloj * 9.0))
+	if vida.veneno > 0.0:
+		rojo = rojo.lerp(VENENO, 0.7 + 0.15 * sin(_reloj * 4.0))
 	Trazo.llenar(self, Trazo.tira(HOJA, LARGO, _borde, 0.0, queda, 7.0), rojo)
 	Trazo.llenar(self, Trazo.tira(HOJA, LARGO, _lomo, 0.0, queda, 2.0), rojo.darkened(0.35))
 	Trazo.llenar(self, Trazo.tira(HOJA, LARGO, _temple, 0.0, queda), rojo.lerp(Trazo.PAPEL, 0.25))

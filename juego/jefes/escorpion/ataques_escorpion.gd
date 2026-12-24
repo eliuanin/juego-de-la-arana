@@ -95,7 +95,7 @@ const LISTA := {
 		"apunta": -11.0, "giro": 3.4,
 		"armas": [["pinza_R", Vector3(-0.45, 0.1, 0), Vector3(-0.4, 1.85, 0)], ["pinza_R", Vector3(0.45, 0.1, 0), Vector3(0.4, 1.85, 0)], ["pinza_R", Vector3(0, 0, 0), Vector3(0, 1.9, 0)]]},
 	"aguijonazo": {
-		"dano": 26.0, "fuerza": 1.6, "desviable": true,
+		"dano": 26.0, "fuerza": 1.6, "desviable": true, "veneno": 18.0,  # el veneno entra de a poco (vida.gd)
 		"ritmo_aviso": 1.7, "fija": 21, "pega": Vector2(28, 33),
 		"distancia": Vector2(0, ARANA + 6.7 * TAMANO), "angulo": Vector2(0, 55),
 		"acercar": 6.0, "aparte": 5.8, "avance": 6.5 * TAMANO, "contorno": Vector3(6.8, 3.8, 4.1) * TAMANO,  # al cargar, la cola le pasa por el costado
