@@ -92,8 +92,8 @@ func _unhandled_input(evento: InputEvent) -> void:
 		_atrapar(true)
 	if evento is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		if not fijado:  # fijada, el costado lo maneja sola; el mouse sigue subiendo y bajando
-			giro -= evento.relative.x * SENSIBILIDAD_MOUSE
-		altura = clampf(altura + evento.relative.y * SENSIBILIDAD_MOUSE, ALTURA_MIN, ALTURA_MAX)
+			giro -= evento.relative.x * SENSIBILIDAD_MOUSE * Ajustes.valor("sensibilidad_mouse")
+		altura = clampf(altura + evento.relative.y * SENSIBILIDAD_MOUSE * Ajustes.valor("sensibilidad_mouse"), ALTURA_MIN, ALTURA_MAX)
 		_sin_tocar = 0.0
 		_al_instante()
 		return
@@ -189,8 +189,8 @@ func _process(delta: float) -> void:
 	if siguiendo and palanca != Vector2.ZERO:
 		_sin_tocar = 0.0
 		if not fijado:
-			giro -= palanca.x * PALANCA.x * delta
-		altura = clampf(altura + palanca.y * PALANCA.y * delta, ALTURA_MIN, ALTURA_MAX)
+			giro -= palanca.x * PALANCA.x * Ajustes.valor("sensibilidad_mando") * delta
+		altura = clampf(altura + palanca.y * PALANCA.y * Ajustes.valor("sensibilidad_mando") * delta, ALTURA_MIN, ALTURA_MAX)
 		_al_instante()
 	_mira.visible = siguiendo
 	_revisar_mira()
