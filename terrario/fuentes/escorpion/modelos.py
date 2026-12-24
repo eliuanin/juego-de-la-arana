@@ -8,7 +8,7 @@ from mathutils import noise, Vector
 from skimage.measure import marching_cubes
 terr, esco = sys.argv[1:3]
 rng = np.random.default_rng(7)
-X, Z, ALTO = 26., 21., 10.      # medio ancho, medio fondo y alto de la arena
+X, Z, ALTO = 26., 21., 18.      # medio ancho, medio fondo y alto de la arena
 TOTAL = 0
 
 
@@ -348,6 +348,8 @@ def sombrero():
 bpy.ops.wm.read_factory_settings(use_empty=True)
 if sys.argv[-1] == 'sombrero':          # solo el sombrero
     sombrero(); sys.exit()
+if sys.argv[-1] == 'marco':             # solo la madera de afuera y la mesa
+    marco(); sys.exit()
 tronco(); medio_tronco()
 for i, n in enumerate('abc'): laja('repisa_'+n, 11+i)
 for i, t in enumerate([(5, 3), (6, 4.5), (5.5, 2), (4.5, 2.5)]): roca(f'roca_{i+1}', t, 20+i)

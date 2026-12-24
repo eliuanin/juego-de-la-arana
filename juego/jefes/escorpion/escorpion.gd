@@ -142,6 +142,11 @@ var crias: Array[Node3D] = []
 @onready var modelo := $Modelo
 @onready var _formas: Array[CollisionShape3D] = [$ChoqueCuerpo, $ChoquePinzas]
 
+## Un choque por cada tramo de abajo de la cola, para que no se la pueda atravesar. No están en _formas: a la
+## hora de caminar o girar no lo traban, la cola empuja a la araña. La punta, bien arriba, recibe cortes pero
+## no frena: si no, no se le podría pasar por encima ni caerle clavando.
+const TRAMOS_SOLIDOS := 3
+var _cola_solida: Array[CollisionShape3D] = []
 var _terrario: Terrario
 var _arana: Node3D            # la que tira las telas, aunque deje de ser el objetivo
 var _rapidez := 0.0
@@ -178,6 +183,17 @@ func _ready() -> void:
 	for i in 2:
 		_destellos.append(Destello.new())
 		add_child(_destellos[i])
+	for i in TRAMOS_SOLIDOS:
+		var medida: Vector2 = modelo.medida_cola(i)
+		var tramo := CapsuleShape3D.new()
+		tramo.radius = medida.x
+		tramo.height = maxf(medida.y + medida.x, medida.x * 2.0)
+		var choque := CollisionShape3D.new()
+		choque.name = "Choque_" + modelo.COLA[i]
+		choque.shape = tramo
+		choque.disabled = true
+		add_child(choque)
+		_cola_solida.append(choque)
 	vida.suena = "golpe_caparazon"
 	_preparar.call_deferred()
 
@@ -270,9 +286,30 @@ func _physics_process(delta: float) -> void:
 	var agacha: bool = estado in [Estado.REPOSO, Estado.SIGUIENDO, Estado.GOLPEADO] and modelo.techo_bajo()
 	modelo.cola_baja = move_toward(modelo.cola_baja, 1.0 if agacha else 0.0, delta * (2.5 if agacha else 6.0))
 	modelo.actualizar(delta, ritmo, estado != Estado.MUERTO)
+	_mover_cola_solida()
 	_mover_armas()
 	_mover_colas(delta)
 	_avisar()
+
+
+# ---- la cola, sólida
+
+## Lleva los choques a donde quedó la cola. Mientras la usa para pegar no choca: ahí manda el golpe, que
+## se esquiva o se desvía. Un tramo se vuelve sólido recién cuando no tiene a la araña adentro, así no la escupe.
+func _mover_cola_solida() -> void:
+	var golpea: bool = ataque in ["aguijonazo", "coletazo"] or estado in [Estado.ENTERRANDO, Estado.ESCUPIENDO]
+	for i in _cola_solida.size():
+		var choque := _cola_solida[i]
+		if golpea:
+			choque.disabled = true
+			continue
+		choque.global_transform = modelo.lugar_cola(i)
+		if choque.disabled:
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.shape = choque.shape
+			q.transform = choque.global_transform
+			q.collision_mask = 2
+			choque.disabled = not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
 # ---- atacar

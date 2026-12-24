@@ -155,12 +155,14 @@ def paja(w=2048*S, h=512*S):
     guardar(im, 'paja')
 
 
-def fondo(w=4096, h=768):
-    """lamina del fondo, como las que traen los terrarios: desierto de noche con la luna verde"""
+def fondo(w=4096, h=768, cielo=640):
+    """lamina del fondo, como las que traen los terrarios: desierto de noche con la luna verde.
+    cielo: cuanto cielo liso lleva encima del dibujo (la pared mide 52 x 18)"""
     w, h = w*S, h*S
     im = Image.new('RGB', (w, h), hexa('#132129')); d = ImageDraw.Draw(im); q = h/768
     mx, my, R = .315*w, .47*h, 235*q
-    for r, c in ((610, '#172a30'), (460, '#1f3835'), (335, '#2f4d3a')):   # halos
+    halos = ((610, '#172a30'), (460, '#1f3835'), (335, '#2f4d3a'))
+    for r, c in halos:
         a = np.linspace(0, 2*pi, 120); rr = r*q*(1+.035*np.sin(a*5+r)+.02*np.sin(a*9))
         d.polygon(list(zip(mx+rr*np.cos(a), my+rr*np.sin(a))), fill=hexa(c))
     for _ in range(150):
@@ -192,7 +194,17 @@ def fondo(w=4096, h=768):
         trazo(d, [(x+s*g*.55, y-al*.1), (x+s*g*.6, y-al*.5), (x+s*g*.5, y-al*1.0)], g*.28, hexa(filo))
     for x, y, al in ((.025, .97, 330), (.215, .93, 190), (.43, .95, 300), (.475, .90, 120), (.68, .96, 360), (.80, .92, 170), (.965, .96, 280)):
         cardon(x*w, y*h, al*q, '#090d13', '#6f9150')
-    guardar(im, 'fondo')
+    # el cielo de mas: los mismos halos, estrellas y un par de nubes, con su propio azar para no cambiar lo de abajo
+    c0 = cielo*S; alta = Image.new('RGB', (w, h+c0), hexa('#132129')); d = ImageDraw.Draw(alta); az = np.random.default_rng(31)
+    for r, c in halos:
+        a = np.linspace(0, 2*pi, 120); rr = r*q*(1+.035*np.sin(a*5+r)+.02*np.sin(a*9))
+        d.polygon(list(zip(mx+rr*np.cos(a), c0+my+rr*np.sin(a))), fill=hexa(c))
+    for _ in range(170):
+        x, y = az.uniform(0, w), az.uniform(0, c0); r = az.choice([1.2, 2, 3.4], p=[.6, .3, .1])*q
+        if np.hypot(x-mx, y-c0-my) > 610*q: d.polygon([(x-r*1.7, y), (x, y-r*1.7), (x+r*1.7, y), (x, y+r*1.7)], fill=hexa('#a9c08a'))
+    for x, y, L, g in ((.04, .55, .15, 30), (.47, .30, .18, 36), (.70, .72, .12, 22), (.86, .35, .10, 24)):
+        for k in range(3): trazo(d, onda(x*w+k*30*q, y*c0+k*g*.6*q, L*w*(1-.2*k), 7*q, 30, fase=x*9+k), g*q, hexa('#0e171f'))
+    alta.paste(im, (0, c0)); guardar(alta, 'fondo')
 
 
 def habitacion(w=4096, h=1024):

@@ -171,7 +171,7 @@ func _de_pie() -> Transform3D:
 
 func _suelo_en(punto: Vector3) -> Vector3:
 	var alto := _de_pie().origin.y
-	var r := _rayo(Vector3(punto.x, alto + 1.5, punto.z), Vector3(punto.x, alto - 12.0, punto.z), capas_suelo)
+	var r := _rayo(Vector3(punto.x, alto + 1.5, punto.z), Vector3(punto.x, alto - 40.0, punto.z), capas_suelo)
 	return r.position if r else Vector3(punto.x, alto, punto.z)
 
 

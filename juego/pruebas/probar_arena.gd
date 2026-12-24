@@ -2,6 +2,9 @@ extends SceneTree
 ## Comprueba la arena: nadie se escapa, el escorpión la usa entera y la telaraña engancha en las paredes.
 ## godot --headless --path juego --script res://pruebas/probar_arena.gd
 
+## Dónde se camina arriba de la rama.
+const ALTO_RAMA := 15.0
+
 var fallas := 0
 
 
@@ -61,7 +64,7 @@ func _probar() -> void:
 	# telaraña a paredes, roca y a cada cosa donde se puede enganchar
 	esc.ataca = false  # un golpe en el medio la suelta
 	esc.colocar(Vector3(0, 0, 6))
-	for meta: Vector3 in [Vector3(26, 7, -6.5), Vector3(-26, 7, -8), Vector3(22.5, 3, -17.5), Vector3(0, 5.5, 0), Vector3(0.35, 8.0, 10.2), Vector3(0, 4.0, -18.2)]:
+	for meta: Vector3 in [Vector3(26, 7, -6.5), Vector3(-26, 7, -8), Vector3(22.5, 3, -17.5), Vector3(0, 14.5, 0), Vector3(0.35, 16.0, 10.2), Vector3(0, 4.0, -18.2)]:
 		arana.colocar(Vector3(4, 0, 4) if meta.y > 7.5 else Vector3(0, 0, -6))
 		await _esperar(0.6)
 		arana.tirar_telarana(meta)
@@ -105,7 +108,7 @@ func _probar() -> void:
 				await _esperar(1.5)
 			_ver("sube a %s/%s" % [grupo, s.name], not arana.en_aire and absf(arana.global_position.y - techo) < 0.3, arana.global_position)
 
-	# trepar saltando de un saliente al siguiente, cruzar la rama y dejarse caer
+	# trepar saltando de un saliente al siguiente, subir a la rama, cruzarla y dejarse caer
 	esc.colocar(Vector3(0, 0, 8))
 	for lado: float in [-1.0, 1.0]:
 		arana.colocar(Vector3(24.5 * lado, 2.8, 6 * lado))
@@ -115,15 +118,21 @@ func _probar() -> void:
 			await _esperar(0.9)  # a 7,5 de velocidad, un segundo ya se pasa de la punta de la rama
 			arana.direccion = Vector2.ZERO
 			await _esperar(0.3)
-		_ver("trepa saltando hasta la rama", absf(arana.global_position.y - 6.0) < 0.3, arana.global_position)
-	arana.colocar(Vector3(-24, 6, 2.4))
+		_ver("salta de un saliente al siguiente", absf(arana.global_position.y - 6.0) < 0.3, arana.global_position)
+		# a la rama, desde el piso: tela al costado del tronco
+		arana.colocar(Vector3(12 * lado, 0, 6.5 * lado))
+		await _esperar(0.6)
+		arana.tirar_telarana(Vector3(12 * lado, 14.6, 0.2 * lado))
+		await _esperar(2.0)
+		_ver("sube a la rama con la telaraña", absf(arana.global_position.y - ALTO_RAMA) < 0.3, arana.global_position)
+	arana.colocar(Vector3(-24, ALTO_RAMA, 2.4))
 	arana.direccion = Vector2(48, -5).normalized()
 	var bajo := INF
 	for i in int(7.6 * 120):
 		await physics_frame
 		bajo = minf(bajo, arana.global_position.y)
-	_ver("cruza la rama entera", bajo > 5.7 and arana.global_position.x > 18.0, "%s, mínimo %.2f" % [arana.global_position, bajo])
-	arana.colocar(Vector3(0, 6, 0))
+	_ver("cruza la rama entera", bajo > ALTO_RAMA - 0.3 and arana.global_position.x > 18.0, "%s, mínimo %.2f" % [arana.global_position, bajo])
+	arana.colocar(Vector3(0, ALTO_RAMA, 0))
 	arana.direccion = Vector2(0, -1)
 	await _esperar(1.5)
 	arana.direccion = Vector2.ZERO
@@ -161,12 +170,12 @@ func _probar() -> void:
 	var solo_sombra := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	arana.direccion = Vector2.ZERO
 	arana.colocar(Vector3(0, 0, -5))
-	a.despejar_vista(Vector3(0, 9, 4))
+	a.despejar_vista(Vector3(0, 17.5, 1))
 	var escondida := rama.cast_shadow == solo_sombra
 	a.despejar_vista(Vector3(0, 5, -12))
 	var visible := rama.cast_shadow != solo_sombra
-	arana.colocar(Vector3(0, 6, 0))
-	a.despejar_vista(Vector3(0, 9, 8))
+	arana.colocar(Vector3(0, ALTO_RAMA, 0))
+	a.despejar_vista(Vector3(0, ALTO_RAMA + 3, 8))
 	_ver("la rama no tapa a la araña", escondida and visible and rama.cast_shadow != solo_sombra)
 
 	e.free()

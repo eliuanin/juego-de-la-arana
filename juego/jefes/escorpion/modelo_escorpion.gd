@@ -30,6 +30,10 @@ const PARTES := {
 	"tibia_4_L": [Vector3(0.18, 1.5, 0.2), Vector3(0, 0.75, 0)], "tibia_4_R": [Vector3(0.18, 1.5, 0.2), Vector3(0, 0.75, 0)],
 }
 
+## Cuánto más gruesa que lo que se ve es la zona golpeable de cada tramo de cola. La lleva en alto y la
+## katana pasa por abajo: sin esto, cortando desde el costado no le daba.
+const COLA_GOLPEABLE := {"cola1": 1.8, "cola2": 2.4, "cola3": 2.0, "cola4": 1.5, "cola5": 1.5, "aguijon": 1.4}
+
 ## Al morir la cola cae estirada. Si atrás está el vidrio, se queda enroscada lo que haga falta.
 const COLA := ["cola1", "cola2", "cola3", "cola4", "cola5", "aguijon"]
 const LARGO_AGUIJON := 1.1
@@ -81,7 +85,7 @@ var barbijo: Node3D
 var enterrada := 0.0
 ## Cuánto gira la base de la cola hacia abajo para clavarla detrás de él.
 const GIRO_ENTERRADA := 2.2
-## De 0 a 1: cuánto echa la cola para atrás para pasar por debajo de la rama sin atravesarla.
+## De 0 a 1: cuánto echa la cola para atrás para pasar por debajo de algo sin atravesarlo (los salientes altos; la rama le queda muy arriba).
 var cola_baja := 0.0
 ## Cuánto gira cada segmento, de la base al aguijón: la base se acuesta y el resto se enrosca sobre el lomo.
 const GIRO_BAJA := [-0.95, 0.0, 0.6, 0.4, 0.0, -0.4]
@@ -141,12 +145,25 @@ func crear_zonas(vida: Vida) -> void:
 		zona.vida = vida
 		zona.position = PARTES[hueso][1]
 		var caja := BoxShape3D.new()
-		caja.size = PARTES[hueso][0]
+		var gruesa: float = COLA_GOLPEABLE.get(hueso, 1.0)
+		caja.size = PARTES[hueso][0] * Vector3(gruesa, 1.0, gruesa)
 		var forma := CollisionShape3D.new()
 		forma.shape = caja
 		zona.add_child(forma)
 		union.add_child(zona)
 		zonas.append(zona)
+
+
+## Cuánto mide un tramo de la cola en el mundo: radio y largo. Son las de lo que se ve (la zona golpeable es más gruesa).
+func medida_cola(i: int) -> Vector2:
+	var caja: Vector3 = PARTES[COLA[i]][0] * COLA_ESTIRADA[i] * TAMANO
+	return Vector2(maxf(caja.x, caja.z) / 2.0, caja.y)
+
+
+## Dónde está ahora el medio de ese tramo, en el mundo y sin escala.
+func lugar_cola(i: int) -> Transform3D:
+	var t := esqueleto.global_transform * esqueleto.get_bone_global_pose(_cola[i])
+	return Transform3D(t.basis.orthonormalized(), t * (PARTES[COLA[i]][1] as Vector3))
 
 
 ## Un cadáver ya no recibe golpes ni atrae los cortes.
@@ -270,7 +287,7 @@ func _estirar_cola() -> void:
 		previo = estirada
 
 
-## Si tiene un tronco encima, a la altura de la cola. Los salientes bajos no cuentan: la cola les pasa por arriba.
+## Si tiene algo encima, a la altura de la cola. Los salientes bajos no cuentan: la cola les pasa por arriba.
 func techo_bajo() -> bool:
 	for z: float in [-3.2, -1.6, 0.0, 1.6]:
 		var p := global_transform * Vector3(0, 0, z)

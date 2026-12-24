@@ -8,6 +8,10 @@ var dano := 0.0
 var toques := 0
 
 
+## Dónde se camina arriba de la rama.
+const ALTO_RAMA := 15.0
+
+
 func _initialize() -> void:
 	_probar()
 
@@ -80,8 +84,8 @@ func _probar() -> void:
 			_comprobar(not arana.en_aire and absf(arana.global_position.y - techo) < 0.3, "sube al borde de %s/%s: %s" % [grupo, s.name, arana.global_position])
 	for x: float in [-6.0, 0.0, 6.0]:
 		for lado: float in [-1.0, 1.0]:
-			await _tirar(Vector3(x, 0, 6.5 * lado), Vector3(x, 5.6, -x * 0.104 + 1.45 * lado))
-			_comprobar(absf(arana.global_position.y - 6.0) < 0.3, "sube a la rama: %s" % arana.global_position)
+			await _tirar(Vector3(x, 0, 6.5 * lado), Vector3(x, 14.6, -x * 0.104 + 1.45 * lado))
+			_comprobar(absf(arana.global_position.y - ALTO_RAMA) < 0.3, "sube a la rama: %s" % arana.global_position)
 	await _tirar(Vector3(-16, 0, -14), Vector3(-23.5, 2.2, -18.5))
 	_comprobar(pegada, "en una roca sin lugar arriba, se queda pegada al costado")
 	_comprobar(absf(arana.global_position.y) < 0.1 and not arana.en_aire, "y al soltarse cae al pie: %s" % arana.global_position)
@@ -94,27 +98,28 @@ func _probar() -> void:
 	for v: Vida in esc.find_children("*", "Vida", true, false):
 		v.golpeada.connect(_anotar)
 	await _esperar(0.2)
-	await _colocar(Vector3(3, 6, -0.45), Vector3.FORWARD)
+	await _colocar(Vector3(3, ALTO_RAMA, -0.45), Vector3.FORWARD)
 	arana.direccion = Vector2(0, -1)
 	for i in 240:
 		await physics_frame
 		if arana.en_aire:
 			break
 	_comprobar(arana.en_aire, "al pasarse del borde de la rama, cae")
+	arana.direccion = Vector2.ZERO
 	arana.katana.atacar()
-	await _esperar(1.5)
+	await _esperar(2.5)
 	_comprobar(toques == 1 and not arana.en_aire, "y si ataca, le pega al de abajo (%d)" % toques)
 	# parada justo en el borde, sin moverse
-	await _colocar(Vector3(8, 6, -2.48))
-	await _esperar(1.5)
+	await _colocar(Vector3(8, ALTO_RAMA, -2.48))
+	await _esperar(2.5)
 	_comprobar(not arana.en_aire and arana.global_position.y < 0.1, "en el borde no queda trabada: %s" % arana.global_position)
 	_comprobar(absf(arana.global_position.x - 8.0) < 3.0, "y cae ahí cerca")
-	await _colocar(Vector3(8, 6, -1.58))
+	await _colocar(Vector3(8, ALTO_RAMA, -1.58))
 	arana.salto.pedir(Vector3.FORWARD)
 	await _esperar(0.25)
 	_comprobar(arana.en_aire and arana.global_position.y > 3.0, "el dash desde la rama la deja cayendo (altura %.1f)" % arana.global_position.y)
 	await _esperar(1.5)
-	await _colocar(Vector3(14, 6, -2.1), Vector3.FORWARD)
+	await _colocar(Vector3(14, ALTO_RAMA, -2.1), Vector3.FORWARD)
 	arana.direccion = Vector2(0, -1)
 	arana.salto.pedir()
 	await _esperar(0.25)
@@ -123,18 +128,18 @@ func _probar() -> void:
 	_comprobar(arana.katana.golpe == KatanaArana.CLAVADA and arana.katana.en_corte() and toques == 0, "cayendo de alto clava en seguida y baja clavando (altura %.1f, golpe %d, toques %d)" % [arana.global_position.y, arana.katana.golpe, toques])
 	await _esperar(1.0)
 	# y ahora con el escorpión abajo
-	await _colocar(Vector3(3, 6, -1.24), Vector3.FORWARD)
+	await _colocar(Vector3(3, ALTO_RAMA, -1.24), Vector3.FORWARD)
 	arana.direccion = Vector2(0, -1)
 	arana.salto.pedir()
 	await _esperar(0.25)
 	arana.katana.atacar()
-	await _esperar(1.6)
+	await _esperar(2.6)
 	_comprobar(toques == 1 and dano > 25.0, "cae sobre el escorpión y le pega una vez, más fuerte por la altura (%d, %.0f de daño)" % [toques, dano])
 	var desde_rama := dano
 	_comprobar(not arana.en_aire and not arana.katana.atacando(), "y queda libre en el piso")
 	# más alto, más fuerte, con un tope
 	var por_altura := {}
-	for alto: float in [3.5, 7.4]:  # la tapa de la arena está a 10
+	for alto: float in [3.5, 7.4]:
 		await _colocar(Vector3(3, alto, -4.5), Vector3.FORWARD)
 		esc.vida.actual = esc.vida.maxima
 		dano = 0.0
