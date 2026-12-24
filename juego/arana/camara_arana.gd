@@ -62,6 +62,15 @@ const FOV_TENSION := 9.0
 const FOV_ENCUADRE := 14.0
 const SUBE_ENCUADRE := 1.5
 
+## Al apretar la rueda para fijar es fácil que además gire un poco. Lo que gire mientras está apretada, un
+## rato antes o un rato después (segundos) no aleja ni acerca la cámara.
+const RUEDA_ANTES := 0.3
+const RUEDA_DESPUES := 0.4
+## Siguiendo a la araña, cuánto puede salir la cámara para afuera del terrario.
+const AFUERA_MAX := 6.5
+## Fijada, lo más lejos que se va sumando todo: la rueda, el adelanto y lo que pide un jefe grande.
+const LEJOS_FIJADA := 16.5
+
 var siguiendo := true
 ## A quién mira. null = cámara libre.
 var fijado: Node3D
@@ -78,6 +87,11 @@ var _encuadre := 0.0
 var _sacudon := 0.0
 var _mira := Control.new()
 var _sin_tocar := 0.0
+var _reloj := 0.0
+var _rueda_apretada := false
+var _rueda_soltada := -10.0
+var _giro_rueda := -10.0          # cuándo giró por última vez
+var _distancia_antes := 0.0       # la que había antes de ese giro
 var _mira_color := MIRA_NO
 
 
@@ -108,6 +122,8 @@ func _unhandled_input(evento: InputEvent) -> void:
 		_sin_tocar = 0.0
 		_al_instante()
 		return
+	if evento is InputEventMouseButton and _rueda(evento):
+		return
 	if evento.is_action_pressed("cambiar_camara"):
 		_atrapar(not siguiendo)
 		if siguiendo:
@@ -136,6 +152,23 @@ func _unhandled_input(evento: InputEvent) -> void:
 	super(evento)
 	if fijado:  # el costado lo maneja sola; el mouse sigue subiendo, bajando y acercando
 		giro = antes
+
+
+## Lleva la cuenta de la rueda. Devuelve si este giro hay que ignorarlo, porque vino con el apretón.
+func _rueda(evento: InputEventMouseButton) -> bool:
+	if evento.button_index == MOUSE_BUTTON_MIDDLE:
+		if evento.pressed and _reloj - _giro_rueda < RUEDA_ANTES:
+			distancia = _distancia_antes
+		if not evento.pressed:
+			_rueda_soltada = _reloj
+		_rueda_apretada = evento.pressed
+	elif evento.pressed and evento.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if _rueda_apretada or _reloj - _rueda_soltada < RUEDA_DESPUES:
+			return true
+		if _reloj - _giro_rueda >= RUEDA_ANTES:
+			_distancia_antes = distancia
+		_giro_rueda = _reloj
+	return false
 
 
 ## Deja la cámara y la araña mirando a este enemigo.
@@ -196,6 +229,7 @@ func _seguir() -> void:
 func _process(delta: float) -> void:
 	var palanca := Input.get_vector("mirar_izquierda", "mirar_derecha", "mirar_arriba", "mirar_abajo")
 	_sin_tocar += delta
+	_reloj += delta
 	_seguir_sola(delta)
 	if siguiendo and palanca != Vector2.ZERO:
 		_sin_tocar = 0.0
@@ -257,16 +291,20 @@ func _girar_alrededor(delta: float) -> void:
 	giro += clampf(falta, -paso, paso)
 
 
+func _lejos_fijada() -> float:
+	return minf(distancia + _adelanto().length() + ALEJA_GRANDE * _grandote(), LEJOS_FIJADA)
+
+
 ## Fijada se aleja lo que se adelantó la mirada, así la araña se ve del mismo tamaño que siempre.
 ## Si la araña está trepada, sube para verlo por encima de ella.
 func _meta() -> Vector3:
 	if not fijado:
 		return super()
 	if altura < ORBITA_MIN:  # fijada también se puede mirar para arriba, para apuntar la telaraña
-		return Vector3(giro, altura, distancia + _adelanto().length() + ALEJA_GRANDE * _grandote())
+		return Vector3(giro, altura, _lejos_fijada())
 	var d := _hacia_fijado()
 	var bajada := rad_to_deg(atan2(-d.y, maxf(Vector2(d.x, d.z).length(), 1.0)))
-	return Vector3(giro, clampf(maxf(altura, bajada + 8.0), 3.0, 70.0), distancia + _adelanto().length() + ALEJA_GRANDE * _grandote())
+	return Vector3(giro, clampf(maxf(altura, bajada + 8.0), 3.0, 70.0), _lejos_fijada())
 
 
 ## Para abajo gira alrededor de la araña. Para arriba la cámara se queda atrás, baja casi al piso y se
@@ -280,6 +318,8 @@ func _ubicar() -> void:
 	if _actual.y < ACERCA_DESDE:
 		lejos *= lerpf(1.0, ACERCA_MIN, smoothstep(ACERCA_DESDE, ALTURA_MIN, _actual.y))
 	var dir := Vector3(sin(g) * cos(a), sin(a), cos(g) * cos(a))
+	if siguiendo:
+		lejos = _sin_irse(dir, lejos)
 	var piso := _piso_bajo(centro) + 0.5
 	position = centro + dir * lejos
 	position.y = maxf(position.y, piso)
@@ -288,6 +328,19 @@ func _ubicar() -> void:
 		rotate_object_local(Vector3.RIGHT, deg_to_rad(orbita - _actual.y))
 	if siguiendo:
 		position += global_basis.x * HOMBRO
+
+
+## Hasta dónde puede ir la cámara para ese lado sin salir demasiado del terrario.
+func _sin_irse(dir: Vector3, lejos: float) -> float:
+	var zona := Terrario.INTERIOR.grow(AFUERA_MAX)
+	var desde := terrario.to_local(centro) if terrario else centro
+	if not zona.has_point(desde):  # en otro lado, como el estómago del sapo
+		return lejos
+	for i in 3:
+		if absf(dir[i]) > 0.001:
+			var borde := zona.end[i] if dir[i] > 0.0 else zona.position[i]
+			lejos = minf(lejos, (borde - desde[i]) / dir[i])
+	return lejos
 
 
 ## Gira sola detrás de la araña cuando no se toca la cámara, y abre el campo de visión con la velocidad.
