@@ -93,7 +93,7 @@ func _tocar(antes: Vector3, despues: Vector3) -> bool:
 
 func _salpicar() -> void:
 	set_physics_process(false)
-	Sonidos.tocar(self, "veneno_salpica")
+	Sonidos.tocar(self, "escorpion_veneno_cae")
 	var t := create_tween()
 	t.tween_property(_gota, "scale", Vector3(2.2, 0.2, 2.2), 0.08)
 	t.tween_property(_gota, "scale", Vector3.ONE * 0.01, 0.35)

@@ -161,8 +161,8 @@ func _mover_arena() -> void:
 	if not _hecho.has("rompe"):
 		_hecho["rompe"] = true
 		jefe._fuerza._golpear(POZO + Vector3(0, 0, 0.8), 1.25)
-		Sonidos.tocar(jefe, "escorpion_pua", 3.0, 0.6)
-		Sonidos.tocar(jefe, "escorpion_escarba", 5.0, 0.8)
+		Sonidos.tocar(jefe, "escorpion_pua", 3.0, 0.8)
+		Sonidos.tocar(jefe, "escorpion_escarba", 4.0, 0.95)
 
 
 ## 0: tapado. 1: abierto, con la arena amontonada alrededor.
@@ -182,12 +182,12 @@ func _ambientar() -> void:
 	get_tree().call_group("camara_accion", "sacudir", tiembla)
 	_poner_haces(lerpf(1.0, HAZ_BAJO, smoothstep(0.0, 0.7, t)))
 	_arena.emitting = t > 0.3 and t < trepa
-	_una_vez("temblor", 0.15, "escorpion_escarba", 3.0, 0.55)
-	_una_vez("temblor2", 0.9, "escorpion_escarba", 5.0, 0.65)
-	_una_vez("chasquido", rompe + 0.5, "escorpion_chasquido", 5.0, 0.85)
-	_una_vez("chasquido2", rompe + 0.78, "escorpion_chasquido", 5.0, 0.85)
-	_una_vez("trepa", trepa, "escorpion_escarba", 4.0, 0.75)
-	_una_vez("sale", camina - 0.2, "escorpion_amenaza", 3.0, 0.7)
+	_una_vez("temblor", 0.15, "escorpion_escarba", 3.0, 0.75)
+	_una_vez("temblor2", 0.9, "escorpion_escarba", 5.0, 0.85)
+	_una_vez("chasquido", rompe + 0.5, "escorpion_chasquido", 8.0, 0.85)
+	_una_vez("chasquido2", rompe + 0.78, "escorpion_chasquido", 8.0, 0.8)
+	_una_vez("trepa", trepa, "escorpion_escarba", 3.0, 0.9)
+	_una_vez("sale", camina - 0.2, "escorpion_amenaza", 4.0, 0.85)
 
 
 func _una_vez(que: String, cuando: float, sonido: String, db: float, tono: float) -> void:

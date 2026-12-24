@@ -386,7 +386,7 @@ func _entrar(delta: float) -> float:
 			_descansar()
 		else:
 			_fuerza._golpear(global_position + Vector3(0, 0, 3.0 * TAMANO), 1.0)
-			Sonidos.tocar(self, "escorpion_chillido", 2.0, 0.75)
+			Sonidos.tocar(self, "escorpion_chillido", 3.0, 0.88)
 			_empezar_amenaza()
 		return 1.0
 	var rapidez := (global_position.z - antes) / delta
@@ -651,7 +651,7 @@ func tomar_aire() -> void:
 	estado = Estado.AIRE
 	_t_aire = Ataques.AIRE_DURA
 	modelo.reproducir("reposo", 0.3)
-	Sonidos.tocar(self, "escorpion_amenaza", 0.0, 0.7)
+	Sonidos.tocar(self, "escorpion_amenaza", 0.0, 0.85)
 
 
 ## Terminó un golpe entero: va el que sigue del patrón. Si la araña ya se fue, lo corta y descansa.
@@ -729,7 +729,7 @@ func al_ser_desviado(golpe: Golpe) -> void:
 	_terminar_filos()
 	if colas:
 		colas.soltar_todo()
-	Sonidos.tocar(self, "escorpion_chillido", 0.0, 1.25)
+	Sonidos.tocar(self, "escorpion_chillido", 0.0, 1.12)
 	estado = Estado.DESVIADO
 	modelo.reproducir("golpe_recibido", 0.05, true)
 
@@ -779,7 +779,7 @@ func _empezar_cubierto() -> bool:
 	_espera_cubrir = Ataques.CUBRE_CADA
 	_t_cubierto = Ataques.CUBRE_DURA
 	modelo.reproducir("tenaza", 0.08, true)
-	Sonidos.tocar(self, "escorpion_amenaza", 2.0, 1.3)
+	Sonidos.tocar(self, "escorpion_cruza")
 	return true
 
 
@@ -831,7 +831,7 @@ func _empezar_agarre(arana: Arana) -> void:
 	_t_agarre = 0.0
 	arana.agarrar()
 	estado = Estado.AGARRANDO
-	Sonidos.tocar(self, "escorpion_amenaza", 2.0, 0.9)
+	Sonidos.tocar(self, "escorpion_agarra")
 
 
 func _agarrar(delta: float) -> float:
@@ -1051,7 +1051,7 @@ func _al_golpear(golpe: Golpe) -> void:
 		return
 	_sin_reaccion = Ataques.ENTRE_REACCIONES * REACCION_FASE[fase - 1]
 	estado = Estado.GOLPEADO
-	Sonidos.tocar(self, "escorpion_amenaza", 2.0, 1.3)
+	Sonidos.tocar(self, "escorpion_amenaza", 2.0, 1.15)
 	_t_golpe = modelo.animacion.get_animation("golpe_recibido").length
 	modelo.reproducir("golpe_recibido", 0.05, true)
 
@@ -1515,7 +1515,7 @@ func _largar_chorro(i: int) -> void:
 		var lado := (meta - desde).cross(Vector3.UP).normalized()
 		meta += lado * [0.0, 1.4, -1.4][i % 3]
 	Veneno.lanzar(get_parent(), desde, meta, tiempo, VENENO_DANO, self, a)
-	Sonidos.tocar(self, "veneno_escupe")
+	Sonidos.tocar(self, "escorpion_veneno")
 
 
 ## Las estrellitas de aviso del veneno y de los latigazos, en la punta que va a pegar.
@@ -1592,7 +1592,7 @@ func _empezar_amenaza() -> void:
 	estado = Estado.AMENAZANDO
 	_t_amenaza = 0.0
 	modelo.reproducir("amenaza", 0.15, true)
-	Sonidos.tocar(self, "escorpion_amenaza", 3.0, 0.85)  # un siseo más grave y fuerte que el de cada ataque
+	Sonidos.tocar(self, "escorpion_amenaza", 3.0, 0.85)  # un gruñido más grave y fuerte que el de cada ataque
 	if colas:
 		colas.alzar(0)
 		colas.alzar(1)
