@@ -11,6 +11,8 @@ const DORADO := Color(1.0, 0.80, 0.25)
 
 ## De 0 a 1: cuánta fuerza junta la hoja. La estela sale más ancha y dorada.
 var carga := 0.0
+## Grupo de los que están de su lado: les pasa de largo. Si no, el primero que se cruza frena el golpe.
+var no_toca := &""
 
 var _golpe: Golpe
 var _tocados: Array[Vida] = []
@@ -77,6 +79,11 @@ func _buscar(desde: Vector3, hasta: Vector3, corte: Vector3) -> void:
 	q.collide_with_bodies = false
 	q.hit_from_inside = true
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	while r and no_toca and _es_de_los_suyos(r.collider):
+		var afuera := q.exclude
+		afuera.append(r.rid)
+		q.exclude = afuera
+		r = get_world_3d().direct_space_state.intersect_ray(q)
 	if not r:
 		return
 	var zona := r.collider as ZonaGolpeable
@@ -88,6 +95,11 @@ func _buscar(desde: Vector3, hasta: Vector3, corte: Vector3) -> void:
 	golpe.direccion = corte.normalized()
 	zona.vida.recibir(golpe)
 	impacto.emit(zona, golpe)
+
+
+func _es_de_los_suyos(quien: Object) -> bool:
+	var zona := quien as ZonaGolpeable
+	return zona and zona.vida and zona.vida.get_parent().is_in_group(no_toca)
 
 
 func _dibujar(base: Vector3, punta: Vector3) -> void:

@@ -12,7 +12,7 @@ const TAMANO := 1.5
 const ARANA := 1.5
 
 ## Los patrones de cada fase: qué golpes hace, siempre en ese orden. Son lo que se aprende de él.
-## Los golpes del medio se desvían pero no lo frenan; el último, si se desvía, lo deja descubierto.
+## Desviar un golpe no lo frena: le gasta la postura (ver POSTURA_ROTA).
 ## Lo elige por la distancia y el ángulo del primer golpe. peso: qué tan seguido.
 const PATRONES := [
 	{
@@ -35,7 +35,7 @@ const LENTO := 0.7
 const SIGUE_ANGULO := 35.0
 ## Segundos que descansa al terminar un patrón, por fase. Siempre lo mismo, para poder contarlo.
 const DESCANSO := [1.0, 0.65, 0.45]
-## Después de que lo desvían ya estuvo descubierto: descansa solo esto.
+## Después de perder la postura ya estuvo descubierto: descansa solo esto.
 const DESCANSO_DESVIADO := 0.35
 ## Velocidad de la animación después de pegar. Más = se recupera antes.
 const RITMO_VUELTA := 1.7
@@ -47,8 +47,11 @@ const COLA_ATRAS := 50.0  # grados desde su frente
 const AIRE_DURA := 3.2    # segundos
 ## Aguanta un combo; con este corte se le termina la pausa. O se cura una o se pega.
 const AIRE_CORTES := 4
-## Cuánto más queda descubierto si se lo desvían.
-const DESCUBIERTO := 0.55
+## La postura es invisible, y cuántos desvíos aguanta sale de su vida máxima (Vida.postura()).
+## Si pasa este tiempo sin que le desvíen nada recupera uno, y después otro.
+const POSTURA_VUELVE := 8.0
+## Cuánto queda descubierto cuando la pierde.
+const POSTURA_ROTA := 2.6
 ## Apunta a donde va a estar la araña dentro de estos segundos, contando hasta esta velocidad (caminando).
 ## Con un dash o corriendo se le escapa.
 const ANTICIPA := 0.18

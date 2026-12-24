@@ -1,6 +1,7 @@
 extends SceneTree
-## Los patrones del escorpión: siempre los mismos golpes en el mismo orden, se desvían enteros, y solo
-## el último lo deja descubierto.
+## Los patrones del escorpión: siempre los mismos golpes en el mismo orden, y se desvían enteros
+## sin que eso lo frene.
+## Y la postura: al cuarto desvío la pierde y queda descubierto.
 ## godot --headless --path juego --fixed-fps 120 --script res://jefes/escorpion/pruebas/probar_patrones.gd
 
 const Ataques := preload("res://jefes/escorpion/ataques_escorpion.gd")
@@ -94,6 +95,8 @@ func _probar() -> void:
 	while esc.ataque: await _pasar(1)
 	esc.ataca = false
 
+	await _perder_postura()
+	await _tenaza_con_crias()
 	await _suelto()
 	print("OK" if fallas == 0 else "%d FALLAS" % fallas)
 	quit(mini(fallas, 1))
@@ -107,7 +110,7 @@ func _un_patron(fase: int, nombre: String) -> void:
 	esc.hacer_patron(nombre)
 	var pedido := -1
 	var cuando: Array[float] = []
-	var freno_antes := false
+	var freno := false
 	var t := 0
 	while esc.estado == esc.Estado.ATACANDO and t < 1200:
 		var a: Dictionary = Ataques.LISTA[esc.ataque]
@@ -119,27 +122,91 @@ func _un_patron(fase: int, nombre: String) -> void:
 		t += 1
 		if desvios > n:
 			cuando.append(snappedf(t / 120.0, 0.01))
-			freno_antes = freno_antes or (esc.estado == esc.Estado.DESVIADO and desvios < pasos.size())
+			freno = freno or esc.estado == esc.Estado.DESVIADO
 	_comprobar(hechos == Array(pasos, TYPE_STRING, "", null), "fase %d, %s: hace %s" % [fase, nombre, hechos])
-	var ultimo: Dictionary = Ataques.LISTA[pasos.back()]
 	var desviables := pasos.filter(func(p: String) -> bool: return Ataques.LISTA[p].desviable).size()
 	_comprobar(desvios == desviables and golpes == pasos.size() - desviables, "  desvía %d de %d, a los %s s" % [desvios, desviables, cuando])
 	if desvios != desviables:
 		print("  dato: golpes %d, araña en %s mirando a %.2f, jefe a %.2f, pedido %d" % [golpes, arana.global_position, arana.rotation.y, esc.rotation.y, pedido])
-	_comprobar(not freno_antes, "  los golpes del medio no lo frenan")
-	if ultimo.desviable:
-		_comprobar(esc.estado == esc.Estado.DESVIADO, "  el último lo deja descubierto")
-		var pasados := 0
-		while esc.estado == esc.Estado.DESVIADO:
-			# la cola llega más lejos que la katana: hay que arrimarse
-			var d := esc.global_position - arana.global_position
-			arana.direccion = Vector2(d.x, d.z).normalized() if pasados < 60 else Vector2.ZERO
-			if pasados >= 40: arana.katana.atacar()
-			await _pasar(1)
-			pasados += 1
-		arana.direccion = Vector2.ZERO
-		_comprobar(cortes >= (1 if pasos.back() == "coletazo" else 2), "  y entran %d cortes en %.2f s" % [cortes, pasados / 120.0])
+	_comprobar(not freno, "  desviarlos no lo frena")
 	esc.ataca = false
+
+
+## Cuatro desvíos le sacan la postura, aunque sean de patrones distintos. Si lo dejan en paz la recupera.
+func _perder_postura() -> void:
+	await _armar(1, "uno_dos_aguijon")
+	esc._pausa = 99.0
+	esc.ataca = true
+	for nombre: String in ["uno_dos_aguijon", "aguijon"]:
+		_comprobar(esc.estado != esc.Estado.DESVIADO, "con %d desvíos sigue entero" % desvios)
+		esc.hacer_patron(nombre)
+		var pedido := -1
+		while esc.estado == esc.Estado.ATACANDO:
+			if esc._paso != pedido and esc.cuadro >= Ataques.LISTA[esc.ataque].pega.x - ANTES * Ataques.CUADROS:
+				pedido = esc._paso
+				arana.desvio.pedir()
+			await _pasar(1)
+		arana.rotation.y = PI
+	_comprobar(desvios == 4 and esc.estado == esc.Estado.DESVIADO, "al desvío número %d pierde la postura" % desvios)
+	var pasados := 0
+	while esc.estado == esc.Estado.DESVIADO:
+		var d := esc.global_position - arana.global_position
+		arana.direccion = Vector2(d.x, d.z).normalized() if pasados < 60 else Vector2.ZERO
+		if pasados >= 40: arana.katana.atacar()
+		await _pasar(1)
+		pasados += 1
+	arana.direccion = Vector2.ZERO
+	_comprobar(cortes >= 4 and esc._postura == 0, "  descubierto %.2f s, entran %d cortes" % [pasados / 120.0, cortes])
+	esc.ataca = false
+	esc.objetivo = null
+	esc._postura = 1
+	esc._t_postura = 0.0
+	await _pasar(int(Ataques.POSTURA_VUELVE * 120.0) - 60)
+	var antes: int = esc._postura
+	await _pasar(120)
+	_comprobar(antes == 1 and esc._postura == 0, "recupera un desvío a los %.0f s" % Ataques.POSTURA_VUELVE)
+	var maxima: float = esc.vida.maxima
+	esc.vida.maxima = maxima * 2.0
+	_comprobar(esc.vida.postura() == 8, "con el doble de vida máxima aguantaría %d desvíos" % esc.vida.postura())
+	esc.vida.maxima = maxima
+	var veneno := Golpe.new(12.0, 1.0, esc)
+	veneno.de_lejos = true
+	esc.estado = esc.Estado.LATIGANDO
+	esc.al_ser_desviado(veneno)
+	_comprobar(esc._postura == 0, "desviar el veneno no le gasta la postura")
+	for i in esc.vida.postura():
+		esc.al_ser_desviado(Golpe.new(16.0, 1.0, esc))
+	_comprobar(esc.estado == esc.Estado.DESVIADO, "los látigos también le gastan la postura")
+
+
+## La roja no se frena con nada: ni con F, ni con una cría en el medio, ni porque una cría la acabe de morder.
+func _tenaza_con_crias() -> void:
+	const Cria := preload("res://jefes/escorpion/cria_escorpion.gd")
+	for caso: String in ["una cría en el medio", "una cría que la acaba de morder"]:
+		await _armar(1, "tenaza")
+		var cria := Cria.new()
+		esc.get_parent().add_child(cria)
+		cria.global_position = arana.global_position.lerp(esc.global_position, 0.25)
+		var danos: Array[float] = []
+		var anotar := func(g: Golpe) -> void: danos.append(g.dano)
+		arana.vida.golpeada.connect(anotar)
+		esc.ataca = true
+		esc.hacer_patron("tenaza")
+		var pega: Vector2 = Ataques.LISTA.tenaza.pega
+		var mordio := caso == "una cría en el medio"
+		var pidio := false
+		while esc.estado == esc.Estado.ATACANDO:
+			if not mordio and esc.cuadro >= pega.x - 6:
+				mordio = true
+				arana.vida.recibir(Golpe.new(7.0, 0.1, cria))
+			if not pidio and esc.cuadro >= pega.x - 2:
+				pidio = true
+				arana.desvio.pedir()
+			await _pasar(1)
+		esc.ataca = false
+		arana.vida.golpeada.disconnect(anotar)
+		_comprobar(danos.count(Ataques.LISTA.tenaza.dano) == 1 and not cria.muerta(), "la tenaza entra igual con %s, y a la cría no la toca (%s)" % [caso, danos])
+		cria.queue_free()
 
 
 ## Suelto un rato en cada fase: todo lo que hace es un patrón, entero o cortado.

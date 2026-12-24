@@ -181,7 +181,8 @@ var _arriba := false          # la araña está trepada: la espera cerca
 var _pegando := false
 var _perdido := false         # el golpe dio contra algo que la tapaba
 var _t_desviado := 0.0
-var _dura_desviado := 1.0
+var _postura := 0          # cuántos golpes le desviaron desde que la tenía entera
+var _t_postura := 0.0      # desde el último desvío, o desde que recuperó uno
 var _filos: Array[Filo] = []
 var _destellos: Array[MeshInstance3D] = []
 var _fuerza: MeshInstance3D    # el dibujo de la carga y del golpe contra la arena
@@ -193,6 +194,7 @@ func _ready() -> void:
 	vida.agotada.connect(_morir)
 	for i in 5:
 		var filo := Filo.new()
+		filo.no_toca = &"crias_escorpion"
 		add_child(filo)
 		filo.impacto.connect(_al_tocar)
 		_filos.append(filo)
@@ -238,6 +240,7 @@ func colocar(lugar: Vector3, angulo := 0.0) -> void:
 	modelo.apoyar()
 	if estado != Estado.MUERTO:
 		_soltar_ataque()
+		_postura = 0
 		estado = Estado.REPOSO
 		_pausa = Ataques.DESCANSO[fase - 1]
 
@@ -245,6 +248,7 @@ func colocar(lugar: Vector3, angulo := 0.0) -> void:
 func _physics_process(delta: float) -> void:
 	var ritmo := 1.0
 	_sin_reaccion -= delta
+	_recuperar_postura(delta)
 	_espera_enterrar -= delta
 	_espera_veneno -= delta
 	_espera_amenaza -= delta
@@ -459,7 +463,7 @@ func atacar(nombre: String) -> void:
 	_empezar_golpe(nombre)
 
 
-## El golpe que cierra el patrón: desviarlo lo deja descubierto.
+## El golpe que cierra el patrón.
 func _es_el_ultimo() -> bool:
 	return _paso >= _pasos.size() - 1
 
@@ -610,28 +614,43 @@ func _al_tocar(_zona: ZonaGolpeable, golpe: Golpe) -> void:
 	Impacto.mostrar(get_parent(), golpe)
 
 
-## Le desviaron el golpe. Si era el último del patrón, rebota y queda descubierto lo que le faltaba, y un
-## poco más. Los del medio no lo frenan: ya viene el que sigue.
-func al_ser_desviado(_golpe: Golpe) -> void:
-	if estado != Estado.ATACANDO or not _es_el_ultimo():
+## Le desviaron el golpe. No lo frena: pierde un poco de postura, y recién cuando se le termina queda descubierto.
+func al_ser_desviado(golpe: Golpe) -> void:
+	if golpe.de_lejos or not estado in [Estado.ATACANDO, Estado.LATIGANDO]:
 		return
-	_dura_desviado = maxf(_largo(ataque) - cuadro / Ataques.CUADROS, 0.0) / Ataques.RITMO_VUELTA + Ataques.DESCUBIERTO
+	_postura += 1
+	_t_postura = 0.0
+	if _postura < vida.postura():
+		return
+	_postura = 0
 	_t_desviado = 0.0
 	_terminar_filos()
+	if colas:
+		colas.soltar_todo()
+	Sonidos.tocar(self, "escorpion_chillido", 0.0, 1.25)
 	estado = Estado.DESVIADO
 	modelo.reproducir("golpe_recibido", 0.05, true)
 
 
-## Sale para atrás de golpe y vuelve despacio.
+func _recuperar_postura(delta: float) -> void:
+	if _postura == 0:
+		return
+	_t_postura += delta
+	if _t_postura >= Ataques.POSTURA_VUELVE:
+		_postura -= 1
+		_t_postura = 0.0
+
+
+## Perdió la postura: sale para atrás de golpe y vuelve despacio.
 func _tambalear(delta: float) -> float:
 	const REBOTE := 0.23  # hasta acá la animación va para atrás
 	_t_desviado += delta
 	_mover(-global_basis.z * maxf(1.0 - _t_desviado / REBOTE, 0.0) * 0.8 * delta, 0.0)
-	if _t_desviado >= _dura_desviado:
+	if _t_desviado >= Ataques.POSTURA_ROTA:
 		_descansar(Ataques.DESCANSO_DESVIADO)
 	if _t_desviado < REBOTE:
 		return 1.0
-	return (_largo("golpe_recibido") - REBOTE) / maxf(_dura_desviado - REBOTE, 0.1)
+	return (_largo("golpe_recibido") - REBOTE) / (Ataques.POSTURA_ROTA - REBOTE)
 
 
 ## Después de atacar recula hasta que las pinzas no quedan encima de la araña.
@@ -786,6 +805,7 @@ func _al_golpear(_golpe: Golpe) -> void:
 		_soltar_ataque()
 		if colas:
 			colas.soltar_todo()
+		_postura = 0
 		estado = Estado.GOLPEADO
 		_t_golpe = CAMBIO_FASE
 		_rugir = CON_PAUSAS

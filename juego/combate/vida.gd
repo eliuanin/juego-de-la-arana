@@ -9,6 +9,8 @@ signal curada(cuanto: float)
 
 ## Qué parte del daño pasa cuando el golpe se frena con la guardia.
 const DANO_EN_GUARDIA := 0.30
+## La postura de los jefes sale de su vida máxima: por cada tanto de vida aguantan un desvío. El escorpión, 540: cuatro.
+const VIDA_POR_DESVIO := 135.0
 
 @export var maxima := 100.0
 ## Recibe golpes pero no pierde vida (el muñeco).
@@ -21,6 +23,11 @@ const DANO_EN_GUARDIA := 0.30
 var defensa: Callable
 
 @onready var actual := maxima
+
+
+## Cuántos golpes hay que desviarle para que pierda la postura.
+func postura() -> int:
+	return maxi(roundi(maxima / VIDA_POR_DESVIO), 1)
 
 
 ## Recupera vida, sin pasarse del máximo. A quien ya murió no lo revive.
