@@ -149,6 +149,7 @@ var _chasquido := -1.0
 var crias: Array[Node3D] = []
 
 @onready var vida: Vida = $Vida
+@onready var postura := Postura.new(vida)
 @onready var modelo := $Modelo
 @onready var _formas: Array[CollisionShape3D] = [$ChoqueCuerpo, $ChoquePinzas]
 
@@ -181,8 +182,6 @@ var _arriba := false          # la araña está trepada: la espera cerca
 var _pegando := false
 var _perdido := false         # el golpe dio contra algo que la tapaba
 var _t_desviado := 0.0
-var _postura := 0          # cuántos golpes le desviaron desde que la tenía entera
-var _t_postura := 0.0      # desde el último desvío, o desde que recuperó uno
 var _filos: Array[Filo] = []
 var _destellos: Array[MeshInstance3D] = []
 var _fuerza: MeshInstance3D    # el dibujo de la carga y del golpe contra la arena
@@ -240,7 +239,7 @@ func colocar(lugar: Vector3, angulo := 0.0) -> void:
 	modelo.apoyar()
 	if estado != Estado.MUERTO:
 		_soltar_ataque()
-		_postura = 0
+		postura.reponer()
 		estado = Estado.REPOSO
 		_pausa = Ataques.DESCANSO[fase - 1]
 
@@ -248,7 +247,7 @@ func colocar(lugar: Vector3, angulo := 0.0) -> void:
 func _physics_process(delta: float) -> void:
 	var ritmo := 1.0
 	_sin_reaccion -= delta
-	_recuperar_postura(delta)
+	postura.actualizar(delta)
 	_espera_enterrar -= delta
 	_espera_veneno -= delta
 	_espera_amenaza -= delta
@@ -618,11 +617,8 @@ func _al_tocar(_zona: ZonaGolpeable, golpe: Golpe) -> void:
 func al_ser_desviado(golpe: Golpe) -> void:
 	if golpe.de_lejos or not estado in [Estado.ATACANDO, Estado.LATIGANDO]:
 		return
-	_postura += 1
-	_t_postura = 0.0
-	if _postura < vida.postura():
+	if not postura.gastar():
 		return
-	_postura = 0
 	_t_desviado = 0.0
 	_terminar_filos()
 	if colas:
@@ -630,15 +626,6 @@ func al_ser_desviado(golpe: Golpe) -> void:
 	Sonidos.tocar(self, "escorpion_chillido", 0.0, 1.25)
 	estado = Estado.DESVIADO
 	modelo.reproducir("golpe_recibido", 0.05, true)
-
-
-func _recuperar_postura(delta: float) -> void:
-	if _postura == 0:
-		return
-	_t_postura += delta
-	if _t_postura >= Ataques.POSTURA_VUELVE:
-		_postura -= 1
-		_t_postura = 0.0
 
 
 ## Perdió la postura: sale para atrás de golpe y vuelve despacio.
@@ -805,7 +792,7 @@ func _al_golpear(_golpe: Golpe) -> void:
 		_soltar_ataque()
 		if colas:
 			colas.soltar_todo()
-		_postura = 0
+		postura.reponer()
 		estado = Estado.GOLPEADO
 		_t_golpe = CAMBIO_FASE
 		_rugir = CON_PAUSAS

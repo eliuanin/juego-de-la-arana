@@ -47,10 +47,7 @@ const COLA_ATRAS := 50.0  # grados desde su frente
 const AIRE_DURA := 3.2    # segundos
 ## Aguanta un combo; con este corte se le termina la pausa. O se cura una o se pega.
 const AIRE_CORTES := 4
-## La postura es invisible, y cuántos desvíos aguanta sale de su vida máxima (Vida.postura()).
-## Si pasa este tiempo sin que le desvíen nada recupera uno, y después otro.
-const POSTURA_VUELVE := 8.0
-## Cuánto queda descubierto cuando la pierde.
+## Cuánto queda descubierto cuando pierde la postura (combate/postura.gd).
 const POSTURA_ROTA := 2.6
 ## Apunta a donde va a estar la araña dentro de estos segundos, contando hasta esta velocidad (caminando).
 ## Con un dash o corriendo se le escapa.

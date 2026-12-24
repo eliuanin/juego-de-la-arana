@@ -55,7 +55,7 @@ func _ataque(nombre: String, lugar: Vector3, cada := Callable(), centro := CENTR
 
 func _probar() -> void:
 	var partes := OS.get_cmdline_user_args()
-	for parte: String in ["tambor", "cubierta", "salto", "lengua", "tragar", "inflar", "furia", "pelea"]:
+	for parte: String in ["tambor", "cubierta", "salto", "lengua", "tragar", "inflar", "postura", "furia", "pelea"]:
 		if partes.is_empty() or parte in partes:
 			print("-- ", parte)
 			var e := await _empezar()
@@ -246,7 +246,8 @@ func _parte_lengua() -> void:
 			if not listo[0] and sapo._t > Sapo.LENGUA_AVISO + (lejos - 3.5) / LenguaSapo.SALE - 0.09:
 				listo[0] = true
 				arana.desvio.pedir())
-		_ver("  desviada, el sapo queda mareado", desvios == 1 and golpes == 0 and sapo._descanso > 1.0 and not sapo._lengua.visible, desvios)
+		_ver("  desviada, la guarda y sigue como si nada", desvios == 1 and golpes == 0 and sapo._descanso <= Sapo.DESCANSO.lengua and not sapo._lengua.visible, desvios)
+		sapo.postura.reponer()
 	await _ataque("lengua", CENTRO + Vector3(0, 0, -25))
 	_ver("más lejos no llega", golpes == 0, golpes)
 	await _ataque("lengua", Vector3(-42, 0, -3), Callable(), Vector3(-42, 0, 14))
@@ -335,6 +336,47 @@ func _parte_inflar() -> void:
 	arana.katana.atacar()
 	await _esperar(0.6)
 	_ver("y ahí el corte entra", sapo.vida.actual < vida_sapo, sapo.vida.actual)
+
+
+## Al sexto desvío pierde la postura: deja de atacar y de girar un rato, y se le puede pegar.
+func _parte_postura() -> void:
+	_ver("por su vida máxima aguanta 6 desvíos", sapo.vida.postura() == 6, sapo.vida.postura())
+	var lugar := Vector3(4, 0, -11)
+	var cayo_en := [0]
+	for n in 6:
+		var listo := [false]
+		await _ataque("golpe_tambor", lugar, func(ondas: Array) -> void:
+			if ondas and not listo[0] and (ondas[0].global_position.distance_to(arana.global_position) - 1.6) / OndaRecta.VELOCIDAD < 0.08:
+				listo[0] = true
+				arana.desvio.pedir()
+			if sapo.ataque == "descubierto" and cayo_en[0] == 0:
+				cayo_en[0] = n + 1)
+	_ver("la pierde al sexto, no antes", cayo_en[0] == 6, cayo_en[0])
+
+	for i in 6:
+		sapo.al_ser_desviado(Golpe.new(10.0, 1.0, sapo))
+	sapo.ataca = true
+	await _esperar(0.1)
+	var angulo: float = sapo.rotation.y
+	var antes: float = sapo.vida.actual
+	arana.colocar(CENTRO + Vector3(0, 0, 9))
+	sapo.vida.recibir(Golpe.new(10.0, 1.0, arana))
+	var n := 0
+	while sapo.ataque == "descubierto" and n < 120 * 6:
+		await physics_frame
+		n += 1
+	_ver("queda descubierto y quieto, y los cortes le entran", absf(n / 120.0 + 0.1 - Sapo.POSTURA_ROTA) < 0.1 and sapo.rotation.y == angulo and sapo.vida.actual == antes - 10.0, "%.2f s" % (n / 120.0 + 0.1))
+	sapo.ataca = false
+
+	# en pleno salto no se cae: recién cuando toca el piso
+	sapo.atacar("salto")
+	await _esperar(Sapo.SALTO_AVISO + 0.4)
+	for i in 6:
+		sapo.al_ser_desviado(Golpe.new(10.0, 1.0, sapo))
+	await _esperar(0.1)
+	var volando: bool = sapo._volando and sapo.ataque == "salto"
+	await _esperar(Sapo.SALTO_VUELO)
+	_ver("en el aire espera a caer", volando and sapo.ataque == "descubierto" and sapo.global_position.y == 0.0, sapo.global_position.y)
 
 
 func _parte_furia() -> void:

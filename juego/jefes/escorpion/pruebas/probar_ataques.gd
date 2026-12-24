@@ -168,7 +168,7 @@ func _cortes() -> void:
 		var contacto := t_golpe
 		await _armar(nombre, 4.9)
 		await _pasar(contacto - 12)
-		esc._postura = esc.vida.postura() - 1  # este desvío se la rompe
+		esc.postura.gastada = esc.vida.postura() - 1  # este desvío se la rompe
 		arana.desvio.pedir()
 		var antes: float = esc.vida.actual
 		var desde := -1

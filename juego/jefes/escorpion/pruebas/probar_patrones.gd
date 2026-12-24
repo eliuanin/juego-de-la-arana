@@ -156,15 +156,15 @@ func _perder_postura() -> void:
 		await _pasar(1)
 		pasados += 1
 	arana.direccion = Vector2.ZERO
-	_comprobar(cortes >= 4 and esc._postura == 0, "  descubierto %.2f s, entran %d cortes" % [pasados / 120.0, cortes])
+	_comprobar(cortes >= 4 and esc.postura.gastada == 0, "  descubierto %.2f s, entran %d cortes" % [pasados / 120.0, cortes])
 	esc.ataca = false
 	esc.objetivo = null
-	esc._postura = 1
-	esc._t_postura = 0.0
-	await _pasar(int(Ataques.POSTURA_VUELVE * 120.0) - 60)
-	var antes: int = esc._postura
+	esc.postura.gastada = 1
+	esc.postura._t = 0.0
+	await _pasar(int(Postura.VUELVE * 120.0) - 60)
+	var antes: int = esc.postura.gastada
 	await _pasar(120)
-	_comprobar(antes == 1 and esc._postura == 0, "recupera un desvío a los %.0f s" % Ataques.POSTURA_VUELVE)
+	_comprobar(antes == 1 and esc.postura.gastada == 0, "recupera un desvío a los %.0f s" % Postura.VUELVE)
 	var maxima: float = esc.vida.maxima
 	esc.vida.maxima = maxima * 2.0
 	_comprobar(esc.vida.postura() == 8, "con el doble de vida máxima aguantaría %d desvíos" % esc.vida.postura())
@@ -173,7 +173,7 @@ func _perder_postura() -> void:
 	veneno.de_lejos = true
 	esc.estado = esc.Estado.LATIGANDO
 	esc.al_ser_desviado(veneno)
-	_comprobar(esc._postura == 0, "desviar el veneno no le gasta la postura")
+	_comprobar(esc.postura.gastada == 0, "desviar el veneno no le gasta la postura")
 	for i in esc.vida.postura():
 		esc.al_ser_desviado(Golpe.new(16.0, 1.0, esc))
 	_comprobar(esc.estado == esc.Estado.DESVIADO, "los látigos también le gastan la postura")
