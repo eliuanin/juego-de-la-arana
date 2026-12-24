@@ -14,6 +14,7 @@ func _initialize() -> void:
 
 
 func _capturar(destino: String) -> void:
+	await process_frame
 	var amb := WorldEnvironment.new()
 	amb.environment = Environment.new()
 	amb.environment.background_mode = Environment.BG_COLOR
