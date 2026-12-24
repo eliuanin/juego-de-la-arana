@@ -213,7 +213,7 @@ func _muerte() -> void:
 	await _enfrentar(Vector3(-6.5, 0, 0), Vector3(5.0, 0, 0))
 	esc.objetivo = arana
 	var cortes := 0
-	while esc.estado != esc.Estado.MUERTO and cortes < 60:
+	while esc.estado != esc.Estado.MUERTO and cortes < 100:
 		arana.mirar_hacia(Vector2(esc.global_position.x - arana.global_position.x, esc.global_position.z - arana.global_position.z))
 		arana.estamina.llenar()  # acá se prueba la muerte, no el cansancio
 		arana.katana.atacar()

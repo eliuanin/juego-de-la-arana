@@ -321,9 +321,8 @@ func _pelea() -> void:
 	arana.vida.inmortal = true
 	var cuenta := {}
 	var orden: Array[String] = []
-	esc.ataco.connect(func(n: String) -> void:
-		cuenta[n] = cuenta.get(n, 0) + 1
-		orden.append(n))
+	esc.ataco.connect(func(n: String) -> void: cuenta[n] = cuenta.get(n, 0) + 1)
+	esc.empezo_patron.connect(func(n: String) -> void: orden.append(n))
 	var azar := RandomNumberGenerator.new()
 	azar.seed = 11
 	var afuera := 0.0
@@ -365,7 +364,7 @@ func _pelea() -> void:
 		peor_racha = maxi(peor_racha, racha)
 	print("  en 4 minutos: %s; recibió %d golpes; cortes a él %d; lo más que tardó en volver a atacar %.1f s; la araña estuvo trepada %d s" % [cuenta, golpes.size(), cortes, peor_espera / 120.0, arriba / 120])
 	_comprobar(cuenta.size() == 4, "usa los cuatro ataques")
-	_comprobar(peor_racha <= 2, "no repite el mismo más de %d seguidas" % peor_racha)
+	_comprobar(peor_racha <= 2, "no repite el mismo patrón más de %d seguidas" % peor_racha)
 	_comprobar(peor_espera < 120 * 20, "no se queda trabado")
 	_comprobar(afuera < 0.5 and arana_afuera < 0.2, "ninguno sale de la arena")
 	_comprobar(arma_afuera < 0.4, "pinzas y cola no atraviesan las paredes (%.2f)" % arma_afuera)

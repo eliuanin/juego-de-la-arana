@@ -242,12 +242,14 @@ func _poner_barra() -> void:
 	var capa := CanvasLayer.new()
 	capa.name = "Pantalla"
 	var barra := BarraEstamina.new()
-	barra.agregar(estamina, Color(0.96, 0.78, 0.26), EstaminaArana.DASH)
-	barra.agregar(seda, Color(0.62, 0.84, 1.0), SedaArana.TELARANA)
-	capa.add_child(barra)
+	barra.agregar(seda, Color(0.62, 0.84, 1.0), SedaArana.TELARANA, BarraEstamina.Dibujo.OVILLO)
+	barra.agregar(estamina, Color(0.96, 0.70, 0.20), EstaminaArana.DASH, BarraEstamina.Dibujo.RAYO)
 	var quedan := MoscasPantalla.new()
 	quedan.moscas = moscas
-	capa.add_child(quedan)
+	var hoja := VidaPantalla.new()
+	hoja.vida = vida
+	for parte: Control in [quedan, barra, hoja]:
+		capa.add_child(parte)
 	var version := Label.new()
 	version.text = Version.TEXTO
 	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 12)

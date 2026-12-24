@@ -1,62 +1,111 @@
 class_name MoscasPantalla
 extends Control
-## Las moscas que quedan, arriba de las barras de seda y estamina. Las comidas quedan como una sombra.
+## Las moscas que quedan, envueltas en seda y colgadas de un hilo debajo de las barras. Se hamacan
+## apenas; las comidas dejan el hilo cortado.
 
-const TAMANO := Vector2(15, 21)      # medio ancho y medio alto del capullo
-const PASO := 46.0
-## Desde el borde izquierdo y desde el de abajo hasta el centro de la primera.
-const LUGAR := Vector2(46, 122)
-const TINTA := BarraEstamina.TINTA
-const PAPEL := BarraEstamina.PAPEL
+const TAMANO := Vector2(12, 17)      # medio ancho y medio alto del capullo
+## El hilo del que cuelgan: baja del mango de la katana, dobla en CODO y pasa por debajo de las barras.
+const DESDE := Vector2(28, 66)
+const CODO := Vector2(26, 150)
+const HASTA := Vector2(258, 138)
+const LUGARES := [0.50, 0.69, 0.85]
+const CUELGA := [16.0, 12.0, 15.0]
 const HILO := Color(0.62, 0.58, 0.68)
+const CABEZA := Color(0.23, 0.20, 0.27)
 
 var moscas: MoscasArana
+var _reloj := 0.0
+var _antes := MoscasArana.CUANTAS
+var _empujon := 0.0
+var _colgadas: Array[Colgada] = []
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for i in MoscasArana.CUANTAS:
+		var c := Colgada.new()
+		c.cuelga = CUELGA[i]
+		c.position = _en_hilo(LUGARES[i])
+		_colgadas.append(c)
+		add_child(c)
 
 
-func _process(_delta: float) -> void:
-	queue_redraw()
+func _process(delta: float) -> void:
+	_reloj += delta
+	if moscas.quedan != _antes or moscas.falta > 0.0:
+		_empujon = 1.0
+	_antes = moscas.quedan
+	_empujon = move_toward(_empujon, 0.0, delta * 0.7)
+	var avisa := fmod(maxf(moscas.falta, 0.0), 0.12) > 0.06
+	for i in _colgadas.size():
+		# hamacarse es solo girar: no hace falta volver a dibujarlas
+		_colgadas[i].rotation = 0.05 * sin(_reloj * 1.7 + i * 1.9) + 0.30 * _empujon * sin(_reloj * 6.7 + i * 1.9)
+		_colgadas[i].poner(i < moscas.quedan, avisa)
 
 
 func _draw() -> void:
-	var y := get_viewport_rect().size.y - LUGAR.y
-	var avisa := fmod(maxf(moscas.falta, 0.0), 0.12) > 0.06
-	for i in MoscasArana.CUANTAS:
-		_mosca(Vector2(LUGAR.x + i * PASO, y), i < moscas.quedan, avisa)
-	var letra := Vector2(LUGAR.x + MoscasArana.CUANTAS * PASO - 14.0, y + 8.0)
-	var fuente := get_theme_default_font()
-	draw_string_outline(fuente, letra, "G", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, TINTA)
-	draw_string(fuente, letra, "G", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, PAPEL)
+	var hilo := PackedVector2Array()
+	for i in 17:
+		hilo.append(_en_hilo(i / 16.0))
+	draw_polyline(hilo, Trazo.TINTA, 5.0, true)
+	draw_polyline(hilo, Trazo.PAPEL, 2.0, true)
+	_tecla(HASTA + Vector2(20, 0))
 
 
-func _mosca(c: Vector2, queda: bool, avisa: bool) -> void:
-	var borde := PAPEL if avisa else TINTA
-	if not queda:
-		_ovalo(c, TAMANO + Vector2(3, 3), 0.0, Color(borde, 0.55))
-		_ovalo(c, TAMANO, 0.0, Color(PAPEL, 0.18))
-		return
-	for lado: float in [-1.0, 1.0]:  # alas
-		_ovalo(c + Vector2(13 * lado, -7), Vector2(13, 7), 0.6 * lado, borde)
-		_ovalo(c + Vector2(13 * lado, -7), Vector2(10, 4), 0.6 * lado, Color(0.81, 0.89, 0.93))
-	var cabeza := c + Vector2(0, -TAMANO.y - 1)
-	draw_circle(cabeza, 11, borde)
-	draw_circle(cabeza, 8, Color(0.23, 0.20, 0.27))
-	for lado: float in [-1.0, 1.0]:
-		draw_circle(cabeza + Vector2(5 * lado, -2), 4, Color(0.78, 0.20, 0.17))
-	_ovalo(c, TAMANO + Vector2(3, 3), 0.0, borde)
-	_ovalo(c, TAMANO, 0.0, PAPEL)
-	for h: float in [-0.55, -0.1, 0.35, 0.72]:  # vueltas de hilo
-		var ancho := TAMANO.x * sqrt(1.0 - h * h) - 1.0
-		var alto := c.y + TAMANO.y * h
-		draw_line(Vector2(c.x - ancho, alto + 3), Vector2(c.x + ancho, alto - 3), HILO, 2.0, true)
+func _en_hilo(s: float) -> Vector2:
+	return DESDE.lerp(CODO, s).lerp(CODO.lerp(HASTA, s), s)
 
 
-func _ovalo(c: Vector2, medio: Vector2, giro: float, color: Color) -> void:
-	var puntos := PackedVector2Array()
-	for i in 24:
-		var a := TAU * i / 24.0
-		puntos.append(c + (Vector2(cos(a), sin(a)) * medio).rotated(giro))
-	draw_colored_polygon(puntos, color)
+func _tecla(c: Vector2) -> void:
+	var caja := PackedVector2Array([c + Vector2(-11, -11), c + Vector2(11, -12), c + Vector2(12, 11), c + Vector2(-10, 12)])
+	Trazo.forma(self, caja, Trazo.PAPEL, 2.0, 0.0)
+	draw_string(Trazo.LETRA, c + Vector2(-Trazo.ancho("G", 16) * 0.5 + 0.5, 6), "G", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Trazo.TINTA)
+
+
+## Una mosca con su pedacito de hilo, o el hilo cortado si ya se la comió.
+class Colgada extends Node2D:
+	var cuelga := 0.0
+	var viva := true
+	var avisa := false
+
+
+	func poner(esta: bool, avisando: bool) -> void:
+		if esta != viva or avisando != avisa:
+			viva = esta
+			avisa = avisando
+			queue_redraw()
+
+
+	func _draw() -> void:
+		if viva:
+			_mosca()
+		else:
+			_cortado()
+
+
+	func _cortado() -> void:
+		var resto := PackedVector2Array([Vector2.ZERO, Vector2(1, 5), Vector2(-2, 10), Vector2(2, 14)])
+		draw_polyline(resto, Trazo.TINTA, 4.5, true)
+		draw_polyline(resto, HILO, 1.8, true)
+
+
+	## Cabeza abajo, como la deja una araña: el hilo sale de la punta del capullo.
+	func _mosca() -> void:
+		draw_line(Vector2.ZERO, Vector2(0, cuelga), Trazo.TINTA, 4.5, true)
+		draw_line(Vector2.ZERO, Vector2(0, cuelga), Trazo.PAPEL, 1.8, true)
+		var c := Vector2(0, cuelga + TAMANO.y)
+		var cabeza := c + Vector2(0, TAMANO.y + 1)
+		for lado: float in [-1.0, 1.0]:  # alas
+			Trazo.forma(self, Trazo.ovalo(c + Vector2(11 * lado, 3), Vector2(5, 11), -0.45 * lado), Color(0.81, 0.89, 0.93), 2.0)
+		Trazo.forma(self, Trazo.ovalo(cabeza, Vector2(7.5, 6.5)), CABEZA, 2.0)
+		for lado: float in [-1.0, 1.0]:
+			draw_colored_polygon(Trazo.ovalo(cabeza + Vector2(4.6 * lado, 1), Vector2(3.4, 4.2), 0.3 * lado), Trazo.ROJO)
+			draw_circle(cabeza + Vector2(4.2 * lado, -0.6), 1.1, Trazo.PAPEL)
+		var capullo := Trazo.ovalo(c, TAMANO)
+		Trazo.forma(self, capullo, Trazo.PAPEL, 2.0, 0.0)
+		draw_colored_polygon(Trazo.ovalo(c + Vector2(4.5, 2), Vector2(6, 13)), Trazo.PAPEL.lerp(HILO, 0.35))
+		for h: float in [-0.62, -0.25, 0.12, 0.48, 0.78]:  # vueltas de hilo
+			var medio := TAMANO.x * sqrt(1.0 - h * h) - 0.5
+			var y := c.y + TAMANO.y * h
+			draw_polyline(PackedVector2Array([Vector2(-medio, y - 2), Vector2(0, y + 2.4), Vector2(medio, y + 1)]), HILO.darkened(0.15), 1.6, true)
+		Trazo.contorno(self, capullo, 4.0 if avisa else 2.0, Trazo.ROJO if avisa else Trazo.TINTA)
