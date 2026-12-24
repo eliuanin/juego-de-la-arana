@@ -61,7 +61,8 @@ static func tocar(en: Node, nombre: String, db := 0.0, tono := 1.0) -> AudioStre
 ## Prepara un sonido que se repite sin corte, colgado de "en". Arranca con play().
 static func repetido(en: Node, nombre: String) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
-	var s := versiones(nombre)[0] as AudioStreamWAV
+	# una copia: si no, el mismo sonido pedido con tocar() tampoco se corta nunca
+	var s := versiones(nombre)[0].duplicate() as AudioStreamWAV
 	s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	s.loop_begin = 0
 	s.loop_end = roundi(s.get_length() * s.mix_rate)
