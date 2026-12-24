@@ -6,6 +6,8 @@ extends Node3D
 ## Se ve como las olas del coletazo de la araña (trofeos/agua_tambor.gd): celeste la del tambor, ámbar la del doble.
 ## Al terminar revienta en espuma (salpicadura.gd); eso es solo dibujo y ya no pega.
 ## Si se choca con algo (una piedra, un farol, un tronco, una pared) termina ahí: lo de atrás queda a cubierto.
+## El eco del tambor: las ámbar (las del golpe doble) que llegan al vidrio rebotan una vez y vuelven, un golpe
+## después, para el otro lado. Las piedras y los faroles no hacen eco.
 
 const VELOCIDAD := 32.0
 ## Con qué se choca: el terrario, los estorbos (piedras, faroles, torii) y lo que hay para trepar.
@@ -22,12 +24,19 @@ const TAMANO := Vector3(1.10, 0.90, 1.05)
 ## Cuánto tarda en levantarse, y el largo de las rayas que deja en el piso.
 const NACE := 0.14
 const ESTELA := 5.5
+## Cuánto después de llegar al vidrio sale el eco.
+const ECO_TARDA := 0.3
+## A esta distancia del vidrio, lo que la frena cuenta como el vidrio (el piso sube un poco contra el borde).
+const ECO_BORDE := 2.5
 
 var dano := 10.0
 var fuerza := 0.8
 var ambar := false
 var autor: Node3D
 var direccion := Vector3.FORWARD
+## Si al llegar al vidrio rebota (una sola vez: el eco ya no rebota).
+var eco := false
+var es_eco := false
 
 var _paso := false
 var _recorrido := 0.0
@@ -80,12 +89,66 @@ func _physics_process(delta: float) -> void:
 		_buscar(antes)
 	if is_queued_for_deletion():
 		return
+	var terrario := get_tree().get_first_node_in_group("terrario") as Terrario
+	var local := global_position - terrario.global_position
+	var vidrio := _junto_al_vidrio(local)
 	if choque:
+		# contra el vidrio, o contra el borde del piso que sube junto al vidrio
+		if vidrio != Vector3.ZERO:
+			_hacer_eco(vidrio)
+		elif _es_pared(choque.collider):
+			_hacer_eco(choque.normal)
 		_reventar()
 		return
-	var terrario := get_tree().get_first_node_in_group("terrario") as Terrario
-	if _recorrido > LARGO or not Terrario.INTERIOR.grow(0.5).has_point(global_position - terrario.global_position):
+	if _recorrido > LARGO or not Terrario.INTERIOR.grow(0.5).has_point(local):
+		if _recorrido <= LARGO:
+			_hacer_eco(vidrio)
 		_reventar()
+
+
+## Si está a menos de ECO_BORDE del vidrio, hacia dónde mira ese vidrio (hacia adentro); si no, cero.
+func _junto_al_vidrio(local: Vector3) -> Vector3:
+	var z := Terrario.INTERIOR
+	var n := Vector3.ZERO
+	if local.x > z.end.x - ECO_BORDE:
+		n.x = -1.0
+	elif local.x < z.position.x + ECO_BORDE:
+		n.x = 1.0
+	if local.z > z.end.z - ECO_BORDE:
+		n.z = -1.0
+	elif local.z < z.position.z + ECO_BORDE:
+		n.z = 1.0
+	return n.normalized()
+
+
+## Una pared del terrario: el vidrio, o las paredes de la arena.
+func _es_pared(cuerpo: Object) -> bool:
+	return cuerpo is Node and (Terrario.es_vidrio(cuerpo) or String((cuerpo as Node).name).begins_with("Pared"))
+
+
+## Rebota en el vidrio: un rato después sale otra igual, para el otro lado.
+func _hacer_eco(normal: Vector3) -> void:
+	normal.y = 0.0
+	if not eco or es_eco or absf(direccion.y) > 0.15 or normal.length() < 0.5:
+		return
+	normal = normal.normalized()
+	var vuelta := direccion.bounce(normal)
+	vuelta.y = 0.0
+	var otra := OndaRecta.new()
+	otra.dano = dano
+	otra.fuerza = fuerza
+	otra.ambar = ambar
+	otra.autor = autor
+	otra.es_eco = true
+	otra.direccion = vuelta.normalized()
+	otra.position = Vector3(global_position.x, global_position.y, global_position.z) + normal * 0.8
+	var padre := get_parent()
+	padre.get_tree().create_timer(ECO_TARDA, false, true).timeout.connect(func() -> void:
+		if is_instance_valid(padre):
+			padre.add_child(otra)
+			Sonidos.tocar(otra, "sapo_tambor", -6.0, 0.8)
+		else:
+			otra.free())
 
 
 ## Lo primero que se interpone entre donde estaba y donde va a estar, sin contar al sapo.

@@ -5,6 +5,10 @@ extends CharacterBody3D
 
 @export var velocidad := 4.5
 @export var velocidad_correr := 7.5
+## Bajo la lluvia del sapo (jefes/sapo/lluvia_sapo.gd): camina, corre y trepa a esta parte de su velocidad, y no
+## puede tirar telarañas (la seda mojada no pega).
+var mojada := false
+const MOJADA := 0.7
 @export var aceleracion := 40.0
 @export var giro := 11.0
 ## Si es falso, no lee el teclado: la mueve otro código escribiendo en "direccion".
@@ -275,7 +279,7 @@ func _physics_process(delta: float) -> void:
 		d *= PASO_EN_GUARDIA
 	if not pegada:  # trepada lo ve _trepar()
 		_corriendo = _corre(delta, d)
-	var meta := Vector3(d.x, 0, d.y) * (velocidad_correr if _corriendo else velocidad)
+	var meta := Vector3(d.x, 0, d.y) * (velocidad_correr if _corriendo else velocidad) * (MOJADA if mojada else 1.0)
 	if pegada:
 		velocity = Vector3.ZERO
 	elif _en_dash_aire:
@@ -952,7 +956,7 @@ func _trepar(delta: float, d: Vector2) -> void:
 			mov = costado * d3.dot(costado) + _cabeza() * d3.dot(-plano)
 	if mov.length() < 0.05:
 		return
-	mov = mov.limit_length(1.0) * (velocidad_correr if _corriendo else velocidad) * TREPAR * delta
+	mov = mov.limit_length(1.0) * (velocidad_correr if _corriendo else velocidad) * TREPAR * (MOJADA if mojada else 1.0) * delta
 	var hacia := mov.normalized()
 	# adelante hay otra superficie (de la pared al techo, del techo a la pared): pasa a esa
 	# con lugar para que el cuerpo no se meta en ella antes de pasar
@@ -1263,6 +1267,8 @@ func _revisar_llegada(delta: float, suelo: float) -> void:
 
 ## Tira una telaraña a un punto del mundo y gira hacia ahí.
 func tirar_telarana(destino: Vector3) -> void:
+	if mojada:
+		return
 	if katana.atacando() or aturdida() or moscas.comiendo() or not seda.alcanza(SedaArana.TELARANA) or not telarana.tirar(destino):
 		return
 	seda.gastar(SedaArana.TELARANA)

@@ -35,6 +35,9 @@ const PARCHE := Vector3(0, 2.4, 5.9)
 const ARRANQUE := 2.0
 const DESCANSO := {"golpe_tambor": 0.7, "golpe_doble": 1.0, "salto": 1.6, "lengua": 1.0,
 	"inflar": 1.4, "redoble": 1.8, "tragar": 2.6}
+## El costado izquierdo (+X) es de piedra: un corte de katana ahí hace esta parte del daño. Desde dónde empieza.
+const PIEDRA_DANO := 0.5
+const PIEDRA_DESDE := 1.2
 ## Cuánto gira por segundo, en radianes, y con cuánto error se conforma para atacar.
 const GIRO := 1.9
 const DE_FRENTE := 0.3
@@ -87,6 +90,10 @@ const POSTURA_ROTA := 3.0
 
 ## Enojado: desde qué parte de la vida, y cuánto más rápido hace todo.
 const FURIA_DESDE := 0.5
+## Al enojarse: cuándo croa, cuándo toca el tambor y cuándo se larga a llover, desde que ruge.
+const LLUVIA_CROA := 0.5
+const LLUVIA_TAMBOR := 1.1
+const LLUVIA_EMPIEZA := 1.4
 const FURIA_RAPIDEZ := 1.25
 const FURIA_DESCANSO := 0.7
 const REDOBLE := [1.2, 1.45, 1.75, 2.05, 2.4]
@@ -125,6 +132,8 @@ var _anteriores: Array[String] = []
 var _lengua := LenguaSapo.new()
 var _sombra := MeshInstance3D.new()
 var _aura := AuraSapo.new()
+## La segunda fase: llueve (lluvia_sapo.gd).
+var lluvia := LluviaSapo.new()
 var _la_vencio := false
 var _por_rugir := false    # se enojó en medio de un ataque: ruge al terminarlo
 
@@ -141,6 +150,7 @@ func _ready() -> void:
 	_armar_sombra()
 	_aura.sapo = self
 	add_child(_aura)
+	add_child(lluvia)
 	estomago.top_level = true
 	estomago.position = PANZA
 	add_child(estomago)
@@ -348,6 +358,7 @@ func _largar(a: Dictionary, desvio: float) -> void:
 	onda.dano = a.dano
 	onda.fuerza = a.fuerza
 	onda.ambar = a.ambar
+	onda.eco = a.ambar  # las del golpe doble rebotan en el vidrio
 	onda.autor = self
 	onda.direccion = hacia.normalized().rotated(Vector3.UP, desvio)
 	onda.position = desde
@@ -722,11 +733,22 @@ func _inflar() -> void:
 
 ## Inflado, el corte rebota: a él no le hace nada y le vuelve a quien pegó.
 func _defender(golpe: Golpe) -> Golpe.Resultado:
-	if not inflado or not golpe.autor is Arana:
+	if not golpe.autor is Arana:
 		return Golpe.Resultado.RECIBIDO
-	golpe.suena_desviado = "sapo_rebota"
-	_rebotar.call_deferred(golpe.autor, minf(golpe.dano * REBOTE_PARTE, REBOTE_TOPE))
-	return Golpe.Resultado.DESVIADO
+	if inflado:
+		golpe.suena_desviado = "sapo_rebota"
+		_rebotar.call_deferred(golpe.autor, minf(golpe.dano * REBOTE_PARTE, REBOTE_TOPE))
+		return Golpe.Resultado.DESVIADO
+	if not golpe.de_lejos and en_la_piedra(golpe.punto):  # la katana contra la piedra entra poco
+		golpe.dano *= PIEDRA_DANO
+		golpe.suena = "guardia"
+	return Golpe.Resultado.RECIBIDO
+
+
+## Si ese punto (en el mundo) cae en el costado de piedra: el izquierdo, del hombro a la pata.
+## Un golpe sin punto (en cero) no dice dónde pegó: cuenta como que no.
+func en_la_piedra(punto: Vector3) -> bool:
+	return punto != Vector3.ZERO and to_local(punto).x > PIEDRA_DESDE
 
 
 func _rebotar(arana: Arana, dano: float) -> void:
@@ -762,6 +784,24 @@ func _rugir() -> void:
 	_descanso = maxf(_descanso, RUGIDO)
 	modelo.hacer("furia")
 	Sonidos.tocar(self, "sapo_furia")  # con la boca abierta, no antes
+	_llamar_lluvia()
+
+
+## La segunda fase: croa, toca el tambor y se larga a llover.
+func _llamar_lluvia() -> void:
+	if lluvia.activa:
+		return
+	var pasos := create_tween()
+	pasos.tween_callback(Sonidos.tocar.bind(self, "sapo_croa", 4.0, 0.8)).set_delay(LLUVIA_CROA)
+	pasos.tween_callback(func() -> void:
+		if vida.actual <= 0.0:
+			return
+		Sonidos.tocar(self, "sapo_tambor_doble", 2.0, 0.85)
+		_aura.golpear(1.2, true)
+		get_tree().call_group("camara_accion", "sacudir", 0.25)).set_delay(LLUVIA_TAMBOR - LLUVIA_CROA)
+	pasos.tween_callback(func() -> void:
+		if vida.actual > 0.0:
+			lluvia.empezar()).set_delay(LLUVIA_EMPIEZA - LLUVIA_TAMBOR)
 
 
 func _rapidez() -> float:
@@ -831,6 +871,7 @@ func _armar_sombra() -> void:
 ## Si lo vencen en el aire, primero termina de caer.
 func _vencido() -> void:
 	_quitar_ondas()
+	lluvia.parar()
 	inflado = false
 	for zona: ZonaGolpeable in $Zonas.get_children():
 		zona.collision_layer = 0

@@ -161,6 +161,7 @@ func _buscar(i: int) -> void:
 			continue
 		tocados.append(zona.vida)
 		var golpe := Golpe.new(dano / TICKS, fuerza, autor if is_instance_valid(autor) else null)
+		golpe.de_lejos = true  # no es la katana: la piedra del sapo no la frena
 		golpe.direccion = frente
 		golpe.punto = global_position + hacia + Vector3.UP * ALTURA_MIRA
 		zona.vida.recibir(golpe)
