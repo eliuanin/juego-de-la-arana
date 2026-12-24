@@ -27,7 +27,7 @@ Los valores que se mueven con Tab se guardan solos en esa computadora. Los origi
 
 ## Dónde está cada cosa
 - `sonido/sonidos.gd`: todos los sonidos salen de acá, con el volumen de cada uno. `sonido/ambiente.gd`: el fondo de cada terrario. Los `.wav` los hace desde cero `sonido/generar.py`; no hay grabaciones de terceros.
-- `trofeos/soporte.gd`: los muebles donde quedan los trofeos. Para sumar otro, copiar `pedestal.gd`. El tambor y su pedestal salen de `../terrario/fuentes/trofeos/tambor.py`; la onda es `combate/onda_tambor.gd`.
+- `trofeos/soporte.gd`: los muebles donde quedan los trofeos. Para sumar otro, copiar `pedestal.gd`. El tambor y su pedestal salen de `../terrario/fuentes/trofeos/tambor.py`; la onda es `combate/onda_tambor.gd`, y las olas, la salpicadura y el sello se modelan en `../terrario/fuentes/trofeos/ola.py`.
 - `jefes/escorpion/entrada_escorpion.gd`: cómo sale el escorpión de la cueva al empezar la pelea; los tiempos y lugares están arriba. Una prueba que arma la escena suelta no la ve: el escorpión ya está afuera.
 - `escenas/principal.tscn`: junta el terrario, la araña, la cámara y los textos.
 - `scripts/arana.gd`: controles. `scripts/katana.gd`: posturas y tiempos de cada corte.

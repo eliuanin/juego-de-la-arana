@@ -1,14 +1,11 @@
 class_name OndaTambor
-extends MeshInstance3D
+extends Node3D
 ## La onda que sale cuando la araña pega con la cola en el piso, llevando el tambor del sapo. Son tres olas
 ## rectas que salen una atrás de la otra por la misma línea, hacia adelante: pum, pum, pum. Cada ola le pega
 ## una vez a cada enemigo que alcanza, con un tercio del daño. Van por el piso: al que está bien en el aire
 ## no lo tocan. Si se chocan con algo (una piedra, una pared) terminan ahí, y lo que está atrás queda a cubierto.
-
-const TINTA := Color(0.106, 0.071, 0.094)
-const AGUA := Color(0.10, 0.52, 0.56)
-const ESPUMA := Color(1.0, 0.96, 0.86)
-const TIERRA := Color(0.80, 0.42, 0.24)
+## Las olas y la salpicadura están modeladas en Blender (terrario/fuentes/trofeos/ola.py): acá se llevan de una forma
+## a otra (nace, entera, rompe). Es solo dibujo, no cambia a quién le pega.
 
 ## Cuántas olas salen y cuánto tiempo hay entre una y la siguiente.
 const TICKS := 3
@@ -24,13 +21,18 @@ const SOBRA := 0.5
 ## Qué tan gruesa es la franja que pega, detrás del frente de la ola.
 const GRUESO := 2.0
 ## Después de llegar, cada ola se deshace en el lugar.
-const SE_DESHACE := 0.16
-const ALTO := 1.35
+const SE_DESHACE := 0.26
+## Cada ola es un poco más alta que la anterior.
+const ALTOS := [0.85, 1.0, 1.18]
+## El rulo va adelante del centro del modelo: así la espuma llega justo hasta donde pega.
+const ATRASO := 0.35
+## La corona de agua que salta donde pega la cola: dónde (hacia atrás de la araña), cuánto dura y su tamaño por golpe.
+const CORONA_ATRAS := 1.5
+const CORONA_DURA := 0.42
+const CORONAS := [1.15, 0.80, 0.95]
 ## Qué franja de altura alcanza, desde los pies de la araña.
 const ABAJO := 0.8
 const ARRIBA := 1.7
-## En cuántos pedazos se dibuja cada ola, para que siga el piso.
-const PEDAZOS := 8
 ## Lo que la corta: el terrario, los estorbos y lo que hay para trepar. A esta altura del piso, así pasa las lomitas.
 const CAPAS_TAPAN := 1 | 8 | 16
 const ALTURA_MIRA := 0.9
@@ -51,7 +53,7 @@ var _tocados: Array = []               # por cada ola, a quién ya le pegó
 var _de_paso: Array[RID] = []          # los cuerpos de los enemigos: no tapan
 var _hasta := INF                      # hasta dónde llegan antes de chocar
 var _mirado := false
-var _im := ImmediateMesh.new()
+var _olas: Array[Dictionary] = []      # lo que se ve de cada una
 
 
 static func soltar(arana: Node3D, dano_: float, fuerza_: float) -> OndaTambor:
@@ -69,17 +71,9 @@ static func soltar(arana: Node3D, dano_: float, fuerza_: float) -> OndaTambor:
 
 
 func _ready() -> void:
-	mesh = _im
-	cast_shadow = SHADOW_CASTING_SETTING_OFF
-	var r := ALCANCE + MEDIO + 2.0
-	custom_aabb = AABB(Vector3(-r, -6, -r), Vector3(r * 2.0, 12, r * 2.0))
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.vertex_color_use_as_albedo = true
-	material_override = m
 	for i in TICKS:
 		_tocados.append([])
+		_olas.append(_armar(i))
 
 
 func _physics_process(delta: float) -> void:
@@ -89,6 +83,7 @@ func _physics_process(delta: float) -> void:
 	var antes := salidas
 	salidas = mini(TICKS, int(_t / SEPARA) + 1)
 	for i in range(antes, salidas):
+		_salir(i)
 		if i > 0:  # la primera ya sonó con el coletazo
 			Sonidos.tocar(autor if is_instance_valid(autor) else self, "tambor", -4.0, 1.0 + 0.08 * i)
 	for i in salidas:
@@ -172,67 +167,88 @@ func _buscar(i: int) -> void:
 		Impacto.mostrar(get_parent(), golpe)
 
 
-# ---- dibujo: tres olas derechas con borde de tinta, como las del sapo, y atrás dos ecos más finos
+# ---- dibujo
+
+func _armar(i: int) -> Dictionary:
+	var giro := Basis(Vector3.UP, atan2(frente.x, frente.z))
+	var ola := AguaTambor.pieza("ola")
+	var estela := AguaTambor.pieza("estela")
+	var corona := AguaTambor.pieza("corona")
+	var gotas := AguaTambor.gotas()
+	ola.basis = giro
+	estela.basis = giro
+	corona.basis = Basis(Vector3.UP, i * 2.1)
+	for n: Node3D in [ola, estela, corona]:
+		n.hide()
+		add_child(n)
+	ola.add_child(gotas)
+	return {"ola": ola, "estela": estela, "corona": corona, "gotas": gotas}
+
+
+## Pega la cola: salta la corona, y el tambor y el cuerpo acompañan el golpe.
+func _salir(i: int) -> void:
+	_olas[i].ola.show()
+	_olas[i].estela.show()
+	_olas[i].corona.show()
+	_olas[i].gotas.emitting = true
+	var arana := autor as Arana
+	if not is_instance_valid(arana):
+		return
+	if arana.tambor:
+		arana.tambor.golpear(i)
+	if i > 0:
+		arana.patas.hundir(0.14)
+		get_tree().call_group("camara_accion", "sacudir", 0.12)
+
 
 func _dibujar() -> void:
-	_im.clear_surfaces()
-	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	var cam := get_viewport().get_camera_3d()
-	var ojo := (cam.global_position - global_position).normalized() if cam else Vector3.UP
 	for i in salidas:
-		var e := _edad(i)
-		var s := clampf(e / DURA, 0.0, 1.0)
-		var queda := 1.0 - clampf((e - DURA) / SE_DESHACE, 0.0, 1.0)
-		var d := lejos(i)
-		queda *= clampf(1.0 - (d - _hasta) / 2.5, 0.0, 1.0)  # la que se chocó se deshace ahí
-		if queda > 0.0:
-			_dibujar_ola(frente, minf(d, _hasta), ALTO * lerpf(1.0, 0.6, s) * queda, queda, ojo, i)
-	_triangulo(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, TINTA)  # siempre hay algo: una superficie vacía da error
-	_im.surface_end()
+		_dibujar_ola(i)
+		_dibujar_corona(i)
 
 
-func _dibujar_ola(rumbo: Vector3, d: float, alto: float, queda: float, ojo: Vector3, n: int) -> void:
-	var lado := rumbo.cross(Vector3.UP)
-	var pisos := PackedFloat32Array()
-	for k in PEDAZOS + 1:
-		pisos.append(_piso(rumbo * d + lado * lerpf(-MEDIO, MEDIO, k / float(PEDAZOS))))
-	for k in PEDAZOS:
-		if maxf(absf(pisos[k]), absf(pisos[k + 1])) > ESCALON:
-			continue
-		var la := lado * lerpf(-MEDIO, MEDIO, k / float(PEDAZOS))
-		var lb := lado * lerpf(-MEDIO, MEDIO, (k + 1) / float(PEDAZOS))
-		# las puntas bajan, así no queda cortada a cuchillo
-		var punta_a := 1.0 - pow(absf(lerpf(-1.0, 1.0, k / float(PEDAZOS))), 3.0) * 0.6
-		var punta_b := 1.0 - pow(absf(lerpf(-1.0, 1.0, (k + 1) / float(PEDAZOS))), 3.0) * 0.6
-		var pico_a := alto * punta_a * (0.9 + 0.1 * (1 if k % 2 else -1))
-		var pico_b := alto * punta_b * (0.9 + 0.1 * (1 if (k + 1) % 2 else -1))
-		var ya := Vector3.UP * pisos[k]
-		var yb := Vector3.UP * pisos[k + 1]
-		# el lomo sube despacio de atrás y el frente cae a pique
-		for cara: float in [-0.95, 0.30]:
-			for franja: Array in [[0.0, 0.14, TINTA], [0.14, 0.64, AGUA], [0.64, 0.75, TINTA], [0.75, 1.0, ESPUMA]]:
-				var de: Vector3 = rumbo * (d + cara * (1.0 - franja[0]))
-				var al: Vector3 = rumbo * (d + cara * (1.0 - franja[1]))
-				_cuadro(de + la + ya + Vector3.UP * pico_a * franja[0], de + lb + yb + Vector3.UP * pico_b * franja[0],
-					al + la + ya + Vector3.UP * pico_a * franja[1], al + lb + yb + Vector3.UP * pico_b * franja[1], franja[2])
-		for eco in 2:
-			var r := d - 1.7 - eco * 1.1
-			if r < DESDE * 0.6:
-				continue
-			for capa: Array in [[0.13 - eco * 0.03, 0.07, TINTA], [0.07 - eco * 0.02, 0.09, AGUA]]:
-				var w: float = capa[0] * queda
-				var y := Vector3.UP * float(capa[1])
-				_cuadro(rumbo * (r - w) + la + y + ya, rumbo * (r - w) + lb + y + yb,
-					rumbo * (r + w) + la + y + ya, rumbo * (r + w) + lb + y + yb, capa[2])
-		if k % 2 == 0:  # cascotes que levanta al pasar
-			var semilla := k + n * 31
-			var donde := rumbo * (d + 0.25 + 0.35 * sin(semilla * 12.9)) + la + ya \
-				+ Vector3.UP * alto * (0.75 + 0.6 * absf(sin(semilla * 3.7)))
-			var tamano := (0.10 + 0.07 * absf(sin(semilla * 7.3))) * queda
-			var x := lado.rotated(rumbo, _t * 14.0 + semilla) * tamano
-			for capa: Array in [[1.6, TINTA], [1.0, TIERRA]]:
-				var z: Vector3 = ojo * (0.06 if capa[1] == TIERRA else 0.0)  # el color, adelante de su borde
-				_triangulo(donde + z - x * capa[0], donde + z + x * capa[0], donde + z + x.cross(rumbo) * 1.7 * capa[0], capa[1])
+func _dibujar_ola(i: int) -> void:
+	var e := _edad(i)
+	var s := clampf(e / DURA, 0.0, 1.0)
+	var queda := 1.0 - clampf((e - DURA) / SE_DESHACE, 0.0, 1.0)
+	var d := lejos(i)
+	queda *= clampf(1.0 - (d - _hasta) / 2.5, 0.0, 1.0)  # la que se chocó se deshace ahí
+	var ola: MeshInstance3D = _olas[i].ola
+	var estela: MeshInstance3D = _olas[i].estela
+	var lugar := frente * maxf(minf(d - ATRASO, _hasta - 0.9), 0.3)
+	var piso := _piso(lugar)
+	ola.visible = queda > 0.0 and absf(piso) <= ESCALON
+	estela.visible = ola.visible
+	_olas[i].gotas.emitting = ola.visible and queda > 0.9 and s < 0.95
+	if not ola.visible:
+		return
+	# sigue la inclinación del piso
+	var lado := Vector3.UP.cross(frente)
+	var ladeo := clampf((_piso(lugar + lado * MEDIO) - _piso(lugar - lado * MEDIO)) / (2.0 * MEDIO), -0.35, 0.35)
+	var cuesta := clampf((_piso(lugar + frente * 0.7) - _piso(lugar - frente * 0.7)) / 1.4, -0.35, 0.35)
+	var x := (lado + Vector3.UP * ladeo).normalized()
+	var z := (frente + Vector3.UP * cuesta).normalized()
+	var base := Basis(x, z.cross(x).normalized(), z)
+	var alto: float = ALTOS[i] * smoothstep(0.0, 0.5, queda)
+	ola.transform = Transform3D(base * Basis.from_scale(Vector3(lerpf(0.72, 1.0, smoothstep(0.0, 0.4, s)), maxf(alto, 0.02), 1.0)), lugar + Vector3.UP * piso)
+	AguaTambor.forma(ola, 1.0 - smoothstep(0.0, 0.30, s), maxf(smoothstep(0.70, 1.0, s), 1.0 - queda))
+	var largo := clampf(d - DESDE, 0.05, 4.2) * lerpf(0.4, 1.0, queda)
+	estela.transform = Transform3D(base * Basis.from_scale(Vector3(1.0, 1.0, largo)), lugar + Vector3.UP * (piso + 0.10) - z * 0.7)
+	AguaTambor.aclarar(estela, queda * 0.9)
+
+
+func _dibujar_corona(i: int) -> void:
+	var corona: MeshInstance3D = _olas[i].corona
+	var s := _edad(i) / CORONA_DURA
+	corona.visible = s < 1.0
+	if not corona.visible:
+		return
+	var lugar := -frente * CORONA_ATRAS
+	var piso := _piso(lugar)
+	var t: float = CORONAS[i]
+	corona.position = lugar + Vector3.UP * (piso if absf(piso) < ESCALON else 0.0)
+	corona.scale = Vector3(t, t * maxf(1.0 - smoothstep(0.75, 1.0, s), 0.02), t)
+	AguaTambor.forma(corona, 1.0 - smoothstep(0.0, 0.32, s), smoothstep(0.35, 1.0, s))
 
 
 ## La altura del piso ahí, respecto de la araña.
@@ -241,14 +257,3 @@ func _piso(donde: Vector3) -> float:
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.5, p + Vector3.DOWN * 3.0, 1)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	return r.position.y - global_position.y if r else -INF
-
-
-func _cuadro(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color) -> void:
-	_triangulo(a, b, c, color)
-	_triangulo(b, d, c, color)
-
-
-func _triangulo(a: Vector3, b: Vector3, c: Vector3, color: Color) -> void:
-	for v: Vector3 in [a, b, c]:
-		_im.surface_set_color(color)
-		_im.surface_add_vertex(v)
