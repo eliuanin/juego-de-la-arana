@@ -102,11 +102,11 @@ func _probar() -> void:
 
 	# rozando la pared no se trepa sin querer; de frente sí
 	for grados: float in [50.0, 40.0]:
-		await _ubicar(Vector3(10, 0, -4))
+		await _ubicar(Vector3(23, 0, -4))
 		arana.direccion = Vector2.from_angle(deg_to_rad(grados))
 		await _esperar(1.2)
 		_comprobar(not arana.pegada, "caminando a %.0f grados contra la pared se desliza, no se trepa" % grados)
-	await _ubicar(Vector3(9, 0, -1))
+	await _ubicar(Vector3(22, 0, -1))
 	arana.direccion = Vector2.from_angle(deg_to_rad(15.0))
 	await _esperar(1.0)
 	_comprobar(arana.pegada, "casi de frente se trepa")
@@ -127,13 +127,13 @@ func _probar() -> void:
 		salto_lugar = maxf(salto_lugar, antes.origin.distance_to(ahora.origin))
 		antes = ahora
 		if techo and i % 60 == 0:  # en el techo cambia de lado todo el tiempo
-			arana.direccion = -arana.direccion if arana._punto_pared.x < 6.0 else Vector2(-1, 0)
+			arana.direccion = -arana.direccion if arana._punto_pared.x < 19.0 else Vector2(-1, 0)
 	_comprobar(techo and arana.pegada, "sube la pared y pasa al techo")
 	_comprobar(salto_giro < 15.0, "el cuerpo no gira de golpe entre superficies (%.0f grados en un paso)" % salto_giro)
 	_comprobar(salto_lugar < 0.25, "ni pega saltos de lugar (%.2f en un paso)" % salto_lugar)
 
 	# trepando con Shift va más rápido y gasta
-	await _ubicar(Vector3(9, 0, -1))
+	await _ubicar(Vector3(22, 0, -1))
 	arana.direccion = Vector2(1, 0)
 	await _hasta(func() -> bool: return arana.pegada)
 	await _esperar(0.4)

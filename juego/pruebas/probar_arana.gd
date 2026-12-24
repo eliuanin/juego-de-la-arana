@@ -32,10 +32,10 @@ func _ir(dir: Vector2, pasos: int, correr := false) -> void:
 
 func _medir() -> void:
 	var p := arana.global_position
-	if absf(p.x) > 11.6 or absf(p.z) > 7.1 or p.y < -0.2 or p.y > 0.7 or not p.is_finite():
+	if absf(p.x) > 24.6 or absf(p.z) > 15.6 or p.y < -0.2 or p.y > 0.7 or not p.is_finite():
 		fuera += 1
 	for pata in arana.patas.patas:
-		if absf(pata.pos.x) > 13.02 or absf(pata.pos.z) > 8.52:
+		if absf(pata.pos.x) > 26.02 or absf(pata.pos.z) > 17.02:
 			puntas_afuera += 1
 		var estirada := arana.patas._estirada(pata)
 		if estirada > 1.0:
@@ -55,8 +55,9 @@ func _probar() -> void:
 	arana = casa.get_node("Arana")
 	arana.controlada = false
 	arana.trepa_caminando = false  # acá se prueba caminar por el piso; trepar está en probar_trepar.gd
-	for nombre: String in ["EntradaEscorpion", "EntradaSapo"]:  # si se para en un círculo, se va a la pelea
-		casa.get_node(nombre).free()
+	for nodo in casa.get_children():  # si se para en un círculo, se va a la pelea
+		if String(nodo.name).begins_with("Entrada"):
+			nodo.free()
 	casa.get_node("Muneco").free()  # el muñeco se prueba aparte, en probar_combate.gd
 	await _ir(Vector2.ZERO, 60)
 
@@ -73,10 +74,10 @@ func _probar() -> void:
 			if avance < 1.2:
 				_fallo("hacia %s avanzó solo %.2f" % [dir, avance])
 
-	# 2. se empuja 3 segundos contra cada pared y esquina, y después tiene que poder salir
+	# 2. se empuja 6 segundos contra cada pared y esquina, y después tiene que poder salir
 	for i in 8:
 		var dir := Vector2.from_angle(i * PI / 4)
-		await _ir(dir, 360, true)
+		await _ir(dir, 720, true)
 		var pared := Vector2(arana.position.x, arana.position.z)
 		await _ir(-dir, 90, true)
 		var salida := (Vector2(arana.position.x, arana.position.z) - pared).length()
@@ -84,8 +85,8 @@ func _probar() -> void:
 			_fallo("quedó trabada contra %s, salió solo %.2f" % [dir, salida])
 
 	# 3. de costado contra una pared tiene que deslizarse
-	await _ir(Vector2(-1, 0), 360, true)
-	await _ir(Vector2(0, 1), 240, true)
+	await _ir(Vector2(-1, 0), 900, true)
+	await _ir(Vector2(0, 1), 600, true)
 	var x := arana.position.x
 	await _ir(Vector2(1, 0.6), 120)
 	if arana.position.x - x < 1.5:

@@ -1,20 +1,20 @@
 @tool
 class_name CuartoCasa
 extends Habitacion
-## El cuarto donde está el terrario de la casa: arriba de una mesita de luz, al lado de la cama.
+## El cuarto donde está el terrario de la casa: arriba de una cómoda, al lado de la cama.
 ## Piso de tablas, una ventana con cortinas, la cama con su acolchado, una lámpara de pie, una biblioteca,
 ## una alfombra, un póster y una planta. Unidades del terrario: 1 unidad es más o menos un centímetro y medio
-## (el terrario mide 27 de ancho). Las paredes y el techo se ven solo desde adentro: la cámara las atraviesa.
+## (el terrario mide 53 de ancho). Las paredes y el techo se ven solo desde adentro: la cámara las atraviesa.
 
 const PISO := -39.0
 const TECHO := 128.0
-## Las paredes: x de izquierda a derecha, z del fondo (atrás de la mesita) al frente.
-const IZQUIERDA := -110.0
-const DERECHA := 150.0
-const FONDO := -16.0
+## Las paredes: x de izquierda a derecha, z del fondo (atrás de la cómoda) al frente.
+const IZQUIERDA := -118.0
+const DERECHA := 168.0
+const FONDO := -24.0
 const FRENTE := 170.0
-## La tabla de la mesita, donde apoya el terrario.
-const MESITA := -2.02
+## La tabla de la cómoda, donde apoya el terrario.
+const COMODA := -2.02
 
 
 func _init() -> void:
@@ -51,16 +51,16 @@ func _init() -> void:
 
 func _armar() -> void:
 	_sala()
-	_mesita()
-	_cama(Vector3(22.0, PISO, FONDO))
+	_comoda()
+	_cama(Vector3(40.0, PISO, FONDO))
 	_ventana()
-	_lampara(Vector3(-40.0, PISO, 4.0))
+	_lampara(Vector3(-50.0, PISO, 2.0))
 	_biblioteca(Vector3(IZQUIERDA, PISO, 95.0))
 	_alfombra()
-	_poster(Vector3(68.0, 62.0, FONDO + 0.6))
+	_poster(Vector3(86.0, 62.0, FONDO + 0.6))
 	_planta(Vector3(DERECHA - 18.0, PISO, FRENTE - 20.0))
 	for k: float in [0.0, 1.0]:
-		_pantufla(Vector3(36.0 + k * 9.0, PISO, 122.0), 0.15 - k * 0.3)
+		_pantufla(Vector3(54.0 + k * 9.0, PISO, 122.0), 0.15 - k * 0.3)
 
 
 # ---- la sala
@@ -93,17 +93,24 @@ func _sala() -> void:
 
 # ---- los muebles
 
-## La mesita de luz: tabla, cajón con manija, un estante abajo y cuatro patas.
-func _mesita() -> void:
-	var a := Vector2(17.0, 13.5)
-	caja(Vector3(-a.x, MESITA - 2.0, -a.y), Vector3(a.x, MESITA, a.y), "madera_clara")
-	caja(Vector3(-a.x + 1.0, MESITA - 13.0, -a.y + 1.0), Vector3(a.x - 1.0, MESITA - 2.0, a.y - 1.0), "madera")
-	caja(Vector3(-a.x + 2.0, MESITA - 12.0, a.y - 1.0), Vector3(a.x - 2.0, MESITA - 3.0, a.y - 0.4), "madera_clara")
-	esfera(Vector3(0, MESITA - 7.5, a.y), Vector3(2.4, 2.4, 2.0), "metal", Basis.IDENTITY, 8)
-	caja(Vector3(-a.x + 1.0, PISO + 9.0, -a.y + 1.0), Vector3(a.x - 1.0, PISO + 11.0, a.y - 1.0), "madera_clara")
+## La cómoda: tabla, seis cajones con dos manijas cada uno y cuatro patas cortas.
+func _comoda() -> void:
+	var a := Vector2(33.0, 21.5)
+	var abajo := PISO + 5.0
+	caja(Vector3(-a.x, COMODA - 2.0, -a.y), Vector3(a.x, COMODA, a.y), "madera_clara")
+	caja(Vector3(-a.x + 1.0, abajo, -a.y + 1.0), Vector3(a.x - 1.0, COMODA - 2.0, a.y - 1.0), "madera")
+	var alto := (COMODA - 2.0 - abajo) / 3.0
+	for k in 3:
+		var y := abajo + alto * k
+		for lado: float in [-1.0, 1.0]:
+			var x := lado * (a.x - 1.0) / 2.0
+			var medio := (a.x - 1.0) / 2.0 - 1.0
+			caja(Vector3(x - medio, y + 1.0, a.y - 1.0), Vector3(x + medio, y + alto - 1.0, a.y - 0.4), "madera_clara")
+			for m: float in [-1.0, 1.0]:
+				esfera(Vector3(x + m * medio * 0.5, y + alto / 2.0, a.y), Vector3(2.4, 2.4, 2.0), "metal", Basis.IDENTITY, 8)
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
-			caja(Vector3(sx * (a.x - 1.0) - 1.2, PISO, sz * (a.y - 1.0) - 1.2), Vector3(sx * (a.x - 1.0) + 1.2, MESITA - 13.0, sz * (a.y - 1.0) + 1.2), "madera")
+			caja(Vector3(sx * (a.x - 3.0) - 1.8, PISO, sz * (a.y - 3.0) - 1.8), Vector3(sx * (a.x - 3.0) + 1.8, abajo, sz * (a.y - 3.0) + 1.8), "madera")
 
 
 ## La cama de dos plazas, con la cabecera contra la pared del fondo.
@@ -189,8 +196,8 @@ func _biblioteca(pared: Vector3) -> void:
 
 
 func _alfombra() -> void:
-	caja(Vector3(-10.0, PISO, 40.0), Vector3(130.0, PISO + 0.6, 150.0), "alfombra_borde")
-	caja(Vector3(-6.0, PISO + 0.1, 44.0), Vector3(126.0, PISO + 0.8, 146.0), "alfombra")
+	caja(Vector3(8.0, PISO, 40.0), Vector3(148.0, PISO + 0.6, 150.0), "alfombra_borde")
+	caja(Vector3(12.0, PISO + 0.1, 44.0), Vector3(144.0, PISO + 0.8, 146.0), "alfombra")
 
 
 func _poster(centro: Vector3) -> void:
