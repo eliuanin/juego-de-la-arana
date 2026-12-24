@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://terrarios/mantis/arena_tatami.gd" id="arena"]
 [ext_resource type="Script" path="res://terrarios/mantis/pared_bambu.gd" id="bambu"]
 [ext_resource type="Shader" path="res://terrarios/mantis/piso_tatami.gdshader" id="piso"]
-[ext_resource type="Shader" path="res://terrarios/mantis/estrellas.gdshader" id="cielo"]
+[ext_resource type="Shader" path="res://terrarios/vidrio.gdshader" id="vidrio"]
 [ext_resource type="Texture2D" path="res://terrarios/mantis/estrellas.png" id="estrellas"]
 [ext_resource type="Texture2D" path="res://terrarios/sapo/musgo.png" id="musgo"]
 [ext_resource type="Shader" path="res://terrarios/vineta.gdshader" id="vineta"]
@@ -14,9 +14,7 @@ shader_parameter/estrellas = ExtResource("estrellas")
 shader_parameter/musgo = ExtResource("musgo")
 
 [sub_resource type="ShaderMaterial" id="techo"]
-shader = ExtResource("cielo")
-shader_parameter/estrellas = ExtResource("estrellas")
-shader_parameter/techo = true
+shader = ExtResource("vidrio")
 
 [sub_resource type="PlaneMesh" id="techo_malla"]
 material = SubResource("techo")
@@ -58,7 +56,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -7.5, 0.5)
 script = ExtResource("bambu")
 largo = 48.0
 puerta = 14.0
-franja = 0.62
 semilla = 1
 
 [node name="ParedFrente" type="CSGBox3D" parent="Modelo"]
@@ -74,7 +71,6 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -7.5, -0.5)
 script = ExtResource("bambu")
 largo = 48.0
 puerta = 14.0
-franja = 0.02
 semilla = 2
 
 [node name="ParedIzquierda" type="CSGBox3D" parent="Modelo"]
@@ -90,7 +86,6 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.5, -7.5, 0)
 script = ExtResource("bambu")
 largo = 38.0
 puerta = 0.0
-franja = 0.5
 semilla = 3
 
 [node name="ParedDerecha" type="CSGBox3D" parent="Modelo"]
@@ -106,7 +101,6 @@ transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -0.5, -7.5, 0)
 script = ExtResource("bambu")
 largo = 38.0
 puerta = 0.0
-franja = 0.55
 semilla = 4
 
 [node name="Tapa" type="CSGBox3D" parent="Modelo"]
@@ -117,7 +111,7 @@ use_collision = true
 collision_layer = 1
 size = Vector3(50, 0.5, 40)
 
-[node name="Cielo" type="MeshInstance3D" parent="Modelo/Tapa"]
+[node name="Vidrio" type="MeshInstance3D" parent="Modelo/Tapa"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.26, 0)
 cast_shadow = 0
 mesh = SubResource("techo_malla")

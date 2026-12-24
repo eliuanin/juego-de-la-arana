@@ -1,8 +1,8 @@
-"""Hace juego/terrarios/mantis/estrellas.png: las estrellas y la luna autoadhesivas del cuarto de la mantis.
+"""Hace juego/terrarios/mantis/estrellas.png: las estrellas y la luna autoadhesivas de la habitación de la mantis.
 
     python3 terrario/fuentes/mantis/pintura.py juego/terrarios/mantis
 
-La misma pintura va en el techo, en lo alto de las paredes y en el reflejo del río.
+Por ahora se ven solo en el reflejo del río; van a ir también en el techo de la habitación.
 Rojo = estrellas, verde = el resplandor alrededor, azul = la luna.
 """
 import math
@@ -12,7 +12,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
 
-# medidas del techo, en unidades del juego (ver "interior" en arena_tatami.tscn)
+# medidas de la pecera, en unidades del juego (ver "interior" en arena_tatami.tscn)
 ANCHO, FONDO = 48.0, 38.0
 LADO = 2048
 FINO = 2  # se dibuja más grande y se achica, para que los bordes queden suaves

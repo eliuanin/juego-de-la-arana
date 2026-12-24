@@ -1,5 +1,5 @@
 extends SceneTree
-## El cuarto de la mantis es todo liso: se cruza de pared a pared por el tatami, el río y el musgo sin trabarse, y
+## La pecera de la mantis es toda lisa: se cruza de pared a pared por el tatami, el río y el musgo sin trabarse, y
 ## no hay nada en el aire donde pararse.
 ## godot --headless --path juego --fixed-fps 120 --script res://pruebas/probar_arena_mantis.gd
 

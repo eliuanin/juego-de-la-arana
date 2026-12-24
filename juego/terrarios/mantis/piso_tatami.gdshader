@@ -1,5 +1,5 @@
 shader_type spatial;
-// El piso del cuarto de la mantis: tatami en el centro, un río chico alrededor y musgo contra las paredes, todo
+// El piso de la pecera de la mantis: tatami en el centro, un río chico alrededor y musgo contra las paredes, todo
 // pintado sobre un piso liso (nada traba ni hace caer). El río parece hondo porque el fondo se corre con la vista.
 // Tonos planos, como comic_mundo.gdshader.
 uniform sampler2D estrellas : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -132,7 +132,7 @@ void fragment() {
 			ondas = max(ondas, mojados[i].z * corte(fract(r * 0.8 - TIME * 1.3) - 0.82, 0.04 + px) * (1.0 - smoothstep(1.6, 4.2, r)));
 		}
 		a = mix(a, color_brillo, max(trazo * 0.55, ondas * 0.8));
-		// las estrellas del techo reflejadas (el techo cuenta como más bajo, para que entren más)
+		// las estrellas del techo de la habitación reflejadas (cuenta como más bajo, para que entren más)
 		vec2 tiembla = vec2(suave(p * 1.6 + TIME * 0.7), suave(p * 1.6 - TIME * 0.6 + 20.0)) - 0.5;
 		vec3 e = textureLod(estrellas, (p + corre * 5.0 + tiembla * 0.5) / (mitad * 2.0) + 0.5, 1.5).rgb;
 		luz_propia = color_estrella * (0.55 * max(e.r, e.b) + 0.10 * e.g) * (1.0 - trazo) * corte(-agua - 0.1, fino);

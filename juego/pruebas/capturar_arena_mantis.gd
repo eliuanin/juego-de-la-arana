@@ -1,5 +1,5 @@
 extends SceneTree
-## Capturas del cuarto de la mantis: como se ve al empezar, fijada, desde el río, mirando el techo y entero.
+## Capturas de la pecera de la mantis: como se ve al empezar, fijada, desde el río, mirando el techo y entero.
 ## godot --path juego --resolution 1920x1080 --script res://pruebas/capturar_arena_mantis.gd -- CARPETA
 
 func _initialize() -> void:

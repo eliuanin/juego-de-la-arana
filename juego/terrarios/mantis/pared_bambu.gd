@@ -1,13 +1,12 @@
 @tool
 class_name ParedBambu
 extends Habitacion
-## Una pared del cuarto de la mantis: cañas de bambú atadas, con hojas arriba, y encima la pared a oscuras con
-## estrellas pegadas. Con "puerta", en el medio va una puerta corrediza de papel.
+## Una pared de la pecera de la mantis: cañas de bambú atadas, con hojas arriba, y encima el vidrio.
+## Con "puerta", en el medio va una puerta corrediza de papel.
 ## Corre a lo largo de X y mira hacia +Z; en z = 0 está el choque, así que nada sale para el lado de la pelea
 ## salvo las hojas de arriba. Cuelga del choque de su pared, así se esconde con ella.
 
-const ESTRELLAS := preload("res://terrarios/mantis/estrellas.gdshader")
-const PINTURA := preload("res://terrarios/mantis/estrellas.png")
+const VIDRIO := preload("res://terrarios/vidrio.gdshader")
 
 @export var largo := 48.0
 @export var alto := 15.0
@@ -16,8 +15,6 @@ const PINTURA := preload("res://terrarios/mantis/estrellas.png")
 @export var cambia := 1.5
 ## Ancho de la puerta de papel. 0 = sin puerta.
 @export var puerta := 0.0
-## Qué franja de la pintura de estrellas usa (0 a 1), para que no se repita en cada pared.
-@export var franja := 0.6
 @export var semilla := 1
 
 const RADIO := 0.44
@@ -43,20 +40,18 @@ func _init() -> void:
 
 
 func _material(nombre: String) -> Material:
-	if nombre != "cielo":
+	if nombre != "vidrio":
 		return super(nombre)
 	var m := ShaderMaterial.new()
-	m.shader = ESTRELLAS
-	m.set_shader_parameter("estrellas", PINTURA)
-	m.set_shader_parameter("parte", Vector4(0.0, franja, largo / 48.0, alto / 38.0))
+	m.shader = VIDRIO
 	return m
 
 
 func _armar() -> void:
 	_azar.seed = semilla
 	var medio := largo / 2.0
-	plano(Vector3(0, alto / 2.0, -0.95), Vector2(largo, alto), Vector3.BACK, "cielo")
-	# detrás de las cañas, negro: entre una y otra no se ve la pared
+	plano(Vector3(0, alto / 2.0, -0.95), Vector2(largo, alto), Vector3.BACK, "vidrio")
+	# detrás de las cañas, negro: entre una y otra no se ve el vidrio
 	plano(Vector3(0, alto_bambu / 2.0 - 0.6, -0.9), Vector2(largo, alto_bambu - 1.2), Vector3.BACK, "hueco")
 	caja(Vector3(-medio, 0, -0.9), Vector3(medio, 0.45, 0.0), "madera")
 	caja(Vector3(-medio, alto - 0.8, -0.9), Vector3(medio, alto, -0.3), "madera")

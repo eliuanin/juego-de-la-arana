@@ -1,6 +1,6 @@
 class_name ArenaTatami
 extends Arena
-## El cuarto de la mantis: además de lo de toda arena, le avisa al río quién lo está pisando, para los anillos.
+## La pecera de la mantis: además de lo de toda arena, le avisa al río quién lo está pisando, para los anillos.
 
 ## A esta altura del piso ya no toca el agua.
 const TOCA := 0.35
@@ -26,6 +26,6 @@ func _process(delta: float) -> void:
 	_piso.set_shader_parameter("mojados", mojados)
 
 
-## Es un cuarto, no una pecera: no hay marco que esconder.
+## El marco va en cada pared y se esconde con ella: no hay postes aparte.
 func _marcos() -> Array[Node]:
 	return []
