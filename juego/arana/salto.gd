@@ -54,6 +54,16 @@ func quiere_saltar() -> bool:
 	return _pedido > 0.0 and _pedido_lado == Vector3.ZERO
 
 
+## Hay un esquive pedido.
+func quiere_esquivar() -> bool:
+	return _pedido > 0.0 and _pedido_lado != Vector3.ZERO
+
+
+## Para qué lado va (o fue) el último esquive.
+func lado() -> Vector3:
+	return _lado
+
+
 func olvidar() -> void:
 	_pedido = 0.0
 
