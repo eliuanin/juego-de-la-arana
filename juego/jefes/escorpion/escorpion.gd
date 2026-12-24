@@ -1317,9 +1317,10 @@ func _chorrear(donde: Vector3) -> void:
 
 
 ## La araña le cortó la pinza derecha. Le vuelve a brotar una nueva, chiquita al principio y más
-## grande que la de antes al final. Mientras no crece, no la usa.
+## grande que la de antes al final, pero tierna: con el caparazón a medio armar. Mientras no crece, no la usa.
 func _cortar_pinza() -> void:
 	_soltar_pedazo("pinza_R")
+	modelo.estrenar_pinza()
 	modelo.pinza_derecha = 0.02
 	_t_pinza = 0.0
 
