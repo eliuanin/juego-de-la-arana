@@ -153,11 +153,11 @@ void fragment() {
 		c = mix(c, m, corte(marco + 0.05 - al_tatami, fino));
 	}
 
-	// al pie de las paredes hay sombra; del otro lado siguen las tablas de la casa
+	// al pie de las paredes hay sombra
 	vec2 l = mitad - abs(p);
 	float adentro = min(l.x, l.y);
 	c *= mix(0.55, 1.0, corte(adentro - 0.6 - n * 0.9, 0.03 + px));
-	ALBEDO = adentro < 0.0 ? tablas(p, 3.0, px) * 0.35 : c;
+	ALBEDO = c;
 	EMISSION = luz_propia;
 }
 

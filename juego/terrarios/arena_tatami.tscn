@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://terrarios/mantis/arena_tatami.gd" id="arena"]
 [ext_resource type="Script" path="res://terrarios/mantis/pared_bambu.gd" id="bambu"]
+[ext_resource type="Script" path="res://terrarios/mantis/marco_tatami.gd" id="marco"]
 [ext_resource type="Shader" path="res://terrarios/mantis/piso_tatami.gdshader" id="piso"]
 [ext_resource type="Shader" path="res://terrarios/vidrio.gdshader" id="vidrio"]
 [ext_resource type="Texture2D" path="res://terrarios/mantis/estrellas.png" id="estrellas"]
@@ -40,7 +41,7 @@ interior = AABB(-24, 0, -19, 48, 15, 38)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
 use_collision = true
 collision_layer = 1
-size = Vector3(66, 1, 56)
+size = Vector3(50, 1, 40)
 material = SubResource("tatami")
 
 [node name="ParedFondo" type="CSGBox3D" parent="Modelo"]
@@ -115,6 +116,11 @@ size = Vector3(50, 0.5, 40)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.26, 0)
 cast_shadow = 0
 mesh = SubResource("techo_malla")
+
+[node name="Afuera" type="Node3D" parent="."]
+
+[node name="Marco" type="Node3D" parent="Afuera"]
+script = ExtResource("marco")
 
 [node name="Ambiente" type="WorldEnvironment" parent="."]
 environment = SubResource("noche")

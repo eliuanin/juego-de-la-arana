@@ -1,5 +1,5 @@
 extends SceneTree
-## Capturas de la pecera de la mantis: como se ve al empezar, fijada, desde el río, mirando el techo y entero.
+## Capturas de la pecera de la mantis: como se ve al empezar, fijada, desde el río, mirando el techo, con la cámara afuera y entero.
 ## godot --path juego --resolution 1920x1080 --script res://pruebas/capturar_arena_mantis.gd -- CARPETA
 
 func _initialize() -> void:
@@ -33,6 +33,8 @@ func _capturar(destino: String) -> void:
 	for vista: Array in [["2_pelea", Vector3(2.5, 0, 1.5), Vector3(8, 4.2, 10), Vector3(0, 2.6, -4)],
 			["3_rio", Vector3(-19.6, 0, 4), Vector3(-15, 3.4, 13.5), Vector3(-18.5, 1.6, 0)],
 			["4_techo", Vector3(0, 0, 7), Vector3(6, 1.6, 14), Vector3(-4, 9.5, -7)],
+			["6_de_afuera", Vector3(4, 0, 15), Vector3(9.5, 6.2, 24.5), Vector3(1, 0.8, 11)],
+			["7_esquina", Vector3(-20, 0, 15), Vector3(-27, 6.5, 24), Vector3(-17, 0.8, 11)],
 			["5_entero", Vector3(0, 0, 7), Vector3(0, 24, 36), Vector3(0, 0.5, 1)]]:
 		arana.colocar(vista[1])
 		for i in 60:
