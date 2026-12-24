@@ -42,6 +42,8 @@ const FRENADO := 70.0
 ## Lo que frena cuando no se mueve ella: el envión de un corte, un empujón, la guardia. Más bajo, para
 ## que el envión y el empujón lleguen igual de lejos que siempre.
 const FRENADO_EMPUJE := 22.0
+## Si queda apenas metida en algo, sale a lo sumo a esta velocidad, además de la suya (ver _moverse).
+const SALIR_DE_ADENTRO := 6.0
 ## Qué tan rápido gira hacia el fijado o hacia donde pega.
 const GIRO_MIRANDO := 16.0
 ## Recién pasada de un borde, todavía puede saltar por este rato.
@@ -296,7 +298,7 @@ func _physics_process(delta: float) -> void:
 	if d.length() > 0.05 and katana.puede_girar():
 		var rapidez := (GIRO_MIRANDO if _mira != Vector2.ZERO else giro) * (TORPE_COMIENDO if comiendo else 1.0)
 		rotation.y = lerp_angle(rotation.y, atan2(d.x, d.y), 1.0 - exp(-rapidez * delta))
-	move_and_slide()
+	_moverse(delta)
 	var movida := _no_quedar_atrapada(delta)
 	var suelo := patas.altura_del_suelo()
 	if movida:
@@ -399,6 +401,18 @@ func _lugar_libre_cerca() -> Vector3:
 				if espacio.intersect_ray(r).is_empty():
 					return lugar
 	return Vector3.INF
+
+
+## Rozando un farol, un cactus, un risco o al escorpión, a Godot a veces se le va la mano al separarla: por
+## medio centímetro que se metió la corría hasta 1,7 m de golpe. Así sale igual, pero de a poco. Y parada en
+## el piso, una roca que le queda encima no la puede hundir.
+func _moverse(delta: float) -> void:
+	var antes := global_position
+	var tope := (velocity.length() + SALIR_DE_ADENTRO) * delta
+	move_and_slide()
+	global_position = antes + (global_position - antes).limit_length(tope)
+	if not en_aire:
+		global_position.y = maxf(global_position.y, antes.y)
 
 
 ## Cuánto puede cambiar la velocidad por segundo, caminando por el piso.
