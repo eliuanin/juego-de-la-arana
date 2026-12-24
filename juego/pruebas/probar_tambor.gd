@@ -1,6 +1,6 @@
 extends SceneTree
 ## El tambor del sapo: se gana al vencerlo, se usa ese o el sombrero, y el cargado de más es un coletazo que
-## larga tres olas rectas hacia adelante.
+## larga tres olas rectas seguidas hacia adelante.
 ## godot --headless --path juego --script res://pruebas/probar_tambor.gd
 
 const ARCHIVO := "user://progreso_tambor.cfg"
@@ -55,13 +55,13 @@ func _cargar(arana: Arana, segundos: float) -> bool:
 	await _esperar(segundos)
 	arana.katana.apretado = false
 	_olas_vistas = 0
-	for i in 60:
+	for i in 150:
 		await physics_frame
 		for n in current_scene.get_children():
-			if n is OndaTambor and n._rumbos.size() > 0:
-				_olas_vistas = n._rumbos.size()
+			if n is OndaTambor:
+				_olas_vistas = maxi(_olas_vistas, n.salidas)
 	var salio := arana.katana.golpe == KatanaArana.RETUMBO or _olas_vistas > 0
-	await _esperar(1.2)
+	await _esperar(1.0)
 	return salio
 
 
@@ -111,44 +111,38 @@ func _probar() -> void:
 	arana.colocar(inicio)
 	arana.mirar_hacia(Vector2(f.x, f.z))
 	await _esperar(0.6)
-	var ang := deg_to_rad(OndaTambor.CARRILES[2])
-	var lados := {"medio": sale + f * 6.0, "izquierda": sale + f.rotated(Vector3.UP, ang) * 7.0,
-		"derecha": sale + f.rotated(Vector3.UP, -ang) * 7.0}
-	var vidas := {}
-	for n: String in lados:
-		vidas[n] = _blanco(lados[n])
+	var medio := _blanco(sale + f * 6.0)
+	var al_borde := _blanco(sale + f * 7.0 + lado * 1.6)
+	var costado := _blanco(sale + f * 6.0 + lado * 3.2)
 	var atras := _blanco(inicio - f * 2.5 + Vector3.UP)
-	var costado := _blanco(sale + lado * 6.0)
-	var cerca := _blanco(sale + f * 5.0 + lado * 1.0)  # donde se tocan dos olas
+	var bien_lejos := _blanco(sale + f * 10.3)
 	var lejos := _blanco(sale + f * 13.5)
-	var bien_lejos := _blanco(sale + f.rotated(Vector3.UP, ang) * 10.3)
 	var alto := _blanco(sale + f * 4.0 + Vector3.UP * 4.0)
 	await _esperar(0.1)
-	_ver("cargado común: no hay onda", not await _cargar(arana, 1.2) and vidas.medio.actual == 500.0)
+	_ver("cargado común: no hay onda", not await _cargar(arana, 1.2) and medio.actual == 500.0)
 	_ver("un poco más: sale el coletazo", await _cargar(arana, 1.9))
-	_ver("salen tres olas para adelante", _olas_vistas == 3, _olas_vistas)
-	for n: String in lados:
-		_ver("la ola le pega una vez al de " + n, is_equal_approx(vidas[n].actual, 450.0), vidas[n].actual)
-	_ver("al que tocan dos olas le pega una sola vez", is_equal_approx(cerca.actual, 450.0), cerca.actual)
-	_ver("no le pega al de atrás ni al del costado", atras.actual == 500.0 and costado.actual == 500.0, [atras.actual, costado.actual])
-	_ver("llega a más de 10 metros", is_equal_approx(bien_lejos.actual, 450.0), bien_lejos.actual)
+	_ver("salen tres olas, una atrás de la otra", _olas_vistas == 3, _olas_vistas)
+	_ver("las tres le pegan al de adelante: un tercio cada una", absf(medio.actual - 450.0) < 0.01, medio.actual)
+	_ver("al del borde de la línea también", absf(al_borde.actual - 450.0) < 0.01, al_borde.actual)
+	_ver("llega a más de 10 metros", absf(bien_lejos.actual - 450.0) < 0.01, bien_lejos.actual)
+	_ver("no le pega al del costado ni al de atrás", costado.actual == 500.0 and atras.actual == 500.0, [costado.actual, atras.actual])
 	_ver("no llega al que está lejos ni al que está en alto", lejos.actual == 500.0 and alto.actual == 500.0)
 	_ver("no se lastima ella", arana.vida.actual == arana.vida.maxima)
 	_ver("la onda termina", not current_scene.get_children().any(func(n: Node) -> bool: return n is OndaTambor))
 
-	# una pared adelante corta la ola del medio, las de los costados siguen
+	# una pared adelante las corta: lo de atrás queda a cubierto
 	var pared := StaticBody3D.new()
 	pared.collision_layer = 8
 	var caja := CollisionShape3D.new()
 	caja.shape = BoxShape3D.new()
-	caja.shape.size = Vector3(0.5, 4, 2)
+	caja.shape.size = Vector3(0.5, 4, 4)
 	pared.add_child(caja)
 	pared.position = sale + f * 3.4
 	current_scene.add_child(pared)
 	await _cargar(arana, 1.9)
-	_ver("atrás de la pared queda a cubierto", is_equal_approx(vidas.medio.actual, 450.0), vidas.medio.actual)
-	_ver("las de los costados siguen", is_equal_approx(vidas.izquierda.actual, 400.0) and is_equal_approx(vidas.derecha.actual, 400.0), [vidas.izquierda.actual, vidas.derecha.actual])
+	_ver("atrás de una pared queda a cubierto", absf(medio.actual - 450.0) < 0.01 and absf(bien_lejos.actual - 450.0) < 0.01, [medio.actual, bien_lejos.actual])
 	pared.queue_free()
+	await _esperar(0.1)
 
 	# si le pegan mientras carga, no sale nada
 	arana.katana.atacar()
@@ -157,7 +151,7 @@ func _probar() -> void:
 	arana.katana.cancelar()
 	arana.katana.apretado = false
 	await _esperar(0.8)
-	_ver("cortado a la mitad no larga onda", is_equal_approx(vidas.izquierda.actual, 400.0) and absf(arana.patas._alza) < 0.02)
+	_ver("cortado a la mitad no larga onda", absf(medio.actual - 450.0) < 0.01 and absf(arana.patas._alza) < 0.02)
 
 	for escena: String in ["pelea_sapo", "pelea_escorpion"]:
 		arana = await _ir_a(escena)
@@ -173,7 +167,7 @@ func _probar() -> void:
 		await _esperar(0.6)
 		var antes: float = jefe.vida.actual
 		await _cargar(arana, 1.9)
-		_ver("la onda le pega al jefe una vez", is_equal_approx(antes - jefe.vida.actual, 50.0), antes - jefe.vida.actual)
+		_ver("las tres olas le pegan al jefe", absf(antes - jefe.vida.actual - 50.0) < 0.01, antes - jefe.vida.actual)
 	DirAccess.remove_absolute(ARCHIVO)
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
 	quit(mini(fallas, 1))

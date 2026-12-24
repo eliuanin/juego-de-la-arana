@@ -85,7 +85,7 @@ func _capturar_onda(casa: Node3D, arana: Arana) -> void:
 	arana.katana.apretado = false
 	while not casa.get_children().any(func(n: Node) -> bool: return n is OndaTambor):
 		await process_frame
-	for i in 5:
+	for i in 6:
 		await _foto("onda%d" % i)
-		await _cuadros(4)
+		await _cuadros(6)
 	quit()

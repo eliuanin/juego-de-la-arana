@@ -98,7 +98,7 @@ const VENENO := 30.0
 ## Cuánto más allá de la hoja llega la punta del aguijón al clavar, en metros. La dibuja aura_carga.gd.
 const LANZA := 2.4
 ## Con el tambor del sapo atado a la cola: el mismo rato de más, y al soltar da un coletazo contra el piso.
-## Salen tres olas rectas hacia adelante, en abanico, que le pegan una vez a cada uno (ver combate/onda_tambor.gd).
+## Salen tres olas rectas seguidas hacia adelante, cada una con un tercio del daño (ver combate/onda_tambor.gd).
 ## Cuánto levanta la cola mientras junta fuerza, armada, y al pegar, en radianes.
 const COLA_JUNTA := 0.30
 const COLA_ARMADA := 0.80
