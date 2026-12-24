@@ -10,7 +10,8 @@ extends Node3D
 const MUNDO := preload("res://estilo/comic_mundo.gdshader")
 const TINTA := preload("res://estilo/tinta.gdshader")
 
-## nombre: [color, grosor de la tinta (0 = sin borde), plano (true = no recibe luz: papel iluminado, faroles)]
+## nombre: [color, grosor de la tinta (0 = sin borde), plano (true = no recibe luz: papel iluminado, faroles),
+## de un lado (true = se ve solo de frente: paredes y techo, para que la cámara las atraviese desde afuera)]
 var colores := {}
 
 var _partes := {}   # material -> SurfaceTool
@@ -44,8 +45,18 @@ func _armar() -> void:
 	pass
 
 
+static var _un_lado: Shader
+
 func _material(nombre: String) -> Material:
 	var c: Array = colores.get(nombre, ["ff00ff", 0.0, false])
+	if c.size() > 3 and c[3]:
+		if not _un_lado:
+			_un_lado = Shader.new()
+			_un_lado.code = MUNDO.code.replace("cull_disabled", "cull_back")
+		var pared := ShaderMaterial.new()
+		pared.shader = _un_lado
+		pared.set_shader_parameter("color", Color(c[0]))
+		return pared
 	if c.size() > 2 and c[2]:
 		var plano := StandardMaterial3D.new()
 		plano.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -123,3 +134,13 @@ func palo(desde: Vector3, hasta: Vector3, grueso: float, material: String) -> vo
 	var y := (hasta - desde) / largo
 	var x := y.cross(Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
 	bloque((desde + hasta) / 2.0, Vector3(grueso, largo, grueso), material, Basis(x, y, x.cross(y)))
+
+
+## Un plano que se ve solo desde el lado al que mira "hacia" (para paredes y techo con un material de un lado).
+func plano(centro: Vector3, medida: Vector2, hacia: Vector3, material: String) -> void:
+	var q := QuadMesh.new()
+	q.size = medida
+	var z := hacia.normalized()
+	var y := Vector3.UP if absf(z.y) < 0.9 else Vector3.FORWARD
+	var x := y.cross(z).normalized()
+	_sumar(q, Transform3D(Basis(x, z.cross(x), z), centro), material)
