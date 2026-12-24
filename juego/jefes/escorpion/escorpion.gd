@@ -45,6 +45,10 @@ const ALTO_FUERA := 2.2
 const RECULA := 4.0
 ## Cuánto se le vencen las patas cuando le desvían un golpe: baja a donde llega la katana de la araña.
 const SE_VENCE := 0.6 * TAMANO
+## Las pausas que le dejaban un hueco gratis a la araña: alzarse a amenazar (al verla, cuando ella
+## trepa y al rugir después de cambiar de fase) y quedarse quieto tomando aire. DrSaper las sacó porque
+## lo hacían muy fácil; con esto en true vuelven.
+const CON_PAUSAS := false
 ## Tomando aire, la animación de reposo va así de lenta.
 const AIRE_RITMO := 0.55
 ## Cuando baja, le da este respiro antes de atacar.
@@ -735,8 +739,8 @@ func _al_golpear(_golpe: Golpe) -> void:
 			colas.soltar_todo()
 		estado = Estado.GOLPEADO
 		_t_golpe = CAMBIO_FASE
-		_rugir = true
-		_toca_aire = true
+		_rugir = CON_PAUSAS
+		_toca_aire = CON_PAUSAS
 		_sin_reaccion = Ataques.ENTRE_REACCIONES * REACCION_FASE[fase - 1]
 		modelo.reproducir("golpe_recibido", 0.05, true)
 		return
@@ -1274,7 +1278,7 @@ func _bajar_cria() -> void:
 # ---- personalidad
 
 func _quiere_amenazar() -> bool:
-	if not _hay_a_quien():
+	if not CON_PAUSAS or not _hay_a_quien():
 		return false
 	var d := objetivo.global_position - global_position
 	if not _vio and Vector2(d.x, d.z).length() < AMENAZA_VE:
