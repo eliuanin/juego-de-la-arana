@@ -23,9 +23,10 @@ En el archivo, parada mide unas 8 unidades hasta la cabeza y 9,6 con las antenas
 
 ## Fase 2 (imagen de prueba, `mantis_fase2.jpg`)
 Según el dibujo de DrSaper: pierde los dos brazos, las mangas quedan vacías, los ojos se ponen rojos, crece un poco y de la espalda le salen dos hoces fantasma violetas, estilo Susanoo.
-- `juego/jefes/mantis/hoces.glb`: la malla, hecha por `fuentes/hoces.py` (`python3 hoces.py CARPETA`). Se cuelga del hueso `pecho`. Todavía no tiene huesos propios ni animación.
+- `juego/jefes/mantis/hoces.glb`: la malla, hecha por `fuentes/hoces.py` (`python3 hoces.py CARPETA`). Se cuelga del hueso `pecho`. Tiene cuatro huesos por lado (`hoz1` a `hoz4`, `_L` y `_R`; el 1 y 2 son el brazo, el 3 y 4 la hoja) y la animación `flotar`.
 - `hoz_fantasma.gdshader` (cuerpo, con el fuego en movimiento) y `hoz_halo.gdshader` (contorno y resplandor).
 - `pruebas/capturar_fase2_mantis.gd` arma y captura la escena; ahí está el tamaño (1,25 veces la fase 1, elección de Claude).
+- `mantis_fases.blend`: las dos fases lado a lado, con colores, tinta, esqueletos y la animación de reposo de cada una. Lo hace `fuentes/fases.py` (`python3 fases.py mantis.blend CARPETA [render]`) y es solo para ver y editar: el juego usa los `.glb`.
 
 ## Huesos
 - `raiz`, `cadera`, `pecho`, `cuello`, `cabeza`, `mandibula_L/R`, `antena1..3_L/R`, `abdomen_1..3`
