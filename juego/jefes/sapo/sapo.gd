@@ -10,6 +10,9 @@ extends CharacterBody3D
 ## - inflar: infla la panza y los cortes rebotan contra quien pega. Hay que esperar a que se desinfle.
 ## Con menos de media vida se enoja: hace todo más rápido y suma el redoble, cinco golpes de tambor seguidos,
 ## cada uno más rápido que el anterior.
+## Es un jefe de temple, no de furia: al empezar saluda con una reverencia (durante el arranque, que ya
+## existía), la sigue con la mirada sin apurarse, casi no se inmuta con los golpes y, si la vence, se
+## inclina ante ella. Esos gestos son solo del modelo: no agregan pausas ni cambian ningún tiempo.
 ## El origen está en el piso, en el centro del sapo, y mira a +Z.
 ## Las zonas que reciben golpes son las de la escena, con las mismas formas que el choque.
 
@@ -114,6 +117,7 @@ var _golpe_lengua: Golpe
 var _anteriores: Array[String] = []
 var _lengua := LenguaSapo.new()
 var _sombra := MeshInstance3D.new()
+var _la_vencio := false
 
 @onready var vida: Vida = $Vida
 @onready var modelo: Node3D = $Modelo
@@ -130,6 +134,15 @@ func _ready() -> void:
 	add_child(estomago)
 	estomago.cortada.connect(_escupir)
 	_armar_telon()
+	_saludar.call_deferred()
+
+
+## El saludo del principio, mientras espera el primer ataque.
+func _saludar() -> void:
+	if not is_inside_tree() or vida.actual <= 0.0:
+		return
+	modelo.reverencia(ARRANQUE * 0.6)
+	Sonidos.tocar(self, "sapo_croa", -6.0, 0.78)
 
 
 func _physics_process(delta: float) -> void:
@@ -137,6 +150,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_t += delta
 	_reloj += delta
+	_mirarla()
 	_espera_tragar -= delta
 	_espera_inflar -= delta
 	match ataque:
@@ -619,6 +633,7 @@ func _rebotar(arana: Arana, dano: float) -> void:
 # ---- enojarse
 
 func _al_golpear(_golpe: Golpe) -> void:
+	modelo.encajar()
 	_hartos.append(_reloj)
 	if _hartos.size() > HARTO_GOLPES:
 		_hartos.pop_front()
@@ -634,6 +649,19 @@ func _rapidez() -> float:
 
 
 # ---- lo demás
+
+## Mientras descansa la sigue con la cabeza. Si ella cae, le hace una reverencia.
+func _mirarla() -> void:
+	var arana := get_tree().get_first_node_in_group("aranas") as Arana
+	if arana and arana.vida.actual <= 0.0 and not _la_vencio:
+		_la_vencio = true
+		modelo.mirar_a = Vector3.INF
+		modelo.reverencia(2.5)
+		return
+	if _la_vencio:
+		return
+	modelo.mirar_a = arana.global_position + Vector3.UP if arana and ataque == "" and not estomago.adentro else Vector3.INF
+
 
 func _rival() -> Arana:
 	var arana := get_tree().get_first_node_in_group("aranas") as Arana
@@ -693,3 +721,4 @@ func _vencido() -> void:
 	Sonidos.tocar(self, "sapo_muerte")
 	_lengua.guardar()
 	modelo.descansar()
+	modelo.meditar()
