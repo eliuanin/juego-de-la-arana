@@ -13,6 +13,8 @@ extends CharacterBody3D
 @export var practica := false
 ## Caminando contra una pared se trepa.
 @export var trepa_caminando := true
+## La ayuda para apuntar el ataque en el aire (AYUDA_CAIDA).
+@export var ayuda_caida := true
 
 ## Hacia dónde ir en el mundo (x, z), largo de 0 a 1.
 var direccion := Vector2.ZERO
@@ -71,6 +73,17 @@ const ALCANCE_CAIDA := 1.3
 ## Lo mismo para clavar al que está abajo: qué tan al costado y qué tan abajo puede estar.
 const ANCHO_CLAVADA := 1.5
 const ALTO_CLAVADA := 1.2
+## Atacando en el aire se corre sola hacia el centro del enemigo que tenga más cerca (o del fijado, un poco
+## más lejos). Ayuda, pero no hace todo: solo desde esta distancia de costado, hasta esta velocidad y
+## cambiando de a poco. Apretando para el lado contrario no ayuda.
+const AYUDA_CAIDA := 5.0
+const AYUDA_CAIDA_FIJADO := 7.0
+const AYUDA_VELOCIDAD := 8.0
+const AYUDA_ACELERACION := 34.0
+## A qué distancia adelante del cuerpo baja la hoja al clavar: eso es lo que lleva al centro.
+const HOJA_CLAVADA := 1.2
+## Si queda trabada encima de un bicho este rato, lo atraviesa hasta tocar el piso.
+const TRABADA := 0.12
 ## Ayuda para apuntar la telaraña: si en la mira no engancha, prueba a estas distancias de ella
 ## (en partes del alto de la pantalla).
 const AYUDA_MIRA := [0.03, 0.06, 0.1]
@@ -108,6 +121,9 @@ var _contra: Node3D
 var _contra_desde := Vector3.ZERO
 var _hueco := Vector3.ZERO      # para qué lado se cae del borde
 var _frenada := 0.0
+var _trabada := 0.0
+var _atraviesa: CharacterBody3D  # el bicho en el que se había trabado, hasta caer al piso
+var _ayuda_lista := false       # ya pegó o ya tocó a alguien en esta caída: no se corre más
 var _pegable := false           # este enganche termina pegada a la superficie
 var _cima := 0.0                # lo más alto que estuvo desde que dejó el piso (o la pared)
 var _pared := Transform3D.IDENTITY  # dónde quedan las patas: el medio del cuerpo en el punto, panza contra la superficie
@@ -139,6 +155,7 @@ var _sin_aire := false         # se quedó sin estamina corriendo: hasta que sue
 func _ready() -> void:
 	add_to_group("aranas")
 	katana.cortando.connect(_impulsar)
+	katana.filo.impacto.connect(func(_z: ZonaGolpeable, _g: Golpe) -> void: _ayuda_lista = true)
 	telarana.pegada.connect(_enganchar)
 	vida.defensa = _defender
 	desvio.desvio.connect(func(_g: Golpe) -> void: estamina.sumar(EstaminaArana.DESVIO))  # el parry da aire
@@ -339,6 +356,7 @@ func _al_golpear(golpe: Golpe) -> void:
 
 ## Pone a la araña en un lugar, parada y sin nada en curso.
 func colocar(lugar: Vector3) -> void:
+	_dejar_de_atravesar()
 	global_position = lugar
 	velocity = Vector3.ZERO
 	en_aire = false
@@ -386,6 +404,7 @@ func _defender(golpe: Golpe) -> Golpe.Resultado:
 # ---- telaraña: engancharse, volar y caer
 
 func _enganchar(punto: Vector3, normal: Vector3, contra: Node3D) -> void:
+	_dejar_de_atravesar()
 	pegada = false
 	_arriba = Vector3.INF
 	if normal.y > 0.5:
@@ -653,8 +672,73 @@ func _volar(delta: float, meta: Vector3) -> void:
 		velocity = velocity.move_toward(falta.normalized() * VELOCIDAD_ENGANCHE, ACELERACION_ENGANCHE * delta)
 		velocity = velocity.limit_length(falta.length() / delta)
 	else:  # cayendo, con un poco de control
-		var plano := Vector3(velocity.x, 0, velocity.z).move_toward(meta * (SaltoArana.AVANCE if _saltando else 1.0), 9.0 * delta)
+		if not katana.atacando():
+			_ayuda_lista = false
+		var plano := Vector3(velocity.x, 0, velocity.z)
+		var blanco := _blanco_caida()
+		if blanco:
+			plano = plano.move_toward(_hacia_el_blanco(blanco, delta), AYUDA_ACELERACION * delta)
+		else:
+			plano = plano.move_toward(meta * (SaltoArana.AVANCE if _saltando else 1.0), 9.0 * delta)
 		velocity = Vector3(plano.x, velocity.y - (SaltoArana.GRAVEDAD if _saltando else GRAVEDAD) * delta, plano.z)
+
+
+## Encima de un bicho con varias partes puede quedar apretada entre dos, sin caer ni resbalar.
+func _destrabar(contra: Object, delta: float) -> void:
+	if not contra is CharacterBody3D or _atraviesa:
+		return
+	var real := get_real_velocity()
+	if real.y < -0.5:
+		_trabada = 0.0
+	else:  # si todavía resbala para el costado, se le da más tiempo
+		_trabada += delta * (1.0 if real.length() < 1.0 else 0.25)
+	if _trabada > TRABADA:
+		_atraviesa = contra
+		add_collision_exception_with(_atraviesa)
+		velocity.y = 0.0
+
+
+func _dejar_de_atravesar() -> void:
+	_trabada = 0.0
+	if is_instance_valid(_atraviesa):
+		remove_collision_exception_with(_atraviesa)
+	_atraviesa = null
+
+
+## A quién se corre mientras ataca en el aire, o null.
+func _blanco_caida() -> Node3D:
+	if not ayuda_caida or _ayuda_lista or not katana.atacando():
+		return null
+	var mejor: Node3D = null
+	var cerca := INF
+	for zona: ZonaGolpeable in get_tree().get_nodes_in_group("objetivos"):
+		if is_ancestor_of(zona) or not zona.vida or zona.vida.actual <= 0.0:
+			continue
+		var quien := zona.vida.get_parent() as Node3D
+		if not quien or quien == mejor or quien.global_position.y > global_position.y:
+			continue
+		var d := quien.global_position - global_position
+		d.y = 0.0
+		var alcance := AYUDA_CAIDA_FIJADO if quien == fijado else AYUDA_CAIDA
+		if d.length() > alcance or (direccion.length() > 0.3 and Vector2(d.x, d.z).dot(direccion) < -0.5 * d.length() * direccion.length()):
+			continue
+		var orden := -1.0 if quien == fijado else d.length()
+		if orden < cerca:
+			cerca = orden
+			mejor = quien
+	return mejor
+
+
+## La velocidad de costado para que la hoja llegue a su centro justo al caer. De paso gira hacia él.
+func _hacia_el_blanco(quien: Node3D, delta: float) -> Vector3:
+	var d := quien.global_position - global_position
+	var alto := maxf(-d.y - 1.0, 0.0)
+	d.y = 0.0
+	if d.length() > 0.8:
+		rotation.y = lerp_angle(rotation.y, atan2(d.x, d.z), 1.0 - exp(-giro * delta))
+	var g := SaltoArana.GRAVEDAD if _saltando else GRAVEDAD
+	var falta := maxf((velocity.y + sqrt(velocity.y * velocity.y + 2.0 * g * alto)) / g, 0.1)
+	return ((d - global_basis.z * HOJA_CLAVADA) / falta).limit_length(AYUDA_VELOCIDAD)
 
 
 ## Enganchada a un bicho, la tela se suelta sola si ya lo tocó, si ya está cerca, o si él se movió:
@@ -694,6 +778,7 @@ func _revisar_llegada(delta: float, suelo: float) -> void:
 		return
 	if position.y <= suelo + 0.02 and velocity.y <= 0.0:
 		en_aire = false
+		_dejar_de_atravesar()
 		_saltando = false
 		patas.en_aire = false
 		patas.aterrizar(clampf(-velocity.y / 14.0, 0.2, 1.0))
@@ -702,6 +787,8 @@ func _revisar_llegada(delta: float, suelo: float) -> void:
 	# si cae encima de alguien o de un borde, resbala para el costado
 	for i in get_slide_collision_count():
 		var c := get_slide_collision(i)
+		_ayuda_lista = true
+		_destrabar(c.get_collider(), delta)
 		if c.get_normal().y > 0.5:
 			var contra := c.get_collider() as Node3D
 			if not contra is CharacterBody3D and contra.get("collision_layer") & patas.capas_suelo:
