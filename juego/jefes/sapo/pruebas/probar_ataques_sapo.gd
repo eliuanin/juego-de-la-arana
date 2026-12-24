@@ -397,8 +397,10 @@ func _parte_furia() -> void:
 		_ver("  quieta le pega", golpes >= 2, golpes)
 		await _ataque("redoble", lugar, func(_o: Array) -> void:
 			var d := arana.global_position - CENTRO
-			arana.direccion = Vector2(-d.z, d.x).normalized())
-		_ver("  caminando de costado sin parar lo esquiva", golpes == 0, golpes)
+			arana.direccion = Vector2(-d.z, d.x).normalized()
+			arana.corriendo = arana.mojada)  # enojado llueve: mojada caminando no llega, corriendo sí
+		arana.corriendo = false
+		_ver("  de costado sin parar lo esquiva (corriendo si llueve)", golpes == 0, golpes)
 
 
 func _parte_pelea() -> void:

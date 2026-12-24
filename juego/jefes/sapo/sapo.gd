@@ -90,6 +90,10 @@ const POSTURA_ROTA := 3.0
 
 ## Enojado: desde qué parte de la vida, y cuánto más rápido hace todo.
 const FURIA_DESDE := 0.5
+## Al enojarse: cuándo croa, cuándo toca el tambor y cuándo se larga a llover, desde que ruge.
+const LLUVIA_CROA := 0.5
+const LLUVIA_TAMBOR := 1.1
+const LLUVIA_EMPIEZA := 1.4
 const FURIA_RAPIDEZ := 1.25
 const FURIA_DESCANSO := 0.7
 const REDOBLE := [1.2, 1.45, 1.75, 2.05, 2.4]
@@ -128,6 +132,8 @@ var _anteriores: Array[String] = []
 var _lengua := LenguaSapo.new()
 var _sombra := MeshInstance3D.new()
 var _aura := AuraSapo.new()
+## La segunda fase: llueve (lluvia_sapo.gd).
+var lluvia := LluviaSapo.new()
 var _la_vencio := false
 var _por_rugir := false    # se enojó en medio de un ataque: ruge al terminarlo
 
@@ -144,6 +150,7 @@ func _ready() -> void:
 	_armar_sombra()
 	_aura.sapo = self
 	add_child(_aura)
+	add_child(lluvia)
 	estomago.top_level = true
 	estomago.position = PANZA
 	add_child(estomago)
@@ -350,6 +357,7 @@ func _largar(a: Dictionary, desvio: float) -> void:
 	onda.dano = a.dano
 	onda.fuerza = a.fuerza
 	onda.ambar = a.ambar
+	onda.eco = a.ambar  # las del golpe doble rebotan en el vidrio
 	onda.autor = self
 	onda.direccion = hacia.normalized().rotated(Vector3.UP, desvio)
 	onda.position = desde
@@ -775,6 +783,24 @@ func _rugir() -> void:
 	_descanso = maxf(_descanso, RUGIDO)
 	modelo.hacer("furia")
 	Sonidos.tocar(self, "sapo_furia")  # con la boca abierta, no antes
+	_llamar_lluvia()
+
+
+## La segunda fase: croa, toca el tambor y se larga a llover.
+func _llamar_lluvia() -> void:
+	if lluvia.activa:
+		return
+	var pasos := create_tween()
+	pasos.tween_callback(Sonidos.tocar.bind(self, "sapo_croa", 4.0, 0.8)).set_delay(LLUVIA_CROA)
+	pasos.tween_callback(func() -> void:
+		if vida.actual <= 0.0:
+			return
+		Sonidos.tocar(self, "sapo_tambor_doble", 2.0, 0.85)
+		_aura.golpear(1.2, true)
+		get_tree().call_group("camara_accion", "sacudir", 0.25)).set_delay(LLUVIA_TAMBOR - LLUVIA_CROA)
+	pasos.tween_callback(func() -> void:
+		if vida.actual > 0.0:
+			lluvia.empezar()).set_delay(LLUVIA_EMPIEZA - LLUVIA_TAMBOR)
 
 
 func _rapidez() -> float:
@@ -844,6 +870,7 @@ func _armar_sombra() -> void:
 ## Si lo vencen en el aire, primero termina de caer.
 func _vencido() -> void:
 	_quitar_ondas()
+	lluvia.parar()
 	inflado = false
 	for zona: ZonaGolpeable in $Zonas.get_children():
 		zona.collision_layer = 0

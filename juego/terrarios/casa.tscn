@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="PackedScene" path="res://terrarios/terrario_base.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://arana/arana.tscn" id="2"]
@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://sonido/ambiente.gd" id="ambiente"]
 [ext_resource type="Script" path="res://trofeos/mesita.gd" id="mesita"]
 [ext_resource type="Script" path="res://trofeos/cola_colgada.gd" id="cola"]
+[ext_resource type="Script" path="res://trofeos/lengua_colgada.gd" id="lengua"]
 
 [ext_resource type="Script" path="res://trofeos/pedestal.gd" id="pedestal"]
 
@@ -70,6 +71,10 @@ shape = SubResource("choque_pedestal")
 [node name="ColaEscorpion" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 7.2, -6.6)
 script = ExtResource("cola")
+
+[node name="LenguaSapo" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.4, 7.2, -6.4)
+script = ExtResource("lengua")
 
 [node name="Ambiente" type="Node" parent="."]
 script = ExtResource("ambiente")
