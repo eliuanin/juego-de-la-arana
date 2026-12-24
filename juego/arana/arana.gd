@@ -57,6 +57,10 @@ const ENVION_TELA := 1.1
 const ALTO_TELA := 16.0
 const CONTROL_ENVION := 12.0
 const FRENO_ENVION := 26.0
+## En el aire se puede tirar un dash (uno por vez en el aire; vuelve al tocar el piso, pegarse a una pared o
+## engancharse con una telaraña). Gasta estamina como en el piso. Mientras dura no cae, y al terminar sigue
+## para ese lado a esta velocidad (o a la que traía, si era más) y empieza a caer.
+const SALIDA_DASH_AIRE := 6.0
 ## Enganchada y tocando algo: si en este rato no se acercó al menos esto, algo le corta el paso y el hilo
 ## se rompe. No alcanza con mirar la velocidad: contra una repisa vibra rápido sin avanzar.
 const HILO_TRABADO := 0.12
@@ -140,6 +144,9 @@ const ENCAJADA_PASO := 0.06
 var _enganchada := false
 var _saltando := false
 var _envion := false            # saltó en medio de una telaraña: vuela con ese envión hasta caer
+var _dash_aire := true          # le queda el dash del aire
+var _en_dash_aire := false      # está haciendo el dash del aire
+var _antes_del_dash := Vector3.ZERO
 var _meta_vuelo := Vector3.ZERO
 var _arriba := Vector3.INF      # a dónde pasa después de llegar al borde
 var _t_vuelo := 0.0
@@ -229,8 +236,10 @@ func _physics_process(delta: float) -> void:
 		_empuje = 0.0
 	estamina.actualizar(delta)
 	seda.actualizar(delta)
-	salto.actualizar(delta, not aturdida() and (not en_aire or ((_borde > 0.0 or _enganchada) and salto.quiere_saltar())) and not katana.en_corte() and not moscas.comiendo())
+	salto.actualizar(delta, not aturdida() and (not en_aire or ((_borde > 0.0 or _enganchada) and salto.quiere_saltar()) or _puede_dash_aire()) and not katana.en_corte() and not moscas.comiendo())
 	var esquivando := salto.esquivando()
+	if _en_dash_aire and not esquivando:
+		_terminar_dash_aire()
 	desvio.actualizar(delta, not aturdida() and not en_aire and not esquivando and not moscas.comiendo())
 	moscas.actualizar(delta, not aturdida() and not en_aire and not esquivando and not katana.atacando() and not desvio.ocupado())
 	var comiendo := moscas.comiendo()
@@ -262,6 +271,8 @@ func _physics_process(delta: float) -> void:
 	var meta := Vector3(d.x, 0, d.y) * (velocidad_correr if _corriendo else velocidad)
 	if pegada:
 		velocity = Vector3.ZERO
+	elif _en_dash_aire:
+		velocity = _base_dash_aire() + salto.velocidad()  # sin caer, sumado a lo que traía
 	elif en_aire:
 		_volar(delta, meta)
 	elif esquivando:
@@ -555,6 +566,8 @@ func colocar(lugar: Vector3) -> void:
 	_enganchada = false
 	_saltando = false
 	_envion = false
+	_dash_aire = true
+	_en_dash_aire = false
 	pegada = false
 	patas.en_aire = false
 	patas.pegada = false
@@ -578,6 +591,8 @@ func agarrar() -> void:
 	_enganchada = false
 	_saltando = false
 	_envion = false
+	_dash_aire = true
+	_en_dash_aire = false
 	_borde = 0.0
 	velocity = Vector3.ZERO
 
@@ -644,6 +659,36 @@ func _esquivar() -> void:
 	katana.cancelar()
 	desvio.bajar()
 	katana.apuntar()
+	if en_aire:
+		_dash_aire = false
+		_en_dash_aire = true
+		_antes_del_dash = Vector3(velocity.x, 0, velocity.z)
+
+
+## En el aire, sin telaraña ni pared, con el dash del aire sin usar y un dash pedido.
+func _puede_dash_aire() -> bool:
+	return en_aire and _dash_aire and not _enganchada and not pegada and salto.quiere_esquivar()
+
+
+## Lo que traía y el dash no anula: lo de costado y lo que iba para el mismo lado (lo de para atrás lo corta).
+func _base_dash_aire() -> Vector3:
+	var lado := salto.lado()
+	return _antes_del_dash - lado * minf(_antes_del_dash.dot(lado), 0.0)
+
+
+func _terminar_dash_aire() -> void:
+	_en_dash_aire = false
+	if not en_aire:
+		return
+	var lado := salto.lado()
+	var hacia := _antes_del_dash.dot(lado)
+	var plano := _antes_del_dash - lado * hacia + lado * maxf(SALIDA_DASH_AIRE, hacia)
+	velocity = Vector3(plano.x, 0, plano.z)
+
+
+## Le queda el dash del aire.
+func tiene_dash_aire() -> bool:
+	return _dash_aire
 
 
 func _defender(golpe: Golpe) -> Golpe.Resultado:
@@ -682,6 +727,8 @@ func _enganchar(punto: Vector3, normal: Vector3, contra: Node3D) -> void:
 	salto.cortar()
 	_saltando = false
 	_envion = false
+	_dash_aire = true
+	_en_dash_aire = false
 	_enganchada = true
 	en_aire = true
 	_borde = 0.0
@@ -765,6 +812,8 @@ func _probar_trepar(delta: float, d: Vector2) -> void:
 	en_aire = true
 	_saltando = false
 	_envion = false
+	_dash_aire = true
+	_en_dash_aire = false
 	_enganchada = false
 	_pegarse()
 	global_position = _lugar_pegada()
@@ -1061,6 +1110,8 @@ func _revisar_llegada(delta: float, suelo: float) -> void:
 		_dejar_de_atravesar()
 		_saltando = false
 		_envion = false
+		_dash_aire = true
+		_en_dash_aire = false
 		patas.en_aire = false
 		patas.aterrizar(clampf(-velocity.y / 14.0, 0.2, 1.0))
 		velocity.y = 0.0
