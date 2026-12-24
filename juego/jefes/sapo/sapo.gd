@@ -163,6 +163,7 @@ func _physics_process(delta: float) -> void:
 	_t += delta
 	_reloj += delta
 	_mirarla()
+	_sacarla_de_adentro()
 	postura.actualizar(delta)
 	if _sin_postura and not _volando and ataque != "tragar":
 		_perder_postura()
@@ -488,6 +489,47 @@ func _hacer_lugar() -> void:
 		Impacto.mostrar(get_parent(), golpe)
 	var sale := _lugar_para_ella(lado, libre)
 	arana.global_position = global_position + Vector3(sale.x, arana.global_position.y - global_position.y, sale.y)
+
+
+## Si la araña quedó metida adentro del cuerpo o abajo de la panza (se tiró con un dash, cayó entre las patas,
+## la trajo la telaraña), la escupe enseguida para afuera, como cuando él le cae encima. Así nunca queda atrapada.
+func _sacarla_de_adentro() -> void:
+	var arana := _rival()
+	if not arana or _volando or _agarrada or estomago.adentro or ataque == "tragar":
+		return
+	if not adentro_del_cuerpo(arana.global_position):
+		return
+	var d := _plano(arana.global_position - global_position)
+	var lado := d.normalized() if d.length() > 0.3 else -_plano(global_basis.z)
+	var libre := 10.0 if lado.dot(_plano(global_basis.z)) > 0.5 else 8.0  # el tambor sobresale por delante
+	var sale := _lugar_para_ella(lado, libre)
+	var lugar := global_position + Vector3(sale.x, 0.0, sale.y)
+	lugar.y = arana.global_position.y
+	var terrario := get_tree().get_first_node_in_group("terrario") as Node3D
+	if terrario:  # adentro del vidrio
+		var zona := Terrario.INTERIOR.grow(-Arana.RADIO - 0.1)
+		var local := lugar - terrario.global_position
+		local.x = clampf(local.x, zona.position.x, zona.end.x)
+		local.z = clampf(local.z, zona.position.z, zona.end.z)
+		lugar = terrario.global_position + local
+	arana.telarana.cortar()
+	arana.global_position = lugar
+	arana.velocity = Vector3.ZERO
+	Sonidos.tocar(self, "sapo_escupe", -6.0, 1.2)
+
+
+## Si alguien parado ahí (los pies) queda con el cuerpo metido adentro del sapo.
+func adentro_del_cuerpo(pies: Vector3) -> bool:
+	var bola := SphereShape3D.new()
+	bola.radius = 0.8
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = bola
+	q.transform = Transform3D(Basis.IDENTITY, pies + Vector3.UP * 1.2)
+	q.collision_mask = collision_layer
+	for r in get_world_3d().direct_space_state.intersect_shape(q, 8):
+		if r.collider == self:
+			return true
+	return false
 
 
 func _chocar(si: bool) -> void:
