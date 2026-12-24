@@ -31,18 +31,23 @@ func _probar_caracter(arana: Arana, mantis: Mantis) -> void:
 		and mantis.modelo._ojos.material_override.albedo_color.a > 0.9, mantis.position.distance_to(arana.global_position))
 	mantis.vida.recibir(Golpe.new(10.0))
 	_ver("mientras se presenta no le entra nada", mantis.vida.actual == mantis.vida.maxima)
-	await _esperar(1.4)
-	_ver("salta para atrás", mantis.position.y > 1.0, mantis.position)
-	await _esperar(1.2)
-	_ver("cae en su lugar, avisa y espera en guardia", presento[0] and mantis.estado == "espera" and mantis.position == inicio, [mantis.estado, mantis.position])
+	var salto := false
+	var de_frente := true
+	for i in 120 * 5:
+		await physics_frame
+		salto = salto or mantis.position.y > 0.01
+		var a := mantis.to_local(arana.global_position)
+		de_frente = de_frente and absf(atan2(a.x, a.z)) < 0.55
+	_ver("se va caminando hacia atrás, sin saltar y sin dejar de mirarla", not salto and de_frente)
+	_ver("llega a su lugar, avisa y espera en guardia", presento[0] and mantis.estado == "espera" and mantis.position == inicio, [mantis.estado, mantis.position])
 	_ver("con los ojos de siempre", mantis.modelo._ojos.material_override.albedo_texture != null)
 	arana.colocar(Vector3(0, 0, 1.5))
 	mantis.entrar(false)
 	await _esperar(1.0)
 	arana.colocar(mantis.position + Vector3(0, 0, 3.0))
 	await _esperar(0.3)
-	_ver("si se le acerca en la neblina, salta antes", mantis.position.y > 0.5, mantis.position.y)
-	await _esperar(1.6)
+	_ver("si se le acerca en la neblina, se va antes", mantis._entrada._se_fue > 0.0)
+	await _esperar(5.0)
 	mantis.entrar(true)
 	await _esperar(1.2)
 	_ver("al empezar de nuevo, solo saluda con la cabeza", mantis.estado == "ronda" and not mantis._entrada and mantis.position.y == 0.0, mantis.estado)

@@ -43,8 +43,6 @@ var velocidad := Vector3.ZERO
 ## De 0 a 1: agazapada, a punto de saltar. De -1 a 1: tirada para atrás o para adelante.
 var agazapada := 0.0
 var inclinada := 0.0
-## Saltando: las patas van recogidas con el cuerpo.
-var en_aire := false
 ## Hacia dónde mira, en el mundo. INF: de frente.
 var mirar_a := Vector3.INF
 
@@ -176,6 +174,7 @@ func ojos_en_neblina(si: bool) -> void:
 	var m := _ojos.material_override as StandardMaterial3D
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if si else BaseMaterial3D.TRANSPARENCY_DISABLED
 	m.render_priority = 5 if si else 0
+	m.disable_fog = si
 	m.albedo_texture = null if si else _pinta_ojos
 	m.albedo_color = Color.WHITE
 	_tinta_ojos.visible = not si
@@ -247,12 +246,6 @@ func _caminar(delta: float) -> void:
 					p.sale = p.lugar
 					p.paso = 0.0
 	var al_hueso := _huesos.global_transform.affine_inverse()
-	if en_aire:
-		for p in _pies:
-			p.paso = -1.0
-			p.lugar = global_transform * (p.casa * Vector3(0.8, 1.0, 0.8) + Vector3(0, 0.45, 0.25))
-			_pisar(p, al_hueso * p.lugar)
-		return
 	for p in _pies:
 		var casa := global_transform * p.casa
 		if p.paso >= 0.0:
