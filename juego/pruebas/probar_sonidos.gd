@@ -114,6 +114,19 @@ func _probar() -> void:
 		escorpion.atacar(nombre)
 		await _pasos(200)
 	_comprobar(_sonaron(["escorpion_amenaza", "escorpion_pinza", "escorpion_tenaza", "escorpion_cola"]), "avisa y pega con pinza, tenaza y cola")
+	escorpion._empezar_escupir()
+	await _pasos(300)
+	_comprobar(_sonaron(["escorpion_veneno", "escorpion_veneno_cae"]) and not Sonidos._cuando.has("veneno_escupe"), "su veneno no suena como el de la araña")
+	escorpion._soltar_ataque()
+	arana.global_position = escorpion.to_global(Vector3(0, 0, 7))
+	arana.global_position.y = 0.0
+	escorpion._empezar_cubierto()
+	await _pasos(20)
+	_comprobar(_sonaron(["escorpion_cruza"]), "cruza las pinzas")
+	escorpion._empezar_agarre(arana)
+	await _pasos(5)
+	_comprobar(_sonaron(["escorpion_agarra"]), "aprieta al agarrar")
+	await _pasos(300)
 	escorpion.vida.recibir(Golpe.new(escorpion.vida.maxima * 0.4, 1.0, arana))
 	await _pasos(20)
 	_comprobar(_sonaron(["escorpion_chillido", "escorpion_quiebra"]), "chilla y se quiebra al cambiar de fase")
@@ -132,11 +145,11 @@ func _probar() -> void:
 	for nombre: String in ["golpe_tambor", "golpe_doble", "salto", "inflar"]:
 		sapo.atacar(nombre)
 		await _pasos(480)
-	_comprobar(_sonaron(["tambor", "tambor_doble", "sapo_salta", "sapo_cae", "sapo_infla", "sapo_desinfla"]), "tambores, salto e inflada")
+	_comprobar(_sonaron(["sapo_tambor", "sapo_tambor_doble", "sapo_salta", "sapo_aplasta", "sapo_infla", "sapo_desinfla"]), "tambores, salto e inflada")
 	arana.global_position = sapo.to_global(Vector3(0, 0, 14))
 	sapo.atacar("lengua")
 	await _pasos(300)
-	_comprobar(_sonaron(["sapo_croa", "sapo_lengua"]), "croa y saca la lengua")
+	_comprobar(_sonaron(["sapo_croa", "sapo_lengua"]), "gruñe y saca la lengua")
 	if sapo.estomago.adentro:
 		var fondo: AudioStreamPlayer = sapo.estomago._sonido
 		_comprobar(_sonaron(["sapo_agarra", "sapo_traga"]) and fondo.playing, "se la traga y se oye la panza")

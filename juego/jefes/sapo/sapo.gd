@@ -20,9 +20,9 @@ extends CharacterBody3D
 ## Los golpes de tambor: hacia dónde sale cada onda (en grados), cuándo pega la mano y cómo son.
 const TAMBORES := {
 	"golpe_tambor": {"pega": 1.0, "abanico": [0.0], "dano": 10.0, "fuerza": 0.8, "color": Color("5ab8bd"),
-		"sonido": "tambor"},
+		"sonido": "sapo_tambor"},
 	"golpe_doble": {"pega": 1.4, "abanico": [-36.0, 0.0, 36.0], "dano": 12.0, "fuerza": 1.0, "color": Color("e39a35"),
-		"sonido": "tambor_doble"},
+		"sonido": "sapo_tambor_doble"},
 }
 ## Cuánto antes del golpe deja de apuntar: lo que se mueva después, ya no lo sigue.
 const APUNTA_HASTA := 0.25
@@ -150,7 +150,7 @@ func _saludar() -> void:
 	if not is_inside_tree() or vida.actual <= 0.0:
 		return
 	modelo.hacer("reverencia")
-	Sonidos.tocar(self, "sapo_croa", -6.0, 0.78)
+	Sonidos.tocar(self, "sapo_croa", -2.0, 0.85)
 
 
 func _physics_process(delta: float) -> void:
@@ -244,7 +244,7 @@ func atacar(nombre: String) -> void:
 	modelo.girando = false
 	var arana := _rival()
 	_meta = arana.global_position if arana else to_global(Vector3(0, 0, 10))
-	if nombre == "lengua" or (nombre != "inflar" and randf() < 0.5):  # croa antes, pero no siempre
+	if nombre == "lengua" or (nombre != "inflar" and randf() < 0.5):  # gruñe antes, pero no siempre
 		Sonidos.tocar(self, "sapo_croa", 0.0, 1.12 if enojado else 1.0)
 	if TAMBORES.has(nombre):
 		_ritmo = _rapidez()
@@ -426,7 +426,7 @@ func _caer() -> void:
 	_sombra.hide()
 	modelo.estirado = 0.86
 	modelo.hacer("salto_cae", modelo.REPOSO, 0.03)
-	Sonidos.tocar(self, "sapo_cae")
+	Sonidos.tocar(self, "sapo_aplasta")
 	get_tree().call_group("camara_accion", "sacudir", 0.45)
 	_hacer_lugar()
 	if vida.actual <= 0.0:  # lo vencieron en el aire
@@ -544,7 +544,7 @@ func _perder_postura() -> void:
 	_enderezarse(POSTURA_ROTA)
 	ataque = "descubierto"
 	_t = 0.0
-	Sonidos.tocar(self, "sapo_croa", 2.0, 0.6)
+	Sonidos.tocar(self, "sapo_croa", 3.0, 0.8)
 	get_tree().call_group("camara_accion", "sacudir", 0.25)
 
 
@@ -676,18 +676,19 @@ func _al_golpear(_golpe: Golpe) -> void:
 	if not enojado and vida.actual > 0.0 and vida.actual <= vida.maxima * FURIA_DESDE:
 		enojado = true
 		modelo.enojarse()
-		Sonidos.tocar(self, "sapo_furia")
 		get_tree().call_group("camara_accion", "sacudir", 0.3)
 		if ataque == "":
 			_rugir()
 		else:
 			_por_rugir = true
+			Sonidos.tocar(self, "sapo_croa", 3.0, 1.2)
 
 
 func _rugir() -> void:
 	_por_rugir = false
 	_descanso = maxf(_descanso, RUGIDO)
 	modelo.hacer("furia")
+	Sonidos.tocar(self, "sapo_furia")  # con la boca abierta, no antes
 
 
 func _rapidez() -> float:
