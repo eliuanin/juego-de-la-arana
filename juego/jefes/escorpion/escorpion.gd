@@ -46,6 +46,8 @@ const MARGEN := 0.1
 ## A la araña y a otros bichos los empuja; lo del escenario lo rodea (Arena.CAPA_JEFE).
 const CAPAS_ESTORBO := 2 | 8 | CAPA_ESCENARIO
 const CAPA_ESCENARIO := 32
+## Todo lo que le corta el paso menos la araña.
+const SIN_ARANA := CAPAS_ESTORBO & ~2
 ## Más arriba que esto la araña está fuera de alcance. Saltando desde el piso no llega.
 const ALTO_FUERA := 2.2
 ## Qué tan rápido recula mientras avisa, si tiene a la araña demasiado cerca para ese ataque.
@@ -935,12 +937,19 @@ func _mover(paso: Vector3, vuelta: float) -> bool:
 	var angulo := rotation.y + vuelta
 	var lugar := _adentro(global_position + paso, angulo)
 	if _estorba(lugar, angulo):
+		if paso.length() < 0.001 and not _estorba(lugar, angulo, SIN_ARANA) and not _estorba(global_position, rotation.y, SIN_ARANA):
+			# girando en el lugar solo la toparía a ella: gira igual y ella se corre. Si no, con la araña pegada
+			# al costado no podía girar y se abría, y ella lo iba arrastrando hasta meterlo en las rocas.
+			rotation.y = angulo
+			return true
 		if not _estorba(global_position, rotation.y):
 			return _rodear(paso)
 		# ya estaban encimados (cayó encima): solo vale alejarse
 		if not objetivo or vuelta != 0.0 or lugar.distance_to(objetivo.global_position) <= global_position.distance_to(objetivo.global_position):
 			if not _sale_del_escenario(paso, lugar, angulo):
 				return false
+		elif _estorba(lugar, angulo, SIN_ARANA) and not _sale_del_escenario(paso, lugar, angulo, SIN_ARANA):
+			return false  # alejándose de ella tampoco se mete en el escenario
 	global_position = lugar
 	rotation.y = angulo
 	return true
@@ -961,8 +970,9 @@ func _rodear(paso: Vector3) -> bool:
 
 
 ## Encimado solo con algo del escenario (salió de abajo de la arena): puede ir para el centro.
-func _sale_del_escenario(paso: Vector3, lugar: Vector3, angulo: float) -> bool:
-	if _estorba(lugar, angulo, CAPAS_ESTORBO & ~CAPA_ESCENARIO):
+## "otros" es con qué no se puede encimar ahí: si no, con nadie más que el escenario.
+func _sale_del_escenario(paso: Vector3, lugar: Vector3, angulo: float, otros := CAPAS_ESTORBO & ~CAPA_ESCENARIO) -> bool:
+	if otros != SIN_ARANA and _estorba(lugar, angulo, otros):
 		return false
 	var centro := _terrario.global_position if _terrario else Vector3.ZERO
 	return paso.length() < 0.001 or lugar.distance_to(centro) < global_position.distance_to(centro)
