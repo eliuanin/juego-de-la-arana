@@ -67,6 +67,7 @@ func _probar() -> void:
 	arana.vida.inmortal = true
 	esc.set_physics_process(false)
 	esc.global_position = Vector3(0, 0, 3)
+	esc.rotation.y = PI / 2.0
 	arana.colocar(Vector3(6, 0, 3))
 	await _esperar(0.5)
 

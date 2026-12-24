@@ -5,6 +5,8 @@ extends CharacterBody3D
 signal murio
 signal ataco(nombre: String)
 signal empezo_patron(nombre: String)
+## Salió de la cueva y se alza: acá va su nombre.
+signal se_presento
 
 const Ataques := preload("res://jefes/escorpion/ataques_escorpion.gd")
 const Destello := preload("res://jefes/escorpion/destello.gd")
@@ -12,6 +14,7 @@ const FuerzaAtaque := preload("res://jefes/escorpion/fuerza_ataque.gd")
 const Veneno := preload("res://jefes/escorpion/veneno_escorpion.gd")
 const ColasLatigo := preload("res://jefes/escorpion/colas_latigo.gd")
 const Cria := preload("res://jefes/escorpion/cria_escorpion.gd")
+const Entrada := preload("res://jefes/escorpion/entrada_escorpion.gd")
 ## Qué suena cuando sale cada golpe (ver sonido/sonidos.gd).
 const SUENA := {"pinzazo": "escorpion_pinza", "tenaza": "escorpion_tenaza", "aguijonazo": "escorpion_cola", "coletazo": "escorpion_cola"}
 
@@ -19,7 +22,7 @@ const TAMANO := Ataques.TAMANO
 ## Cuánto más abajo que las puntas de las pinzas queda el centro de la araña agarrada.
 const AGARRE_BAJO := 0.9
 
-enum Estado { REPOSO, SIGUIENDO, GOLPEADO, ATACANDO, DESVIADO, MUERTO, ENTERRANDO, ESCUPIENDO, LATIGANDO, AMENAZANDO, AIRE, CUBIERTO, AGARRANDO }
+enum Estado { REPOSO, SIGUIENDO, GOLPEADO, ATACANDO, DESVIADO, MUERTO, ENTERRANDO, ESCUPIENDO, LATIGANDO, AMENAZANDO, AIRE, CUBIERTO, AGARRANDO, ENTRANDO }
 
 @export var objetivo: Node3D
 @export var velocidad := 3.4
@@ -141,6 +144,8 @@ var _t_pinza := -1.0
 var _espera_crias := 0.0
 var colas: Node3D
 var _t_amenaza := 0.0
+var _entrada: Entrada
+var _presentandose := false    # recién salido, alzándose: todavía no se le puede pegar
 var _vio := false
 var _rugir := false
 var _espera_amenaza := 0.0
@@ -246,6 +251,7 @@ func _preparar() -> void:
 
 ## Lo pone en un lugar, parado, mirando hacia un ángulo.
 func colocar(lugar: Vector3, angulo := 0.0) -> void:
+	_cortar_entrada()
 	rotation.y = angulo
 	global_position = _adentro(lugar, angulo)
 	modelo.apoyar()
@@ -334,6 +340,10 @@ func _physics_process(delta: float) -> void:
 		Estado.AGARRANDO:
 			_rapidez = 0.0
 			ritmo = _agarrar(delta)
+		Estado.ENTRANDO:
+			ritmo = _entrar(delta)
+	if estado != Estado.ENTRANDO:
+		modelo.cola_tendida = move_toward(modelo.cola_tendida, 0.0, delta / Entrada.COLA_TARDA)
 	_gesticular(delta)
 	position.y = lerpf(position.y, _altura_del_suelo(), 1.0 - exp(-10.0 * delta))
 	var vencido := SE_VENCE if estado in [Estado.DESVIADO, Estado.AIRE] else 0.0
@@ -347,6 +357,74 @@ func _physics_process(delta: float) -> void:
 	_fuerza.actualizar(delta, ataque if estado == Estado.ATACANDO else "", cuadro, Ataques.LISTA.get(ataque, {}), _filos)
 	_mover_colas(delta)
 	_avisar()
+
+
+# ---- la entrada
+
+## Sale de la cueva (ver entrada_escorpion.gd). corta: cuando se empieza de nuevo.
+func entrar(corta := false) -> void:
+	estado = Estado.ENTRANDO
+	_presentandose = true
+	_entrada = Entrada.new()
+	add_child(_entrada)
+	_entrada.empezar(self, corta)
+	modelo.reproducir("reposo", 0.0)
+	modelo.apoyar()
+
+
+func _entrar(delta: float) -> float:
+	var antes := global_position.z
+	var sigue := _entrada.pasar(delta)
+	_apartar_arana()
+	if not sigue:
+		var corta := _entrada.corta
+		_soltar_entrada()
+		_vio = true
+		se_presento.emit()
+		if corta:
+			_termino_de_entrar()
+			_descansar()
+		else:
+			_fuerza._golpear(global_position + Vector3(0, 0, 3.0 * TAMANO), 1.0)
+			Sonidos.tocar(self, "escorpion_chillido", 2.0, 0.75)
+			_empezar_amenaza()
+		return 1.0
+	var rapidez := (global_position.z - antes) / delta
+	if rapidez < 0.2:
+		modelo.reproducir("reposo", 0.3)
+		return 1.0
+	modelo.reproducir("caminar")
+	return clampf(rapidez / (2.0 * TAMANO), 0.5, 3.4)
+
+
+## Se le cruzó en la salida: la saca volando para adelante, sin daño.
+func _apartar_arana() -> void:
+	var arana := objetivo as Arana
+	if not arana or arana._lanzada or not _estorba(global_position, rotation.y, 2):
+		return
+	var lado := 1.0 if arana.global_position.x >= global_position.x else -1.0
+	arana.agarrar()
+	arana.lanzar(Entrada.EMPUJON * Vector3(lado, 1, 1), self)
+	Sonidos.tocar(self, "escorpion_cola")
+
+
+func _soltar_entrada() -> void:
+	if _entrada:
+		_entrada.terminar()
+		_entrada = null
+
+
+func _cortar_entrada() -> void:
+	_soltar_entrada()
+	_termino_de_entrar()
+	modelo.cola_tendida = 0.0
+
+
+## Desde acá se le puede pegar.
+func _termino_de_entrar() -> void:
+	if _presentandose:
+		_presentandose = false
+		get_tree().set_group("camara_accion", "encuadre", 0.0)
 
 
 # ---- la cola, sólida
@@ -728,6 +806,9 @@ func _hasta_cuadro(cual: float, ritmo: float) -> float:
 
 
 func _defender(golpe: Golpe) -> Golpe.Resultado:
+	if _presentandose and golpe.autor is Arana:
+		golpe.suena_desviado = "guardia"
+		return Golpe.Resultado.DESVIADO
 	if estado != Estado.CUBIERTO or not golpe.autor is Arana:
 		return Golpe.Resultado.RECIBIDO
 	var d := (golpe.autor as Node3D).global_position - global_position
@@ -933,6 +1014,9 @@ func _altura_del_suelo() -> float:
 func _al_golpear(golpe: Golpe) -> void:
 	if vida.actual <= 0.0 or estado == Estado.MUERTO:
 		return
+	if _entrada:
+		_cortar_entrada()
+		estado = Estado.REPOSO
 	_contar_corte(golpe)
 	var cambia := false
 	if fase == 1 and vida.actual <= vida.maxima * FASE2_DESDE:
@@ -973,6 +1057,7 @@ func _al_golpear(golpe: Golpe) -> void:
 
 
 func _morir() -> void:
+	_cortar_entrada()
 	_soltar_agarrada(Vector3.ZERO)
 	_terminar_enterrar()
 	if colas:
@@ -1515,7 +1600,8 @@ func _empezar_amenaza() -> void:
 
 func _amenazar(delta: float) -> void:
 	_t_amenaza += delta
-	_mirarla(delta)
+	if modelo.cola_tendida < 0.4:  # con la cola todavía a la rastra, al girar barrería el portal
+		_mirarla(delta)
 	# las pinzas chasquean tres veces mientras está alzado
 	var antes := fmod(_t_amenaza - delta, 0.42)
 	if _t_amenaza > 0.3 and _t_amenaza < AMENAZA_DURA - 0.3 and fmod(_t_amenaza, 0.42) < antes:
@@ -1524,6 +1610,7 @@ func _amenazar(delta: float) -> void:
 		if colas:
 			colas.soltar_todo()
 		modelo.reproducir("reposo", 0.3)
+		_termino_de_entrar()
 		_descansar()
 		_pausa = maxf(_pausa, 0.25)
 		if _toca_aire:
