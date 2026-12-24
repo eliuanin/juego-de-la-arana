@@ -288,7 +288,8 @@ func _vueltas() -> void:
 			arana.direccion = (lado + hacia.normalized() * clampf(hacia.length() - _a(4.4), -0.6, 0.6)).limit_length(1.0)
 			var n := golpes.size()
 			await _pasar(1)
-			racha = racha + 1 if golpes.size() == n else 0
+			if esc.estado != esc.Estado.AIRE:  # quieto tomando aire es a propósito: no cuenta como lugar seguro
+				racha = racha + 1 if golpes.size() == n else 0
 			peor = maxi(peor, racha)
 		esc.ataco.disconnect(cuenta)
 		esc.ataca = false
