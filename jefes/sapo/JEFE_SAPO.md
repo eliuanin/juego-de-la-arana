@@ -19,9 +19,9 @@ Cuándo pega cada ataque lo decide `juego/jefes/sapo/sapo.gd`; las animaciones s
 | Animación | Dura | Qué hace |
 |---|---|---|
 | `reposo` | 6,00 s, en bucle | respira, pasa el peso de un lado al otro, croa bajito, tamborilea |
-| `golpe_tambor` | 2,20 s | avisa hasta 0,87 s, pega a 1,00 s con `mano_L`, la de piedra |
+| `golpe_tambor` | 2,20 s | la mano sale al costado y sube en círculo (avisa hasta 0,87 s), pega a 1,00 s con `mano_L`, la de piedra; rebota, flota y apoya la palma |
 | `golpe_tambor_R` | 2,20 s | el mismo golpe con la otra mano: el redoble las alterna |
-| `golpe_doble` | 2,87 s | avisa hasta 1,27 s, pega a 1,40 s con las dos |
+| `golpe_doble` | 2,87 s | abre los brazos, los junta arriba y se estira (avisa hasta 1,27 s), pega a 1,40 s con las dos |
 | `salto_carga`, `salto_vuelo`, `salto_cae` | 0,77 + 1,30 + 1,47 s | se agacha y abraza el tambor; lo sube sobre la cabeza; cae clavándolo |
 | `lengua`, `lengua_tira` (bucle), `lengua_fin` | 0,87 + 0,67 + 0,87 s | infla la garganta y se lanza (la lengua sale a 0,70 s); tironea; traga |
 | `postura_rota`, `mareado` (bucle) | 0,60 + 1,60 s | perdió la postura: cabezazo atrás, y queda bamboleándose con la lengua afuera |
@@ -32,7 +32,13 @@ Cuándo pega cada ataque lo decide `juego/jefes/sapo/sapo.gd`; las animaciones s
 | `reverencia` | 2,00 s | palmas juntas y se inclina |
 | `vencido` | 3,20 s | tambalea, se sienta, junta las manos sobre el tambor y baja la cabeza; queda así |
 
-En los dos golpes los pies no se mueven. Los gestos chicos (parpadeo, mirarla, acomodarse) los suma `modelo_sapo.gd` encima.
+En los dos golpes los pies no se mueven. La panza que tiembla, los papeles que se atrasan y la muñeca floja no se animan a mano: los calcula `carne()` en `movimientos.py`, en todo lo que no es bucle. Las poses clave se unen sin frenar en cada una (`_curva`). Los gestos chicos (parpadeo, mirarla, acomodarse) los suma `modelo_sapo.gd` encima.
+
+## El agua de los golpes
+La misma del coletazo de la araña (`juego/trofeos/agua_tambor.gd`, modelada en `terrario/fuentes/trofeos/ola.py`): celeste en el tambor y el redoble, ámbar en el doble y el salto. Es solo dibujo.
+- `aura_sapo.gd`: lo que junta antes de pegar (fuego en la mano, hilos, sello en el piso, brillo de aviso).
+- `salpicadura.gd`: la explosión alrededor del tambor o del cuerpo, y la ola que se deshace.
+- `onda_recta.gd` y `onda_cresta.gdshader`: la ola que va para adelante y la redonda.
 
 ## Huesos
 - `raiz`, `cadera`, `pecho`, `cabeza`, `mandibula`, `lengua`, `ojo_L/R`

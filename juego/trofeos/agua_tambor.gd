@@ -1,5 +1,6 @@
 class_name AguaTambor
 ## Las piezas de agua del coletazo del tambor (ola, corona, estela, sello, gota), con sus colores.
+## Las usan la araña (combate/onda_tambor.gd) y el sapo (jefes/sapo/aura_sapo.gd y onda_recta.gd).
 ## El modelo sale de terrario/fuentes/trofeos/ola.py.
 
 const MODELO := preload("res://trofeos/ola.glb")
@@ -8,13 +9,17 @@ const ESPUMA := preload("res://trofeos/espuma.gdshader")
 const SELLO := preload("res://trofeos/sello.gdshader")
 const TINTA := Color(0.028, 0.017, 0.030)
 const CLARA := Color(0.27, 0.80, 0.80)
+## La misma agua en ámbar, para los golpes más fuertes del sapo.
+const AMBAR := Color("e39a35")
+const EN_AMBAR := {"hondo": Color(0.60, 0.19, 0.06), "medio": Color(0.86, 0.40, 0.09), "claro": Color(1.0, 0.66, 0.20),
+	"veta": Color(1.0, 0.88, 0.58), "sombra": Color(0.96, 0.76, 0.46)}
 
 static var _mallas := {}
 static var _materiales := {}
 
 
 ## Una pieza nueva, con sus colores puestos.
-static func pieza(nombre: String) -> MeshInstance3D:
+static func pieza(nombre: String, ambar := false) -> MeshInstance3D:
 	if _mallas.is_empty():
 		var modelo := MODELO.instantiate()
 		for m: MeshInstance3D in modelo.find_children("*", "MeshInstance3D", true, false):
@@ -24,7 +29,7 @@ static func pieza(nombre: String) -> MeshInstance3D:
 	p.mesh = _mallas[nombre]
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in p.mesh.get_surface_count():
-		p.set_surface_override_material(i, _material(p.mesh.surface_get_material(i).resource_name))
+		p.set_surface_override_material(i, _material(p.mesh.surface_get_material(i).resource_name, ambar))
 	return p
 
 
@@ -40,11 +45,11 @@ static func aclarar(p: MeshInstance3D, alfa: float) -> void:
 
 
 ## Gotas que saltan de la cresta.
-static func gotas() -> CPUParticles3D:
+static func gotas(ambar := false) -> CPUParticles3D:
 	pieza("gota")
 	var g := CPUParticles3D.new()
 	g.mesh = _mallas["gota"].duplicate()
-	g.mesh.surface_set_material(0, _material("ola_espuma"))
+	g.mesh.surface_set_material(0, _material("ola_espuma", ambar))
 	g.position = Vector3(0, 1.45, 0.5)
 	g.amount = 22
 	g.lifetime = 0.5
@@ -64,9 +69,10 @@ static func gotas() -> CPUParticles3D:
 	return g
 
 
-static func _material(nombre: String) -> ShaderMaterial:
-	if _materiales.has(nombre):
-		return _materiales[nombre]
+static func _material(nombre: String, ambar := false) -> ShaderMaterial:
+	var clave := nombre + ("_ambar" if ambar else "")
+	if _materiales.has(clave):
+		return _materiales[clave]
 	var m := ShaderMaterial.new()
 	match nombre:
 		"ola_agua", "ola_espuma":
@@ -76,9 +82,12 @@ static func _material(nombre: String) -> ShaderMaterial:
 			borde.set_shader_parameter("grosor", 2.6)
 			borde.set_shader_parameter("distancia_ref", 10.0)
 			m.next_pass = borde
+			if ambar:
+				for parte: String in EN_AMBAR:
+					m.set_shader_parameter(parte, EN_AMBAR[parte])
 		_:
 			m.shader = SELLO
-			m.set_shader_parameter("color", CLARA if nombre == "sello" else TINTA)
+			m.set_shader_parameter("color", (AMBAR if ambar else CLARA) if nombre == "sello" else TINTA)
 			m.render_priority = 1 if nombre == "sello" else 0
-	_materiales[nombre] = m
+	_materiales[clave] = m
 	return m
