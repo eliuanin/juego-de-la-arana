@@ -16,6 +16,7 @@ Hecho en Godot 4.8. Para jugar: en Godot, **Import**, elegir `project.godot` de 
 | Saltar | Espacio | A |
 | Katana: combo de 4 cortes con toques seguidos | Clic izquierdo | X |
 | Ataque cargado | Mantener clic izquierdo y soltar | Mantener X y soltar |
+| Aguijón venenoso, con el sombrero del escorpión puesto | Seguir apretando un poco más después de que se llena, y soltar | Igual, con X |
 | Esquivar (quieta, salta para atrás) | Clic derecho | B |
 | Ajustar controles | Tab | Start |
 | Volver al centro | R | Select |

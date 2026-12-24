@@ -452,13 +452,14 @@ func fuerza_de_caida() -> float:
 	return clampf(1.0 + CAIDA_POR_METRO * (_cima - patas.suelo_debajo() - CAIDA_DESDE), 1.0, TOPE_CAIDA)
 
 
-## Se pone o se saca el sombrero del escorpión. Es solo para verse bien: no cambia la pelea.
+## Se pone o se saca el sombrero del escorpión. Con él, el ataque cargado se puede volver aguijón.
 func llevar_sombrero(si: bool) -> void:
 	if si and not sombrero:
 		sombrero = SombreroArana.poner(patas.esqueleto)
 	elif not si and sombrero:
 		sombrero.queue_free()
 		sombrero = null
+	katana.venenosa = sombrero != null
 
 
 ## Dónde queda en el mundo el sombrero puesto, lo tenga o no.

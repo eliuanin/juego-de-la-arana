@@ -8,9 +8,12 @@ signal impacto(zona: ZonaGolpeable, golpe: Golpe)
 const MUESTRAS := 7
 const LARGO_ESTELA := 14
 const DORADO := Color(1.0, 0.80, 0.25)
+const VERDE := Color(0.50, 0.90, 0.15)
 
 ## De 0 a 1: cuánta fuerza junta la hoja. La estela sale más ancha y dorada.
 var carga := 0.0
+## El corte envenena: la estela sale verde.
+var veneno := false
 ## Grupo de los que están de su lado: les pasa de largo. Si no, el primero que se cruza frena el golpe.
 var no_toca := &""
 
@@ -113,7 +116,7 @@ func _dibujar(base: Vector3, punta: Vector3) -> void:
 	im.clear_surfaces()
 	if _estela.size() < 2:
 		return
-	var color := Color(1.0, 0.97, 0.88).lerp(DORADO, carga)
+	var color := Color(1.0, 0.97, 0.88).lerp(VERDE if veneno else DORADO, carga)
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in _estela.size():
 		var a := 1.0 - float(i) / _estela.size()

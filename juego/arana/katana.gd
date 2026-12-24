@@ -7,6 +7,8 @@ signal cortando
 ## La carga llegó a lo máximo; y salió el corte cargado, con cuánta fuerza de 0 a 1.
 signal carga_llena
 signal carga_soltada(fuerza: float)
+## Con el sombrero del escorpión: siguió cargando después de llena y el corte se volvió aguijón.
+signal carga_envenenada
 
 ## Cada pose: dónde está la mano, hacia dónde apunta la hoja y hacia dónde mira el filo.
 ## Ejes de la araña: +Z adelante, +X su izquierda.
@@ -47,12 +49,19 @@ const GOLPES := [
 			[Vector3(0.0, 0.92, 1.18), Vector3(0.0, 0.05, 1.0), Vector3(1, 0.1, 0)],
 			[Vector3(0.28, 1.05, 0.90), Vector3(0.95, 0.35, 0.05), Vector3(0.1, 0, -1)]],
 	},
+	{ # el aguijón: la katana espera en alto apuntando adelante, y sale derecha como una lanza. Llega LANZA más lejos
+		"dano": 60.0, "fuerza": 2.6, "prep": 0.22, "corte": 0.13, "vuelta": 0.55, "impulso": 11.0, "torso": [0.0, 0.0],
+		"poses": [[Vector3(0.0, 1.45, 0.52), Vector3(0.0, 0.18, 1.0), Vector3(0, -1, 0.18)],
+			[Vector3(0.0, 1.20, 0.98), Vector3(0.0, 0.0, 1.0), Vector3(0, -1, 0)],
+			[Vector3(0.0, 0.95, 1.20), Vector3(0.0, -0.10, 1.0), Vector3(0, -1, -0.1)]],
+	},
 ]
 ## El orden del combo en el piso. En el aire sale EN_CAIDA o CLAVADA.
 const COMBO := [0, 1, 4, 2]
 const EN_CAIDA := 2
 const CLAVADA := 3
 const CARGADO := 5
+const AGUIJON := 6
 const MANO := Vector3(0.14, 0.66, 1.06)
 const HOJA := Vector3(0.50, 0.86, 0.12)
 const FILO := Vector3(0.86, -0.50, 0.0)
@@ -73,9 +82,16 @@ const CARGA_MINIMA := 0.35
 const CARGA_LLENA := 1.0
 ## Con la carga mínima, qué parte del daño y de la fuerza del cargado tiene.
 const PARTE_MINIMA := 0.40
+## Con el sombrero del escorpión: si se sigue apretando este tiempo después de llenarse, el cargado se vuelve
+## aguijón. Pega lo mismo y además deja este veneno, que entra de a poco (ver combate/vida.gd).
+const CARGA_VENENO := 0.6
+const VENENO := 30.0
+## Cuánto más allá de la hoja llega la punta del aguijón al clavar, en metros. La dibuja aura_carga.gd.
+const LANZA := 2.4
 ## Un toque hecho un poco antes de tiempo igual cuenta.
 const MEMORIA := 0.35
 const ALCANCE_AYUDA := 4.6
+const ALCANCE_AYUDA_AGUIJON := 7.5
 
 ## El zumbido de la carga: tono y volumen (en decibeles) al empezar y con la carga llena.
 const ZUMBIDO_TONO := Vector2(0.7, 1.45)
@@ -90,6 +106,8 @@ var golpe := -1            ## -1 = sin atacar
 var apretado := false
 ## Si está, atacar gasta estamina. La pone arana.gd.
 var estamina: EstaminaArana
+## Lleva el sombrero del escorpión: el cargado puede envenenar. Lo pone arana.gd.
+var venenosa := false
 var cargando := false      ## junta fuerza para el cargado, hasta que se suelte
 var bloqueada := false     ## mientras defiende o está aturdida, no arranca ningún corte
 var en_aire := false
@@ -108,6 +126,7 @@ var _t := 0.0
 var _paso := 0             # por qué corte del combo va
 var _gracia := 0.0
 var _carga := 0.0          # segundos cargando
+var _veneno := 0.0         # segundos cargando después de llena, con el sombrero
 var _pedido := 0.0
 var _desde_mano := MANO
 var _desde_giro := Quaternion.IDENTITY
@@ -136,7 +155,7 @@ func _ready() -> void:
 	_zumbido_nivel = _zumbido.volume_db
 	aura.katana = self
 	add_child(aura)
-	filo.impacto.connect(func(_z: ZonaGolpeable, g: Golpe) -> void: Impacto.mostrar(arana.get_parent(), g))
+	filo.impacto.connect(_al_pegar)
 
 
 func atacar() -> void:
@@ -155,6 +174,22 @@ func en_corte() -> bool:
 ## De 0 a 1: cuánto lleva cargado.
 func carga() -> float:
 	return clampf(_carga / CARGA_LLENA, 0.0, 1.0)
+
+
+## De 0 a 1: cuánto le falta al cargado lleno para volverse aguijón. Sin el sombrero, siempre 0.
+func carga_de_veneno() -> float:
+	return clampf(_veneno / CARGA_VENENO, 0.0, 1.0)
+
+
+func _es_cargado() -> bool:
+	return golpe == CARGADO or golpe == AGUIJON
+
+
+func _al_pegar(zona: ZonaGolpeable, g: Golpe) -> void:
+	Impacto.mostrar(arana.get_parent(), g)
+	if zona.vida.veneno > 0.0 and g.veneno > 0.0:
+		Sonidos.tocar(arana, "veneno_salpica")
+		Envenenado.mostrar(zona)
 
 
 ## Corta el golpe por la mitad. La katana vuelve sola a su lugar.
@@ -225,7 +260,7 @@ func _avanzar(delta: float) -> void:
 		g = GOLPES[golpe]
 	elif golpe == CLAVADA and en_aire:  # sigue clavando hasta tocar el piso
 		_t = minf(_t, g.prep + g.corte - 0.001)
-	var cierre: bool = _cayendo or golpe == CARGADO or golpe == COMBO[-1]
+	var cierre: bool = _cayendo or _es_cargado() or golpe == COMBO[-1]
 	var sigue := 0 if cierre else _paso + 1
 	if _pedido > 0.0 and _t >= g.prep + g.corte + (ENLACE_CIERRE if cierre else ENLACE) and _pagar(COMBO[sigue]):
 		_paso = sigue
@@ -252,6 +287,7 @@ func _empezar_a_cargar() -> void:
 	golpe = CARGADO
 	_t = 0.0
 	_carga = 0.0
+	_veneno = 0.0
 	_partir_de_aca()
 
 
@@ -271,18 +307,31 @@ func _cargar(delta: float) -> void:
 	if antes < CARGA_LLENA and _carga >= CARGA_LLENA:
 		Sonidos.tocar(arana, "cargada")
 		carga_llena.emit()
+	elif apretado and antes >= CARGA_LLENA and venenosa and golpe != AGUIJON:
+		_veneno += delta
+		if _veneno >= CARGA_VENENO:
+			_volverse_aguijon()
 	if apretado:
 		return
 	cargando = false
 	_zumbido.stop()
 	if _carga >= CARGA_MINIMA:
-		_t = GOLPES[CARGADO].prep
+		_t = minf(_t, GOLPES[golpe].prep)  # el aguijón recién armado termina de levantar la katana
 		return
 	# fue un clic largo: sale el corte que tocaba, desde donde quedó la katana
 	_soltar_carga()
 	golpe = COMBO[_paso]
 	_t = GOLPES[golpe].prep * 0.6
 	_partir_de_aca()
+
+
+func _volverse_aguijon() -> void:
+	golpe = AGUIJON
+	_t = 0.0
+	_partir_de_aca()
+	Sonidos.tocar(arana, "cargada", 0.0, 0.75)
+	Sonidos.tocar(arana, "veneno_escupe")
+	carga_envenenada.emit()
 
 
 ## Mientras carga, el zumbido sube. Llena, además chisporrotea.
@@ -301,14 +350,16 @@ func _soltar_carga() -> void:
 	cargando = false
 	_zumbido.stop()
 	_carga = 0.0
+	_veneno = 0.0
 	filo.carga = 0.0
+	filo.veneno = false
 
 
 ## Cuánto pega: en el aire según la altura, y el cargado según cuánto se aguantó.
 func _multiplicador() -> float:
 	if _cayendo:
 		return fuerza_caida
-	if golpe == CARGADO:
+	if _es_cargado():
 		return lerpf(PARTE_MINIMA, 1.0, filo.carga)
 	return 1.0
 
@@ -323,10 +374,18 @@ func torso() -> float:
 	return _torso
 
 
+## Lo que se estira el corte del aguijón: sale con la estocada y llega entero a la mitad.
+func _lanza() -> float:
+	if golpe != AGUIJON or not _cortando:
+		return 0.0
+	var g: Dictionary = GOLPES[AGUIJON]
+	return LANZA * clampf((_t - g.prep) / g.corte * 2.0, 0.0, 1.0)
+
+
 func despues_de_mover(katana: Transform3D) -> void:
 	var hoja := HOJA.normalized()
 	_medio = katana * (MANO + hoja * 1.0)
-	filo.mover(katana * (MANO + hoja * 0.40), katana * (MANO + hoja * 1.82))
+	filo.mover(katana * (MANO + hoja * 0.40), katana * (MANO + hoja * (1.82 + _lanza())))
 
 
 func _empezar(n: int) -> void:
@@ -373,8 +432,12 @@ func _animar() -> void:
 		if not _cortando:
 			_cortando = true
 			var extra := _multiplicador()
-			filo.empezar(Golpe.new(g.dano * extra, g.fuerza * sqrt(extra), arana))
-			if golpe == CARGADO:
+			var nuevo := Golpe.new(g.dano * extra, g.fuerza * sqrt(extra), arana)
+			if golpe == AGUIJON:
+				nuevo.veneno = VENENO
+				filo.veneno = true
+			filo.empezar(nuevo)
+			if _es_cargado():
 				get_tree().call_group("camara_accion", "sacudir", 0.22 * extra)
 				carga_soltada.emit(filo.carga)
 			elif extra > 1.5:
@@ -390,14 +453,16 @@ func _animar() -> void:
 	else:
 		filo.terminar()
 		var s: float = (_t - g.prep - g.corte) / g.vuelta
-		s = smoothstep(0.55 if golpe == CARGADO else 0.25, 1.0, s)  # el cargado se queda un momento en la pose
+		s = smoothstep(0.55 if _es_cargado() else 0.25, 1.0, s)  # el cargado se queda un momento en la pose
 		_mezclar(p[2][0], _orientar(p[2]), MANO, Quaternion.IDENTITY, s)
 		_torso = lerpf(g.torso[1], 0.0, s)
 
 
 ## En el combo cada corte suena un poco más agudo que el anterior; el cierre, el de caída y el cargado son pesados.
 func _sonar_corte(extra: float) -> void:
-	if golpe == CARGADO and filo.carga > 0.4:
+	if golpe == AGUIJON:
+		Sonidos.tocar(arana, "veneno_escupe")
+	if _es_cargado() and filo.carga > 0.4:
 		Sonidos.tocar(arana, "corte_cargado", lerpf(-6.0, 0.0, filo.carga), lerpf(1.15, 1.0, filo.carga))
 	elif golpe in [CARGADO, EN_CAIDA, CLAVADA]:
 		Sonidos.tocar(arana, "corte_fuerte", 2.0 * maxf(extra - 1.0, 0.0), 1.0 / maxf(sqrt(extra), 1.0))
@@ -422,7 +487,7 @@ func _marco(hoja: Vector3, corte: Vector3) -> Basis:
 
 ## Si hay alguien cerca y adelante, la araña gira hacia él. Con un enemigo fijado, siempre gira hacia ese.
 func apuntar() -> void:
-	var mejor := ALCANCE_AYUDA
+	var mejor := ALCANCE_AYUDA_AGUIJON if golpe == AGUIJON else ALCANCE_AYUDA
 	var fijado: Node3D = arana.fijado if is_instance_valid(arana.fijado) else null
 	if fijado:
 		var f := fijado.global_position - arana.global_position

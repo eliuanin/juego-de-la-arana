@@ -7,6 +7,8 @@ extends MeshInstance3D
 const TINTA := Color(0.106, 0.071, 0.094)
 const DORADO := Color(1.0, 0.74, 0.16)
 const BLANCO := Color(1.0, 0.98, 0.88)
+const VERDE := Color(0.46, 0.86, 0.12)
+const VERDE_CLARO := Color(0.90, 1.0, 0.62)
 const TIERRA := Color(0.80, 0.42, 0.24)
 
 ## Cuánto duran el estallido de la carga llena, la medialuna, la marca que deja en el piso y las líneas
@@ -22,12 +24,22 @@ const ABERTURA := 1.75
 const HILOS := 44
 const PIEDRAS := 18
 const LADOS := 32
+## La cola del aguijón: por dónde pasa (ejes de la araña), en guardia y al clavar. Son los puntos de una curva.
+const COLA := [Vector3(0, 0.9, -0.9), Vector3(0, 2.3, -2.5), Vector3(0, 4.3, -1.0), Vector3(0, 2.75, 0.75)]
+const COLA_CLAVA := [Vector3(0, 0.9, -0.9), Vector3(0, 3.4, -0.6), Vector3(0, 1.25, 0.6), Vector3(0, 0.95, 3.3)]
+const TRAMOS := 6
+## Cuánto tarda en clavar y cuánto en deshacerse.
+const CLAVA := 0.10
+const COLA_DURA := 0.55
 
 var katana: KatanaArana
 var _t := 0.0
 var _fuego := 0.0          # sigue a la carga; se apaga de a poco
 var _desde_llena := INF
 var _desde_corte := INF
+var _verde := 0.0          # 0 dorado, 1 aguijón: tiñe todo
+var _cola := 0.0           # cuánto creció la cola
+var _clavo := false        # el último corte fue el del aguijón
 var _fuerza := 0.0         # con cuánta carga salió el corte
 var _lugar := Transform3D.IDENTITY   # dónde estaba la araña al cortar
 var _alturas := PackedFloat32Array() # el piso debajo de la marca
@@ -55,6 +67,7 @@ func _ready() -> void:
 		_azar.append(azar.randf())
 	katana.carga_llena.connect(_al_llenar)
 	katana.carga_soltada.connect(_al_soltar)
+	katana.carga_envenenada.connect(_al_envenenar)
 	var capa := CanvasLayer.new()
 	_borde.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_borde.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -72,7 +85,14 @@ func _al_llenar() -> void:
 	get_tree().call_group("camara_accion", "sacudir", 0.10)
 
 
+func _al_envenenar() -> void:
+	_al_llenar()  # el mismo estallido, ya verde
+	_verde = 1.0
+
+
 func _al_soltar(fuerza: float) -> void:
+	_clavo = katana.golpe == KatanaArana.AGUIJON
+	_verde = 1.0 if _clavo else 0.0
 	_desde_corte = 0.0
 	_fuego = 0.0
 	_fuerza = fuerza
@@ -88,6 +108,10 @@ func _process(delta: float) -> void:
 	_desde_corte += delta
 	var carga := katana.filo.carga if encendida() else 0.0
 	_fuego = carga if carga > _fuego else move_toward(_fuego, carga, 6.0 * delta)
+	if encendida():
+		_verde = 1.0 if katana.golpe == KatanaArana.AGUIJON else katana.carga_de_veneno() * 0.6
+	var crece := encendida() and katana.golpe == KatanaArana.AGUIJON
+	_cola = move_toward(_cola, 1.0 if crece else 0.0, delta * (5.0 if crece else 8.0))
 	var tension := carga
 	if _desde_corte < LINEAS:
 		tension = -_fuerza
@@ -97,11 +121,11 @@ func _process(delta: float) -> void:
 		_borde.queue_redraw()
 	_im.clear_surfaces()
 	var cam := get_viewport().get_camera_3d()
-	if not cam or not (_fuego > 0.0 or _desde_llena < ESTALLIDO or _desde_corte < MARCA):
+	if not cam or not (_fuego > 0.0 or _cola > 0.0 or _desde_llena < ESTALLIDO or _desde_corte < MARCA):
 		return
 	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	var ojo := cam.global_position
-	if _desde_corte < MARCA:
+	if _desde_corte < MARCA and not _clavo:
 		_dibujar_marca()
 	if _fuego > 0.0:
 		if encendida():
@@ -110,9 +134,13 @@ func _process(delta: float) -> void:
 		_dibujar_fuego(ojo)
 		if encendida() and carga >= 1.0:
 			_dibujar_rayos(ojo)
+	if _clavo and _desde_corte < COLA_DURA:
+		_dibujar_cola(ojo, 1.0, clampf(_desde_corte / CLAVA, 0.0, 1.0), 1.0 - smoothstep(0.45, 1.0, _desde_corte / COLA_DURA))
+	elif _cola > 0.0:
+		_dibujar_cola(ojo, _cola, 0.0, 1.0)
 	if _desde_llena < ESTALLIDO:
 		_dibujar_estallido(cam)
-	if _desde_corte < MEDIALUNA:
+	if _desde_corte < MEDIALUNA and not _clavo:
 		_dibujar_medialuna()
 	# siempre hay algo: una superficie vacía da error
 	_triangulo(ojo, ojo, ojo, Color(0, 0, 0, 0))
@@ -131,7 +159,7 @@ func _dibujar_fuego(ojo: Vector3) -> void:
 	var costado := eje.cross(ojo - base).normalized()
 	var tira := (Vector3.UP - eje * eje.y) * 0.35
 	const PASOS := 14
-	for capa: Array in [[1.0, 0.05, TINTA], [1.0, 0.0, DORADO], [0.35 + 0.25 * llena, 0.0, BLANCO]]:
+	for capa: Array in [[1.0, 0.05, TINTA], [1.0, 0.0, _oro()], [0.35 + 0.25 * llena, 0.0, _blanco()]]:
 		var previo_a := base
 		var previo_b := base
 		for i in PASOS + 1:
@@ -163,7 +191,7 @@ func _dibujar_hilos(ojo: Vector3) -> void:
 		var lejos := lerpf(2.3, 0.12, fase)
 		var largo := (0.30 + 0.45 * _azar[i + 90]) * minf(lejos, 1.0)
 		var a := sqrt(sin(fase * PI)) * (0.4 + 0.6 * _fuego)
-		var color := TINTA if i % 4 == 0 else DORADO.lerp(BLANCO, _azar[i + 50])
+		var color := TINTA if i % 4 == 0 else _oro().lerp(_blanco(), _azar[i + 50])
 		_linea(medio + dir * lejos, medio + dir * (lejos + largo), ojo, 0.034, Color(color, a), 0.0)
 
 
@@ -199,9 +227,123 @@ func _dibujar_rayos(ojo: Vector3) -> void:
 			var j := Vector3(_azar[n + 3 + k], _azar[n + 9 + k], _azar[n + 15 + k]) - Vector3.ONE * 0.5
 			puntos.append(desde.lerp(hasta, k / 6.0) + j * 0.55)
 		puntos.append(hasta)
-		for capa: Array in [[0.040, TINTA], [0.020, BLANCO]]:
+		for capa: Array in [[0.040, TINTA], [0.020, _blanco()]]:
 			for k in puntos.size() - 1:
 				_linea(puntos[k], puntos[k + 1], ojo, capa[0], capa[1], 1.0)
+
+
+# ---- el aguijón
+
+## Una cola de escorpión hecha de veneno, que sale de atrás de la araña y se arquea sobre ella.
+## "crece" la hace salir, "clava" la lleva de la guardia al golpe y "queda" la deshace.
+func _dibujar_cola(ojo: Vector3, crece: float, clava: float, queda: float) -> void:
+	var lugar := Transform3D(katana.arana.global_basis.orthonormalized(), katana.arana.global_position)
+	var p: Array[Vector3] = []
+	for i in 4:
+		var q: Vector3 = COLA[i].lerp(COLA_CLAVA[i], clava * clava)
+		if clava == 0.0:  # en guardia se mece, más cuanto más cerca de la punta
+			q += Vector3(sin(_t * 3.1 + i) * 0.05, sin(_t * 4.3 + i * 0.7) * 0.05, 0.0) * i
+		p.append(lugar * q)
+	var alfa := 0.80 * queda
+	var ancho := 0.34 * (0.4 + 0.6 * crece) * (0.5 + 0.5 * queda)
+	# las cuentas de la cola, de la raíz a la punta: primero la tinta de todas, así quedan pegadas
+	for capa: Array in [[1.0, 0.07, TINTA], [1.0, 0.0, VERDE], [0.45, 0.0, VERDE_CLARO]]:
+		for i in TRAMOS:
+			var a := _curva(p, i / float(TRAMOS) * 0.86 * crece)
+			var b := _curva(p, (i + 1.12) / float(TRAMOS) * 0.86 * crece)
+			var r := ancho * lerpf(1.0, 0.62, i / float(TRAMOS))
+			_cuenta(a, b, ojo, r * capa[0] + capa[1], capa[1], Color(capa[2], alfa * (0.75 if capa[2] == VERDE_CLARO else 1.0)))
+	# la bolsa del veneno y la púa
+	var bolsa := _curva(p, 0.90 * crece)
+	var hacia := (_curva(p, crece) - _curva(p, 0.88 * crece)).normalized()
+	var abajo := (Vector3.DOWN - hacia * hacia.dot(Vector3.DOWN)).normalized()
+	# al clavar, la púa se estira derecha como una lanza: su punta es hasta donde llega el golpe
+	var ancho_pua := ancho * lerpf(0.62, 1.0, clava)
+	var largo_pua := lerpf(ancho * 3.4, KatanaArana.LANZA, clava)
+	var late := 1.0 + 0.10 * sin(_t * 14.0) * (1.0 - clava)
+	for capa: Array in [[1.0, 0.07, TINTA], [1.0, 0.0, VERDE], [0.45, 0.0, VERDE_CLARO]]:
+		var r: float = ancho * 1.25 * late * capa[0] + capa[1]
+		var color := Color(capa[2], alfa)
+		_cuenta(bolsa - hacia * ancho * 1.2, bolsa + hacia * ancho * 1.2, ojo, r, capa[1], color)
+		_pua(bolsa + hacia * ancho * 0.9, hacia, abajo, ojo, ancho_pua * capa[0] + capa[1], largo_pua + capa[1] * 2.0, 1.0 - clava, color)
+	if clava > 0.0:
+		_dibujar_anillos(bolsa, hacia, largo_pua, queda)
+	if clava == 0.0 and crece >= 1.0:  # gotea
+		var punta := bolsa + hacia * ancho * 4.0 + abajo * ancho * 1.2
+		for i in 3:
+			var fase := fposmod(_t * 1.1 + i / 3.0, 1.0)
+			var gota := punta + Vector3.DOWN * fase * fase * 1.8
+			_cuenta(gota + Vector3.UP * 0.16, gota, ojo, 0.075 * (1.0 - fase), 0.0, Color(VERDE, 0.95))
+	elif clava >= 1.0:  # donde clavó, salpica para todos lados
+		var s := (_desde_corte - CLAVA) / (COLA_DURA - CLAVA)
+		var punta := bolsa + hacia * largo_pua
+		for i in 16:
+			var a := TAU * i / 16.0 + _azar[i]
+			var dir := lugar.basis * Vector3(cos(a), sin(a) * 0.9 + 0.35, 0.25)
+			var lejos := (0.5 + 1.5 * _azar[i + 20]) * (1.0 - pow(1.0 - s, 2.0))
+			var donde := punta + dir * lejos + Vector3.DOWN * s * s * 0.9
+			for capa: Array in [[0.035, TINTA], [0.0, VERDE]]:
+				_cuenta(donde - dir * 0.14, donde + dir * 0.10, ojo, (0.05 + 0.07 * _azar[i + 40]) * (1.0 - s) + capa[0] * (1.0 - s), 0.0, Color(capa[1], 0.95))
+
+
+## Anillos de aire que deja la lanza al pasar: se abren y se afinan.
+func _dibujar_anillos(desde: Vector3, hacia: Vector3, largo: float, queda: float) -> void:
+	var x := hacia.cross(Vector3.UP).normalized()
+	var y := x.cross(hacia)
+	var s := clampf(_desde_corte / COLA_DURA, 0.0, 1.0)
+	for n in 3:
+		var centro := desde + hacia * largo * (0.15 + 0.3 * n)
+		var radio := lerpf(0.25, 1.15 - 0.25 * n, 1.0 - pow(1.0 - s, 3.0))
+		for capa: Array in [[0.09, TINTA], [0.05, VERDE]]:
+			var ancho: float = capa[0] * (1.0 - s)
+			for i in LADOS:
+				var a := x * cos(TAU * i / LADOS) + y * sin(TAU * i / LADOS)
+				var b := x * cos(TAU * (i + 1) / LADOS) + y * sin(TAU * (i + 1) / LADOS)
+				_cuadro(centro + a * (radio - ancho), centro + a * (radio + ancho), centro + b * (radio - ancho), centro + b * (radio + ancho), Color(capa[1], 0.9 * queda))
+
+
+func _curva(p: Array[Vector3], s: float) -> Vector3:
+	return p[0].bezier_interpolate(p[1], p[2], p[3], s)
+
+
+## Un óvalo de cara a la cámara, de "desde" a "hasta".
+func _cuenta(desde: Vector3, hasta: Vector3, ojo: Vector3, radio: float, sobra: float, color: Color) -> void:
+	var medio := (desde + hasta) * 0.5
+	var mira := (ojo - medio).normalized()
+	var largo := (hasta - desde) * 0.5
+	largo -= mira * largo.dot(mira)
+	var eje := largo.normalized() if largo.length() > 0.01 else mira.cross(Vector3.UP).normalized()
+	var a := eje * maxf(largo.length() + sobra, radio)
+	var b := eje.cross(mira) * radio
+	const PASOS := 14
+	for i in PASOS:
+		var u := TAU * i / PASOS
+		var v := TAU * (i + 1) / PASOS
+		_triangulo(medio, medio + a * cos(u) + b * sin(u), medio + a * cos(v) + b * sin(v), color)
+
+
+## La púa: sale de la bolsa y se curva para abajo según "gancho"; con 0 va derecha.
+func _pua(desde: Vector3, hacia: Vector3, abajo: Vector3, ojo: Vector3, ancho: float, largo: float, gancho: float, color: Color) -> void:
+	const PASOS := 7
+	var previo_a := desde
+	var previo_b := desde
+	for i in PASOS + 1:
+		var s := i / float(PASOS)
+		var pie := desde + hacia * largo * lerpf(s, sin(s * 1.35), gancho) + abajo * largo * 0.55 * gancho * s * s
+		var eje := hacia * cos(s * 1.35 * gancho) + abajo * 0.8 * gancho * s
+		var costado := eje.cross(ojo - pie).normalized() * ancho * (1.0 - s)
+		if i > 0:
+			_cuadro(previo_a, previo_b, pie - costado, pie + costado, color)
+		previo_a = pie - costado
+		previo_b = pie + costado
+
+
+func _oro() -> Color:
+	return DORADO.lerp(VERDE, _verde)
+
+
+func _blanco() -> Color:
+	return BLANCO.lerp(VERDE_CLARO, _verde)
 
 
 # ---- se llenó
@@ -211,7 +353,7 @@ func _dibujar_estallido(cam: Camera3D) -> void:
 	var s := _desde_llena / ESTALLIDO
 	var sale := 1.0 - pow(1.0 - s, 3.0)
 	var centro := katana.arana.global_position
-	for capa: Array in [[0.10, TINTA], [0.05, DORADO]]:
+	for capa: Array in [[0.10, TINTA], [0.05, _oro()]]:
 		var medio := lerpf(0.8, 3.4, sale)
 		var ancho: float = (capa[0] + 0.10) * (1.0 - s)
 		_aro(centro, medio - ancho, medio + ancho, Color(capa[1], 1.0 - s * s))
@@ -220,7 +362,7 @@ func _dibujar_estallido(cam: Camera3D) -> void:
 	var tamano := 1.25 * sin(minf(s * 1.6, 1.0) * PI)
 	var x := cam.global_basis.x.rotated(cam.global_basis.z, 0.5 + s * 0.9)
 	var y := cam.global_basis.z.cross(x)
-	for capa: Array in [[1.18, 0.15, TINTA], [1.0, 0.10, DORADO], [0.72, 0.065, BLANCO]]:
+	for capa: Array in [[1.18, 0.15, TINTA], [1.0, 0.10, _oro()], [0.72, 0.065, _blanco()]]:
 		for eje: Array in [[x, y, 1.0], [y, x, 0.62]]:
 			var largo: Vector3 = eje[0] * tamano * capa[0] * eje[2]
 			var fino: Vector3 = eje[1] * tamano * capa[1]
@@ -242,7 +384,7 @@ func _dibujar_medialuna() -> void:
 	var abierta := clampf(_desde_corte / 0.12, 0.0, 1.0)
 	var radio := RADIO * lerpf(0.86, 1.10, 1.0 - pow(1.0 - s, 2.0))
 	var grosor := (0.50 + 1.05 * _fuerza) * (1.0 - s * s)
-	for capa: Array in [[1.0, 0.07, TINTA], [1.0, 0.0, DORADO], [0.55, 0.0, BLANCO]]:
+	for capa: Array in [[1.0, 0.07, TINTA], [1.0, 0.0, _oro()], [0.55, 0.0, _blanco()]]:
 		var previo_a := Vector3.ZERO
 		var previo_b := Vector3.ZERO
 		for i in LADOS + 1:
@@ -304,7 +446,7 @@ func _dibujar_lineas() -> void:
 		var adentro := lejos * lerpf(0.50, 0.80, _azar[i + 40]) * (1.0 + 0.25 * s)
 		var fino := dir.orthogonal() * lejos * (0.012 + 0.022 * _azar[i + 80])
 		var puntos := PackedVector2Array([centro + dir * adentro, centro + dir * lejos * 1.3 + fino, centro + dir * lejos * 1.3 - fino])
-		_borde.draw_colored_polygon(puntos, Color(TINTA if i % 2 == 0 else BLANCO, 0.8 * _fuerza * (1.0 - s)))
+		_borde.draw_colored_polygon(puntos, Color(TINTA if i % 2 == 0 else _blanco(), 0.8 * _fuerza * (1.0 - s)))
 
 
 # ---- dibujar
