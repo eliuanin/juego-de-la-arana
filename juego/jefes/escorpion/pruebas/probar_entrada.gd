@@ -89,6 +89,7 @@ func _probar() -> void:
 	_ver("quedó afuera, delante del portal", esc.global_position.z > -5.5, esc.global_position)
 	_ver("con la cola levantada", esc.modelo.cola_tendida == 0.0)
 	_ver("se ve entero", _materiales_enteros())
+	_ver("derecho y apoyado", _derecho())
 	_ver("con su barra", current_scene._barra.modulate.a == 1.0)
 	esc.vida.recibir(Golpe.new(5.0, 1.0, arana))
 	_ver("ahora sí se le puede pegar", esc.vida.actual < esc.vida.maxima)
@@ -131,13 +132,18 @@ func _probar() -> void:
 		await physics_frame
 	esc.colocar(Vector3(3, 0, 0))
 	await physics_frame
-	_ver("se puede cortar", esc.estado != esc.Estado.ENTRANDO and _materiales_enteros() and esc.modelo.cola_tendida == 0.0 and esc.modelo.sombrero_nodo.visible)
+	_ver("se puede cortar", esc.estado != esc.Estado.ENTRANDO and _materiales_enteros() and _derecho() and esc.modelo.cola_tendida == 0.0 and esc.modelo.sombrero_nodo.visible)
 	await _abrir()
 	esc.vida.recibir(Golpe.new(10000.0))
 	await physics_frame
 	_ver("y morirse adentro no rompe nada", esc.estado == esc.Estado.MUERTO and esc.global_position.z > -5.5)
 	print("fallas: ", fallas)
 	quit(int(fallas > 0))
+
+
+## Salió del pozo del todo: ni hundido ni inclinado.
+func _derecho() -> bool:
+	return (esc.modelo.get_node("Malla") as Node3D).transform.is_equal_approx(Transform3D.IDENTITY)
 
 
 func _materiales_enteros() -> bool:

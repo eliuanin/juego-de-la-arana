@@ -29,6 +29,13 @@ func _tecla(codigo: Key, apretada: bool) -> void:
 	Input.parse_input_event(e)
 
 
+func _rueda(boton: MouseButton, apretada: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = boton
+	e.pressed = apretada
+	Input.parse_input_event(e)
+
+
 func _tocar(codigo: Key) -> void:
 	_tecla(codigo, true)
 	await _esperar(0.05)
@@ -200,6 +207,42 @@ func _probar() -> void:
 	_comprobar(cam.fijado == null and not cam.siguiendo, "C lo suelta y va a la vista de lejos")
 	await _tocar(KEY_Q)
 	_comprobar(cam.fijado == esc and cam.siguiendo, "Q desde la vista de lejos vuelve y fija")
+
+	# fijar y soltar muchas veces con la rueda, que además gira un poco: la cámara no se va para atrás
+	await _tocar(KEY_Q)
+	await _esperar(1.0)
+	var distancia := cam.distancia
+	var peor := 0.0
+	arana.colocar(Vector3(6, 0, 3))
+	await _esperar(0.5)
+	for vez in 20:
+		_rueda(MOUSE_BUTTON_WHEEL_DOWN, true)
+		_rueda(MOUSE_BUTTON_WHEEL_DOWN, false)
+		await _esperar(0.05)
+		_rueda(MOUSE_BUTTON_MIDDLE, true)
+		_rueda(MOUSE_BUTTON_WHEEL_DOWN, true)
+		await _esperar(0.05)
+		_rueda(MOUSE_BUTTON_MIDDLE, false)
+		_rueda(MOUSE_BUTTON_WHEEL_DOWN, true)
+		await _esperar(0.5)
+		peor = maxf(peor, cam.global_position.distance_to(arana.global_position))
+	_comprobar(is_equal_approx(cam.distancia, distancia) and peor < 13.0, "fijar y soltar 20 veces con la rueda no aleja la cámara (%.1f, lo peor %.1f)" % [cam.distancia, peor])
+	await _esperar(0.5)
+	_rueda(MOUSE_BUTTON_WHEEL_DOWN, true)
+	await _esperar(0.5)
+	_comprobar(cam.distancia > distancia, "girando solo la rueda sigue alejando")
+	cam.distancia = cam.distancia_max
+	cam.soltar()
+	var afuera := 0.0
+	for vuelta_n in 12:
+		arana.colocar(Vector3(0, 0, 19))
+		cam.giro = vuelta_n * 30.0
+		await _esperar(0.4)
+		var c := cam.global_position
+		afuera = maxf(afuera, c.distance_to(c.clamp(Terrario.INTERIOR.position, Terrario.INTERIOR.end)))
+	_comprobar(afuera < 8.5, "alejada del todo, contra la pared no se va lejos del terrario (%.1f)" % afuera)
+	cam.distancia = distancia
+	await _tocar(KEY_Q)
 
 	# al morir
 	esc.set_physics_process(true)
