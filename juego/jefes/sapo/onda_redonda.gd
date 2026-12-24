@@ -12,7 +12,7 @@ const PARED := preload("res://jefes/sapo/onda_pared.gdshader")
 const VELOCIDAD := 14.0
 const DESDE := 4.5
 const ANCHO := 1.2
-const LADOS := 128
+const LADOS := 192
 ## Lo que la corta: los estorbos (piedras, faroles, torii) y lo que hay para trepar. El terrario no.
 const CAPAS_TAPAN := 8 | 16
 ## Cuántas direcciones mira al salir, para saber hasta dónde llega por cada una: alrededor y hacia arriba.
@@ -147,15 +147,18 @@ func _malla(malla: Mesh, material: Material) -> MeshInstance3D:
 	return nodo
 
 
-## Un aro con perfil de ola: sube despacio desde adentro y cae de golpe afuera.
+## Un aro con perfil de ola: sube por el lomo, hace el rulo hacia afuera y vuelve por la panza. UV: adentro-afuera y alto;
+## UV2.x: el recorrido, de 0 en el pie de atrás a 1 en el de adelante.
 func _cresta(zona: AABB) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var perfil := [Vector2(0.0, 0.0), Vector2(0.75, 1.0), Vector2(1.0, 0.0)]
+	var perfil := [Vector2(-0.35, 0.0), Vector2(0.05, 0.22), Vector2(0.32, 0.62), Vector2(0.58, 0.94), Vector2(0.84, 1.0), Vector2(1.06, 0.82),
+		Vector2(0.86, 0.80), Vector2(0.72, 0.52), Vector2(0.78, 0.22), Vector2(1.0, 0.0)]
 	for i in LADOS:
-		for k in 2:
+		for k in perfil.size() - 1:
 			for v: Array in [[i, k], [i + 1, k], [i + 1, k + 1], [i, k], [i + 1, k + 1], [i, k + 1]]:
 				st.set_uv(perfil[v[1]])
+				st.set_uv2(Vector2(v[1] / float(perfil.size() - 1), 0.0))
 				st.add_vertex(Vector3.RIGHT.rotated(Vector3.UP, TAU * v[0] / LADOS))
 	var m := _material(CRESTA)
 	m.set_shader_parameter("alto", alto)

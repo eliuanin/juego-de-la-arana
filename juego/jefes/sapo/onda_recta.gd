@@ -3,6 +3,8 @@ extends Node3D
 ## La onda chica del tambor: sale derecho hacia donde estaba parada la araña, como un rayo, y no dobla.
 ## Se esquiva corriéndose al costado, con el dash o saltándola. También se puede desviar.
 ## Si la araña está trepada, va por el aire en línea recta hasta ahí.
+## Se ve como las olas del coletazo de la araña (trofeos/agua_tambor.gd): celeste la del tambor, ámbar la del doble.
+## Al terminar revienta en espuma (salpicadura.gd); eso es solo dibujo y ya no pega.
 ## Si se choca con algo (una piedra, un farol, un tronco, una pared) termina ahí: lo de atrás queda a cubierto.
 
 const VELOCIDAD := 32.0
@@ -15,31 +17,58 @@ const MEDIO := 1.0
 const CUERPO := 0.6
 const ALTO := 0.9
 const LARGO := 60.0
-const TINTA := Color(0.028, 0.017, 0.030)
-const ESPUMA := Color(1.0, 0.96, 0.86)
+## La ola modelada mide 1,4 de medio ancho y 1,7 de alto: acá se ajusta para que se vea hasta donde pega (MEDIO más CUERPO).
+const TAMANO := Vector3(1.10, 0.90, 1.05)
+## Cuánto tarda en levantarse, y el largo de las rayas que deja en el piso.
+const NACE := 0.14
+const ESTELA := 5.5
 
 var dano := 10.0
 var fuerza := 0.8
-var color := Color("5ab8bd")
+var ambar := false
 var autor: Node3D
 var direccion := Vector3.FORWARD
 
 var _paso := false
 var _recorrido := 0.0
+var _t := 0.0
+var _ola: MeshInstance3D
+var _estela: MeshInstance3D
 
 
 func _ready() -> void:
 	look_at(global_position + direccion, Vector3.UP if absf(direccion.y) < 0.98 else Vector3.RIGHT)
-	var malla := MeshInstance3D.new()
-	malla.mesh = _dibujo()
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	malla.material_override = m
-	malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(malla)
+	_ola = AguaTambor.pieza("ola", ambar)
+	_ola.rotation.y = PI  # el modelo avanza hacia +Z
+	var gotas := AguaTambor.gotas(ambar)
+	_ola.add_child(gotas)
+	add_child(_ola)
+	gotas.emitting = true  # recién adentro de la escena
+	_estela = AguaTambor.pieza("estela", ambar)
+	_estela.rotation.y = PI
+	_estela.position = Vector3(0, 0.10, 0.6)
+	_estela.visible = absf(direccion.y) < 0.15  # las rayas son del piso
+	add_child(_estela)
+	_dibujar()
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	_dibujar()
+
+
+## Se levanta al salir y después va viva: sube y baja un poco, como empujada desde atrás.
+func _dibujar() -> void:
+	var crece := smoothstep(0.0, NACE, _t)
+	AguaTambor.forma(_ola, 1.0 - crece + 0.10 * crece * (0.5 - 0.5 * cos(_t * 17.0)), 0.0)
+	_ola.scale = TAMANO * Vector3(lerpf(0.6, 1.0, crece), 1.0, 1.0)
+	_estela.scale = Vector3(TAMANO.x, 1.0, clampf(_recorrido, 0.05, ESTELA))
+
+
+## Se acabó: se deshace en el lugar.
+func _reventar() -> void:
+	Salpicadura.ola(get_parent(), _ola.global_transform, ambar)
+	queue_free()
 
 
 func _physics_process(delta: float) -> void:
@@ -49,12 +78,14 @@ func _physics_process(delta: float) -> void:
 	_recorrido += VELOCIDAD * delta
 	if not _paso:
 		_buscar(antes)
+	if is_queued_for_deletion():
+		return
 	if choque:
-		queue_free()
+		_reventar()
 		return
 	var terrario := get_tree().get_first_node_in_group("terrario") as Terrario
 	if _recorrido > LARGO or not Terrario.INTERIOR.grow(0.5).has_point(global_position - terrario.global_position):
-		queue_free()
+		_reventar()
 
 
 ## Lo primero que se interpone entre donde estaba y donde va a estar, sin contar al sapo.
@@ -80,35 +111,4 @@ func _buscar(antes: Vector3) -> void:
 	arana.vida.recibir(golpe)
 	Impacto.mostrar(get_parent(), golpe)
 	if golpe.resultado != Golpe.Resultado.IGNORADO:
-		queue_free()
-
-
-## Una ola corta y curva, más baja en las puntas, y atrás la estela pegada al piso. Adelante es -Z.
-func _dibujo() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var lados := 12
-	for i in lados:
-		var a := -1.0 + 2.0 * i / lados
-		var b := -1.0 + 2.0 * (i + 1) / lados
-		for franja: Array in [[0.0, 0.16, TINTA], [0.16, 0.66, color], [0.66, 0.76, TINTA], [0.76, 1.0, ESPUMA]]:
-			for cara: float in [0.0, 1.0]:  # el frente cae a pique, atrás sube de a poco
-				_tira(st, [_ola(a, franja[0], cara), _ola(b, franja[0], cara), _ola(b, franja[1], cara), _ola(a, franja[1], cara)], franja[2])
-	for x: float in [-0.62, 0.0, 0.62]:
-		var largo := 4.6 if x == 0.0 else 3.2
-		for borde: Array in [[0.17, 0.04, TINTA], [0.10, 0.06, color]]:
-			var g: float = borde[0]
-			var y: float = borde[1]
-			_tira(st, [Vector3(x - g, y, 0.7), Vector3(x + g, y, 0.7), Vector3(x + 0.02, y, largo), Vector3(x - 0.02, y, largo)], borde[2])
-	return st.commit()
-
-
-func _ola(lado: float, h: float, cara: float) -> Vector3:
-	var alto := ALTO * sqrt(maxf(1.0 - lado * lado, 0.0))
-	return Vector3(lado * MEDIO, h * alto + 0.02, lado * lado * 0.7 + cara * (1.0 - h) * 0.7)
-
-
-func _tira(st: SurfaceTool, p: Array, c: Color) -> void:
-	st.set_color(c.linear_to_srgb() if c == TINTA else c)
-	for k: int in [0, 1, 2, 0, 2, 3]:
-		st.add_vertex(p[k])
+		_reventar()
