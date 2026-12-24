@@ -5,7 +5,8 @@ extends CharacterBody3D
 ## - golpe_doble: tres ondas rectas en abanico. Se pasa entre dos, o saltando.
 ## - salto: cae sobre la sombra que marca el piso y larga una onda redonda fuerte (onda_redonda.gd). Se salta.
 ##   En el aire no lo frena nada, pero siempre cae donde entra (_planear_salto).
-## - lengua: si la agarra, la arrastra hasta él (lengua.gd). Se esquiva al costado o se desvía, y queda mareado.
+## - lengua: si la agarra, la arrastra hasta él (lengua.gd). Se esquiva al costado o se desvía.
+## Desviarle la lengua o las ondas le gasta la postura (combate/postura.gd): cuando la pierde queda descubierto.
 ##   Cada tanto, además se la traga: hay que cortar para salir de la panza (estomago_sapo.gd).
 ## - inflar: infla la panza y los cortes rebotan contra quien pega. Hay que esperar a que se desinfle.
 ## Con menos de media vida se enoja: hace todo más rápido y suma el redoble, cinco golpes de tambor seguidos,
@@ -62,7 +63,6 @@ const LENGUA_RADIO := 1.5
 const LENGUA_DANO := 12.0
 ## Hasta dónde arrastra a la araña: justo delante del tambor.
 const LENGUA_TRAE := 10.0
-const MAREADO := 1.6
 ## Tragarla: como mucho una vez cada tantos segundos; las otras veces solo la arrastra.
 const TRAGA_CADA := 25.0
 const TRAGA_SUBE := 0.35
@@ -80,6 +80,9 @@ const REBOTE_TOPE := 18.0
 ## Si le pegan tantas veces en este rato, se infla en cuanto puede.
 const HARTO_GOLPES := 5
 const HARTO_RATO := 5.0
+
+## Cuánto queda descubierto cuando pierde la postura: la cabeza gacha, sin girar ni atacar.
+const POSTURA_ROTA := 3.0
 
 ## Enojado: desde qué parte de la vida, y cuánto más rápido hace todo.
 const FURIA_DESDE := 0.5
@@ -104,6 +107,7 @@ var _dura := SALTO_VUELO    # cuánto está en el aire
 var _agarrada := false
 var enojado := false
 var inflado := false       # los cortes le rebotan
+var _sin_postura := false  # la perdió, y todavía no cayó
 var _espera_tragar := 0.0
 var _espera_inflar := 6.0
 var _hartos: Array[float] = []   # cuándo le pegaron, para saber si está harto
@@ -120,6 +124,7 @@ var _sombra := MeshInstance3D.new()
 var _la_vencio := false
 
 @onready var vida: Vida = $Vida
+@onready var postura := Postura.new(vida)
 @onready var modelo: Node3D = $Modelo
 
 
@@ -151,6 +156,9 @@ func _physics_process(delta: float) -> void:
 	_t += delta
 	_reloj += delta
 	_mirarla()
+	postura.actualizar(delta)
+	if _sin_postura and not _volando and ataque != "tragar":
+		_perder_postura()
 	_espera_tragar -= delta
 	_espera_inflar -= delta
 	match ataque:
@@ -166,6 +174,9 @@ func _physics_process(delta: float) -> void:
 			_redoblar(delta)
 		"tragar":
 			_tragar()
+		"descubierto":
+			if _t >= POSTURA_ROTA:
+				_terminar(0.4)
 		_:
 			_tocar(delta)
 
@@ -503,13 +514,25 @@ func _traer(arana: Arana) -> void:
 	arana.velocity = Vector3.ZERO
 
 
-## Solo la lengua desviada lo marea: las ondas ya salieron.
-func al_ser_desviado(golpe: Golpe) -> void:
-	if golpe == _golpe_lengua and ataque == "lengua":
-		_lengua.guardar()
-		_terminar(MAREADO)
-		modelo.estirado = 0.86
-		_enderezarse(MAREADO * 0.8)
+## Le desviaron la lengua o una onda: no lo frena. En el aire no se cae: espera a tocar el piso.
+func al_ser_desviado(_golpe: Golpe) -> void:
+	if ataque != "descubierto" and postura.gastar():
+		_sin_postura = true
+
+
+func _perder_postura() -> void:
+	_sin_postura = false
+	_lengua.guardar()
+	_agarrada = false
+	inflado = false
+	modelo.descansar()
+	modelo.estirado = 0.8
+	modelo.boca = 0.5
+	modelo.reverencia(POSTURA_ROTA * 0.75)
+	ataque = "descubierto"
+	_t = 0.0
+	Sonidos.tocar(self, "sapo_croa", 2.0, 0.6)
+	get_tree().call_group("camara_accion", "sacudir", 0.25)
 
 
 func _enderezarse(espera: float) -> void:

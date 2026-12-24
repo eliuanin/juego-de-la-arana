@@ -22,6 +22,7 @@ static func lanzar(padre: Node, desde: Vector3, hacia: Vector3, tiempo: float, d
 	v.global_position = desde
 	v.velocidad = (hacia - desde) / tiempo + Vector3.UP * 0.5 * GRAVEDAD * tiempo
 	v.golpe = Golpe.new(dano, 1.2, autor)
+	v.golpe.de_lejos = true
 	v.objetivo = a
 	return v
 

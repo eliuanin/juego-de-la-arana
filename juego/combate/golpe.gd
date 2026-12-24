@@ -11,6 +11,7 @@ var direccion := Vector3.ZERO
 var punto := Vector3.ZERO
 var autor: Node
 var desviable := true      ## falso = ni desvío ni guardia sirven (la tenaza del escorpión)
+var de_lejos := false     ## algo que tiró (el veneno): desviarlo no le gasta la postura
 var resultado := Resultado.RECIBIDO
 ## Qué sonido hace si entra, y si lo desvían (ver sonido/sonidos.gd). El primero lo pone la vida que lo recibe.
 var suena := "golpe_carne"

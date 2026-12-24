@@ -69,6 +69,7 @@ func _ready() -> void:
 		add_child(l.aguijon)
 		EstiloComic.agregar_tinta(l.aguijon, 0, 2.4, 5.6)
 		l.filo = Filo.new()
+		l.filo.no_toca = &"crias_escorpion"
 		add_child(l.filo)
 		latigos.append(l)
 

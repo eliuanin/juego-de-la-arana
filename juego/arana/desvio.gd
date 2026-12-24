@@ -17,7 +17,8 @@ const SEGUIDO := 0.60
 const MEMORIA := 0.15
 ## Hasta qué ángulo del frente se puede defender, para cada lado.
 const FRENTE := 75.0
-## Después de un golpe de lleno, no la pueden volver a golpear por este tiempo.
+## Después de un golpe de lleno, no la pueden volver a golpear por este tiempo. Lo que no se puede desviar
+## igual entra si viene de otro: la mordida de una cría no salva de la tenaza.
 const RESPIRO := 0.6
 
 ## El gesto. Solo cambia lo que se ve: cuándo desvía lo deciden los números de arriba.
@@ -39,6 +40,7 @@ var _pedido := 0.0
 var _nivel := 0            # qué ventana toca
 var _acertado := false     # ya desvió con este toque: queda libre
 var _respiro := 0.0
+var _la_golpeo := 0       # de quién fue ese golpe
 var _barrido := 0.0       # cuánto le queda al gesto de haber acertado
 ## 1: el gesto hacia la derecha, como siempre. -1: espejado, hacia la izquierda.
 var lado := 1.0
@@ -71,8 +73,9 @@ func bajar() -> void:
 
 
 ## La golpearon de lleno.
-func perder() -> void:
+func perder(golpe: Golpe) -> void:
 	bajar()
+	_la_golpeo = _quien(golpe)
 	_pedido = 0.0
 	_respiro = RESPIRO
 
@@ -111,7 +114,7 @@ func _levantar() -> void:
 
 ## Lo que pregunta la vida antes de restar.
 func defender(golpe: Golpe) -> Golpe.Resultado:
-	if _respiro > 0.0:
+	if _respiro > 0.0 and (golpe.desviable or _quien(golpe) == _la_golpeo):
 		return Golpe.Resultado.IGNORADO
 	if not golpe.desviable or not activo() or not _de_frente(golpe):
 		return Golpe.Resultado.RECIBIDO
@@ -123,6 +126,10 @@ func defender(golpe: Golpe) -> Golpe.Resultado:
 	_barrido = BARRER
 	desvio.emit(golpe)
 	return Golpe.Resultado.DESVIADO
+
+
+func _quien(golpe: Golpe) -> int:
+	return golpe.autor.get_instance_id() if golpe.autor else 0
 
 
 func _de_frente(golpe: Golpe) -> bool:

@@ -469,7 +469,7 @@ func _al_golpear(golpe: Golpe) -> void:
 		Sonidos.tocar(self, "herida")
 	katana.cancelar()
 	moscas.cortar()
-	desvio.perder()
+	desvio.perder(golpe)
 	salto.cortar()
 	_aturdida = ATURDIDA
 	patas.cabecear(0.45)
