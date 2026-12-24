@@ -84,7 +84,7 @@ def giros(t):
     return G
 def agachar(t):
     """baja la cadera y dobla las cuatro patas de andar para que los pies queden donde estaban"""
-    baja = Vector((0, -.12, AGACHA + .03 * math.sin(4 * math.pi * t / N))); B = ad.bones; pb = arm.pose.bones['cadera']
+    baja = Vector((0, -.12, AGACHA)); B = ad.bones; pb = arm.pose.bones['cadera']
     pb.location = B['cadera'].matrix_local.to_quaternion().inverted() @ baja; pb.keyframe_insert('location', frame=t, group='cadera')
     for k in 'MT':
         for l in 'LR':
@@ -94,7 +94,7 @@ def agachar(t):
             for h, q in ((m, q1), (c, q1.inverted() @ q2), (p, q2.inverted())):
                 R = h.matrix_local.to_quaternion(); pb = arm.pose.bones[h.name]; pb.rotation_quaternion = R.inverted() @ q @ R; pb.keyframe_insert('rotation_quaternion', frame=t, group=h.name)
 for pb in arm.pose.bones: pb.rotation_mode = 'QUATERNION'
-for t in range(0, N + 1, 3):
+for t in range(0, N + 1, 5):
     agachar(t)
     for n, g in giros(t).items():
         R = ad.bones[n].matrix_local.to_quaternion(); q = Quaternion((0, 0, 1), g[2]) @ Quaternion((0, 1, 0), g[1]) @ Quaternion((1, 0, 0), g[0]); pb = arm.pose.bones[n]; pb.rotation_quaternion = R.inverted() @ q @ R; pb.keyframe_insert('rotation_quaternion', frame=t, group=n)
