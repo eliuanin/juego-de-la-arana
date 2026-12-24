@@ -81,6 +81,8 @@ func _probar() -> void:
 			if s.name == "CuevaTecho":  # de frente lo tapa el portal: desde el saliente de al lado
 				salida = Vector3(9.5, 2.8, -19.4)
 				borde = Vector3(5.0, 5.7, -19.0)
+			if grupo == "Izquierda" and s.name == "Cima":  # de frente hay un farol
+				salida.z -= 3.0
 			await _tirar(salida, borde)
 			_comprobar(not arana.en_aire and absf(arana.global_position.y - techo) < (0.9 if s.name == "CuevaTecho" else 0.3), "sube al borde de %s/%s: %s" % [grupo, s.name, arana.global_position])
 	for x: float in [-6.0, 0.0, 6.0]:

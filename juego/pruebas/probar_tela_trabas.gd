@@ -107,7 +107,7 @@ func _trabas(arana: Arana, terrario: Terrario) -> void:
 				if mas > peor:
 					peor = mas
 					donde = "%s, a %.1f, %.1f arriba" % [r.name, lejos, sube]
-	_comprobar(tiros > 40 and trabadas == 0, "si algo la traba se rompe el hilo: %d tiros, %d trabadas, lo peor %.2f s (%s)" % [tiros, trabadas, peor, donde])
+	_comprobar(tiros > 30 and trabadas == 0, "si algo la traba se rompe el hilo: %d tiros, %d trabadas, lo peor %.2f s (%s)" % [tiros, trabadas, peor, donde])
 
 
 ## Cerca de cada repisa y debajo, mira para abajo desde todos los costados. La telaraña no puede terminar

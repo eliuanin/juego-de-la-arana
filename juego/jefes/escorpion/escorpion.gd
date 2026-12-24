@@ -323,6 +323,7 @@ func _physics_process(delta: float) -> void:
 ## se esquiva o se desvía. Un tramo se vuelve sólido recién cuando no tiene a la araña adentro, así no la escupe.
 func _mover_cola_solida() -> void:
 	var golpea: bool = ataque in ["aguijonazo", "coletazo"] or estado in [Estado.ENTERRANDO, Estado.ESCUPIENDO]
+	var acorralada := _acorralada()
 	for i in _cola_solida.size():
 		var choque := _cola_solida[i]
 		if golpea:
@@ -332,10 +333,23 @@ func _mover_cola_solida() -> void:
 		# apagado, espera a que la araña salga. Prendido, si la tiene muy adentro (acorralada contra algo) la suelta:
 		# si no, el choque la escupiría de golpe para cualquier lado
 		var q := PhysicsShapeQueryParameters3D.new()
-		q.shape = choque.shape if choque.disabled else _cola_honda[i]
+		q.shape = choque.shape if choque.disabled or acorralada else _cola_honda[i]
 		q.transform = choque.global_transform
 		q.collision_mask = 2
 		choque.disabled = not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## La araña está contra algo del escenario, que no cede: si además la aprieta la cola, no tiene para dónde salir.
+func _acorralada() -> bool:
+	var cuerpo := objetivo.get_node_or_null("Choque") as CollisionShape3D if is_instance_valid(objetivo) else null
+	if not cuerpo:
+		return false
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = cuerpo.shape
+	q.transform = cuerpo.global_transform
+	q.margin = 0.25
+	q.collision_mask = 1
+	return not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
 # ---- atacar
