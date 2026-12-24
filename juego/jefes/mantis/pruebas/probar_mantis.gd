@@ -113,6 +113,9 @@ func _probar_cambio(arana: Arana, mantis: Mantis) -> void:
 	_ver("sin hacerle daño", arana.vida.actual == arana.vida.maxima, arana.vida.actual)
 	_ver("la arena se oscurece y después vuelve la luz", oscuro < luz * 0.3 and is_equal_approx(sol.light_energy, luz), [oscuro, sol.light_energy])
 	_ver("y sigue peleando", mantis.estado in ["ronda", "acecho"], mantis.estado)
+	var trabados := root.get_children().filter(func(n: Node) -> bool:
+		return n is AudioStreamPlayer and n.stream is AudioStreamWAV and n.stream.loop_mode != AudioStreamWAV.LOOP_DISABLED)
+	_ver("no deja ningún sonido repitiéndose", trabados.is_empty(), trabados.map(func(p: AudioStreamPlayer) -> String: return p.stream.resource_path))
 
 
 func _sol_de(mantis: Mantis) -> DirectionalLight3D:
