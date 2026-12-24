@@ -6,6 +6,7 @@ extends CharacterBody3D
 ## Los ataques que falta programar están en jefes/mantis/JEFE_MANTIS.md. El origen está en el piso y mira a +Z.
 
 const EntradaMantis := preload("res://jefes/mantis/entrada_mantis.gd")
+const CambioMantis := preload("res://jefes/mantis/cambio_mantis.gd")
 
 ## Terminó de presentarse: ver terrarios/pelea.gd.
 signal se_presento
@@ -36,10 +37,8 @@ const VUELVE := 15.0
 const FASE2_APURO := 1.35
 ## Lo más cerca de las paredes que llega.
 const BORDE := 4.0
-## La fase 2: desde qué parte de la vida, el silencio entre que caen los brazos y salen las hoces, y cuánto dura todo.
+## La fase 2: desde qué parte de la vida. El cambio está en cambio_mantis.gd.
 const FASE2_DESDE := 0.5
-const SILENCIO := 1.1
-const CAMBIO := 2.0
 
 ## Si es falso, se queda en su lugar.
 @export var se_mueve := true
@@ -51,9 +50,9 @@ var _t := 0.0
 var _dura := 1.5
 var _lado := 1.0           # para qué lado da la vuelta
 var _meta := Vector3.ZERO
-var _cambiando := 0.0
 var _girando := false
 var _entrada: EntradaMantis
+var _cambio: CambioMantis
 
 @onready var vida: Vida = $Vida
 @onready var modelo: ModeloMantis = $Modelo
@@ -79,13 +78,20 @@ func entrar(otra_vez: bool) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	_cambiando = maxf(_cambiando - delta, 0.0)
-	var arana := get_tree().get_first_node_in_group("aranas") as Node3D
+	var arana := get_tree().get_first_node_in_group("aranas") as Arana
 	velocity = Vector3.ZERO
 	if vida.actual <= 0.0 or not arana:
 		return
 	modelo.mirar_a = arana.global_position
-	if _cambiando <= 0.0:
+	if fase == 1 and estado != "entrada" and vida.actual <= vida.maxima * FASE2_DESDE:
+		_transformarse()
+	if estado == "cambio":
+		vida.veneno = 0.0  # tampoco le baja el que ya tenía
+		if not _cambio.pasar(delta, arana):
+			_cambio.terminar()
+			_cambio = null
+			_rondar()
+	else:
 		_t += delta
 		_comportarse(delta, arana.global_position)
 	modelo.velocidad = velocity
@@ -198,41 +204,32 @@ func _adentro(lugar: Vector3) -> Vector3:
 	return Vector3(clampf(lugar.x, zona.position.x, zona.end.x), global_position.y, clampf(lugar.z, zona.position.z, zona.end.z))
 
 
-## Mientras se presenta o se transforma no le entra nada.
-func _defender(_golpe: Golpe) -> Golpe.Resultado:
-	return Golpe.Resultado.IGNORADO if _cambiando > 0.0 or estado == "entrada" else Golpe.Resultado.RECIBIDO
+## Mientras se presenta o cambia de fase no le entra nada. Y de la fase 1 no se la mata: siempre llega a la 2.
+func _defender(golpe: Golpe) -> Golpe.Resultado:
+	if estado in ["entrada", "cambio"]:
+		return Golpe.Resultado.IGNORADO
+	if fase == 1:
+		golpe.dano = minf(golpe.dano, vida.actual - 1.0)
+	return Golpe.Resultado.RECIBIDO
 
 
 func _al_golpear(golpe: Golpe) -> void:
 	modelo.encajar(golpe.fuerza)
-	if fase == 1 and vida.actual > 0.0 and vida.actual <= vida.maxima * FASE2_DESDE:
-		_transformarse()
 
 
 func _transformarse() -> void:
-	fase = 2
-	_cambiando = CAMBIO
-	modelo.agazapada = 0.0
-	modelo.inclinada = 0.0
 	if estado == "saludo":
 		se_presento.emit()
-	_rondar()
-	modelo.soltar_brazos()
-	var t := create_tween()
-	t.tween_interval(SILENCIO)
-	t.tween_callback(_sacar_hoces)
-
-
-func _sacar_hoces() -> void:
-	if vida.actual <= 0.0:
-		return
-	Sonidos.tocar(self, "corte_cargado", 0.0, 0.7)
-	modelo.sacar_hoces()
-	_agrandar_choques()
+	fase = 2
+	modelo.inclinada = 0.0
+	_pasar("cambio", 0.0)
+	_cambio = CambioMantis.new()
+	add_child(_cambio)
+	_cambio.empezar(self)
 
 
 ## El cuerpo crece: los choques y las zonas, igual.
-func _agrandar_choques() -> void:
+func agrandar_choques() -> void:
 	var formas := {}
 	for nodo: CollisionShape3D in find_children("*", "CollisionShape3D", true, false):
 		formas[nodo.shape] = true

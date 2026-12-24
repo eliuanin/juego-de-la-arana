@@ -41,7 +41,7 @@ var _lugares: Array[Vector3] = []
 var _pintura := ShaderMaterial.new()
 var _aire: WorldEnvironment
 var _aire_antes: Environment
-var _brillos: Array[MeshInstance3D] = []
+var _brillo: BrilloOjos
 var _hecho := {}
 
 
@@ -59,7 +59,8 @@ func empezar(de: Mantis, arana: Node3D) -> void:
 	jefe.modelo.plantar()
 	jefe.modelo.ojos_en_neblina(true)
 	_crear_neblina()
-	_crear_brillos()
+	_brillo = BrilloOjos.new(jefe.modelo, BRILLO)
+	add_child(_brillo)
 	get_tree().set_group("camara_accion", "encuadre", 1.0)
 
 
@@ -88,7 +89,7 @@ func pasar(delta: float, arana: Vector3) -> bool:
 		jefe.global_position = _desde.lerp(_casa, _camino)
 	jefe.velocity = (jefe.global_position - antes) / delta
 	_mover_neblina()
-	_mover_brillos(abre * (1.0 - smoothstep(ABRE.x, ABRE.y, _camino)))
+	_brillo.mover(abre * (1.0 - smoothstep(ABRE.x, ABRE.y, _camino)), t)
 	return _camino < 1.0
 
 
@@ -100,8 +101,7 @@ func terminar() -> void:
 	jefe.modelo.agazapada = 0.0
 	jefe.modelo.inclinada = 0.0
 	jefe.modelo.ojos_en_neblina(false)
-	for b in _brillos:
-		b.hide()
+	_brillo.hide()
 	if _aire:
 		_aire.environment = _aire_antes
 	var se_va := create_tween()
@@ -171,39 +171,3 @@ func _mover_neblina() -> void:
 	for i in _bollos.size():
 		var l := _lugares[i].rotated(Vector3.UP, 0.06 * t + 0.3 * (1.0 - junta))
 		_bollos[i].position = Vector3(l.x * abierta, l.y, l.z * abierta)
-
-
-## El resplandor de cada ojo, que atraviesa la neblina.
-func _crear_brillos() -> void:
-	var degrade := GradientTexture2D.new()
-	degrade.fill = GradientTexture2D.FILL_RADIAL
-	degrade.fill_from = Vector2(0.5, 0.5)
-	degrade.fill_to = Vector2(1.0, 0.5)
-	degrade.gradient = Gradient.new()
-	degrade.gradient.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
-	degrade.gradient.colors = PackedColorArray([Color(1, 1, 1, 0.8), Color(1, 1, 1, 0.32), Color(1, 1, 1, 0)])
-	for lado in 2:
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		m.billboard_keep_scale = true
-		m.albedo_texture = degrade
-		m.albedo_color = BRILLO
-		m.render_priority = 4
-		m.disable_fog = true
-		var b := MeshInstance3D.new()
-		b.mesh = QuadMesh.new()
-		b.material_override = m
-		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(b)
-		_brillos.append(b)
-
-
-func _mover_brillos(cuanto: float) -> void:
-	var late := 1.0 + 0.10 * sin(t * 5.0)
-	for i in 2:
-		_brillos[i].visible = cuanto > 0.02
-		_brillos[i].global_position = jefe.modelo.lugar_ojo(i) + jefe.global_basis.z * 0.12
-		_brillos[i].scale = Vector3(1.5 * late, 1.0 * late, 1.0) * maxf(cuanto, 0.02)
