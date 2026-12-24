@@ -43,14 +43,9 @@ const RITMO_VUELTA := 1.7
 const COLA_ANTES := 0.05
 const COLA_ATRAS := 50.0  # grados desde su frente
 ## Tomar aire: se queda quieto, agachado, sin girar ni atacar. Es el momento de comer una mosca (1,7 s) o de
-## pegarle. Lo hace cada tantos patrones (AIRE_CADA) o si recibe muchos cortes en un rato (HARTO).
-const AIRE_CADA := [3, 4, 4]          # por fase
-const AIRE_DURA := [3.4, 3.0, 2.7]    # segundos, por fase
-const HARTO_CORTES := 6
-const HARTO_RATO := 6.0
-## Después de tomar aire por los cortes no lo vuelve a hacer por eso durante este rato: no se lo traba a golpes.
-const HARTO_ESPERA := 12.0
-## Mientras toma aire aguanta un combo; con este corte se le termina la pausa. O se cura una o se pega.
+## pegarle. Son dos en toda la pelea: uno en cada cambio de fase, después del rugido.
+const AIRE_DURA := 3.2    # segundos
+## Aguanta un combo; con este corte se le termina la pausa. O se cura una o se pega.
 const AIRE_CORTES := 4
 ## Cuánto más queda descubierto si se lo desvían.
 const DESCUBIERTO := 0.55
