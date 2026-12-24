@@ -12,6 +12,8 @@ const HALO := preload("res://jefes/mantis/hoz_halo.gdshader")
 const TINTA := 2.4
 ## El largo de la hoja de cada brazo.
 const LARGO_HOJA := 0.9
+## Lo mismo para la mitad de adelante de cada hoz.
+const LARGO_HOZ := 2.1
 const TAMANO_FASE2 := 1.25
 const OJOS_ROJOS := Color(1.0, 0.07, 0.05)
 const OJOS_CREMA := Color("fff3cf")
@@ -128,10 +130,17 @@ func atacar(nombre: String, mezcla := 0.08) -> void:
 	_animacion.play(nombre, mezcla)
 	_animacion.clear_queue()
 	_animacion.queue("reposo")
+	if _hoces.visible and _vuelan.has_animation(nombre):
+		_vuelan.play(nombre, mezcla)
+		_vuelan.clear_queue()
+		_vuelan.queue("flotar")
 
 
-## Las dos puntas de la hoja de ese brazo ("L" o "R"), en el mundo.
+## Las dos puntas de la hoja de ese lado ("L" o "R"), en el mundo: la del brazo o, en la fase 2, la de la hoz.
 func hoja(lado: String) -> Array[Vector3]:
+	if _hoces.visible:
+		var h := _huesos_hoces.global_transform * _huesos_hoces.get_bone_global_pose(_huesos_hoces.find_bone("hoz4_" + lado))
+		return [h.origin, h.origin + h.basis.y.normalized() * LARGO_HOZ * scale.x * _abierto]
 	var t := _huesos.global_transform * _huesos.get_bone_global_pose(_huesos.find_bone("hoja_" + lado))
 	return [t.origin, t.origin + t.basis.y.normalized() * LARGO_HOJA * scale.x]
 
@@ -354,10 +363,8 @@ func _vestir(malla: MeshInstance3D) -> void:
 		_brazos = [malla, malla.get_parent().get_node(NodePath(malla.name + "_tinta"))]
 
 
-func _armar_hoces() -> void:
-	_hoces = HOCES.instantiate()
-	_huesos.add_child(_hoces)
-	var malla: MeshInstance3D = _hoces.find_children("*", "MeshInstance3D", true, false)[0]
+## El fuego violeta y su resplandor.
+static func vestir_fantasma(malla: MeshInstance3D) -> void:
 	var cuerpo := ShaderMaterial.new()
 	cuerpo.shader = FANTASMA
 	malla.material_override = cuerpo
@@ -374,8 +381,18 @@ func _armar_hoces() -> void:
 		h.render_priority = -1
 		halo.material_override = h
 		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		malla.get_parent().add_child(halo)
-		halo.skeleton = malla.skeleton
+		if malla.skin:
+			malla.get_parent().add_child(halo)
+			halo.skeleton = malla.skeleton
+		else:
+			malla.add_child(halo)
+
+
+func _armar_hoces() -> void:
+	_hoces = HOCES.instantiate()
+	_huesos.add_child(_hoces)
+	var malla: MeshInstance3D = _hoces.find_children("*", "MeshInstance3D", true, false)[0]
+	vestir_fantasma(malla)
 	for lado: float in [1.0, -1.0]:
 		var luz := OmniLight3D.new()
 		luz.light_color = VIOLETA

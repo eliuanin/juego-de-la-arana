@@ -45,7 +45,17 @@ Las poses están en `fuentes/ataques.py` (`python3 ataques.py CARPETA`, unos seg
 - `tijera`: dos golpes, abre las dos hojas y las cierra. Es la roja: no se desvía.
 - `rafaga`: frena un segundo con los brazos abiertos y mete cinco seguidos avanzando; al final queda vencida un rato.
 
-Se filman con `pruebas/filmar_ataques_mantis.gd`. Faltan los de la fase 2: combo largo, medialunas, clavada roja, gancho y su parry.
+Se filman con `pruebas/filmar_ataques_mantis.gd`. 
+
+## Ataques de la fase 2 (animaciones hechas, todavía sin daño)
+Las hace `fuentes/ataques_hoces.py` (`python3 ataques_hoces.py CARPETA`, siempre después de `ataques.py`): el cuerpo va a `mantis.glb` y las hoces a `hoces.glb`, con los mismos nombres. `hoces.blend` es el de las hoces. `hoces.py` solo da la malla: el `hoces.glb` del juego sale de `ataques_hoces.py`.
+- `guardia_2` y `contesta_2`: el parry, con las hoces cruzadas adelante.
+- `combo_largo`: dos, pausa, tres más y dos remates con las dos hoces.
+- `medialunas`: dos tajos que sueltan una medialuna cada uno, y ella se tira atrás.
+- `clavada`: la roja. Clava las hoces, se marca el piso donde está la araña y salen de abajo: hay que irse o saltar. Tarda en arrancarlas.
+- `gancho`: un tajo, el gancho que la tira para arriba y un segundo golpe en el aire.
+
+`efecto_hoz.gd` dibuja la medialuna y las hoces del piso (`efectos_hoces.glb`).
 
 ## Huesos
 - `raiz`, `cadera`, `pecho`, `cuello`, `cabeza`, `mandibula_L/R`, `antena1..3_L/R`, `abdomen_1..3`

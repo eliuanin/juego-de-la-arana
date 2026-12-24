@@ -160,11 +160,14 @@ def animar(arm, nombre, N, claves):
     ac = bpy.data.actions.new(nombre); ac.use_fake_user = True; arm.animation_data.action = ac
     for b in arm.pose.bones: b.matrix_basis = Matrix()
     for t in range(N + 1):
-        W = C.pose(E[t], {n: v[t] for n, v in blandos.items()}); suma = min(1, (t if nombre != 'contesta' else 6) / 6, ((N - t) if nombre != 'guardia' else 6) / 10)
+        W = C.pose(E[t], {n: v[t] for n, v in blandos.items()}); suma = min(1, (t if not nombre.startswith('contesta') else 6) / 6, ((N - t) if not nombre.startswith('guardia') else 6) / 10)
         for n in W:                                                # las telas salen del reposo y vuelven a él
             if n[:5] in ('manga', 'bufan') or n[:4] == 'cola': W[n] = C.mundo0[n].slerp(W[n], suma)
         C.poner(t, E[t], W)
-    # sin saltos de signo entre un cuadro y el siguiente
+    alisar(ac)
+
+def alisar(ac):
+    """sin saltos de signo entre un cuadro y el siguiente"""
     for l in ac.layers if hasattr(ac, 'layers') else []:
         for st in l.strips:
             for cb in st.channelbags:
