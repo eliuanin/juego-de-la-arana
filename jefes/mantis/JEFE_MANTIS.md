@@ -1,0 +1,50 @@
+# Jefe: la mantis ninja
+
+Pedido por DrSaper: una mantis religiosa verde, ninja, que asuste. Kimono negro con crema, ajustado y con puntas rotas; capucha y máscara con solo los ojos a la vista, finitos y crema pálido; pose agachada y quieta. La **fase 1** no tiene nada violeta. La fase 2 está abajo.
+
+Todavía no pelea ni está en ningún terrario: es solo el modelo.
+
+## Archivos
+- `mantis.glb`: el mismo que `juego/jefes/mantis/mantis.glb`. 106 mil triángulos, 50 huesos, dos texturas y la animación `reposo` (5 s, en bucle).
+- `mantis.blend`: para Blender.
+- `mantis_vistas.jpg`: capturas en Godot con el estilo cómic del juego.
+- `fuentes/`: el código que lo genera. `python3 armar.py CARPETA` rehace todo en menos de un minuto (`pip install bpy numpy scipy scikit-image opencv-python-headless`). Las formas y proporciones están en `piezas.py`; los colores y dibujos, en `pintura.py`.
+
+**Tamaño en el juego:** casi el de la araña, a pedido de DrSaper, para que sea un duelo mano a mano. El importador de Godot la achica a 0,38 (`nodes/root_scale` en `mantis.glb.import`): queda de unas 3 de alto y 3,7 de largo. Para cambiarlo alcanza con ese número y volver a importar. `capturar_tamano_mantis.gd` la muestra frente a la araña.
+
+En el archivo, parada mide unas 8 unidades hasta la cabeza y 9,6 con las antenas; `reposo` la agacha 0,7 (`AGACHA` en `armar.py`). El origen está en el piso. En Blender mira hacia -Y; en Godot, hacia +Z.
+
+## Mallas
+- `ojos`: aparte, para ponerlos rojos en la fase 2.
+- `cuerpo`: cabeza, colmillos, capucha y máscara, tórax, abdomen y las cuatro patas de andar.
+- `patas`: las dos de adelante. Van aparte para poder soltarlas en el cambio de fase.
+- `kimono`: falda cruzada con cola, torso, cuellos, mangas y bufanda.
+- `faja`: faja, cordón y nudo con dos puntas.
+
+## Fase 2 (imagen de prueba, `mantis_fase2.jpg`)
+Según el dibujo de DrSaper: pierde los dos brazos, las mangas quedan vacías, los ojos se ponen rojos, crece un poco y de la espalda le salen dos hoces fantasma violetas, estilo Susanoo.
+- `juego/jefes/mantis/hoces.glb`: la malla, hecha por `fuentes/hoces.py` (`python3 hoces.py CARPETA`). Se cuelga del hueso `pecho`. Tiene cuatro huesos por lado (`hoz1` a `hoz4`, `_L` y `_R`; el 1 y 2 son el brazo, el 3 y 4 la hoja) y la animación `flotar`.
+- `hoz_fantasma.gdshader` (cuerpo, con el fuego en movimiento) y `hoz_halo.gdshader` (contorno y resplandor).
+- `pruebas/capturar_fase2_mantis.gd` arma y captura la escena; ahí está el tamaño (1,25 veces la fase 1, elección de Claude).
+- `mantis_fases.blend`: las dos fases lado a lado, con colores, tinta, esqueletos y la animación de reposo de cada una. Lo hace `fuentes/fases.py` (`python3 fases.py mantis.blend CARPETA [render]`) y es solo para ver y editar: el juego usa los `.glb`.
+
+## En el juego (v0.82, todavía sin ataques)
+- Se entra por el círculo violeta del terrario de la casa: `juego/terrarios/pelea_mantis.tscn`. La arena es la del escorpión, prestada hasta que se elija su lugar.
+- `mantis.gd`: gira para tener a la araña de frente, recibe golpes (400 de vida, provisorio) y a media vida pasa a la fase 2.
+- `modelo_mantis.gd`: el aspecto, la mirada, los pasos para girar y la transformación.
+- Pruebas: `pruebas/probar_mantis.gd` y `pruebas/capturar_mantis.gd`.
+- Ataques elegidos por DrSaper: 1 (dos tajos, pausa, tres tajos), 2 (desvía y contesta fuerte), gancho que levanta y segundo golpe (fase 2), y frenar un segundo y cinco golpes para adelante (fase 1).
+
+## Huesos
+- `raiz`, `cadera`, `pecho`, `cuello`, `cabeza`, `mandibula_L/R`, `antena1..3_L/R`, `abdomen_1..3`
+- Patas de adelante: `coxa_L/R`, `femur_L/R`, `hoja_L/R`
+- Patas de andar: `musloM`, `canillaM`, `pieM` (las del medio) y `musloT`, `canillaT`, `pieT` (las de atrás), `_L/R`
+- Tela: `falda1`, `falda2`, `cola1..3`, `manga1_L/R`, `manga2_L/R`, `bufanda1..3`, `punta1_L/R`, `punta2_L/R`
+
+`L` es la izquierda de la mantis (+X).
+
+## Prueba
+`godot --headless --path juego --script res://jefes/mantis/pruebas/probar_modelo_mantis.gd`
+
+## Propuesto, sin confirmar
+Los cuernos del ceño, los colmillos por debajo de la máscara, la bufanda, las escamas del ruedo, el escudo de dos hoces en la espalda y la faja ocre.

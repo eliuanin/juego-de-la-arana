@@ -51,6 +51,13 @@ destino = "res://terrarios/pelea_sapo.tscn"
 texto = "Sapo"
 color = Color(0.56, 0.8, 0.25, 1)
 
+[node name="EntradaMantis" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 5.2)
+script = ExtResource("circulo")
+destino = "res://terrarios/pelea_mantis.tscn"
+texto = "Mantis (sin ataques)"
+color = Color(0.541, 0.247, 0.988, 1)
+
 [node name="Mesita" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 0, -4.6)
 script = ExtResource("mesita")
