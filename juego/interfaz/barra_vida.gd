@@ -56,4 +56,4 @@ func sacudida() -> Vector2:
 
 
 func numeros() -> String:
-	return "%d / %d" % [ceili(vida.actual), roundi(vida.maxima)]
+	return "%d  ·  %d" % [ceili(vida.actual), roundi(vida.maxima)]

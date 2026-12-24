@@ -10,9 +10,9 @@ const LARGO := 560.0
 ## Desde el borde de abajo de la pantalla hasta el medio de la barra.
 const ALTURA := 40.0
 const PARTES := {Forma.LISA: 1, Forma.COLA: 9, Forma.BAMBU: 6}
-const COLORES := {Forma.LISA: Color(0.80, 0.17, 0.15), Forma.COLA: Color(0.62, 0.83, 0.16), Forma.BAMBU: Color(0.38, 0.70, 0.30)}
-const VENENO := Color(0.74, 0.95, 0.22)
-const CAPARAZON := Color(0.12, 0.27, 0.42)
+const COLORES := {Forma.LISA: Color(0.55, 0.09, 0.08), Forma.COLA: Color(0.42, 0.50, 0.20), Forma.BAMBU: Color(0.32, 0.46, 0.26)}
+const VENENO := Color(0.60, 0.72, 0.26)
+const CAPARAZON := Color(0.12, 0.22, 0.30)
 
 var nombre := ""
 var forma := Forma.LISA
@@ -30,7 +30,7 @@ func _draw() -> void:
 	var color: Color = COLORES[forma]
 	var queda := parte()
 	Trazo.llenar(self, Trazo.tira(origen, LARGO, _borde, 0.0, queda, 6.0), color)
-	Trazo.llenar(self, Trazo.tira(origen, LARGO, _brillo, 0.0, queda), color.lerp(Color(1, 1, 0.8), 0.55))
+	Trazo.llenar(self, Trazo.tira(origen, LARGO, _brillo, 0.0, queda), color.lerp(Color(1, 1, 0.8), 0.18))
 	Trazo.llenar(self, Trazo.tira(origen, LARGO, _sombra, 0.0, queda), color.darkened(0.35))
 	_uniones(origen)
 	Trazo.contorno(self, entera)
@@ -38,9 +38,9 @@ func _draw() -> void:
 		_hojas(origen + Vector2(LARGO, 0))
 		_tambor(origen)
 	var izquierda := origen.x + (24.0 if forma == Forma.BAMBU else 4.0)
-	Trazo.escribir(self, Vector2(izquierda, origen.y - 21), nombre, 26)
+	Trazo.escribir(self, Vector2(izquierda, origen.y - 21), nombre, 22)
 	var n := numeros()
-	Trazo.escribir(self, Vector2(origen.x + LARGO - 26.0 - Trazo.ancho(n, 17), origen.y - 20), n, 17)
+	Trazo.cifras(self, Vector2(origen.x + LARGO - 26.0 - Trazo.ancho_cifras(n, 16), origen.y - 20), n, 16)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -85,13 +85,13 @@ func _aguijon(c: Vector2) -> void:
 	draw_polyline(PackedVector2Array([c + Vector2(38, -13), c + Vector2(48, -10), c + Vector2(54, -3)]), CAPARAZON.lightened(0.45), 2.0, true)
 	Trazo.forma(self, Trazo.ovalo(c + Vector2(15, -3), Vector2(20, 15), -0.15), COLORES[Forma.COLA])
 	draw_colored_polygon(Trazo.ovalo(c + Vector2(17, 5), Vector2(14, 5), -0.15), COLORES[Forma.COLA].darkened(0.35))
-	draw_colored_polygon(Trazo.ovalo(c + Vector2(16, -10), Vector2(9, 3), -0.15), Color(0.95, 1.0, 0.70))
+	draw_colored_polygon(Trazo.ovalo(c + Vector2(16, -10), Vector2(9, 3), -0.15), Color(0.80, 0.84, 0.62, 0.6))
 
 
 func _tambor(c: Vector2) -> void:
 	Trazo.forma(self, Trazo.ovalo(c, Vector2(22, 22)), Trazo.ROJO)
 	for i in 12:  # las tachas
-		draw_circle(c + Vector2.from_angle(TAU * i / 12.0) * 18.5, 1.8, Color(0.93, 0.68, 0.24))
+		draw_circle(c + Vector2.from_angle(TAU * i / 12.0) * 18.5, 1.6, Color(0.66, 0.54, 0.30))
 	draw_colored_polygon(Trazo.ovalo(c, Vector2(15, 15)), Trazo.PAPEL)
 	Trazo.contorno(self, Trazo.ovalo(c, Vector2(15, 15)))
 	for i in 3:  # las tres comas del parche
