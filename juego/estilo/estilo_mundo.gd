@@ -19,6 +19,7 @@ const PINTADOS := {
 	"faja": ["", "c22a30", 2.0],
 	"faja_oscura": ["", "7d1a22", 1.6],
 	"laton": ["", "d9a83a", 1.8],
+	"cuero": ["", "ecdcb4", 2.0],
 	"soga": ["", "c9ab62", 2.0],
 	"carne": ["", "9fbf4a", 1.6],
 	"petalo": ["", "ff7f96", 0.0],

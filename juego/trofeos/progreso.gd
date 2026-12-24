@@ -28,6 +28,20 @@ static func sombrero_puesto() -> bool:
 
 static func poner_sombrero(si: bool) -> void:
 	_leer().set_value("puesto", "sombrero", si)
+	if si:
+		_leer().set_value("puesto", "tambor", false)
+	_leer().save(archivo)
+
+
+## El tambor del sapo. Ponérselo saca el sombrero, y al revés: se elige uno.
+static func tambor_puesto() -> bool:
+	return vencido("sapo") and _leer().get_value("puesto", "tambor", false)
+
+
+static func poner_tambor(si: bool) -> void:
+	_leer().set_value("puesto", "tambor", si)
+	if si:
+		_leer().set_value("puesto", "sombrero", false)
 	_leer().save(archivo)
 
 

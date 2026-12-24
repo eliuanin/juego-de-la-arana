@@ -34,6 +34,8 @@ var _lanzada := false          # la tiraron: hasta que cae o se engancha no le p
 var _con_mando := false
 ## El sombrero del escorpión, si lo lleva puesto.
 var sombrero: SombreroArana
+## El tambor del sapo, si lo lleva atado a la cola. Se usa uno o el otro, nunca los dos.
+var tambor: TamborArana
 
 ## Frenar y doblar cortan más rápido que arrancar: así al soltar la tecla se queda donde uno quiere.
 const FRENADO := 70.0
@@ -203,6 +205,7 @@ func _ready() -> void:
 	vida.inmortal = practica
 	if controlada:
 		llevar_sombrero(Progreso.sombrero_puesto())
+		llevar_tambor(Progreso.tambor_puesto())
 	vida.suena = "golpe_arana"
 	vida.golpeada.connect(_al_golpear)
 	vida.agotada.connect(func() -> void: Sonidos.tocar(self, "muerte_arana"))
@@ -242,7 +245,9 @@ func _physics_process(delta: float) -> void:
 		if not en_aire:
 			d *= PASO_CARGANDO if katana.cargando else 0.2
 		desvio.bajar()
-		if katana.cargando:  # se agazapa a medida que junta fuerza
+		if katana.golpe == KatanaArana.RETUMBO:  # se inclina adelante con la cola en alto, y al pegar se sienta
+			patas.perfilar(0.0, -0.22 * katana.cola(), 0.06)
+		elif katana.cargando:  # se agazapa a medida que junta fuerza
 			patas.perfilar(0.0, 0.20 * katana.carga(), 0.05 + 0.20 * katana.carga())
 		else:
 			patas.enderezar()
@@ -303,6 +308,7 @@ func _physics_process(delta: float) -> void:
 	patas.en_aire = en_aire or esquivando
 	patas.pegada = pegada
 	patas.pared = _pared
+	patas.cola_alta = katana.cola()
 	patas.actualizar(delta, get_real_velocity(), katana.pose(), katana.torso())
 	katana.despues_de_mover(patas.katana_en_mundo)
 	moscas.despues_de_mover(patas.mano_en_mundo)
@@ -466,14 +472,35 @@ func fuerza_de_caida() -> float:
 	return clampf(1.0 + CAIDA_POR_METRO * (_cima - patas.suelo_debajo() - CAIDA_DESDE), 1.0, TOPE_CAIDA)
 
 
-## Se pone o se saca el sombrero del escorpión. Con él, el ataque cargado se puede volver aguijón.
+## Se pone o se saca el sombrero del escorpión. Con él, el ataque cargado se puede volver aguijón. Se saca el tambor.
 func llevar_sombrero(si: bool) -> void:
+	if si:
+		llevar_tambor(false)
 	if si and not sombrero:
 		sombrero = SombreroArana.poner(patas.esqueleto)
 	elif not si and sombrero:
 		sombrero.queue_free()
 		sombrero = null
 	katana.venenosa = sombrero != null
+
+
+## Se ata o se saca el tambor del sapo. Con él, el ataque cargado se puede volver coletazo. Se saca el sombrero.
+func llevar_tambor(si: bool) -> void:
+	if si:
+		llevar_sombrero(false)
+	if si and not tambor:
+		tambor = TamborArana.poner(patas.esqueleto)
+	elif not si and tambor:
+		tambor.queue_free()
+		tambor = null
+	katana.con_tambor = tambor != null
+
+
+## Dónde queda en el mundo el tambor atado, lo tenga o no.
+func lugar_tambor() -> Transform3D:
+	var sk := patas.esqueleto
+	var h := sk.find_bone("abdomen")
+	return sk.global_transform * sk.get_bone_global_pose(h) * sk.get_bone_global_rest(h).affine_inverse() * TamborArana.lugar()
 
 
 ## Dónde queda en el mundo el sombrero puesto, lo tenga o no.
@@ -578,6 +605,7 @@ func _estar_agarrada(delta: float) -> void:
 	katana.actualizar(delta)
 	patas.en_aire = true
 	patas.pegada = false
+	patas.cola_alta = katana.cola()
 	patas.actualizar(delta, Vector3.ZERO, katana.pose(), katana.torso())
 	katana.despues_de_mover(patas.katana_en_mundo)
 	moscas.despues_de_mover(patas.mano_en_mundo)

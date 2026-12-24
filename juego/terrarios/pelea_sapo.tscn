@@ -13,6 +13,8 @@ script = ExtResource("5")
 jefe = NodePath("Sapo")
 nombre = "Sapo"
 barra = 2
+trofeo = "sapo"
+premio = "Su tambor te espera en tu terrario"
 
 [node name="Terrario" parent="." instance=ExtResource("1")]
 
