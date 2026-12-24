@@ -197,10 +197,13 @@ var _giro_ataque_vence := 0.0
 var _sin_aire := false         # se quedó sin estamina corriendo: hasta que suelte no vuelve a correr
 var _quieta_en_aire := 0.0     # cuánto hace que está en el aire sin poder moverse (encajada)
 var _lugar_en_aire := Vector3.ZERO
+var _choque_piso: CylinderShape3D
+var _choque_aire := ConvexPolygonShape3D.new()
 
 
 func _ready() -> void:
 	add_to_group("aranas")
+	_armar_choque_aire()
 	katana.cortando.connect(_impulsar)
 	katana.filo.impacto.connect(func(_z: ZonaGolpeable, _g: Golpe) -> void: _ayuda_lista = true)
 	telarana.pegada.connect(_enganchar)
@@ -452,10 +455,25 @@ func _lugar_libre_cerca() -> Vector3:
 	return Vector3.INF
 
 
+## El mismo cilindro del choque, pero de 12 lados, para cuando está en el aire. Con el cilindro de Godot la araña
+## se quedaba clavada contra el techo, y una pieza muy larga (la rama) la empujaba varios metros. En el piso
+## sigue el de siempre: ahí anda bien y resbala parejo contra las cosas.
+func _armar_choque_aire() -> void:
+	_choque_piso = ($Choque as CollisionShape3D).shape
+	var puntos := PackedVector3Array()
+	for i in 12:
+		var borde := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 12.0) * _choque_piso.radius
+		puntos.append(borde + Vector3.UP * _choque_piso.height / 2.0)
+		puntos.append(borde + Vector3.DOWN * _choque_piso.height / 2.0)
+	_choque_aire.points = puntos
+
+
 ## Rozando un farol, un cactus, un risco o al escorpión, a Godot a veces se le va la mano al separarla: por
 ## medio centímetro que se metió la corría hasta 1,7 m de golpe. Así sale igual, pero de a poco. Y parada en
 ## el piso, una roca que le queda encima no la puede hundir.
 func _moverse(delta: float) -> void:
+	var choque: CollisionShape3D = $Choque
+	choque.shape = _choque_aire if en_aire else _choque_piso
 	var antes := global_position
 	var tope := (velocity.length() + SALIR_DE_ADENTRO) * delta
 	move_and_slide()
@@ -754,6 +772,12 @@ func _enganchar(punto: Vector3, normal: Vector3, contra: Node3D) -> void:
 	_dejar_de_atravesar()
 	pegada = false
 	_arriba = Vector3.INF
+	if absf(normal.y) <= 0.5 and not contra is CharacterBody3D:
+		var cabe := _bajo_el_techo(punto, normal)
+		punto = cabe[0]
+		normal = cabe[1]
+	if normal.y <= 0.5 and not contra is CharacterBody3D:
+		punto = _fuera_del_rincon(punto, normal)
 	if normal.y > 0.5:
 		_meta_vuelo = punto
 	elif normal.y < -0.5:
@@ -787,6 +811,38 @@ func _enganchar(punto: Vector3, normal: Vector3, contra: Node3D) -> void:
 	_sin_avanzar = 0.0
 	_toco = false
 	_choco = false
+
+
+## Pegando de costado casi contra el techo, arriba no entra el cuerpo: baja el punto por la misma pared
+## hasta donde entra. Si ahí ya no hay pared (un caño, un borde finito), se cuelga de su cara de abajo.
+func _bajo_el_techo(punto: Vector3, normal: Vector3) -> Array[Vector3]:
+	var terrario := get_tree().get_first_node_in_group("terrario") as Node3D
+	if not terrario:
+		return [punto, normal]
+	var tope := terrario.global_position.y + Terrario.INTERIOR.end.y - ALTO + 1.0 - 0.05
+	if punto.y <= tope:
+		return [punto, normal]
+	var plano := Vector3(normal.x, 0, normal.z).normalized()
+	var bajo := Vector3(punto.x, tope, punto.z)
+	var pared := _rayo(bajo + plano * 0.5, bajo - plano * 0.5)
+	if not pared.is_empty() and absf(pared.normal.y) <= 0.5:
+		return [pared.position, pared.normal]
+	var adentro := punto - plano * 0.1
+	var cara := _rayo(Vector3(adentro.x, tope - 0.5, adentro.z), adentro)
+	if not cara.is_empty() and cara.normal.y < -0.5:
+		return [cara.position, cara.normal]
+	return [punto, normal]
+
+
+## Pegando en un rincón, el cuerpo no llega hasta ahí por la pared de al lado: corre el punto por la misma
+## superficie hasta donde entra.
+func _fuera_del_rincon(punto: Vector3, normal: Vector3) -> Vector3:
+	var corre := _lejos_del_vidrio(punto) - punto
+	corre -= normal * normal.dot(corre)
+	if corre.length() < 0.01:
+		return punto
+	var r := _rayo(punto + corre + normal * 0.5, punto + corre - normal * 0.5)
+	return r.position if not r.is_empty() and r.normal.dot(normal) > 0.9 else punto
 
 
 ## Altura del piso debajo de un punto.
@@ -897,7 +953,13 @@ func _trepar(delta: float, d: Vector2) -> void:
 	mov = mov.limit_length(1.0) * (velocidad_correr if _corriendo else velocidad) * TREPAR * delta
 	var hacia := mov.normalized()
 	# adelante hay otra superficie (de la pared al techo, del techo a la pared): pasa a esa
-	var adelante := _rayo(_punto_pared + n * 0.6, _punto_pared + n * 0.6 + hacia * 1.0)
+	# con lugar para que el cuerpo no se meta en ella antes de pasar
+	var falta := 1.0
+	if n.y < -0.5:
+		falta = RADIO + 0.05
+	elif hacia.y > 0.5:
+		falta = ALTO - 1.0 + 0.05
+	var adelante := _rayo(_punto_pared + n * 0.6, _punto_pared + n * 0.6 + hacia * falta)
 	if not adelante.is_empty() and adelante.normal.dot(n) < 0.5 and not adelante.collider is CharacterBody3D:
 		_pasar_a(adelante.position, adelante.normal, n, d)
 		return
@@ -953,6 +1015,12 @@ func _cabeza() -> Vector3:
 
 ## Pasa a otra superficie y sigue para el lado "sigue" mientras se apriete lo mismo.
 func _pasar_a(punto: Vector3, normal: Vector3, sigue: Vector3, d: Vector2) -> void:
+	if normal.y < -0.5:
+		punto = _fuera_del_rincon(punto, normal)
+	elif absf(normal.y) <= 0.5:
+		var cabe := _bajo_el_techo(punto, normal)
+		punto = cabe[0]
+		normal = cabe[1]
 	_punto_pared = punto
 	_normal_pared = normal.normalized()
 	_sigue_dir = sigue.normalized()
@@ -990,6 +1058,8 @@ func _lugar_arriba(punto: Vector3, normal: Vector3) -> Vector3:
 	if not r or r.normal.y < 0.7:
 		return Vector3.INF
 	lugar.y = r.position.y + 0.1
+	if terrario and terrario.to_local(lugar).y + ALTO > Terrario.INTERIOR.end.y:
+		return Vector3.INF
 	var choque: CollisionShape3D = $Choque
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = choque.shape
@@ -1153,6 +1223,9 @@ func _revisar_llegada(delta: float, suelo: float) -> void:
 				_pegarse()
 			else:
 				velocity *= 0.25
+				for i in get_slide_collision_count():
+					if get_slide_collision(i).get_normal().y < -0.5:  # contra el techo no sigue subiendo: cae ya
+						velocity.y = minf(velocity.y, 0.0)
 		return
 	if position.y <= suelo + 0.02 and velocity.y <= 0.0:
 		en_aire = false
