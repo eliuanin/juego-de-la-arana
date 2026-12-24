@@ -1,5 +1,7 @@
 # Juego de la araña
 
+[![Descargar para Windows](https://img.shields.io/badge/Descargar-para%20Windows%20(zip)-2ea44f?style=for-the-badge)](https://github.com/eliuanin/juego-de-la-arana/releases/download/ultima/juego-de-la-arana-windows.zip)
+[![Jugar online](https://img.shields.io/badge/Jugar-online-1f6feb?style=for-the-badge)](https://eliuanin.github.io/juego-de-la-arana/)
 [![Versión](https://img.shields.io/github/v/release/eliuanin/juego-de-la-arana?display_name=release&label=versi%C3%B3n&style=for-the-badge&color=8e2219)](https://github.com/eliuanin/juego-de-la-arana/releases/tag/ultima)
 
 Una tarántula samurái contra jefes de terrario.

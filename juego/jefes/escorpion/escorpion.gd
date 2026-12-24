@@ -537,6 +537,7 @@ func _atacar(delta: float) -> float:
 		for i in a.armas.size():
 			var golpe := Golpe.new(a.dano, a.fuerza, self)
 			golpe.desviable = a.desviable
+			golpe.veneno = a.get("veneno", 0.0)
 			_filos[i].empezar(golpe)
 		Sonidos.tocar(self, SUENA.get(ataque, "escorpion_cola"))
 	elif not pega and cuadro >= a.pega.y:
