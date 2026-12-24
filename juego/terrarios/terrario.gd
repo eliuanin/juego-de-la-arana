@@ -13,6 +13,10 @@ static var INTERIOR := AABB(Vector3(-13, 0, -8.5), Vector3(26, 7.2, 17))
 ## Distancia entre el choque de las paredes y el vidrio que se ve.
 const HUECO_VIDRIO := 0.17
 
+## Los postes de las esquinas del marco, hacia afuera, y cuánto antes de tapar se esconden.
+const GRUESO_POSTE := 1.7
+const MARGEN_POSTE := 0.8
+
 const TINTA := {"madera": 2.6, "laton": 2.1}
 const BRILLO := {"laton": Vector2(0.35, 0.95)}
 
@@ -56,8 +60,24 @@ func punto_apuntado(desde: Vector3, dir: Vector3) -> Vector3:
 		var p := o + dir * maxf(entra, 0.0)
 		return global_position + p.clamp(INTERIOR.position, INTERIOR.end)
 	var q := PhysicsRayQueryParameters3D.create(desde + dir * (entra + 0.02), desde + dir * (sale + 0.2), 1 | 8)
-	var r := get_world_3d().direct_space_state.intersect_ray(q)
-	return r.position if r else desde + dir * sale
+	var arana := get_tree().get_first_node_in_group("aranas") as Node3D
+	var hasta_arana := (arana.global_position - desde).dot(dir) if arana else 0.0
+	var saltear: Array[RID] = []
+	for i in 8:
+		var r := get_world_3d().direct_space_state.intersect_ray(q)
+		if not r:
+			break
+		# lo escondido que quedó entre la cámara y la araña no se ve: se apunta a lo que hay detrás
+		if (r.position - desde).dot(dir) > hasta_arana or not escondida(r.collider):
+			return r.position
+		saltear.append(r.rid)
+		q.exclude = saltear
+	return desde + dir * sale
+
+
+## Si esa pieza del escenario está escondida porque tapaba.
+func escondida(_nodo: Node) -> bool:
+	return false
 
 
 ## Esconde los vidrios y la tapa que quedan entre la cámara y el interior.
@@ -75,6 +95,45 @@ func despejar_vista(camara: Vector3, activo := true) -> void:
 		var pieza := modelo.get_node_or_null(nombre) as Node3D
 		if pieza:
 			pieza.visible = not (activo and ocultar[nombre])
+	_despejar_postes(camara, get_tree().get_first_node_in_group("aranas") as Node3D if activo else null)
+
+
+## Con la cámara afuera, un poste de esquina del marco puede quedar justo adelante de la araña.
+func _despejar_postes(camara: Vector3, arana: Node3D) -> void:
+	var marcos := _marcos()
+	if not marcos:
+		return
+	var tapa := [false, false, false, false]
+	if arana:
+		for i in 4:
+			var esquina := global_position + Vector3(INTERIOR.end.x if i % 2 else INTERIOR.position.x, 0, INTERIOR.end.z if i > 1 else INTERIOR.position.z)
+			var afuera := (esquina - global_position).sign() * GRUESO_POSTE
+			var poste := AABB(esquina, Vector3.ZERO).expand(esquina + afuera).expand(esquina + Vector3.UP * INTERIOR.end.y)
+			tapa[i] = poste.grow(MARGEN_POSTE).intersects_segment(camara, arana.global_position + Vector3.UP) != null
+	for marco: Node3D in marcos:
+		var suyo := tapa.has(true)
+		if marco.name.begins_with("Poste"):  # postes sueltos: se esconde solo el que tapa
+			var i := int(marco.global_position.x > global_position.x) + 2 * int(marco.global_position.z > global_position.z)
+			suyo = tapa[i]
+		if suyo == marco.get_meta("escondido", false):
+			continue
+		marco.set_meta("escondido", suyo)
+		var mallas := marco.find_children("*", "GeometryInstance3D", true, false)
+		if marco is GeometryInstance3D:
+			mallas.append(marco)
+		for malla: GeometryInstance3D in mallas:
+			if not malla.has_meta("sombra"):
+				malla.set_meta("sombra", malla.cast_shadow)
+			var sombra: int = malla.get_meta("sombra")
+			if sombra == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				malla.visible = not suyo
+			else:  # deja la sombra, así el cambio se nota menos
+				malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if suyo else sombra
+
+
+## Lo que sostiene las esquinas: cada terrario tiene el suyo.
+func _marcos() -> Array[Node]:
+	return modelo.find_children("marco", "", false)
 
 
 func _vestir(malla: MeshInstance3D) -> void:
