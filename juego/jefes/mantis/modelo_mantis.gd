@@ -43,6 +43,11 @@ var velocidad := Vector3.ZERO
 ## De 0 a 1: agazapada, a punto de saltar. De -1 a 1: tirada para atrás o para adelante.
 var agazapada := 0.0
 var inclinada := 0.0
+## Durante el cambio de fase: de 0 a 1 se vence para adelante (negativo, se yergue), y cuánto tiembla.
+var vencido := 0.0
+var temblor := 0.0
+## Las hoces: 1 bien abiertas a los costados, -1 cruzadas adelante. 0 es su lugar.
+var hoces_abiertas := 0.0
 ## Hacia dónde mira, en el mundo. INF: de frente.
 var mirar_a := Vector3.INF
 
@@ -65,6 +70,7 @@ var _pinta_ojos: Texture2D
 var _brazos: Array[MeshInstance3D] = []
 var _hoces: Node3D
 var _vuelan: AnimationPlayer
+var _huesos_hoces: Skeleton3D
 var _luces: Array[OmniLight3D] = []
 var _hueso := {}
 var _giro := 0.0
@@ -109,7 +115,9 @@ func _process(delta: float) -> void:
 	_gestos(delta)
 	_caminar(delta)
 	if _hoces.visible:
+		_huesos_hoces.reset_bone_poses()
 		_vuelan.advance(delta)
+		_abrir_brazos_de_hoces()
 		_poner_hoces()
 
 
@@ -131,6 +139,24 @@ func sacar_hoces(tarda := 0.45) -> void:
 	var t := create_tween().set_parallel()
 	t.tween_property(self, "scale", Vector3.ONE * TAMANO_FASE2, tarda)
 	t.tween_method(_abrir, 0.02, 1.0, tarda).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Los ojos pasan de crema a rojo.
+func enrojecer(cuanto: float) -> void:
+	(_ojos.material_override as StandardMaterial3D).albedo_color = Color.WHITE.lerp(OJOS_ROJOS, cuanto)
+
+
+## Abre las hoces a los costados, o las cruza adelante con un tajo.
+func _abrir_brazos_de_hoces() -> void:
+	if is_zero_approx(hoces_abiertas):
+		return
+	var cruza := maxf(-hoces_abiertas, 0.0)
+	for lado: Array in [["_L", 1.0], ["_R", -1.0]]:
+		for h: Array in [["hoz1", 0.55, 0.30], ["hoz2", 0.20, 0.35], ["hoz3", 0.10, 0.30]]:
+			var b := _huesos_hoces.find_bone(h[0] + lado[0])
+			var giro := Quaternion(Vector3.BACK, -lado[1] * h[1] * hoces_abiertas) * Quaternion(Vector3.RIGHT, h[2] * cruza)
+			var g := _huesos_hoces.get_bone_global_rest(b).basis.get_rotation_quaternion()
+			_huesos_hoces.set_bone_pose_rotation(b, _huesos_hoces.get_bone_pose_rotation(b) * (g.inverse() * giro * g))
 
 
 ## La fase 2 ya puesta, sin la transformación.
@@ -219,9 +245,9 @@ func _gestos(delta: float) -> void:
 	_baja = lerpf(_baja, agazapada, 1.0 - exp(-12.0 * delta))
 	_cuelga = lerpf(_cuelga, inclinada, 1.0 - exp(-16.0 * delta))
 	var cae := INCLINA * _cuelga + 0.18 * _baja
-	_girar("pecho", Quaternion(Vector3.RIGHT, cae + REVERENCIA.x * _reverencia + 0.45 * _vencida - ENCAJE * _encaje))
+	_girar("pecho", Quaternion(Vector3.RIGHT, cae + REVERENCIA.x * _reverencia + 0.45 * _vencida + 0.6 * vencido - ENCAJE * _encaje + 0.05 * temblor * sin(Time.get_ticks_msec() * 0.06)))
 	# la cabeza la sigue mirando aunque el pecho se incline, salvo en la reverencia
-	_girar("cabeza", Quaternion(Vector3.UP, _giro) * Quaternion(Vector3.RIGHT, 0.7 * _vencida + REVERENCIA.y * _reverencia - 0.8 * cae))
+	_girar("cabeza", Quaternion(Vector3.UP, _giro) * Quaternion(Vector3.RIGHT, 0.7 * _vencida + 0.45 * vencido + REVERENCIA.y * _reverencia - 0.8 * cae))
 	var cadera: int = _hueso["cadera"]
 	var abajo := _huesos.get_bone_global_pose(_huesos.get_bone_parent(cadera)).basis.inverse() * (_al_modelo().basis.inverse() * Vector3.DOWN)
 	_huesos.set_bone_pose_position(cadera, _huesos.get_bone_pose_position(cadera) + abajo * AGACHA * _baja)
@@ -342,6 +368,7 @@ func _armar_hoces() -> void:
 		luz.position = Vector3(1.3 * lado, 3.5, -1.1)
 		add_child(luz)
 		_luces.append(luz)
+	_huesos_hoces = _hoces.find_children("*", "Skeleton3D", true, false)[0]
 	_vuelan = _hoces.find_children("*", "AnimationPlayer", true, false)[0]
 	_correr(_vuelan, "flotar")
 	_abrir(0.02)

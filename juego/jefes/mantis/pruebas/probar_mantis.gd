@@ -80,6 +80,45 @@ func _probar_caracter(arana: Arana, mantis: Mantis) -> void:
 	arana.colocar(Vector3(0, 0, 7))
 
 
+func _probar_cambio(arana: Arana, mantis: Mantis) -> void:
+	var sol: DirectionalLight3D = _sol_de(mantis)
+	var luz := sol.light_energy
+	arana.colocar(mantis.position + Vector3(0, 0, 3.0))
+	mantis.vida.actual = 201.0
+	mantis.vida.recibir(Golpe.new(999.0))
+	_ver("de la fase 1 no se la mata de un golpe", mantis.vida.actual == 1.0, mantis.vida.actual)
+	mantis.vida.actual = 191.0
+	var veneno := Golpe.new(0.0)
+	veneno.veneno = 30.0
+	mantis.vida.recibir(veneno)
+	await _esperar(0.1)
+	_ver("a media vida pierde los brazos", mantis.fase == 2 and not mantis.modelo._brazos[0].visible)
+	var vida_al_empezar := mantis.vida.actual
+	var lejos := 0.0
+	var oscuro := luz
+	for i in 120 * 5:
+		await physics_frame
+		if mantis.estado != "cambio":
+			break
+		mantis.vida.recibir(Golpe.new(50.0))
+		if mantis._cambio.t < 1.0:
+			lejos = maxf(lejos, mantis.position.distance_to(arana.global_position))
+		if mantis._cambio.t > 1.5 and mantis._cambio.t < 2.0:  # vuelve a meterse encima
+			arana.colocar(mantis.position + Vector3(0, 0, 2.6))
+		oscuro = minf(oscuro, sol.light_energy)
+	_ver("mientras cambia no le baja la vida, ni con golpes ni con veneno", mantis.vida.actual == vida_al_empezar and vida_al_empezar > 190.0, mantis.vida.actual)
+	_ver("empuja a la araña", lejos > 6.0, lejos)
+	await _esperar(0.6)
+	_ver("si vuelve, la corre de nuevo", mantis.position.distance_to(arana.global_position) > 6.0, mantis.position.distance_to(arana.global_position))
+	_ver("sin hacerle daño", arana.vida.actual == arana.vida.maxima, arana.vida.actual)
+	_ver("la arena se oscurece y después vuelve la luz", oscuro < luz * 0.3 and is_equal_approx(sol.light_energy, luz), [oscuro, sol.light_energy])
+	_ver("y sigue peleando", mantis.estado in ["ronda", "acecho"], mantis.estado)
+
+
+func _sol_de(mantis: Mantis) -> DirectionalLight3D:
+	return mantis.get_parent().find_children("*", "DirectionalLight3D", true, false)[0]
+
+
 func _probar() -> void:
 	var e: Node3D = load("res://terrarios/pelea_mantis.tscn").instantiate()
 	root.add_child(e)
@@ -112,14 +151,9 @@ func _probar() -> void:
 			await _esperar(1.0)
 			_ver("el corte le pega desde %d°, fase %d" % [i * 45, fase + 1], golpes == 1, golpes)
 		if fase == 0:
-			mantis.vida.actual = 201.0
-			mantis.vida.recibir(Golpe.new(10.0))
-			_ver("a media vida pierde los brazos", mantis.fase == 2 and not modelo._brazos[0].visible)
-			mantis.vida.recibir(Golpe.new(50.0))
-			_ver("mientras cambia no le entra nada", mantis.vida.actual == 191.0, mantis.vida.actual)
-			await _esperar(2.5)
+			await _probar_cambio(arana, mantis)
 			_ver("le salen las hoces y crece", modelo._hoces.visible and is_equal_approx(modelo.scale.x, 1.25), modelo.scale)
-			_ver("con los ojos rojos", modelo._ojos.material_override.albedo_color == ModeloMantis.OJOS_ROJOS)
+			_ver("con los ojos rojos", modelo._ojos.material_override.albedo_color.is_equal_approx(ModeloMantis.OJOS_ROJOS))
 	_ver("no le hizo daño a la araña", arana.vida.actual == arana.vida.maxima, arana.vida.actual)
 	_ver("no se movió del lugar", mantis.position.is_equal_approx(lugar), mantis.position)
 	mantis.vida.recibir(Golpe.new(999.0))
