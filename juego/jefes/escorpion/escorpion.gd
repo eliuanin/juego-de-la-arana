@@ -8,6 +8,7 @@ signal empezo_patron(nombre: String)
 
 const Ataques := preload("res://jefes/escorpion/ataques_escorpion.gd")
 const Destello := preload("res://jefes/escorpion/destello.gd")
+const FuerzaAtaque := preload("res://jefes/escorpion/fuerza_ataque.gd")
 const Veneno := preload("res://jefes/escorpion/veneno_escorpion.gd")
 const ColasLatigo := preload("res://jefes/escorpion/colas_latigo.gd")
 const Cria := preload("res://jefes/escorpion/cria_escorpion.gd")
@@ -74,6 +75,7 @@ const CAMBIO_FASE := 1.3
 const VENENO_DANO := 12.0
 const VENENO_AVISO := 0.55
 const VENENO_ENTRE := 0.14
+const VENENO_POSE := 21.0          # en este cuadro de la animación "escupir" se queda apuntando
 const VENENO_ARRIBA := 0.9         # la araña trepada este tiempo: le escupe
 const VENENO_CADA := 4.0
 const VENENO_LEJOS := Ataques.ARANA + 7.0 * TAMANO
@@ -174,6 +176,7 @@ var _t_desviado := 0.0
 var _dura_desviado := 1.0
 var _filos: Array[Filo] = []
 var _destellos: Array[MeshInstance3D] = []
+var _fuerza: MeshInstance3D    # el dibujo de la carga y del golpe contra la arena
 
 
 func _ready() -> void:
@@ -188,6 +191,8 @@ func _ready() -> void:
 	for i in 2:
 		_destellos.append(Destello.new())
 		add_child(_destellos[i])
+	_fuerza = FuerzaAtaque.new()
+	add_child(_fuerza)
 	for i in TRAMOS_SOLIDOS:
 		var medida: Vector2 = modelo.medida_cola(i)
 		var tramo := CapsuleShape3D.new()
@@ -300,6 +305,7 @@ func _physics_process(delta: float) -> void:
 	modelo.actualizar(delta, ritmo, estado != Estado.MUERTO)
 	_mover_cola_solida()
 	_mover_armas()
+	_fuerza.actualizar(delta, ataque if estado == Estado.ATACANDO else "", cuadro, Ataques.LISTA.get(ataque, {}), _filos)
 	_mover_colas(delta)
 	_avisar()
 
@@ -1157,10 +1163,10 @@ func _empezar_escupir() -> void:
 		colas.alzar(0)
 		colas.alzar(1)
 	else:
-		modelo.reproducir("aguijonazo", 0.12, true)
+		modelo.reproducir("escupir", 0.12, true)
 
 
-## Alza el aguijón (el principio del aguijonazo), lo apunta y escupe.
+## Alza el aguijón sobre el lomo, lo apunta y escupe.
 func _escupir(delta: float) -> float:
 	_t_accion += delta
 	if _t_accion < VENENO_AVISO:
@@ -1175,8 +1181,7 @@ func _escupir(delta: float) -> float:
 		_descansar()
 	if colas:
 		return 1.0
-	var fija: float = Ataques.LISTA.aguijonazo.fija / Ataques.CUADROS
-	return fija / VENENO_AVISO if _t_accion < VENENO_AVISO else 0.0
+	return VENENO_POSE / Ataques.CUADROS / VENENO_AVISO if _t_accion < VENENO_AVISO else 0.0
 
 
 ## Por dónde sale el veneno: la punta del aguijón, o de cada cola látigo.
