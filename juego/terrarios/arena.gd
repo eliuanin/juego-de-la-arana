@@ -20,6 +20,8 @@ const MARGENES_PISO: Array[Vector2] = [Vector2(2.0, 3.0), Vector2(0.6, 1.0), Vec
 const AGUANTE := 1.15
 ## Cuánto antes de atravesar una pared se esconde la pared.
 const ANTES_PARED := 0.6
+## A esta distancia de una pieza la cámara cuenta como metida adentro.
+const PEGADA_CAMARA := 0.5
 ## Más bajo que esto no tapa nada (charcos, piedritas).
 const ALTO_MINIMO := 1.0
 
@@ -48,8 +50,10 @@ class Pieza:
 	var tapa_al_jefe := false
 	var choca := false      # tiene choque propio
 	var escondida := false
-	var velada := false     # escondida, pero se ve translúcida
+	var velada := false     # se están viendo sus copias translúcidas
+	var _fuerza := 0.0
 
+	## La saca de la vista de la cámara. En su lugar se ven las copias translúcidas: ver velar().
 	func esconder(si: bool) -> void:
 		if si == escondida:
 			return
@@ -60,22 +64,29 @@ class Pieza:
 			else:  # deja la sombra
 				mallas[i].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if si else sombras[i]
 
-	func velar(si: bool, arena: Arena) -> void:
-		if si == velada:
-			return
-		velada = si
-		if velos.is_empty():
-			for malla in mallas:
-				if malla is MeshInstance3D and capas[mallas.find(malla)] != 0:
-					velos.append(arena._velo_de(malla))
-		for velo in velos:
-			velo.visible = si
+	## Si la cámara está metida adentro, o tan pegada que se la mete.
+	func con_camara(camara: Vector3) -> bool:
+		return caja.grow(PEGADA_CAMARA).has_point(nodo.to_local(camara))
 
-## Cuánto se ve la pieza de la que está agarrada la araña cuando se mete en el medio (0 = nada, 1 = entera).
-const VELO := 0.38
+	## Muestra las copias translúcidas mientras la pieza está escondida, y las lleva de a poco a esa fuerza.
+	func velar(fuerza: float, paso: float, camara: Vector3, arena: Arena) -> void:
+		if velos.is_empty() and escondida:
+			for i in mallas.size():
+				if mallas[i] is MeshInstance3D and capas[i] != 0:
+					velos.append(arena._velo_de(mallas[i]))
+		if escondida and not velada:
+			_fuerza = VELO_ENTRA
+		_fuerza = lerpf(_fuerza, fuerza, paso)
+		var adentro := float(con_camara(camara))
+		for velo in velos:
+			if velada != escondida:
+				velo.visible = escondida
+			if escondida:
+				velo.set_instance_shader_parameter("fuerza", _fuerza)
+				velo.set_instance_shader_parameter("adentro", adentro)
+		velada = escondida
 
 var _piezas: Array[Pieza] = []
-var _velados := {}  # cada material y su versión translúcida
 
 
 func _ready() -> void:
@@ -244,13 +255,13 @@ func despejar_vista(camara: Vector3, _activo := true) -> void:
 		tapa.visible = p.y < INTERIOR.end.y
 	var arana := get_tree().get_first_node_in_group("aranas") as Node3D
 	var agarre := _agarre(arana)
+	var paso := 1.0 - exp(-VELO_RAPIDEZ * get_process_delta_time())
 	for pieza in _piezas:
 		pieza.esconder(_molesta(pieza, camara, arana, ocultas.get(pieza.lado, false)))
-		# aquella de la que está agarrada no se borra: queda translúcida, así no parece flotar
-		pieza.velar(pieza.escondida and agarre != null and (pieza.nodo == agarre or pieza.nodo.is_ancestor_of(agarre)), self)
-		if pieza.velada:
-			for m: Material in _velados.values():
-				_centrar_velo(m, arana.global_position + Vector3.UP)
+		if pieza.escondida or pieza.velada:
+			# aquella de la que está agarrada se ve más, así no parece flotar
+			var suya: bool = (agarre != null and (pieza.nodo == agarre or pieza.nodo.is_ancestor_of(agarre))) or _parada_en(pieza, arana)
+			pieza.velar(VELO_AGARRE if suya else VELO, paso, camara, self)
 	_despejar_postes(camara, arana)
 
 
@@ -264,43 +275,13 @@ func _agarre(arana: Node3D) -> Node:
 	return get_world_3d().direct_space_state.intersect_ray(q).get("collider")
 
 
-## Una copia translúcida de esa malla. La sombra la sigue haciendo la original.
-func _velo_de(malla: MeshInstance3D) -> MeshInstance3D:
-	var velo := MeshInstance3D.new()
-	velo.name = "Velo"
-	velo.mesh = malla.mesh
-	velo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in malla.mesh.get_surface_count():
-		velo.set_surface_override_material(i, _velar_material(malla.get_active_material(i)))
-	malla.add_child(velo)
-	return velo
-
-
-func _velar_material(original: Material) -> Material:
-	if not _velados.has(original):
-		_velados[original] = _hacer_velado(original)
-	return _velados[original]
-
-
-func _centrar_velo(m: Material, cuerpo: Vector3) -> void:
-	if m is ShaderMaterial:
-		m.set_shader_parameter("arana", cuerpo)
-	if m.next_pass:
-		_centrar_velo(m.next_pass, cuerpo)
-
-
-func _hacer_velado(original: Material) -> Material:
-	var m: Material = original.duplicate() if original else StandardMaterial3D.new()
-	if m is BaseMaterial3D:
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color.a = VELO
-	elif m is ShaderMaterial:
-		m.shader = EstiloMundo.translucido(m.shader)
-		m.set_shader_parameter("velo", VELO)
-	if m.next_pass:  # la tinta va después: queda solo el contorno, no se ve por adentro
-		m.next_pass = _hacer_velado(m.next_pass)
-		m.next_pass.render_priority = m.render_priority + 1
-	return m
+## Si la araña está parada arriba de esa pieza.
+func _parada_en(pieza: Pieza, arana: Node3D) -> bool:
+	if not arana:
+		return false
+	var pies := pieza.nodo.to_local(arana.global_position)
+	var techo := pieza.techo.end.y
+	return pies.y > techo - TOLERANCIA and pieza.techo.grow(Arana.RADIO).has_point(Vector3(pies.x, techo, pies.z))
 
 
 func _molesta(pieza: Pieza, camara: Vector3, arana: Node3D, sin_pared: bool) -> bool:
@@ -308,8 +289,9 @@ func _molesta(pieza: Pieza, camara: Vector3, arana: Node3D, sin_pared: bool) -> 
 		return sin_pared
 	var pies := pieza.nodo.to_local(arana.global_position)
 	var arriba := pies.y > pieza.techo.end.y - TOLERANCIA
-	if arriba and pieza.techo.grow(Arana.RADIO).has_point(Vector3(pies.x, pieza.techo.end.y, pies.z)):
-		return false  # nunca queda parada en el aire
+	var parada := _parada_en(pieza, arana)
+	if pieza.con_camara(camara):
+		return true  # la cámara se metió adentro: entera taparía toda la pantalla
 	if sin_pared and not arriba:
 		return true
 	var desde := pieza.nodo.to_local(camara)
@@ -318,12 +300,12 @@ func _molesta(pieza: Pieza, camara: Vector3, arana: Node3D, sin_pared: bool) -> 
 	if pieza.caja.has_point(cuerpo) and pieza.choca:  # al lado de una forma que no es una caja: mide de verdad
 		tapa = _choca_en_el_medio(pieza, camara, arana.global_position + Vector3.UP)
 	else:
-		# trepada a la pieza se tiene que ver: ahí cuenta solo si de verdad la tapa
-		var trepada: bool = arana.get("pegada") and pieza.caja.grow(Arana.RADIO + 0.3).has_point(cuerpo)
+		# trepada o parada en la pieza se tiene que ver: ahí cuenta solo si de verdad la tapa
+		var trepada: bool = parada or arana.get("pegada") and pieza.caja.grow(Arana.RADIO + 0.3).has_point(cuerpo)
 		tapa = pieza.caja.intersects_segment(desde, cuerpo) != null if trepada else _tapa_a(pieza, desde, cuerpo)
 	if tapa:
 		return true
-	return pieza.tapa_al_jefe and is_instance_valid(fijado) \
+	return not parada and pieza.tapa_al_jefe and is_instance_valid(fijado) \
 		and pieza.caja.intersects_segment(desde, pieza.nodo.to_local(fijado.global_position + Vector3.UP)) != null
 
 
