@@ -5,8 +5,8 @@ extends BarraVida
 ## Donde nace la hoja, justo después de la guarda.
 const HOJA := Vector2(112, 50)
 const LARGO := 330.0
-const ORO := Color(0.93, 0.68, 0.24)
-const MANGO := Color(0.42, 0.10, 0.12)
+const ORO := Color(0.66, 0.54, 0.30)    # latón viejo
+const MANGO := Color(0.26, 0.08, 0.08)
 ## Con menos que esto la hoja late.
 const POCA := 0.3
 
@@ -24,16 +24,16 @@ func _draw() -> void:
 	Trazo.llenar(self, Trazo.tira(HOJA, LARGO, _borde, 0.0, _atras, 7.0), Trazo.PAPEL)
 	var rojo := Trazo.ROJO
 	if late():
-		rojo = rojo.lerp(Color(1.0, 0.50, 0.30), 0.5 + 0.5 * sin(_reloj * 9.0))
+		rojo = rojo.lerp(Color(0.80, 0.30, 0.20), 0.5 + 0.5 * sin(_reloj * 9.0))
 	Trazo.llenar(self, Trazo.tira(HOJA, LARGO, _borde, 0.0, queda, 7.0), rojo)
 	Trazo.llenar(self, Trazo.tira(HOJA, LARGO, _lomo, 0.0, queda, 2.0), rojo.darkened(0.35))
-	Trazo.llenar(self, Trazo.tira(HOJA, LARGO, _temple, 0.0, queda), rojo.lerp(Trazo.PAPEL, 0.55))
+	Trazo.llenar(self, Trazo.tira(HOJA, LARGO, _temple, 0.0, queda), rojo.lerp(Trazo.PAPEL, 0.25))
 	Trazo.contorno(self, entera)
 	# la guarda y el metal que abraza la hoja
 	Trazo.forma(self, PackedVector2Array([HOJA + Vector2(-3, -12), HOJA + Vector2(12, -11), HOJA + Vector2(12, 11), HOJA + Vector2(-3, 12)]), ORO.darkened(0.25), 2.0, 0.0)
 	Trazo.forma(self, Trazo.ovalo(HOJA + Vector2(-6, 0), Vector2(6, 23)), ORO, 2.5)
 	draw_colored_polygon(Trazo.ovalo(HOJA + Vector2(-8, -4), Vector2(1.6, 13)), ORO.lightened(0.5))
-	Trazo.escribir(self, HOJA + Vector2(24, 7), numeros(), 17)
+	Trazo.cifras(self, HOJA + Vector2(24, 6), numeros(), 16)
 	draw_set_transform(Vector2.ZERO)
 
 

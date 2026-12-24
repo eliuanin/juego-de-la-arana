@@ -1,7 +1,7 @@
 class_name BarraEstamina
 extends Control
-## Las barras de seda y de estamina, colgadas abajo de la katana de la vida: dos trazos de pincel, cada
-## uno con su dibujito. Las marcas muestran para cuántos dash o telarañas alcanza. Lo recién gastado
+## Las barras de seda y de estamina, colgadas abajo de la katana de la vida: dos tiras finas que se
+## afinan al final, cada una con su dibujito. Las marcas muestran para cuántos dash o telarañas alcanza. Lo recién gastado
 ## queda un momento más claro y se va achicando.
 
 enum Dibujo { RAYO, OVILLO }
@@ -11,7 +11,7 @@ const LUGAR := Vector2(118, 86)
 const BAJA := 24.0
 const LARGO := 236.0
 ## Cuando no alcanza para un dash o una telaraña, la barra se pone de este color. Si se intenta igual, el borde parpadea.
-const POCA := Color(0.86, 0.32, 0.24)
+const POCA := Color(0.55, 0.16, 0.12)
 
 ## [reserva, color, lo que cuesta usarla, dibujo], de arriba para abajo.
 var barras: Array = []
@@ -54,14 +54,14 @@ func _draw() -> void:
 		Trazo.llenar(self, Trazo.tira(donde, LARGO, _borde, 0.0, _atras[i], 5.0), Trazo.PAPEL)
 		var parte := reserva.parte()
 		Trazo.llenar(self, Trazo.tira(donde, LARGO, _borde, 0.0, parte, 5.0), color)
-		Trazo.llenar(self, Trazo.tira(donde, LARGO, _brillo, 0.02, parte - 0.01), color.lerp(Color.WHITE, 0.55))
+		Trazo.llenar(self, Trazo.tira(donde, LARGO, _brillo, 0.02, parte - 0.01), color.lerp(Color.WHITE, 0.18))
 		Trazo.llenar(self, Trazo.tira(donde, LARGO, _sombra, 0.0, parte), color.darkened(0.28))
 		for n in range(1, ceili(EstaminaArana.MAXIMO / barras[i][2])):
 			var x: float = barras[i][2] * n / EstaminaArana.MAXIMO
 			var b := _borde(x)
-			draw_line(donde + Vector2(x * LARGO + 2.0, b.x), donde + Vector2(x * LARGO - 2.0, b.y), Color(Trazo.TINTA, 0.75), 2.0, true)
+			draw_line(donde + Vector2(x * LARGO, b.x), donde + Vector2(x * LARGO, b.y), Color(Trazo.TINTA, 0.8), 1.0, true)
 		var avisa := _avisa(reserva)
-		Trazo.contorno(self, entera, 4.0 if avisa else 2.0, Trazo.PAPEL if avisa else Trazo.TINTA)
+		Trazo.contorno(self, entera, 3.0 if avisa else 2.0, Trazo.PAPEL if avisa else Trazo.TINTA)
 		var c := donde + Vector2(-16, 0)
 		if barras[i][3] == Dibujo.RAYO:
 			_rayo(c, color)
@@ -69,11 +69,11 @@ func _draw() -> void:
 			_ovillo(c, color)
 
 
-## Una pincelada: arranca cargada y termina en punta.
+## Una tira recta que se afina apenas hacia el final, como una hoja.
 func _borde(x: float) -> Vector2:
-	var alto := 6.5 * (0.55 + 0.45 * minf(x / 0.04, 1.0)) * (1.0 - 0.35 * x)
-	var punta := sqrt(clampf((1.0 - x) / 0.07, 0.0, 1.0))
-	return Vector2(-alto + 0.7 * sin(x * 21.0), alto + 0.6 * sin(x * 17.0 + 1.0)) * punta
+	var alto := 5.0 * (1.0 - 0.3 * x)
+	var punta := sqrt(clampf((1.0 - x) / 0.04, 0.0, 1.0))
+	return Vector2(-alto, alto) * punta
 
 
 func _brillo(x: float) -> Vector2:
