@@ -10,6 +10,8 @@ const HOCES := preload("res://jefes/mantis/hoces.glb")
 const FANTASMA := preload("res://jefes/mantis/hoz_fantasma.gdshader")
 const HALO := preload("res://jefes/mantis/hoz_halo.gdshader")
 const TINTA := 2.4
+## El largo de la hoja de cada brazo.
+const LARGO_HOJA := 0.9
 const TAMANO_FASE2 := 1.25
 const OJOS_ROJOS := Color(1.0, 0.07, 0.05)
 const OJOS_CREMA := Color("fff3cf")
@@ -119,6 +121,19 @@ func _process(delta: float) -> void:
 		_vuelan.advance(delta)
 		_abrir_brazos_de_hoces()
 		_poner_hoces()
+
+
+## Hace un ataque una vez y vuelve sola al reposo. Los nombres, en ataques_mantis.gd.
+func atacar(nombre: String, mezcla := 0.08) -> void:
+	_animacion.play(nombre, mezcla)
+	_animacion.clear_queue()
+	_animacion.queue("reposo")
+
+
+## Las dos puntas de la hoja de ese brazo ("L" o "R"), en el mundo.
+func hoja(lado: String) -> Array[Vector3]:
+	var t := _huesos.global_transform * _huesos.get_bone_global_pose(_huesos.find_bone("hoja_" + lado))
+	return [t.origin, t.origin + t.basis.y.normalized() * LARGO_HOJA * scale.x]
 
 
 ## Lo que queda de los brazos cae al piso, uno para cada lado, y se deshace.

@@ -58,5 +58,38 @@ func _probar() -> void:
 			_comprobar(salto < 0.01, "el reposo termina donde empieza")
 	_comprobar(corre < 0.01, "los pies quietos (%.4f)" % corre)
 	_comprobar(cabeza.size.length() > 0.05, "las patas de adelante se mueven (%.2f)" % cabeza.size.length())
+	_probar_ataques(sk, an)
 	print("FALLAS: %d" % fallas)
 	quit(fallas)
+
+
+## Que cada ataque de ataques_mantis.gd tenga su animación, que la hoja vaya más rápido justo cuando pega, y que los pies no patinen.
+func _probar_ataques(sk: Skeleton3D, an: AnimationPlayer) -> void:
+	for nombre: String in AtaquesMantis.FASE1:
+		var a: Dictionary = AtaquesMantis.FASE1[nombre]
+		if not an.has_animation(nombre):
+			_comprobar(false, "está la animación " + nombre)
+			continue
+		an.play(nombre)
+		var dura := an.get_animation(nombre).length
+		var corre := 0.0
+		for i in int(dura * 30.0):
+			an.seek(i / 30.0, true)
+			for p: String in ["pieM_L", "pieM_R", "pieT_L", "pieT_R"]:
+				var b := sk.find_bone(p)
+				corre = maxf(corre, sk.get_bone_global_pose(b).origin.distance_to(sk.get_bone_global_rest(b).origin))
+		_comprobar(corre < 0.25, "%s: dura %.1f s y los pies quedan en su lugar (%.2f)" % [nombre, dura, corre])
+		for g: Array in a.golpes:
+			for lado: String in g[1]:
+				var pega := _rapidez(sk, an, lado, g[0] - 0.05)
+				_comprobar(pega > 6.0, "%s: la hoja %s corta a los %.2f s (%.0f m/s)" % [nombre, lado, g[0], pega])
+
+
+func _rapidez(sk: Skeleton3D, an: AnimationPlayer, lado: String, cuando: float) -> float:
+	var b := sk.find_bone("hoja_" + lado)
+	var donde := []
+	for t: float in [cuando - 0.03, cuando + 0.03]:
+		an.seek(t, true)
+		var g := sk.get_bone_global_pose(b)
+		donde.append(g.origin + g.basis.y.normalized() * ModeloMantis.LARGO_HOJA)
+	return donde[0].distance_to(donde[1]) / 0.06
