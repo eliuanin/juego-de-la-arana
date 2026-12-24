@@ -64,10 +64,10 @@ func recibir(golpe: Golpe) -> void:
 			golpe.dano *= DANO_EN_GUARDIA
 	if not inmortal:
 		actual = maxf(actual - golpe.dano, 0.0)
-		if golpe.veneno > 0.0 and actual > 0.0:
-			var entra := golpe.veneno * (DANO_EN_GUARDIA if golpe.resultado == Golpe.Resultado.GUARDIA else 1.0)
-			veneno = maxf(veneno, entra)
-			_veneno_ritmo = veneno / VENENO_DURA
+	if golpe.veneno > 0.0 and actual > 0.0:
+		var entra := golpe.veneno * (DANO_EN_GUARDIA if golpe.resultado == Golpe.Resultado.GUARDIA else 1.0)
+		veneno = maxf(veneno, entra)
+		_veneno_ritmo = veneno / VENENO_DURA
 	golpeada.emit(golpe)
 	if actual <= 0.0:
 		agotada.emit()
@@ -81,4 +81,6 @@ func _physics_process(delta: float) -> void:
 		return
 	var entra := minf(veneno, _veneno_ritmo * delta)
 	veneno -= entra
+	if inmortal:  # se le ve el veneno, pero no le baja nada
+		return
 	actual = maxf(actual - entra, minf(actual, VENENO_MINIMO))

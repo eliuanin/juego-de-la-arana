@@ -12,10 +12,16 @@ const ALTURA := 40.0
 const PARTES := {Forma.LISA: 1, Forma.COLA: 9, Forma.BAMBU: 6}
 const COLORES := {Forma.LISA: Color(0.55, 0.09, 0.08), Forma.COLA: Color(0.42, 0.50, 0.20), Forma.BAMBU: Color(0.32, 0.46, 0.26)}
 const VENENO := Color(0.60, 0.72, 0.26)
+## Envenenado, la barra se pone de este verde y late.
+const ENVENENADA := Color(0.42, 0.78, 0.14)
 const CAPARAZON := Color(0.12, 0.22, 0.30)
 
 var nombre := ""
 var forma := Forma.LISA
+
+
+func late() -> bool:
+	return vida.veneno > 0.0
 
 
 func _draw() -> void:
@@ -28,6 +34,8 @@ func _draw() -> void:
 	Trazo.forma_tira(self, entera, Trazo.VACIO)
 	Trazo.llenar(self, Trazo.tira(origen, LARGO, _borde, 0.0, _atras, 6.0), Trazo.PAPEL)
 	var color: Color = COLORES[forma]
+	if vida.veneno > 0.0:
+		color = color.lerp(ENVENENADA, 0.75 + 0.2 * sin(_reloj * 5.0))
 	var queda := parte()
 	Trazo.llenar(self, Trazo.tira(origen, LARGO, _borde, 0.0, queda, 6.0), color)
 	Trazo.llenar(self, Trazo.tira(origen, LARGO, _brillo, 0.0, queda), color.lerp(Color(1, 1, 0.8), 0.18))

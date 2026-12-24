@@ -82,8 +82,6 @@ func _probar() -> void:
 			_ver("se queda pegada en %s" % meta, pego)
 		_ver("engancha en %s" % meta, volo and minimo < 3.4 and not arana.en_aire and zona.grow(0.2).has_point(arana.global_position), arana.global_position)
 
-	esc.ataca = true
-
 	# subir: tela a la pared, encima de cada saliente, y queda parada arriba.
 	# A los bajos se llega con la cámara como viene (hasta 3,7 de alto); a los otros, apuntando más arriba.
 	for grupo: String in ["Izquierda", "Derecha", "Frente", "Fondo"]:
@@ -141,6 +139,7 @@ func _probar() -> void:
 	_ver("se baja de la rama al piso", absf(arana.global_position.y) < 0.1 and not arana.en_aire, arana.global_position)
 
 	# el escorpión da la vuelta a la arena por debajo de todo
+	esc.ataca = true
 	var trabado := 0
 	arana.colocar(Vector3(19, 0, 0))
 	esc.colocar(Vector3(0, 0, 0))
