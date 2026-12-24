@@ -49,6 +49,11 @@ func a_salvo() -> bool:
 	return _t < A_SALVO
 
 
+## Hay un salto para arriba pedido, no un esquive.
+func quiere_saltar() -> bool:
+	return _pedido > 0.0 and _pedido_lado == Vector3.ZERO
+
+
 func olvidar() -> void:
 	_pedido = 0.0
 

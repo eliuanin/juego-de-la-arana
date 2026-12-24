@@ -5,8 +5,8 @@ extends CharacterBody3D
 
 @export var velocidad := 4.5
 @export var velocidad_correr := 7.5
-@export var aceleracion := 22.0
-@export var giro := 8.0
+@export var aceleracion := 40.0
+@export var giro := 11.0
 ## Si es falso, no lee el teclado: la mueve otro código escribiendo en "direccion".
 @export var controlada := true
 ## En la casa se practica: los golpes se sienten, pero no sacan vida.
@@ -28,6 +28,15 @@ var en_aire := false
 var pegada := false
 var _con_mando := false
 
+## Frenar y doblar cortan más rápido que arrancar: así al soltar la tecla se queda donde uno quiere.
+const FRENADO := 70.0
+## Lo que frena cuando no se mueve ella: el envión de un corte, un empujón, la guardia. Más bajo, para
+## que el envión y el empujón lleguen igual de lejos que siempre.
+const FRENADO_EMPUJE := 22.0
+## Qué tan rápido gira hacia el fijado o hacia donde pega.
+const GIRO_MIRANDO := 16.0
+## Recién pasada de un borde, todavía puede saltar por este rato.
+const GRACIA_BORDE := 0.10
 const VELOCIDAD_ENGANCHE := 18.0
 const ACELERACION_ENGANCHE := 130.0
 const GRAVEDAD := 26.0
@@ -75,6 +84,9 @@ const DESPEGUE := 3.0
 ## de costado. En el techo camina como en el piso, dada vuelta.
 const EMPUJAR_PARED := 0.12
 const TREPAR := 0.8
+## Qué tan de frente tiene que ir para treparse (1 es derecho a la pared): hasta unos 37 grados. Más de
+## costado se desliza, así no se trepa sin querer peleando cerca de la pared.
+const DE_FRENTE := 0.8
 ## A qué altura del piso agarra la pared al empezar a trepar, y a qué altura la suelta al bajar.
 const AGARRA := 1.6
 const SUELTA := 1.2
@@ -90,6 +102,7 @@ var _saltando := false
 var _meta_vuelo := Vector3.ZERO
 var _arriba := Vector3.INF      # a dónde pasa después de llegar al borde
 var _t_vuelo := 0.0
+var _borde := 0.0               # cuánto le queda para saltar después de pasarse de un borde
 ## Enganchada a un bicho: cuál, y dónde estaba al engancharlo. Si se mueve, la tela se suelta sola.
 var _contra: Node3D
 var _contra_desde := Vector3.ZERO
@@ -146,6 +159,7 @@ func _physics_process(delta: float) -> void:
 		_leer_controles()
 	var d := direccion.limit_length(1.0)
 	_aturdida -= delta
+	_borde -= delta
 	if pegada and not aturdida():
 		_trepar(delta, d)
 	elif trepa_caminando and not en_aire and not aturdida() and not salto.esquivando() and not katana.atacando() and not moscas.comiendo():
@@ -154,7 +168,7 @@ func _physics_process(delta: float) -> void:
 		_empuje = 0.0
 	estamina.actualizar(delta)
 	seda.actualizar(delta)
-	salto.actualizar(delta, not aturdida() and not en_aire and not katana.en_corte() and not moscas.comiendo())
+	salto.actualizar(delta, not aturdida() and (not en_aire or (_borde > 0.0 and salto.quiere_saltar())) and not katana.en_corte() and not moscas.comiendo())
 	var esquivando := salto.esquivando()
 	desvio.actualizar(delta, not aturdida() and not en_aire and not esquivando and not moscas.comiendo())
 	moscas.actualizar(delta, not aturdida() and not en_aire and not esquivando and not katana.atacando() and not desvio.ocupado())
@@ -180,7 +194,8 @@ func _physics_process(delta: float) -> void:
 		d *= PASO_COMIENDO
 	elif desvio.activo():
 		d *= PASO_EN_GUARDIA
-	_corriendo = _corre(delta, d)
+	if not pegada:  # trepada lo ve _trepar()
+		_corriendo = _corre(delta, d)
 	var meta := Vector3(d.x, 0, d.y) * (velocidad_correr if _corriendo else velocidad)
 	if pegada:
 		velocity = Vector3.ZERO
@@ -189,7 +204,7 @@ func _physics_process(delta: float) -> void:
 	elif esquivando:
 		velocity = salto.velocidad()
 	else:
-		velocity = Vector3(velocity.x, 0, velocity.z).move_toward(meta, aceleracion * (TORPE_COMIENDO if comiendo else 1.0) * delta)
+		velocity = Vector3(velocity.x, 0, velocity.z).move_toward(meta, _cambio(meta) * delta)
 	_mirando -= delta
 	if (not katana.atacando() or katana.cargando) and _mirando <= 0.0:
 		_mira = Vector2.ZERO
@@ -200,15 +215,17 @@ func _physics_process(delta: float) -> void:
 	if _mira != Vector2.ZERO:
 		d = _mira
 	if d.length() > 0.05 and katana.puede_girar():
-		var rapidez := giro * (2.0 if _mira != Vector2.ZERO else 1.0) * (TORPE_COMIENDO if comiendo else 1.0)
+		var rapidez := (GIRO_MIRANDO if _mira != Vector2.ZERO else giro) * (TORPE_COMIENDO if comiendo else 1.0)
 		rotation.y = lerp_angle(rotation.y, atan2(d.x, d.y), 1.0 - exp(-rapidez * delta))
 	move_and_slide()
 	var suelo := patas.altura_del_suelo()
 	if en_aire:
 		_revisar_llegada(delta, suelo)
 	elif position.y - patas.suelo_debajo() > ESCALON:
-		salto.cortar()
+		if not salto.quiere_saltar():
+			salto.cortar()
 		en_aire = true
+		_borde = GRACIA_BORDE
 		_hueco = Vector3(velocity.x, 0, velocity.z).normalized()
 	else:
 		position.y = lerpf(position.y, suelo + (salto.altura() if esquivando else 0.0), 1.0 - exp(-(40.0 if esquivando else 12.0) * delta))
@@ -222,13 +239,25 @@ func _physics_process(delta: float) -> void:
 	moscas.despues_de_mover(patas.mano_en_mundo)
 
 
+## Cuánto puede cambiar la velocidad por segundo, caminando por el piso.
+func _cambio(meta: Vector3) -> float:
+	if moscas.comiendo():
+		return FRENADO_EMPUJE * TORPE_COMIENDO
+	if katana.atacando() or aturdida() or desvio.activo():
+		return FRENADO_EMPUJE
+	var va := Vector3(velocity.x, 0, velocity.z)
+	var frena := meta.length() < va.length() - 0.1
+	var dobla := va.length() > 0.5 and va.normalized().dot(meta.normalized()) < 0.7
+	return FRENADO if frena or dobla else aceleracion
+
+
 ## Si en este paso corre, y gasta la estamina. Quieta, defendiendo, atacando o comiendo no corre.
 ## En el aire no gasta: con Shift apretado salta más lejos, como siempre, salvo que se haya quedado sin aire.
 func _corre(delta: float, d: Vector2) -> bool:
 	if not corriendo:
 		_sin_aire = false
 		return false
-	if en_aire:
+	if en_aire and not pegada:
 		return not _sin_aire
 	if _sin_aire or d.length() < 0.05 or katana.atacando() or desvio.activo() or moscas.comiendo():
 		return false
@@ -322,6 +351,7 @@ func colocar(lugar: Vector3) -> void:
 	telarana.cortar()
 	moscas.cortar()
 	estamina.llenar()
+	_sin_aire = false
 	seda.llenar()
 	patas.apoyar()
 
@@ -333,6 +363,7 @@ func _saltar() -> void:
 	katana.cancelar()
 	desvio.bajar()
 	en_aire = true
+	_borde = 0.0
 	_enganchada = false
 	_saltando = true
 	velocity = Vector3(velocity.x * SaltoArana.AVANCE, SaltoArana.IMPULSO, velocity.z * SaltoArana.AVANCE)
@@ -380,6 +411,7 @@ func _enganchar(punto: Vector3, normal: Vector3, contra: Node3D) -> void:
 	_saltando = false
 	_enganchada = true
 	en_aire = true
+	_borde = 0.0
 	_t_vuelo = 0.0
 	_frenada = 0.0
 
@@ -438,7 +470,7 @@ func _probar_trepar(delta: float, d: Vector2) -> void:
 	var hacia := Vector3(d.x, 0, d.y).normalized()
 	var desde := global_position + Vector3.UP * AGARRA
 	var r := _rayo(desde, desde + hacia * (RADIO + 0.45))
-	if r.is_empty() or absf(r.normal.y) > 0.5 or r.collider is CharacterBody3D or hacia.dot(-r.normal) < 0.6:
+	if r.is_empty() or absf(r.normal.y) > 0.5 or r.collider is CharacterBody3D or hacia.dot(-r.normal) < DE_FRENTE:
 		_empuje = 0.0
 		return
 	_empuje += delta
@@ -466,6 +498,7 @@ func _probar_trepar(delta: float, d: Vector2) -> void:
 ## Al pasar de una superficie a otra sigue para el mismo lado mientras no se cambie la dirección
 ## apretada: así subiendo por la pared llega al techo y sigue por el techo, en vez de volver.
 func _trepar(delta: float, d: Vector2) -> void:
+	_corriendo = _corre(delta, d)
 	var d3 := Vector3(d.x, 0, d.y)
 	if d3.length() < 0.1:
 		_sigue_entrada = Vector2.ZERO
@@ -485,7 +518,7 @@ func _trepar(delta: float, d: Vector2) -> void:
 			mov = costado * d3.dot(costado) + _cabeza() * d3.dot(-plano)
 	if mov.length() < 0.05:
 		return
-	mov = mov.limit_length(1.0) * velocidad * TREPAR * delta
+	mov = mov.limit_length(1.0) * (velocidad_correr if _corriendo else velocidad) * TREPAR * delta
 	var hacia := mov.normalized()
 	# adelante hay otra superficie (de la pared al techo, del techo a la pared): pasa a esa
 	var adelante := _rayo(_punto_pared + n * 0.6, _punto_pared + n * 0.6 + hacia * 1.0)

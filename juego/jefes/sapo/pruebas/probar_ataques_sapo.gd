@@ -146,7 +146,8 @@ func _parte_salto() -> void:
 			arana.corriendo = true
 			arana.direccion = Vector2(1, 0) if sapo._volando else Vector2.ZERO
 			for o: Node3D in ondas:
-				if falta > 0.0 and not listo[0] and arana.global_position.distance_to(o.global_position) - o.radio - OndaRedonda.ANCHO / 2.0 < falta * OndaRedonda.VELOCIDAD:
+				# lo que falta se cuenta con lo que la araña se aleja: corriendo, la onda tarda más en alcanzarla
+				if falta > 0.0 and not listo[0] and arana.global_position.distance_to(o.global_position) - o.radio - OndaRedonda.ANCHO / 2.0 < falta * (OndaRedonda.VELOCIDAD - arana.velocity.x):
 					listo[0] = true
 					arana.salto.pedir())
 		if falta == 0.0:
