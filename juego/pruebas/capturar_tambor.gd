@@ -70,9 +70,12 @@ func _capturar() -> void:
 
 func _capturar_onda(casa: Node3D, arana: Arana) -> void:
 	arana.llevar_tambor(true)
-	var p := arana.position
 	casa.get_node("ColaEscorpion").hide()
-	_mirar(p + Vector3(7.5, 6.5, -10), p + Vector3(-0.5, 0, 0.5))
+	arana.colocar(Vector3(10, 0, 0))  # mirando a lo largo del terrario, para que las tres olas tengan lugar
+	arana.mirar_hacia(Vector2(-1, 0))
+	await _cuadros(40)
+	var p := arana.position
+	_mirar(p + Vector3(2.5, 5.0, 6.5), p + Vector3(-6.0, 0, -0.5))
 	await _cuadros(20)
 	arana.katana.atacar()
 	arana.katana.apretado = true
@@ -82,7 +85,7 @@ func _capturar_onda(casa: Node3D, arana: Arana) -> void:
 	arana.katana.apretado = false
 	while not casa.get_children().any(func(n: Node) -> bool: return n is OndaTambor):
 		await process_frame
-	for i in 5:
+	for i in 6:
 		await _foto("onda%d" % i)
-		await _cuadros(4)
+		await _cuadros(6)
 	quit()

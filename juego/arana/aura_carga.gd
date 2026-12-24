@@ -242,15 +242,22 @@ func _dibujar_rayos(ojo: Vector3) -> void:
 
 # ---- el aguijón
 
-## Armado el coletazo, el tambor late: aros que se abren por el piso hasta donde va a llegar la onda.
+## Armado el coletazo, el tambor late: tres rayas que corren por el piso hacia adelante, por donde van a ir las olas.
 func _dibujar_latidos() -> void:
-	var centro := katana.arana.global_position
-	for i in 2:
-		var fase := fposmod(_t * 1.1 + i * 0.5, 1.0)
-		var radio := lerpf(1.2, OndaTambor.RADIO, 1.0 - pow(1.0 - fase, 2.0))
+	var centro := katana.arana.global_position + Vector3.UP * 0.14
+	var frente := katana.arana.global_basis.z
+	frente.y = 0.0
+	frente = frente.normalized() if frente.length() > 0.01 else Vector3.BACK
+	var lado := frente.cross(Vector3.UP) * OndaTambor.MEDIO
+	for i in OndaTambor.TICKS:
+		var fase := fposmod(_t * 1.1 + i / float(OndaTambor.TICKS), 1.0)
+		var lejos := lerpf(1.2, OndaTambor.ALCANCE, 1.0 - pow(1.0 - fase, 2.0))
 		for capa: Array in [[0.10, TINTA], [0.055, AGUA]]:
 			var ancho: float = capa[0] * (1.0 - fase * 0.5)
-			_aro(centro, radio - ancho, radio + ancho, Color(capa[1], 0.75 * (1.0 - fase * fase)))
+			var c := centro + frente * lejos
+			var l := lado * lerpf(0.6, 1.0, fase)
+			_cuadro(c - l - frente * ancho, c + l - frente * ancho, c - l + frente * ancho, c + l + frente * ancho,
+				Color(capa[1], 0.75 * (1.0 - fase * fase)))
 
 
 ## Una cola de escorpión hecha de veneno, que sale de atrás de la araña y se arquea sobre ella.
