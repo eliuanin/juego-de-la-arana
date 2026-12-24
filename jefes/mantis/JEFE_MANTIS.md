@@ -1,6 +1,6 @@
 # Jefe: la mantis ninja
 
-Pedido por DrSaper: una mantis religiosa verde, ninja, que asuste. Kimono negro con crema, ajustado y con puntas rotas; capucha y máscara con solo los ojos a la vista, finitos y crema pálido; pose agachada y quieta. Este es el modelo de la **fase 1**, sin nada violeta. En la fase 2 se le caen las dos patas de adelante y le salen dos hoces espirituales violetas (sin hacer).
+Pedido por DrSaper: una mantis religiosa verde, ninja, que asuste. Kimono negro con crema, ajustado y con puntas rotas; capucha y máscara con solo los ojos a la vista, finitos y crema pálido; pose agachada y quieta. La **fase 1** no tiene nada violeta. La fase 2 está abajo.
 
 Todavía no pelea ni está en ningún terrario: es solo el modelo.
 
@@ -15,10 +15,17 @@ Todavía no pelea ni está en ningún terrario: es solo el modelo.
 En el archivo, parada mide unas 8 unidades hasta la cabeza y 9,6 con las antenas; `reposo` la agacha 0,7 (`AGACHA` en `armar.py`). El origen está en el piso. En Blender mira hacia -Y; en Godot, hacia +Z.
 
 ## Mallas
-- `cuerpo`: cabeza, ojos, colmillos, capucha y máscara, tórax, abdomen y las cuatro patas de andar.
+- `ojos`: aparte, para ponerlos rojos en la fase 2.
+- `cuerpo`: cabeza, colmillos, capucha y máscara, tórax, abdomen y las cuatro patas de andar.
 - `patas`: las dos de adelante. Van aparte para poder soltarlas en el cambio de fase.
 - `kimono`: falda cruzada con cola, torso, cuellos, mangas y bufanda.
 - `faja`: faja, cordón y nudo con dos puntas.
+
+## Fase 2 (imagen de prueba, `mantis_fase2.jpg`)
+Según el dibujo de DrSaper: pierde los dos brazos, las mangas quedan vacías, los ojos se ponen rojos, crece un poco y de la espalda le salen dos hoces fantasma violetas, estilo Susanoo.
+- `juego/jefes/mantis/hoces.glb`: la malla, hecha por `fuentes/hoces.py` (`python3 hoces.py CARPETA`). Se cuelga del hueso `pecho`. Todavía no tiene huesos propios ni animación.
+- `hoz_fantasma.gdshader` (cuerpo, con el fuego en movimiento) y `hoz_halo.gdshader` (contorno y resplandor).
+- `pruebas/capturar_fase2_mantis.gd` arma y captura la escena; ahí está el tamaño (1,25 veces la fase 1, elección de Claude).
 
 ## Huesos
 - `raiz`, `cadera`, `pecho`, `cuello`, `cabeza`, `mandibula_L/R`, `antena1..3_L/R`, `abdomen_1..3`

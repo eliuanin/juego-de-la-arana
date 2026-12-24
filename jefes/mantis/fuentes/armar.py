@@ -52,8 +52,9 @@ def imagen(nom, T):
 IC, IK = imagen('mantis_cuerpo', pintura.cuerpo(F['datos'], F['lugar'], F['hacia'], F['usado'][..., 0] > .5)), imagen('mantis_kimono', pintura.kimono(TELAS, TAM))
 def material(nom, im):
     m = bpy.data.materials.new(nom); m.use_nodes = True; t = m.node_tree; b = t.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = .85; i = t.nodes.new('ShaderNodeTexImage'); i.image = im; t.links.new(i.outputs[0], b.inputs['Base Color']); return m
-me.materials.clear(); me.materials.append(material('cuerpo', IC)); me.materials.append(material('patas', IC))
-me.polygons.foreach_set('material_index', (np.arange(len(me.polygons)) >= n_cuerpo).astype(np.int32)); bpy.data.materials.remove(hor)
+me.materials.clear(); me.materials.append(material('cuerpo', IC)); me.materials.append(material('patas', IC)); me.materials.append(material('ojos', IC))
+es_ojo = np.rint(np.concatenate([p.datos[:, 0] for p in organico + caza])) == Z.OJO; ojo = np.array([es_ojo[p.vertices[0]] for p in me.polygons])      # los ojos, aparte: en la fase 2 se ponen rojos
+me.polygons.foreach_set('material_index', np.where(ojo, 2, np.arange(len(me.polygons)) >= n_cuerpo).astype(np.int32)); bpy.data.materials.remove(hor)
 solo(cuerpo); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.separate(type='MATERIAL'); bpy.ops.object.mode_set(mode='OBJECT')
 for o in list(S.objects):
     if o.name.startswith('cuerpo'): nom = [m.name for m in o.data.materials if m][0]; o.name = o.data.name = nom

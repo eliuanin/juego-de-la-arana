@@ -2,7 +2,7 @@ extends SceneTree
 ## Comprueba el modelo de la mantis: mallas, huesos, tamaño, y que en reposo los pies no se muevan.
 ## godot --headless --path juego --script res://jefes/mantis/pruebas/probar_modelo_mantis.gd
 
-const MATERIALES := ["cuerpo", "patas", "kimono", "faja"]
+const MATERIALES := ["cuerpo", "patas", "ojos", "kimono", "faja"]
 const HUESOS := ["cabeza", "coxa_L", "femur_L", "hoja_L", "manga2_L", "falda2", "cola3", "abdomen_3", "pieM_L", "pieT_R"]
 
 var fallas := 0
