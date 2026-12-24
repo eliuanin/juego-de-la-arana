@@ -21,28 +21,26 @@ var _primero: Button
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	add_theme_constant_override("separation", 10)
-	var titulo := Label.new()
-	titulo.text = "CONTROLES"
-	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 44)
-	add_child(titulo)
+	add_theme_constant_override("separation", 8)
+	add_child(EstiloMenu.titulo("CONTROLES", 40))
+	add_child(EstiloMenu.Divisor.new(460))
 	var desliza := ScrollContainer.new()
-	desliza.custom_minimum_size = Vector2(760, 420)
+	desliza.custom_minimum_size = Vector2(780, 330)
 	desliza.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	desliza.follow_focus = true
 	add_child(desliza)
 	var grilla := GridContainer.new()
 	grilla.columns = 3
 	grilla.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grilla.add_theme_constant_override("h_separation", 16)
-	grilla.add_theme_constant_override("v_separation", 6)
+	grilla.add_theme_constant_override("h_separation", 18)
+	grilla.add_theme_constant_override("v_separation", 7)
 	desliza.add_child(grilla)
 	for cabeza: String in ["", "Teclado y mouse", "Mando"]:
 		var l := Label.new()
 		l.text = cabeza
-		l.add_theme_font_size_override("font_size", 20)
-		l.add_theme_color_override("font_color", Color(Trazo.PAPEL, 0.6))
+		l.add_theme_font_size_override("font_size", 19)
+		l.add_theme_color_override("font_color", EstiloMenu.ORO)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		grilla.add_child(l)
 	for c: Array in Ajustes.CONTROLES:
 		var nombre := Label.new()
@@ -53,9 +51,9 @@ func _ready() -> void:
 		var par := []
 		for de_mando: bool in [false, true]:
 			var b := Button.new()
-			b.custom_minimum_size = Vector2(190, 36)
+			b.theme_type_variation = &"Tecla"
+			b.custom_minimum_size = Vector2(180, 36)
 			b.add_theme_font_size_override("font_size", 20)
-			b.add_theme_font_override("font", Trazo.LETRA)
 			if de_mando and c[0] in Ajustes.SOLO_TECLA:
 				b.text = "Palanca izq."
 				b.disabled = true
@@ -64,6 +62,7 @@ func _ready() -> void:
 				b.pressed.connect(_esperar.bind(c[0], de_mando, b))
 				b.pressed.connect(func() -> void: Sonidos.tocar(self, "boton", 3.0, 0.8))
 				b.focus_entered.connect(func() -> void: Sonidos.tocar(self, "boton"))
+				b.mouse_entered.connect(b.grab_focus)
 			grilla.add_child(b)
 			par.append(b)
 			if _primero == null and not b.disabled:
@@ -71,7 +70,7 @@ func _ready() -> void:
 		_botones[c[0]] = par
 	_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_aviso.add_theme_font_size_override("font_size", 20)
-	_aviso.add_theme_color_override("font_color", Color(0.66, 0.54, 0.30))
+	_aviso.add_theme_color_override("font_color", EstiloMenu.ORO.lightened(0.15))
 	_aviso.custom_minimum_size.y = 28
 	add_child(_aviso)
 	var abajo := HBoxContainer.new()
@@ -82,7 +81,8 @@ func _ready() -> void:
 		var b := Button.new()
 		b.text = t[0]
 		b.custom_minimum_size = Vector2(240, 52)
-		b.add_theme_font_size_override("font_size", 26)
+		b.add_theme_font_size_override("font_size", 28)
+		b.mouse_entered.connect(b.grab_focus)
 		b.pressed.connect(func() -> void: Sonidos.tocar(self, "boton", 3.0, 0.8))
 		b.pressed.connect(t[1])
 		abajo.add_child(b)

@@ -1,7 +1,7 @@
 class_name MenuPausa
 extends CanvasLayer
 ## Pausa: Esc o el botón Menú del mando congelan el juego y muestran Continuar, Opciones, Reiniciar y
-## Salir. Opciones tiene los volúmenes y la sensibilidad de la cámara (ver Ajustes).
+## Salir, en una hoja de laca con el sello de la araña (el aspecto está en EstiloMenu). Opciones tiene los volúmenes y la sensibilidad de la cámara (ver Ajustes).
 ## Con el mando se elige con la cruceta o la palanca y A, y los deslizadores se mueven a los costados;
 ## B vuelve atrás y Menú sigue jugando.
 
@@ -25,23 +25,33 @@ var _boton_opciones := Button.new()
 var _primer_deslizador: HSlider
 var _controles := MenuControles.new()
 var _boton_controles := Button.new()
+var _hoja := EstiloMenu.Hoja.new()
+var _ayuda := Label.new()
+var _aparecer: Tween
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 50
 	Ajustes.valor("volumen_general")  # pone los volúmenes guardados desde el arranque
-	_fondo.color = Color(TINTA, 0.72)
+	_fondo.color = Color(TINTA, 0.62)
 	_fondo.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_fondo.theme = _tema()
+	_fondo.theme = EstiloMenu.tema()
 	add_child(_fondo)
+	_fondo.add_child(EstiloMenu.vineta())
+	var centro := CenterContainer.new()
+	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fondo.add_child(centro)
+	centro.add_child(_hoja)
+	var pagina := VBoxContainer.new()
+	_hoja.add_child(pagina)
 	for caja: VBoxContainer in [_principal, _opciones]:
-		caja.set_anchors_preset(Control.PRESET_CENTER)
-		caja.grow_horizontal = Control.GROW_DIRECTION_BOTH
-		caja.grow_vertical = Control.GROW_DIRECTION_BOTH
-		caja.add_theme_constant_override("separation", 14)
-		_fondo.add_child(caja)
-	_titulo(_principal, "PAUSA")
+		caja.add_theme_constant_override("separation", 8)
+		pagina.add_child(caja)
+	_principal.add_child(EstiloMenu.Sello.new())
+	_principal.add_child(EstiloMenu.titulo("PAUSA"))
+	_principal.add_child(EstiloMenu.Divisor.new(300))
+	_espacio(_principal, 10)
 	_boton(_principal, _continuar, "Continuar", cerrar)
 	_boton(_principal, _boton_opciones, "Opciones", _ver_opciones.bind(true))
 	_boton(_principal, Button.new(), "Reiniciar", _reiniciar)
@@ -49,60 +59,70 @@ func _ready() -> void:
 		_boton(_principal, Button.new(), "Salir", func() -> void: get_tree().quit())
 	_armar_opciones()
 	_opciones.hide()
-	_controles.set_anchors_preset(Control.PRESET_CENTER)
-	_controles.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_controles.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_controles.volver.connect(_ver_controles.bind(false))
-	_fondo.add_child(_controles)
+	pagina.add_child(_controles)
 	_controles.hide()
+	_espacio(pagina, 12)
+	_ayuda.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ayuda.add_theme_font_size_override("font_size", 17)
+	_ayuda.add_theme_color_override("font_color", Color(PAPEL, 0.5))
+	_ayuda.add_theme_constant_override("outline_size", 0)
+	_ayuda.text = "A o Enter: elegir      B o Esc: volver      Menú: seguir jugando"
+	pagina.add_child(_ayuda)
 	_fondo.hide()
 
 
-func _titulo(caja: Control, texto: String) -> void:
-	var titulo := Label.new()
-	titulo.text = texto
-	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 52)
-	titulo.add_theme_color_override("font_color", PAPEL)
-	titulo.add_theme_color_override("font_outline_color", TINTA)
-	titulo.add_theme_constant_override("outline_size", 8)
-	caja.add_child(titulo)
+func _espacio(caja: Control, alto: float) -> void:
+	var c := Control.new()
+	c.custom_minimum_size.y = alto
+	caja.add_child(c)
 
 
 func _armar_opciones() -> void:
-	_titulo(_opciones, "OPCIONES")
+	_opciones.add_child(EstiloMenu.titulo("OPCIONES", 46))
+	_opciones.add_child(EstiloMenu.Divisor.new(420))
+	_espacio(_opciones, 14)
 	var grilla := GridContainer.new()
 	grilla.columns = 3
-	grilla.add_theme_constant_override("h_separation", 22)
-	grilla.add_theme_constant_override("v_separation", 18)
+	grilla.add_theme_constant_override("h_separation", 26)
+	grilla.add_theme_constant_override("v_separation", 20)
 	_opciones.add_child(grilla)
 	for o: Array in OPCIONES:
 		var nombre := Label.new()
 		nombre.text = o[1]
+		nombre.add_theme_font_size_override("font_size", 24)
 		grilla.add_child(nombre)
 		var desliza := HSlider.new()
 		desliza.min_value = o[2]
 		desliza.max_value = o[3]
 		desliza.step = 0.05
-		desliza.custom_minimum_size = Vector2(300, 32)
+		desliza.custom_minimum_size = Vector2(300, 28)
 		desliza.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		desliza.value = Ajustes.valor(o[0])
 		var numero := Label.new()
 		numero.custom_minimum_size.x = 70
+		numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		numero.add_theme_font_override("font", Trazo.NUMEROS)
+		numero.add_theme_font_size_override("font_size", 24)
+		numero.add_theme_color_override("font_color", EstiloMenu.ORO.lightened(0.2))
 		var mostrar := func(v: float) -> void:
 			numero.text = ("%d%%" % roundi(v * 100.0)) if o[4] else ("x%.2f" % v)
 		mostrar.call(desliza.value)
 		desliza.value_changed.connect(mostrar)
 		desliza.value_changed.connect(func(v: float) -> void: Ajustes.poner(o[0], v))
 		desliza.drag_ended.connect(func(_cambio: bool) -> void: Sonidos.tocar(self, "boton"))
+		desliza.mouse_entered.connect(desliza.grab_focus)
 		grilla.add_child(desliza)
 		grilla.add_child(numero)
 		if _primer_deslizador == null:
 			_primer_deslizador = desliza
-	for b: Array in [[_boton_controles, "Controles", _ver_controles.bind(true)], [Button.new(), "Volver", _ver_opciones.bind(false)]]:
-		_boton(_opciones, b[0], b[1], b[2])
-		b[0].size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_espacio(_opciones, 16)
+	var abajo := HBoxContainer.new()
+	abajo.alignment = BoxContainer.ALIGNMENT_CENTER
+	abajo.add_theme_constant_override("separation", 40)
+	_opciones.add_child(abajo)
+	_boton(abajo, _boton_controles, "Controles", _ver_controles.bind(true))
+	_boton(abajo, Button.new(), "Volver", _ver_opciones.bind(false))
 
 
 func _ver_controles(ver: bool) -> void:
@@ -124,50 +144,6 @@ func _ver_opciones(ver: bool) -> void:
 		_boton_opciones.grab_focus()
 
 
-## La pausa con la misma letra y los mismos colores que las barras: hierro, hueso y bordes finos.
-func _tema() -> Theme:
-	var t := Theme.new()
-	t.default_font = Trazo.LETRA
-	t.default_font_size = 26
-	t.set_color("font_color", "Label", PAPEL)
-	t.set_color("font_outline_color", "Label", TINTA)
-	t.set_constant("outline_size", "Label", 4)
-	var caja := func(fondo: Color, borde: Color) -> StyleBoxFlat:
-		var s := StyleBoxFlat.new()
-		s.bg_color = fondo
-		s.border_color = borde
-		s.set_border_width_all(1)
-		s.set_content_margin_all(8)
-		return s
-	t.set_stylebox("normal", "Button", caja.call(Color(0.11, 0.105, 0.11, 0.92), Color(PAPEL, 0.25)))
-	t.set_stylebox("hover", "Button", caja.call(Color(0.17, 0.15, 0.14, 0.95), Color(PAPEL, 0.55)))
-	t.set_stylebox("pressed", "Button", caja.call(Color(0.30, 0.08, 0.07, 0.95), Color(PAPEL, 0.7)))
-	t.set_stylebox("focus", "Button", caja.call(Color(0, 0, 0, 0), Color(0.66, 0.54, 0.30)))
-	for estado: String in ["font_color", "font_hover_color", "font_focus_color"]:
-		t.set_color(estado, "Button", PAPEL)
-	t.set_color("font_pressed_color", "Button", Color.WHITE)
-	var riel := StyleBoxFlat.new()
-	riel.bg_color = Color(0.05, 0.045, 0.05)
-	riel.border_color = Color(PAPEL, 0.25)
-	riel.set_border_width_all(1)
-	riel.content_margin_top = 3
-	riel.content_margin_bottom = 3
-	t.set_stylebox("slider", "HSlider", riel)
-	var lleno := StyleBoxFlat.new()
-	lleno.bg_color = Color(0.55, 0.09, 0.08)
-	t.set_stylebox("grabber_area", "HSlider", lleno)
-	var lleno_foco := lleno.duplicate()
-	lleno_foco.bg_color = Color(0.70, 0.15, 0.12)
-	t.set_stylebox("grabber_area_highlight", "HSlider", lleno_foco)
-	var foco := StyleBoxFlat.new()
-	foco.draw_center = false
-	foco.border_color = Color(0.66, 0.54, 0.30)
-	foco.set_border_width_all(1)
-	foco.set_expand_margin_all(4)
-	t.set_stylebox("focus", "HSlider", foco)
-	return t
-
-
 var _atrapado := false
 
 
@@ -183,11 +159,13 @@ func _process(_delta: float) -> void:
 
 func _boton(caja: Control, b: Button, texto: String, al_apretar: Callable) -> void:
 	b.text = texto
-	b.custom_minimum_size = Vector2(320, 58)
-	b.add_theme_font_size_override("font_size", 28)
+	b.custom_minimum_size = Vector2(300, 54)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.add_theme_font_size_override("font_size", 30)
 	b.pressed.connect(func() -> void: Sonidos.tocar(self, "boton", 3.0, 0.8))
 	b.pressed.connect(al_apretar)
 	b.focus_entered.connect(func() -> void: Sonidos.tocar(self, "boton"))
+	b.mouse_entered.connect(b.grab_focus)  # una sola pincelada: la sigue el mouse o el mando
 	caja.add_child(b)
 
 
@@ -212,6 +190,11 @@ func _unhandled_input(evento: InputEvent) -> void:
 
 func abrir() -> void:
 	_fondo.show()
+	_fondo.modulate.a = 0.0
+	if _aparecer:
+		_aparecer.kill()
+	_aparecer = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_aparecer.tween_property(_fondo, "modulate:a", 1.0, 0.14)
 	get_tree().paused = true
 	_camara(false)
 	_continuar.grab_focus()
@@ -222,6 +205,9 @@ func cerrar() -> void:
 		_ver_controles(false)
 	if _opciones.visible:
 		_ver_opciones(false)
+	if _aparecer:
+		_aparecer.kill()
+	_fondo.modulate.a = 1.0
 	_fondo.hide()
 	get_tree().paused = false
 	_camara(true)
