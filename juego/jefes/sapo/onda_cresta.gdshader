@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 // La cresta de la onda en el piso. La malla es un aro de radio 1: acá se lleva a su tamaño.
 // UV.x: de adentro (0) a afuera (1). UV.y: altura.
+#include "res://jefes/sapo/onda_sombra.gdshaderinc"
 uniform float radio = 1.0;
 uniform float ancho = 1.3;
 uniform float alto = 0.75;
@@ -18,6 +19,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (tapada(lugar)) {
+		discard;
+	}
 	if (any(lessThan(lugar, minimo)) || any(greaterThan(lugar, maximo))) {
 		discard;
 	}

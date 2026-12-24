@@ -1,7 +1,7 @@
 extends SceneTree
 ## Los ataques del sapo: a quién le pegan y cómo se esquivan de verdad (caminando, con dash, saltando y desviando).
 ## godot --headless --path juego --fixed-fps 120 --script res://jefes/sapo/pruebas/probar_ataques_sapo.gd
-## Con "-- tambor", "-- salto", "-- lengua", "-- tragar", "-- inflar", "-- furia" o "-- pelea" corre solo esa parte.
+## Con "-- tambor", "-- cubierta", "-- salto", "-- lengua", "-- tragar", "-- inflar", "-- furia" o "-- pelea" corre solo esa parte.
 
 const CENTRO := Vector3(0, 0, 6)
 
@@ -55,7 +55,7 @@ func _ataque(nombre: String, lugar: Vector3, cada := Callable(), centro := CENTR
 
 func _probar() -> void:
 	var partes := OS.get_cmdline_user_args()
-	for parte: String in ["tambor", "salto", "lengua", "tragar", "inflar", "furia", "pelea"]:
+	for parte: String in ["tambor", "cubierta", "salto", "lengua", "tragar", "inflar", "furia", "pelea"]:
 		if partes.is_empty() or parte in partes:
 			print("-- ", parte)
 			var e := await _empezar()
@@ -125,6 +125,49 @@ func _parte_tambor() -> void:
 	sapo.atacar("golpe_tambor")
 	await _esperar(4.5)
 	_ver("  la onda llega hasta ahí y la tira", golpes == 1 and not arana.pegada, golpes)
+
+
+## Atrás de una piedra las ondas no llegan: se cortan donde chocan.
+func _parte_cubierta() -> void:
+	var penon: Node3D = sapo.get_parent().get_node("Terrario/Modelo/PenonDerecho")
+	var centro := Vector3(4, 0, 2)
+	var hacia := penon.global_position - centro
+	hacia.y = 0.0
+	hacia = hacia.normalized()
+	var atras := penon.global_position + hacia * 7.0
+	atras.y = 0.0
+	var vio := [false]
+	await _ataque("golpe_tambor", atras, func(ondas: Array) -> void:
+		for o: Node3D in ondas:
+			vio[0] = vio[0] or o.global_position.distance_to(penon.global_position) < 9.0, centro)
+	_ver("atrás del peñón la onda chica no le pega", golpes == 0 and arana.global_position.distance_to(atras) < 0.5, golpes)
+	_ver("  se corta contra el peñón", vio[0] and _ondas().is_empty())
+	# la redonda: atrás del peñón no; del otro lado, a la misma distancia, sí
+	var lejos := centro.distance_to(atras)
+	for lugar: Vector3 in [atras, centro - hacia * lejos]:
+		sapo.global_position = centro
+		arana.colocar(lugar)
+		arana.vida.actual = arana.vida.maxima
+		await _esperar(0.5)
+		golpes = 0
+		var onda := OndaRedonda.new()
+		onda.autor = sapo
+		onda.position = centro
+		var antes := Time.get_ticks_usec()
+		sapo.get_parent().add_child(onda)
+		var tardo := (Time.get_ticks_usec() - antes) / 1000.0
+		await _esperar(lejos / OndaRedonda.VELOCIDAD + 0.6)
+		if lugar == atras:
+			_ver("atrás del peñón la onda redonda tampoco", golpes == 0, "%d (mirar alrededor tardó %.1f ms)" % [golpes, tardo])
+			# en el mapa, para el lado del peñón se corta antes de llegar a ella
+			var giro := fposmod(atan2(hacia.z, hacia.x) / TAU, 1.0)
+			var img: Image = onda._mapa
+			var b := img.get_pixel(int(giro * OndaRedonda.SOMBRA_GIROS), 0)
+			var parte := (roundi(b.r * 255.0) * 256 + roundi(b.g * 255.0)) / 65535.0
+			_ver("  el mapa marca la sombra del peñón", parte * onda._hasta < lejos - 2.0, "%.1f de %.1f" % [parte * onda._hasta, lejos])
+		else:
+			_ver("  del otro lado, sin nada en el medio, sí le pega", golpes == 1, golpes)
+		onda.free()
 
 
 func _parte_salto() -> void:
