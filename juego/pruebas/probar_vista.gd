@@ -133,5 +133,46 @@ func _probar(escena: String) -> void:
 	arana.colocar(Vector3(bajo.global_position.x, bajo.global_position.y + 2.0, bajo.global_position.z))
 	await _esperar(1.0)
 	_ver("y se puede parar arriba", absf(arana.global_position.y - bajo.global_position.y - bajo.size.y / 2.0) < 0.3, arana.global_position)
+	_agarradas()
 	e.free()
 	await process_frame
+
+
+## Agarrada a una madera o a una piedra, esa pieza se ve entera o translúcida, pero nunca desaparece.
+func _agarradas() -> void:
+	var usadas := {}
+	var veladas := {}
+	var borradas := {}
+	var de_mas := {}
+	for p in terrario._piezas:
+		var mundo: AABB = p.nodo.global_transform * p.caja
+		if not p.choca or mundo.end.y < 3.0:
+			continue
+		var medio := mundo.get_center()
+		for lado: Vector3 in [Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+			var q := PhysicsRayQueryParameters3D.create(medio + lado * (mundo.size.length() + 1.0), medio, 1)
+			var r := root.world_3d.direct_space_state.intersect_ray(q)
+			if not r or not (r.collider == p.nodo or p.nodo.is_ancestor_of(r.collider)):
+				continue
+			arana.colocar(r.position + r.normal * 2.0)
+			arana._punto_pared = r.position
+			arana._normal_pared = r.normal
+			arana.pegada = true
+			usadas[p.nodo] = true
+			for g in 8:
+				for altura: float in [-20.0, 20.0, 60.0]:
+					cam.centro = arana.global_position + Vector3.UP
+					cam._actual = Vector3(45.0 * g, altura, cam.distancia)
+					cam._ubicar()
+					terrario.despejar_vista(cam.global_position)
+					if p.escondida:
+						(veladas if p.velada else borradas)[p.nodo] = true
+					for otra in terrario._piezas:
+						if otra.velada and otra != p:
+							de_mas[otra.nodo] = true
+			arana.pegada = false
+	terrario.despejar_vista(cam.global_position)
+	var quedan := terrario._piezas.filter(func(o) -> bool: return o.velada)
+	_ver("agarrada a %d piezas, ninguna se borra (%d quedan translúcidas)" % [usadas.size(), veladas.size()], borradas.is_empty() and veladas.size() > 3, borradas.keys())
+	_ver("solo queda translúcida la que agarra", de_mas.is_empty(), de_mas.keys())
+	_ver("al soltarse no queda ninguna translúcida", quedan.is_empty())
