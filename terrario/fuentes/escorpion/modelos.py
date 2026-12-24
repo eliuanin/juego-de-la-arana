@@ -2,7 +2,7 @@
 Necesita bpy y scikit-image. Todo en ejes de Godot (Y arriba); se pasa a ejes de Blender al armar cada malla.
 Las piezas son solo lo que se ve: los choques son las cajas de arena_desierto.tscn, y cada pieza copia su medida.
 El nombre del material es el del .tres que le pone vestuario.gd."""
-import bpy, sys, numpy as np
+import bpy, bmesh, sys, numpy as np
 from math import pi, sin, cos
 from mathutils import noise, Vector
 from skimage.measure import marching_cubes
@@ -41,7 +41,7 @@ class Malla:
             s.sumar(A, [f if e == 0 else f[::-1]], m, u if e == 0 else u[::-1])
     def caja(s, a, b, mat, esc=5., bis=.06):
         a, b = np.minimum(a, b).astype(float), np.maximum(a, b).astype(float); L = int(np.argmax(b-a)); off = rng.random(2)
-        me = bpy.data.meshes.new('t'); import bmesh; bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
+        me = bpy.data.meshes.new('t'); bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
         for v in bm.verts: v.co = Vector((a+b)/2+np.array(v.co)*(b-a))
         bmesh.ops.bevel(bm, geom=list(bm.edges), offset=min(bis, (b-a).min()*.4), segments=1, affect='EDGES')
         V = [tuple(v.co) for v in bm.verts]; F = [[v.index for v in f.verts] for f in bm.faces]; UV = []
@@ -62,7 +62,9 @@ class Malla:
         q = lambda v: float(f(*[np.array([[[k]]]) for k in v])[0, 0, 0])
         if q(c+h) < q(c-h): F = [t[::-1] for t in F]
         s.sumar(V, F, mat); bpy.data.objects.remove(o)
-    def guardar(s, ruta):
+    def guardar(s, ruta, choques=(), choque_malla=None):
+        """choques: listas de puntos (de bulto()); cada una sale como un choque macizo. choque_malla: (V, F) para el
+        que no es macizo, como un medano. Godot arma los cuerpos solo, por el final del nombre."""
         global TOTAL
         bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete()
         n = ruta.split('/')[-1]; me = bpy.data.meshes.new(n); V = np.concatenate(s.V)
@@ -71,7 +73,28 @@ class Malla:
         uv = me.uv_layers.new(); uv.data.foreach_set('uv', np.array([(u, 1-v) for u, v in s.UV]).ravel())
         me.polygons.foreach_set('material_index', s.M); me.polygons.foreach_set('use_smooth', [True]*len(s.F)); me.update()
         o = bpy.data.objects.new(n, me); bpy.context.scene.collection.objects.link(o); me.calc_loop_triangles(); t = len(me.loop_triangles); TOTAL += t
+        for i, P in enumerate(choques):
+            bm = bmesh.new(); vs = [bm.verts.new((p[0], -p[2], p[1])) for p in P]; r = bmesh.ops.convex_hull(bm, input=vs)
+            bmesh.ops.delete(bm, geom=list({v for v in r['geom_interior']+r['geom_unused'] if isinstance(v, bmesh.types.BMVert)}), context='VERTS')
+            c = bpy.data.meshes.new(f'c{i}'); bm.to_mesh(c); bm.free(); bpy.context.scene.collection.objects.link(bpy.data.objects.new(f'choque{i}-convcolonly', c))
+        if choque_malla:
+            c = bpy.data.meshes.new('c'); W = np.asarray(choque_malla[0], float); c.from_pydata(np.c_[W[:, 0], -W[:, 2], W[:, 1]].tolist(), [], choque_malla[1])
+            bpy.context.scene.collection.objects.link(bpy.data.objects.new('choque-colonly', c))
         bpy.ops.export_scene.gltf(filepath=ruta+'.glb', export_format='GLB', export_materials='EXPORT'); print(f'{n:16}{t:7}')
+
+
+def bulto(P, giro=0., aprieta=97., lados=8, chanfle=False, piso=None):
+    """el choque de una parte: el prisma de "lados" costados parejos, chato arriba y abajo, que mejor la envuelve.
+    Con pocos planos y rectos la arana trepa y se para sin temblar. aprieta: que porcentaje de los puntos deja adentro"""
+    from scipy.spatial import HalfspaceIntersection
+    P = np.asarray(P, float); D = [np.array([cos(a), 0, sin(a)]) for a in giro+np.arange(lados)*2*pi/lados]+[np.array([0, 1., 0]), np.array([0, -1., 0])]
+    if chanfle: D += [np.array([cos(a), 1, sin(a)])/2**.5 for a in giro+np.arange(4)*pi/2]
+    d = np.array([np.percentile(P@n, aprieta) for n in D])
+    if piso is not None: d[lados+1] = -piso
+    # el punto mas adentro, para que la cuenta no falle
+    from scipy.optimize import linprog
+    A = np.array(D); r = linprog([0, 0, 0, -1], A_ub=np.c_[A, np.ones(len(A))], b_ub=d, bounds=[(None, None)]*3+[(0, None)])
+    return HalfspaceIntersection(np.c_[A, -d], r.x[:3]).intersections
 
 
 def ruidos(esc, sem=0.):
@@ -226,7 +249,7 @@ def piedra_piso(n, sem, lados):
 
 def detalles():
     """canto rodado, pastos secos y huesitos contra los vidrios: el centro queda libre para pelear"""
-    m = Malla(); import bmesh; bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1); B = np.array([v.co for v in bm.verts]); T = [tuple(v.index for v in f.verts) for f in bm.faces]; bm.free()
+    m = Malla(); bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1); B = np.array([v.co for v in bm.verts]); T = [tuple(v.index for v in f.verts) for f in bm.faces]; bm.free()
     def libre(x, z): return not (abs(x) < 5 and z < -Z+4)
     def borde():
         t = rng.random()**1.8*2.6+.25
@@ -346,13 +369,14 @@ def sombrero():
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-if sys.argv[-1] == 'sombrero':          # solo el sombrero
-    sombrero(); sys.exit()
-if sys.argv[-1] == 'marco':             # solo la madera de afuera y la mesa
-    marco(); sys.exit()
-tronco(); medio_tronco()
-for i, n in enumerate('abc'): laja('repisa_'+n, 11+i)
-for i, t in enumerate([(5, 3), (6, 4.5), (5.5, 2), (4.5, 2.5)]): roca(f'roca_{i+1}', t, 20+i)
-cueva(); cactus(); marco(); lampara(); detalles(); craneo(); sombrero()
-for i, l in enumerate((8, 7, 9)): piedra_piso('laja_'+'abc'[i], 60+i, l)
-print('TRIANGULOS', TOTAL)
+if __name__ == '__main__':
+    if sys.argv[-1] == 'sombrero':          # solo el sombrero
+        sombrero(); sys.exit()
+    if sys.argv[-1] == 'marco':             # solo la madera de afuera y la mesa
+        marco(); sys.exit()
+    tronco(); medio_tronco()
+    for i, n in enumerate('abc'): laja('repisa_'+n, 11+i)
+    for i, t in enumerate([(5, 3), (6, 4.5), (5.5, 2), (4.5, 2.5)]): roca(f'roca_{i+1}', t, 20+i)
+    cueva(); cactus(); marco(); lampara(); detalles(); craneo(); sombrero()
+    for i, l in enumerate((8, 7, 9)): piedra_piso('laja_'+'abc'[i], 60+i, l)
+    print('TRIANGULOS', TOTAL)

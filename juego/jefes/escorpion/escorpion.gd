@@ -38,7 +38,9 @@ const CONTORNO: Array[Vector2] = [
 	Vector2(-1.3, 3.85), Vector2(-1.7, 2.9), Vector2(1.3, 3.6), Vector2(1.6, 2.7), Vector2(-1.9, 2.2), Vector2(1.9, 2.2),
 	Vector2(-2.3, 0.0), Vector2(2.3, 0.0), Vector2(-2.1, -1.5), Vector2(2.1, -1.5), Vector2(-0.6, -4.4), Vector2(0.6, -4.4)]  # atrás: la cola larga
 const MARGEN := 0.1
-const CAPAS_ESTORBO := 2 | 8
+## A la araña y a otros bichos los empuja; lo del escenario lo rodea (Arena.CAPA_JEFE).
+const CAPAS_ESTORBO := 2 | 8 | CAPA_ESCENARIO
+const CAPA_ESCENARIO := 32
 ## Más arriba que esto la araña está fuera de alcance. Saltando desde el piso no llega.
 const ALTO_FUERA := 2.2
 ## Qué tan rápido recula mientras avisa, si tiene a la araña demasiado cerca para ese ataque.
@@ -150,7 +152,9 @@ var crias: Array[Node3D] = []
 ## hora de caminar o girar no lo traban, la cola empuja a la araña. La punta, bien arriba, recibe cortes pero
 ## no frena: si no, no se le podría pasar por encima ni caerle clavando.
 const TRAMOS_SOLIDOS := 3
+var _rodeo := 1.0  # para qué lado le está dando la vuelta a algo
 var _cola_solida: Array[CollisionShape3D] = []
+var _cola_honda: Array[CapsuleShape3D] = []  # lo mismo, más finito: ver _mover_cola_solida()
 var _terrario: Terrario
 var _arana: Node3D            # la que tira las telas, aunque deje de ser el objetivo
 var _rapidez := 0.0
@@ -204,6 +208,9 @@ func _ready() -> void:
 		choque.disabled = true
 		add_child(choque)
 		_cola_solida.append(choque)
+		var honda := tramo.duplicate() as CapsuleShape3D
+		honda.radius *= 0.8
+		_cola_honda.append(honda)
 	vida.suena = "golpe_caparazon"
 	_preparar.call_deferred()
 
@@ -322,12 +329,13 @@ func _mover_cola_solida() -> void:
 			choque.disabled = true
 			continue
 		choque.global_transform = modelo.lugar_cola(i)
-		if choque.disabled:
-			var q := PhysicsShapeQueryParameters3D.new()
-			q.shape = choque.shape
-			q.transform = choque.global_transform
-			q.collision_mask = 2
-			choque.disabled = not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+		# apagado, espera a que la araña salga. Prendido, si la tiene muy adentro (acorralada contra algo) la suelta:
+		# si no, el choque la escupiría de golpe para cualquier lado
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = choque.shape if choque.disabled else _cola_honda[i]
+		q.transform = choque.global_transform
+		q.collision_mask = 2
+		choque.disabled = not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
 # ---- atacar
@@ -466,6 +474,10 @@ func _atacar(delta: float) -> float:
 			d += (objetivo as CharacterBody3D).get_real_velocity().limit_length(Ataques.ANTICIPA_HASTA) * Ataques.ANTICIPA
 		d.y = 0.0
 		vuelta = clampf(angle_difference(rotation.y, atan2(d.x, d.z) - deg_to_rad(a.apunta)) * 9.0, -a.giro, a.giro) * delta
+		# contra el vidrio no gira hasta donde el arma lo atravesaría: puede que algo no lo deje apartarse a tiempo
+		var falta := _lugar_para(a, vuelta).distance_to(global_position)
+		if falta > 0.5 and falta > _lugar_para(a).distance_to(global_position):
+			vuelta = 0.0
 		paso += global_basis.z * minf(maxf(d.length() - a.acercar, 0.0), a.avance * delta)
 		paso -= global_basis.z * minf(maxf(a.get("aparte", 0.0) - d.length(), 0.0), RECULA * delta)
 	if (paso != Vector3.ZERO or vuelta != 0.0) and not _mover(paso, vuelta):
@@ -493,11 +505,11 @@ func _largo(nombre: String) -> float:
 
 
 ## El lugar más cercano donde el ataque entra sin atravesar las paredes.
-func _lugar_para(a: Dictionary) -> Vector3:
+func _lugar_para(a: Dictionary, girado := 0.0) -> Vector3:
 	var c: Vector3 = a.contorno
 	var puntos: Array[Vector2] = [Vector2(-c.z, 0), Vector2(c.z, 0), Vector2(-1.8 * TAMANO, c.x), Vector2(1.8 * TAMANO, c.x),
 		Vector2(-c.z * 0.7, -c.y * 0.7), Vector2(c.z * 0.7, -c.y * 0.7), Vector2(0, -c.y)]
-	return _adentro(global_position, rotation.y, puntos)
+	return _adentro(global_position, rotation.y + girado, puntos)
 
 
 func _descansar(cuanto := -1.0) -> void:
@@ -665,16 +677,39 @@ func _mover(paso: Vector3, vuelta: float) -> bool:
 	var lugar := _adentro(global_position + paso, angulo)
 	if _estorba(lugar, angulo):
 		if not _estorba(global_position, rotation.y):
-			return false
+			return _rodear(paso)
 		# ya estaban encimados (cayó encima): solo vale alejarse
 		if not objetivo or vuelta != 0.0 or lugar.distance_to(objetivo.global_position) <= global_position.distance_to(objetivo.global_position):
-			return false
+			if not _sale_del_escenario(paso, lugar, angulo):
+				return false
 	global_position = lugar
 	rotation.y = angulo
 	return true
 
 
-func _estorba(lugar: Vector3, angulo: float) -> bool:
+## Si lo que le corta el paso es del escenario, se corre de costado para darle la vuelta.
+func _rodear(paso: Vector3) -> bool:
+	if paso.length() < 0.001 or _estorba(_adentro(global_position + paso, rotation.y), rotation.y, CAPAS_ESTORBO & ~CAPA_ESCENARIO):
+		return false
+	for intento in 2:  # sigue para el mismo lado mientras pueda: si no, iría y vendría en el lugar
+		for g: float in [0.7, 1.2, 1.7, 2.1]:
+			var lugar := _adentro(global_position + paso.rotated(Vector3.UP, g * _rodeo) * 0.8, rotation.y)
+			if not _estorba(lugar, rotation.y) and lugar.distance_to(global_position) > paso.length() * 0.3:
+				global_position = lugar
+				return true
+		_rodeo = -_rodeo
+	return false
+
+
+## Encimado solo con algo del escenario (salió de abajo de la arena): puede ir para el centro.
+func _sale_del_escenario(paso: Vector3, lugar: Vector3, angulo: float) -> bool:
+	if _estorba(lugar, angulo, CAPAS_ESTORBO & ~CAPA_ESCENARIO):
+		return false
+	var centro := _terrario.global_position if _terrario else Vector3.ZERO
+	return paso.length() < 0.001 or lugar.distance_to(centro) < global_position.distance_to(centro)
+
+
+func _estorba(lugar: Vector3, angulo: float, capas := CAPAS_ESTORBO) -> bool:
 	var t := Transform3D(Basis(Vector3.UP, angulo), lugar)
 	for f in _formas:
 		if f.disabled:
@@ -682,7 +717,7 @@ func _estorba(lugar: Vector3, angulo: float) -> bool:
 		var q := PhysicsShapeQueryParameters3D.new()
 		q.shape = f.shape
 		q.transform = t * f.transform
-		q.collision_mask = CAPAS_ESTORBO
+		q.collision_mask = capas
 		q.exclude = [get_rid()]
 		if get_world_3d().direct_space_state.intersect_shape(q, 1):
 			return true

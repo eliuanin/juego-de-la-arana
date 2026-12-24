@@ -243,6 +243,74 @@ def campos(w=512):
     Image.fromarray(np.stack([ruido(w, w, 34, 15), ruido(w, w, 46, 46), ruido(w, w, 9, 6)], -1).__mul__(255).astype('uint8')).save(f'{out}/campos.png')
 
 
+# ---- lo que llego con los adornos
+def laca(w=1024*S, h=512*S):
+    """madera laqueada de rojo, saltada y con la madera a la vista; u a lo largo"""
+    n = ruido(w, h, 120*S, 14*S); n2 = ruido(w, h, 26*S, 9*S)
+    im = Image.fromarray(np.where((n2 > .70)[..., None], tonos(n, [.5], ['#6b4634', '#8a5d42']), tonos(n, [.34, .66], ['#8f2322', '#b5302a', '#cf4634']))); d = ImageDraw.Draw(im)
+    for i in range(46): trazo(d, onda(rng.uniform(0, w), rng.uniform(0, h), rng.uniform(80, 420)*S, rng.uniform(2, 8)*S, 20), rng.choice([3, 6])*S, hexa('#2a0f16'), w)
+    guardar(im, 'laca')
+
+
+def escorpion_mon(d, cx, cy, r, c, fondo):
+    """el emblema del Viejo Rey: un escorpion enroscado adentro de un aro"""
+    P = lambda x, y: (cx+x*r, cy+y*r); O = lambda x, y, a, b, col=c: d.ellipse([*P(x-a, y-b), *P(x+a, y+b)], fill=col)
+    O(0, 0, 1, 1); O(0, 0, .86, .86, fondo)
+    for i, (x, y) in enumerate(((0, .02), (0, .17), (0, .31))): O(x, y, .20-.02*i, .105)
+    O(0, -.13, .19, .13)
+    for k, a in enumerate(np.linspace(1.5, -2.5, 9)): O(-.02+.0*k+.36*cos(a)*(1+.02*k), .13+.52*sin(a)*.75-.02*k, .085-.004*k, .085-.004*k) if k < 9 else None
+    d.polygon([P(-.40, -.28), P(-.12, -.34), P(-.28, -.14)], fill=c)
+    for s in (-1, 1):
+        for k in range(3): trazo(d, [P(s*.15, .0+.12*k), P(s*.34, -.10+.14*k), P(s*.44, .10+.16*k)], .05*r, c)
+        trazo(d, [P(s*.13, -.2), P(s*.36, -.34), P(s*.30, -.56)], .10*r, c); O(s*.27, -.60, .10, .13); d.polygon([P(s*.27, -.62), P(s*.20, -.80), P(s*.33, -.80)], fill=fondo)
+
+
+def emblema(w=256*S):
+    im = Image.new('RGB', (w, w), hexa('#241a1f')); escorpion_mon(ImageDraw.Draw(im), w/2, w/2, w*.42, hexa('#d8b05a'), hexa('#241a1f')); guardar(im, 'emblema')
+
+
+def estandarte(w=512*S, h=1024*S):
+    """tela roja vieja, desteñida abajo, con el emblema y un par de trazos de tinta"""
+    n = ruido(w, h, 60*S, 90*S)+np.linspace(-.12, .16, h)[:, None]; im = Image.fromarray(tonos(n, [.40, .68], ['#8c1f26', '#a92b2c', '#bb4a3a'])); d = ImageDraw.Draw(im); t = hexa('#1a0d14')
+    escorpion_mon(d, w*.5, h*.24, w*.38, t, hexa('#a92b2c'))
+    for k, (y, an) in enumerate(((.50, .5), (.60, .62), (.73, .42), (.82, .55))): trazo(d, onda(w*(.5-an/2), y*h, an*w, 9*S, fase=k*1.7), rng.uniform(26, 44)*S, t)
+    trazo(d, [(w*.52, h*.46), (w*.49, h*.62), (w*.51, h*.88)], 40*S, t)
+    for _ in range(18): trazo(d, onda(rng.uniform(0, w*.7), rng.uniform(0, h), rng.uniform(40, 160)*S, 4*S), 4*S, hexa('#5e131d'))
+    guardar(im, 'estandarte')
+
+
+def dial(w=256*S):
+    """termometro de aguja"""
+    im = Image.new('RGB', (w, w), hexa('#e8dcbc')); d = ImageDraw.Draw(im); c = w/2
+    for a0, a1, col in ((150, 230, '#5f8f9c'), (230, 300, '#8aa65a'), (300, 390, '#c4482f')): d.arc([w*.12, w*.12, w*.88, w*.88], a0, a1, fill=hexa(col), width=int(w*.075))
+    for a in np.linspace(150, 390, 13)*pi/180: d.line([(c+cos(a)*w*.30, c+sin(a)*w*.30), (c+cos(a)*w*.375, c+sin(a)*w*.375)], fill=hexa('#1c1118'), width=5*S)
+    d.ellipse([c-w*.05, c-w*.05, c+w*.05, c+w*.05], fill=hexa('#1c1118')); guardar(im, 'dial')
+
+
+def agave(w=256*S):
+    """una hoja: u de la base a la punta, v de borde a borde; verde grisaceo con el filo claro y puas"""
+    y = np.abs(np.linspace(-1, 1, w))[:, None]; n = ruido(w, w, 40*S, 8*S)*.35; im = Image.fromarray(tonos(y+n-.17+0*n, [.30, .80], ['#7fa58a', '#567f73', '#c9c987'])); d = ImageDraw.Draw(im)
+    for i in range(9):
+        for s in (0, 1): x = (i+.6)*w/9; d.polygon([(x, s*w), (x+14*S, s*w), (x+5*S, s*w+(26 if s == 0 else -26)*S)], fill=hexa('#3a2018'))
+    guardar(im, 'agave')
+
+
+def barro(w=512*S, h=512*S):
+    """ceramica: bandas de torno, una guarda pintada y rajaduras. u alrededor sale de los ejes de la pieza"""
+    n = ruido(w, h, 90*S, 7*S); im = Image.fromarray(tonos(n, [.38, .66], ['#8e4a32', '#ad5f3d', '#c67a4e'])); d = ImageDraw.Draw(im)
+    for _ in range(7):
+        x, y = rng.uniform(0, w, 2); p = [(x, y)]
+        for _ in range(6): x += rng.uniform(-30, 30)*S; y += rng.uniform(12, 40)*S; p.append((x, y))
+        trazo(d, p, 7*S, hexa('#2a1418'), w)
+    guardar(im, 'barro')
+
+
+ADORNOS = [laca, emblema, estandarte, dial, agave, barro]
+if len(sys.argv) > 2 and sys.argv[2] == 'adornos':          # solo lo nuevo
+    for f in ADORNOS: f()
+    sys.exit()
+
 corteza(); corte(); piedra(); cactus(); nopal(); paja(); fondo(); habitacion(); campos()
 tabla('tabla', ['#a87848', '#bf8d58', '#cfa168'], '#3b2219')
 tabla('marco', ['#40261d', '#533226', '#64402e'], '#170d12', cuantas=70)
+for f in ADORNOS: f()

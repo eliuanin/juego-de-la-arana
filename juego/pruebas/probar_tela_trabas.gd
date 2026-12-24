@@ -73,6 +73,8 @@ func _trabas(arana: Arana, terrario: Terrario) -> void:
 		for lejos: float in [0.0, 2.0, 4.0]:
 			for sube: float in [0.6, 3.0]:
 				arana.soltarse()
+				if _ocupado(arana, plano + afuera * lejos):
+					continue
 				arana.colocar(plano + afuera * lejos)
 				await _pasar(15)
 				var meta := medio - afuera * 1.4
@@ -123,13 +125,8 @@ func _apuntar_abajo(arana: Arana, terrario: Arena, cam: CamaraArana) -> void:
 				var lugar := Vector3(medio.x + corre_x, 0, medio.z + corre_z)
 				if not Terrario.INTERIOR.grow(-Arana.RADIO).has_point(lugar + Vector3.UP * 2.0):
 					continue
-				var cuerpo := PhysicsShapeQueryParameters3D.new()
-				cuerpo.shape = (arana.get_node("Choque") as CollisionShape3D).shape
-				cuerpo.transform.origin = lugar + (arana.get_node("Choque") as Node3D).position + Vector3.UP * 0.1
-				cuerpo.collision_mask = arana.collision_mask
-				cuerpo.exclude = [arana.get_rid()]
-				if not arana.get_world_3d().direct_space_state.intersect_shape(cuerpo, 1).is_empty():
-					continue  # ahí no entra
+				if _ocupado(arana, lugar):
+					continue
 				for g in 8:
 					arana.rotation.y = g * TAU / 8.0 + PI  # mira para donde mira la cámara
 					for altura: float in [26.0, 45.0, 65.0]:
@@ -146,6 +143,16 @@ func _apuntar_abajo(arana: Arana, terrario: Arena, cam: CamaraArana) -> void:
 	arana.set_physics_process(true)
 	cam.set_process(true)
 	_comprobar(tiros > 500 and mal.is_empty(), "mirando para abajo no engancha en lo de arriba (%d tiros) %s" % [tiros, mal])
+
+
+## Si parada ahí quedaría metida adentro de algo.
+func _ocupado(arana: Arana, lugar: Vector3) -> bool:
+	var cuerpo := PhysicsShapeQueryParameters3D.new()
+	cuerpo.shape = (arana.get_node("Choque") as CollisionShape3D).shape
+	cuerpo.transform.origin = lugar + (arana.get_node("Choque") as Node3D).position + Vector3.UP * 0.1
+	cuerpo.collision_mask = arana.collision_mask
+	cuerpo.exclude = [arana.get_rid()]
+	return not arana.get_world_3d().direct_space_state.intersect_shape(cuerpo, 1).is_empty()
 
 
 func _poner(arana: Arana, terrario: Arena, cam: CamaraArana, donde: Vector3, giro: float, altura: float) -> void:

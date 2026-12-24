@@ -2,13 +2,19 @@ shader_type spatial;
 // Arena de noche: manchas grandes barridas por el viento, ondas que nacen y se pierden, el rastro que
 // dejó el escorpión al salir de la cueva y sombra contra los vidrios. Tonos planos, mismos cortes que comic.gdshader.
 uniform sampler2D campos : filter_linear_mipmap, repeat_enable;
-uniform vec3 color_clara : source_color = vec3(0.74, 0.62, 0.44);
-uniform vec3 color_arena : source_color = vec3(0.62, 0.50, 0.35);
+// Sombra de contacto de lo que apoya en la arena, vista desde arriba. Sale de terrario/fuentes/escorpion/sombras_piso.gd.
+uniform sampler2D piso : filter_linear, repeat_disable, hint_default_black;
+uniform vec3 color_clara : source_color = vec3(0.80, 0.64, 0.43);
+uniform vec3 color_arena : source_color = vec3(0.69, 0.51, 0.34);
 uniform vec3 color_onda : source_color = vec3(0.38, 0.29, 0.23);
 uniform vec3 color_borde : source_color = vec3(0.31, 0.24, 0.22);
+uniform vec3 color_contacto : source_color = vec3(0.60, 0.56, 0.72);
 uniform vec2 mitad = vec2(26.0, 21.0);
 // El charco de luz de la lámpara de calor va pintado: no gasta una luz de verdad.
 uniform vec2 lampara = vec2(0.0, 10.0);
+// Los faroles: x, y, z y alcance. Los pone EstiloMundo.poner_focos().
+uniform vec4 focos[4];
+uniform vec3 color_foco : source_color = vec3(1.0, 0.50, 0.18);
 uniform vec3 color_lampara : source_color = vec3(0.69, 0.51, 0.34);
 varying vec3 lugar;
 
@@ -62,13 +68,28 @@ void fragment() {
 	vec2 d = mitad - abs(p);
 	float orilla = min(d.x, d.y) - 0.5 - medio.r * 2.6;
 	c = mix(color_borde, c, corte(orilla, 0.02 + px));
+
+	// sombra de contacto: oscura contra la base y rayada en el borde, como a pluma
+	float tapa = texture(piso, p / (mitad * 2.0) + 0.5).r;
+	float raya = abs(fract((p.x + p.y * 0.8) * 1.5 + medio.r * 0.8) - 0.5) * 2.0;
+	raya = mix(raya, 0.5, smoothstep(0.08, 0.3, px));
+	float contacto = max(corte(tapa - 0.52, 0.02 + px * 0.2), corte(tapa * 1.9 - 0.22 - raya * 0.78, 0.05 + px * 1.5) * 0.75);
+	c = mix(c, c * color_contacto, contacto);
 	ALBEDO = c;
 
 	float al_foco = length(p - lampara);
 	EMISSION = c * color_lampara * 0.55 * (corte(8.9 - al_foco, 0.01 + px) + corte(4.6 - al_foco, 0.01 + px));
+	for (int i = 0; i < 4; i++) {
+		if (focos[i].w > 0.0) {
+			float d = length(p - focos[i].xz) + (medio.g - 0.5) * 0.7;
+			EMISSION += c * color_foco * 0.42 * (corte(focos[i].w * 0.95 - d, 0.02 + px) + corte(focos[i].w * 0.55 - d, 0.02 + px));
+		}
+	}
 }
 
 void light() {
-	float luz = step(0.0, dot(NORMAL, LIGHT)) * step(0.5, ATTENUATION);
+	float cara = dot(NORMAL, LIGHT);
+	// los médanos: la ladera que da la espalda a la luna queda a media luz
+	float luz = (step(0.0, cara) * 0.45 + step(0.60, cara) * 0.55) * step(0.5, ATTENUATION);
 	DIFFUSE_LIGHT += luz * LIGHT_COLOR / PI;
 }

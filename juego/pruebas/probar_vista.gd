@@ -92,10 +92,12 @@ func _probar(escena: String) -> void:
 	var de_frente := []
 	var parada := []
 	for lado: String in AFUERA:
-		for s: CSGBox3D in terrario.modelo.get_node("Salientes" + lado).get_children():
+		for s: Node3D in terrario.modelo.get_node("Salientes" + lado).get_children():
 			if s.name.begins_with("Cueva"):
 				continue
-			var techo := s.global_position.y + s.size.y / 2.0
+			var techo := terrario.techo_de(s)
+			if techo > 11.0:  # más alto que por donde anda la cámara
+				continue
 			var piso := s.global_position * Vector3(1, 0, 1)
 			var a: Vector3 = AFUERA[lado]
 			# caminando de espaldas a la pared: se esconde antes de que la cámara llegue al saliente

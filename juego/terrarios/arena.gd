@@ -30,6 +30,10 @@ const ALTO_MINIMO := 1.0
 ## fijado. Si no, desaparecería justo cuando la araña se cubre detrás.
 @export var macizas: Array[StringName] = []
 
+## La capa que frena solo al escorpión: ver "LimiteJefe" en la escena. Lo que mide menos que ALTO_JEFE lo pisa.
+const CAPA_JEFE := 32
+const ALTO_JEFE := 2.0
+
 ## Una cosa del escenario que se esconde entera.
 class Pieza:
 	var nodo: Node3D
@@ -64,9 +68,26 @@ func _ready() -> void:
 	if has_node("Afuera"):
 		for malla: MeshInstance3D in $Afuera.find_children("*", "MeshInstance3D", true, false):
 			malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_poner_luces()
 	_juntar_piezas.call_deferred()  # las formas CSG recién tienen tamaño después de armarse
 	if OS.has_feature("web"):
 		_aliviar()
+
+
+## Los faroles alumbran pintados: le dicen a cada material dónde están. La arena de los médanos es la del piso.
+func _poner_luces() -> void:
+	var focos := PackedVector4Array()
+	for f: Node3D in modelo.find_children("Farol*", "", false):
+		var p := f.position + Vector3.UP * 2.1
+		focos.append(Vector4(p.x, p.y, p.z, 4.6))
+	if focos.is_empty() or not has_node("Decorado/Medanos"):
+		return
+	EstiloMundo.poner_focos(focos)
+	focos.resize(4)
+	var arena := ($Modelo/Piso as CSGBox3D).material as ShaderMaterial
+	arena.set_shader_parameter("focos", focos)
+	for malla: MeshInstance3D in $Decorado/Medanos.find_children("*", "MeshInstance3D", true, false):
+		malla.material_override = arena
 
 
 ## En el navegador cada luz vuelve a dibujar todo lo que alumbra: la de la lámpara es decorado y se
@@ -91,7 +112,7 @@ func _juntar_piezas() -> void:
 		if nombre.begins_with("Salientes"):
 			for s: Node3D in nodo.get_children():
 				_sumar_pieza(s, nombre.trim_prefix("Salientes"), false, true)
-		elif nodo is GeometryInstance3D or nodo.scene_file_path:
+		elif nodo is GeometryInstance3D or nodo.scene_file_path or nodo.name in altas:
 			var alta := nodo.name in altas
 			_sumar_pieza(nodo, "", not alta, alta)
 		else:  # un grupo, como los faroles
@@ -113,7 +134,8 @@ func _sumar_pieza(nodo: Node3D, lado: String, del_piso: bool, tapa_al_jefe: bool
 	p.lado = lado
 	p.del_piso = del_piso
 	p.tapa_al_jefe = tapa_al_jefe
-	p.choca = nodo is CSGShape3D and (nodo as CSGShape3D).use_collision
+	var cuerpos := nodo.find_children("*", "StaticBody3D", true, false)
+	p.choca = (nodo is CSGShape3D and (nodo as CSGShape3D).use_collision) or not cuerpos.is_empty()
 	var candidatas := nodo.find_children("*", "GeometryInstance3D", true, false)
 	candidatas.push_front(nodo)
 	for malla in candidatas:
@@ -129,10 +151,21 @@ func _sumar_pieza(nodo: Node3D, lado: String, del_piso: bool, tapa_al_jefe: bool
 		return
 	p.techo = (nodo as CSGShape3D).get_aabb() if nodo is CSGShape3D else p.caja
 	var tamano := (nodo.global_transform * p.caja).size
+	if del_piso and has_node("LimiteJefe") and tamano.y > ALTO_JEFE and tamano.x < INTERIOR.size.x * 0.5:
+		for cuerpo: StaticBody3D in cuerpos:
+			cuerpo.collision_layer |= CAPA_JEFE
 	# los detalles del piso son una sola malla del tamaño del terrario: no tapan
 	if tamano.y >= ALTO_MINIMO or not del_piso:
 		if not del_piso or tamano.x < INTERIOR.size.x * 0.5:
 			_piezas.append(p)
+
+
+## La altura donde se para la araña arriba de un saliente.
+func techo_de(saliente: Node3D) -> float:
+	for p in _piezas:
+		if p.nodo == saliente:
+			return (saliente.global_transform * p.techo).end.y
+	return saliente.global_position.y
 
 
 ## Si esa pieza del escenario está escondida porque tapaba. El choque sigue estando.

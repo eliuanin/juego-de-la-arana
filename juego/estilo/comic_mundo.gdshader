@@ -9,6 +9,11 @@ uniform vec3 color : source_color = vec3(1.0);
 uniform bool facetas = false;
 uniform bool por_ejes = false;
 uniform float escala = 0.16;
+// Luces chicas pintadas: x, y, z y alcance (0 = apagada). Las pone EstiloMundo.poner_focos().
+uniform vec4 focos[4];
+uniform vec3 color_foco : source_color = vec3(1.0, 0.56, 0.22);
+// Lo que rebota de la arena: tiñe de cálido lo que mira para abajo.
+uniform vec3 color_rebote : source_color = vec3(0.60, 0.42, 0.30);
 varying vec3 lugar;
 varying vec3 normal_mundo;
 
@@ -31,11 +36,27 @@ void fragment() {
 		vec3 arriba = texture(pintura_arriba, lugar.xz * escala).rgb;
 		c = normal_mundo.y > 0.72 ? arriba : costado;
 	}
-	ALBEDO = c * color;
+	c *= color;
+	// pegado al piso se ensucia de sombra, así cada cosa apoya
+	c *= mix(vec3(0.60, 0.56, 0.70), vec3(1.0), max(smoothstep(-0.1, 1.1, lugar.y), step(0.72, normal_mundo.y)));
+	ALBEDO = c;
+	vec3 n_mundo = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	EMISSION = c * color_rebote * 0.32 * clamp(0.35 - n_mundo.y, 0.0, 1.0) * (1.0 - smoothstep(1.0, 11.0, lugar.y));
+	for (int i = 0; i < 4; i++) {
+		vec3 d = focos[i].xyz - lugar;
+		float cerca = 1.0 - length(d) / max(focos[i].w, 0.001);
+		if (focos[i].w > 0.0 && cerca > 0.0) {
+			float cara = dot(n_mundo, normalize(d));
+			EMISSION += c * color_foco * (step(0.0, cara) * 0.35 + step(0.4, cara) * 0.45) * (step(0.0, cerca) * 0.35 + step(0.35, cerca) * 0.65);
+		}
+	}
 }
 
 void light() {
 	float cara = dot(NORMAL, LIGHT);
 	float luz = (step(0.0, cara) + step(0.32, cara)) * 0.5 * step(0.5, ATTENUATION);
 	DIFFUSE_LIGHT += luz * LIGHT_COLOR / PI;
+	// filo de luna: el contorno del lado de la luz se enciende
+	float filo = step(0.70, 1.0 - max(dot(NORMAL, VIEW), 0.0)) * step(0.12, cara) * step(0.5, ATTENUATION);
+	DIFFUSE_LIGHT += filo * (facetas ? 0.25 : 0.7) * LIGHT_COLOR / PI;
 }

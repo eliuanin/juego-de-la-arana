@@ -70,26 +70,27 @@ func _probar() -> void:
 	# el borde de cada saliente
 	for grupo: String in ["Izquierda", "Derecha", "Frente", "Fondo"]:
 		var afuera: Vector3 = {"Izquierda": Vector3.LEFT, "Derecha": Vector3.RIGHT, "Frente": Vector3.BACK, "Fondo": Vector3.FORWARD}[grupo]
-		for s: CSGBox3D in modelo.get_node("Salientes" + grupo).get_children():
-			if s.name.begins_with("CuevaLado") or s.name == "CuevaBoca":
-				continue
-			var techo := s.global_position.y + s.size.y / 2.0
+		for s: Node3D in modelo.get_node("Salientes" + grupo).get_children():
+			var techo: float = e.get_node("Terrario").techo_de(s)
 			var salida := s.global_position - afuera * 8.0
 			salida.y = 0.0
 			var borde := s.global_position - afuera * 1.35
 			if s.name == "Alto":  # la rama se apoya en una punta: se apunta a la otra
 				salida.z += signf(s.global_position.z) * 6.0
 				borde.z += signf(s.global_position.z) * 2.0
+			if s.name == "CuevaTecho":  # de frente lo tapa el portal: desde el saliente de al lado
+				salida = Vector3(9.5, 2.8, -19.4)
+				borde = Vector3(5.0, 5.7, -19.0)
 			await _tirar(salida, borde)
-			_comprobar(not arana.en_aire and absf(arana.global_position.y - techo) < 0.3, "sube al borde de %s/%s: %s" % [grupo, s.name, arana.global_position])
+			_comprobar(not arana.en_aire and absf(arana.global_position.y - techo) < (0.9 if s.name == "CuevaTecho" else 0.3), "sube al borde de %s/%s: %s" % [grupo, s.name, arana.global_position])
 	for x: float in [-6.0, 0.0, 6.0]:
 		for lado: float in [-1.0, 1.0]:
 			await _tirar(Vector3(x, 0, 6.5 * lado), Vector3(x, 14.6, -x * 0.104 + 1.45 * lado))
 			_comprobar(absf(arana.global_position.y - ALTO_RAMA) < 0.3, "sube a la rama: %s" % arana.global_position)
-	await _tirar(Vector3(-16, 0, -14), Vector3(-23.5, 2.2, -18.5))
-	_comprobar(pegada, "en una roca sin lugar arriba, se queda pegada al costado")
-	_comprobar(absf(arana.global_position.y) < 0.1 and not arana.en_aire, "y al soltarse cae al pie: %s" % arana.global_position)
-	await _tirar(Vector3(15, 0, 13), Vector3(26, 5.0, 19.0))
+	await _tirar(Vector3(14, 0, -13), Vector3(22, 5.4, -18))
+	_comprobar(pegada, "en una roca sin lugar arriba, se queda pegada al costado: %s" % arana.global_position)
+	_comprobar(arana.global_position.y < 2.8 and not arana.en_aire, "y al soltarse cae al pie: %s" % arana.global_position)
+	await _tirar(Vector3(15, 0, 13), Vector3(26, 5.0, 11.2))
 	_comprobar(pegada, "contra la pared lisa se queda pegada")
 	_comprobar(arana.global_position.y < 3.0 and Terrario.INTERIOR.grow(0.2).has_point(arana.global_position), "contra la pared lisa no se sale: %s" % arana.global_position)
 

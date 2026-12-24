@@ -224,8 +224,8 @@ func _trepada() -> void:
 	esc.ataco.connect(func(_n: String) -> void: ataco[0] += 1)
 	var modelo: Node3D = escena.get_node("Terrario").modelo
 	for camino: String in ["SalientesIzquierda/Bajo", "SalientesDerecha/Medio", "SalientesFrente/Bajo", "Rama"]:
-		var caja: CSGBox3D = modelo.get_node(camino)
-		var c := [camino, caja.global_position + Vector3.UP * caja.size.y / 2.0]
+		var caja: Node3D = modelo.get_node(camino)
+		var c := [camino, Vector3(caja.global_position.x, 15.0 if camino == "Rama" else escena.get_node("Terrario").techo_de(caja), caja.global_position.z)]
 		esc.objetivo = arana
 		esc.colocar(c[1] * Vector3(0.3, 0, 0.3))
 		arana.colocar(c[1])

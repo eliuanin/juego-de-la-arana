@@ -21,20 +21,51 @@ const PINTADOS := {
 	"nopal": ["nopal", "ffffff", 2.4],
 	"pasto": ["", "c9ab62", 0.0],
 	"chapa": ["", "39424d", 2.4],
+	"palo": ["corteza", "e2d3c4", 2.4],
+	"laca": ["laca", "ffffff", 2.6],
+	"negro_laca": ["", "2b2632", 2.2],
+	"soga": ["", "d2b485", 1.6],
+	"acero": ["", "b4c4cc", 1.8],
+	"laton": ["", "c9a043", 1.4],
+	"mango": ["", "42293a", 1.4],
+	"estandarte": ["estandarte", "ffffff", 2.0],
+	"emblema": ["emblema", "ffffff", 0.0],
+	"dial": ["dial", "ffffff", 0.0],
+	"agave": ["agave", "ffffff", 2.0],
+	"barro_adentro": ["", "4c2a25", 0.0],
+	"barro_claro": ["", "e2b586", 0.0],
 }
 ## Piedra: caras planas y pintura proyectada.
 const TALLADOS := {
-	"roca": ["piedra", "piedra_arriba", "ffffff", 2.8],
+	"roca": ["piedra", "piedra_arriba", "ffe0c4", 2.8],
 	"laja": ["piedra", "piedra_arriba", "d8cfc4", 2.2],
+	"barro": ["barro", "barro", "ffffff", 2.4],
 	"hueso": ["", "", "e0d2ae", 2.0],
+	"granito": ["", "", "94806f", 2.4],
 	"canto": ["", "", "a08a72", 1.6],
 	"canto_claro": ["", "", "cdb592", 1.6],
 	"canto_oscuro": ["", "", "6b5a55", 1.6],
 }
 ## Lo que brilla solo o no recibe luz.
-const PLANOS := {"negro": "06050a", "foco": "fff0b0", "brasa": "ff8a2b"}
+const PLANOS := {"negro": "06050a", "foco": "fff0b0", "brasa": "ff8a2b", "lumbre": "ffc65c", "papel": "d6d3bd"}
+const AGUA := preload("res://terrarios/escorpion/agua_plato.gdshader")
 
 static var _hechos := {}
+static var _focos := PackedVector4Array()
+
+
+## Las luces chicas del escenario (x, y, z y alcance): tiñen lo que tienen cerca sin gastar luces de verdad.
+static func poner_focos(focos: PackedVector4Array) -> void:
+	_focos = focos
+	for m: Material in _hechos.values():
+		if m is ShaderMaterial:
+			_iluminar(m)
+
+
+static func _iluminar(m: ShaderMaterial) -> void:
+	var cuatro := _focos.duplicate()
+	cuatro.resize(4)
+	m.set_shader_parameter("focos", cuatro)
 
 
 static func vestir(raiz: Node) -> void:
@@ -62,7 +93,11 @@ static func _hacer(nombre: String) -> Material:
 		plano.albedo_color = Color(PLANOS[nombre])
 		return plano
 	var m := ShaderMaterial.new()
+	if nombre == "agua":
+		m.shader = AGUA
+		return m
 	m.shader = MUNDO
+	_iluminar(m)
 	var grosor := 0.0
 	if PINTADOS.has(nombre):
 		var p: Array = PINTADOS[nombre]

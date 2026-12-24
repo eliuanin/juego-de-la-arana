@@ -13,6 +13,9 @@ void fragment() {
 	float s = (lugar.x + lugar.z) * 0.052 + lugar.y * 0.03;
 	float t = fract(s);
 	float barra = step(0.10, t) * step(t, 0.19) + step(0.22, t) * step(t, 0.24);
-	ALBEDO = tinte.rgb;
-	ALPHA = tinte.a + barra * reflejo;
+	// polvo de arena pegado abajo, con el borde gastado
+	float l = lugar.x + lugar.z;
+	float polvo = 1.0 - smoothstep(0.0, 1.0, lugar.y - 0.7 - sin(l * 0.7) * 0.35 - sin(l * 1.9 + 2.0) * 0.2);
+	ALBEDO = mix(tinte.rgb, vec3(0.52, 0.38, 0.27), polvo);
+	ALPHA = tinte.a + barra * reflejo + polvo * 0.22;
 }

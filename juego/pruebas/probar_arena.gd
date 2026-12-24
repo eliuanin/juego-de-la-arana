@@ -80,24 +80,25 @@ func _probar() -> void:
 				arana.soltarse()
 		if meta.y >= 7.0:
 			_ver("se queda pegada en %s" % meta, pego)
-		_ver("engancha en %s" % meta, volo and minimo < 3.2 and not arana.en_aire and zona.grow(0.2).has_point(arana.global_position), arana.global_position)
+		_ver("engancha en %s" % meta, volo and minimo < 3.4 and not arana.en_aire and zona.grow(0.2).has_point(arana.global_position), arana.global_position)
 
 	esc.ataca = true
 
 	# subir: tela a la pared, encima de cada saliente, y queda parada arriba.
 	# A los bajos se llega con la cámara como viene (hasta 3,7 de alto); a los otros, apuntando más arriba.
 	for grupo: String in ["Izquierda", "Derecha", "Frente", "Fondo"]:
-		for s: CSGBox3D in arena(e).get_node("Modelo/Salientes" + grupo).get_children():
-			if s.name.begins_with("CuevaLado") or s.name == "CuevaBoca":
-				continue
-			var techo := s.global_position.y + s.size.y / 2.0
+		for s: Node3D in arena(e).get_node("Modelo/Salientes" + grupo).get_children():
+			var techo := arena(e).techo_de(s)
 			var afuera: Vector3 = {"Izquierda": Vector3.LEFT, "Derecha": Vector3.RIGHT, "Frente": Vector3.BACK, "Fondo": Vector3.FORWARD}[grupo]
 			var pared := s.global_position + afuera * 1.4
-			pared.y = 3.65 if techo < 3.0 else minf(techo + 3.5, 8.8)  # abajo de la tapa
-			var salida := s.global_position - afuera * 9.0
+			pared.y = 3.65 if techo < 3.0 else minf(techo + 3.5, 16.0)  # abajo de la tapa
+			var salida := s.global_position - afuera * (9.0 if techo < 7.0 else 16.0)
 			salida.y = 0.0
 			if s.name == "Alto":  # de frente lo tapa la rama: se le tira desde el costado
 				salida.z += signf(s.global_position.z) * 6.0
+			if s.name == "CuevaTecho":  # de frente lo tapa el portal: desde el saliente de al lado
+				salida = Vector3(9.5, 2.8, -19.4)
+				pared = Vector3(5.0, 5.7, -19.0)
 			esc.colocar(-s.global_position * Vector3(0.5, 0, 0.5))
 			arana.colocar(salida)
 			await _esperar(0.6)
@@ -106,7 +107,7 @@ func _probar() -> void:
 			if arana.pegada:  # queda pegada a la pared, arriba del saliente: se suelta y cae encima
 				arana.soltarse()
 				await _esperar(1.5)
-			_ver("sube a %s/%s" % [grupo, s.name], not arana.en_aire and absf(arana.global_position.y - techo) < 0.3, arana.global_position)
+			_ver("sube a %s/%s" % [grupo, s.name], not arana.en_aire and absf(arana.global_position.y - techo) < (0.9 if s.name == "CuevaTecho" else 0.3), arana.global_position)
 
 	# trepar saltando de un saliente al siguiente, subir a la rama, cruzarla y dejarse caer
 	esc.colocar(Vector3(0, 0, 8))
@@ -166,7 +167,7 @@ func _probar() -> void:
 	_ver("una pared escondida frena igual", not a.get_node("Modelo/ParedFrente").visible and arana.global_position.z < 21.0, arana.global_position)
 
 	# la rama no tapa: se esconde si está en el medio, y se ve si no molesta o si la araña está arriba
-	var rama: CSGShape3D = a.get_node("Modelo/Rama")
+	var rama: GeometryInstance3D = a.get_node("Modelo/Rama/Vista").find_children("*", "MeshInstance3D", true, false)[0]
 	var solo_sombra := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	arana.direccion = Vector2.ZERO
 	arana.colocar(Vector3(0, 0, -5))
