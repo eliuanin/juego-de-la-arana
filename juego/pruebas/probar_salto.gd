@@ -61,6 +61,14 @@ func _tecla(codigo: Key, apretada: bool) -> void:
 	Input.parse_input_event(e)
 
 
+## Un toque corto del botón del dash: lo hace al soltarlo.
+func _toque_dash() -> void:
+	_tecla(KEY_SHIFT, true)
+	await _esperar(0.05)
+	_tecla(KEY_SHIFT, false)
+	await _esperar(0.06)
+
+
 func _probar() -> void:
 	var casa: Node3D = load("res://terrarios/casa.tscn").instantiate()
 	root.add_child(casa)
@@ -206,11 +214,9 @@ func _probar() -> void:
 		_tecla(tecla, true)
 		await physics_frame
 		await physics_frame
-		_tecla(KEY_SPACE, true)
-		await _esperar(0.1)
+		await _toque_dash()
 		var va := arana.velocity.normalized().dot(der)
-		_comprobar(arana.salto.esquivando() and va * (1 if tecla == KEY_D else -1) > 0.95, "Espacio con %s esquiva para ese lado de la pantalla" % OS.get_keycode_string(tecla))
-		_tecla(KEY_SPACE, false)
+		_comprobar(arana.salto.esquivando() and va * (1 if tecla == KEY_D else -1) > 0.95, "un toque de Shift con %s esquiva para ese lado de la pantalla" % OS.get_keycode_string(tecla))
 		_tecla(tecla, false)
 		await _esperar(0.8)
 
@@ -221,17 +227,44 @@ func _probar() -> void:
 		_tecla(tecla, true)
 		await physics_frame
 		await physics_frame
-		_tecla(KEY_SPACE, true)
-		await _esperar(0.1)
+		await _toque_dash()
 		var va := arana.velocity.normalized().dot(adelante)
-		_comprobar(arana.salto.esquivando() and not arana.en_aire and va * (1 if tecla == KEY_W else -1) > 0.95, "Espacio con %s esquiva para ese lado de la pantalla" % OS.get_keycode_string(tecla))
-		_tecla(KEY_SPACE, false)
+		_comprobar(arana.salto.esquivando() and not arana.en_aire and va * (1 if tecla == KEY_W else -1) > 0.95, "un toque de Shift con %s esquiva para ese lado de la pantalla" % OS.get_keycode_string(tecla))
 		_tecla(tecla, false)
 		await _esperar(0.8)
+	# sin dirección, el toque de Shift se tira para atrás
+	await _ubicar()
+	var atras := root.get_camera_3d().global_basis.z
+	atras = Vector3(atras.x, 0, atras.z).normalized()
+	await _toque_dash()
+	_comprobar(arana.salto.esquivando() and arana.velocity.normalized().dot(atras) > 0.95, "un toque de Shift sin dirección se tira para atrás")
+	await _esperar(0.8)
+	# Espacio con dirección salta, no esquiva
+	await _ubicar()
+	_tecla(KEY_D, true)
+	await physics_frame
+	await physics_frame
+	_tecla(KEY_SPACE, true)
+	await _esperar(0.1)
+	_comprobar(arana.en_aire and not arana.salto.esquivando(), "Espacio con D salta, no esquiva")
+	_tecla(KEY_SPACE, false)
+	_tecla(KEY_D, false)
+	await _esperar(0.8)
+	# Shift mantenido corre y no esquiva
+	await _ubicar()
+	_tecla(KEY_W, true)
+	_tecla(KEY_SHIFT, true)
+	await _esperar(0.5)
+	_comprobar(arana.corriendo and not arana.salto.esquivando() and Vector2(arana.velocity.x, arana.velocity.z).length() > arana.velocidad + 0.5, "Shift mantenido corre (%.1f) y no esquiva" % Vector2(arana.velocity.x, arana.velocity.z).length())
+	_tecla(KEY_SHIFT, false)
+	await _esperar(0.1)
+	_comprobar(not arana.salto.esquivando(), "y al soltarlo después de correr no esquiva")
+	_tecla(KEY_W, false)
+	await _esperar(0.8)
 	await _ubicar()
 	_tecla(KEY_SHIFT, true)
 	_tecla(KEY_W, true)
-	await _esperar(0.3)
+	await _esperar(0.4)
 	_tecla(KEY_SPACE, true)
 	await _esperar(0.1)
 	_comprobar(arana.en_aire and not arana.salto.esquivando(), "corriendo para adelante, Espacio salta lejos")

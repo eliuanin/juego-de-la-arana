@@ -110,13 +110,14 @@ func _probar() -> void:
 		var der := cam.global_basis.x
 		_tecla(tecla, true)
 		await _esperar(0.02)
-		_tecla(KEY_SPACE, true)
+		_tecla(KEY_SHIFT, true)
+		await _esperar(0.03)
+		_tecla(KEY_SHIFT, false)
 		var t := 0.0
 		while not arana.salto.esquivando() and t < 0.2:
 			t += 1.0 / 120
 			await physics_frame
 		_tecla(tecla, false)
-		_tecla(KEY_SPACE, false)
 		await _esperar(0.35)
 		var d := (arana.global_position - desde).dot(der) * (1 if tecla == KEY_D else -1)
 		_comprobar(absf(d - 2.2) < 0.35, "el dash con %s va para ese lado y recorre lo mismo (%.2f)" % [OS.get_keycode_string(tecla), d])
@@ -127,7 +128,7 @@ func _probar() -> void:
 		await _esperar(1.0)
 		_tecla(KEY_SHIFT, true)
 		_tecla(KEY_S, true)
-		await _esperar(0.4)
+		await _esperar(0.65)
 		_comprobar(_desvio_arana() > 120.0, "corriendo para atrás le da la espalda (%.0f grados)" % _desvio_arana())
 		_tecla(KEY_S, false)
 		_tecla(KEY_SHIFT, false)
