@@ -16,12 +16,12 @@ const SUENA := {"pinzazo": "escorpion_pinza", "tenaza": "escorpion_tenaza", "agu
 
 const TAMANO := Ataques.TAMANO
 
-enum Estado { REPOSO, SIGUIENDO, GOLPEADO, ATACANDO, DESVIADO, MUERTO, ENTERRANDO, ESCUPIENDO, LATIGANDO, AMENAZANDO }
+enum Estado { REPOSO, SIGUIENDO, GOLPEADO, ATACANDO, DESVIADO, MUERTO, ENTERRANDO, ESCUPIENDO, LATIGANDO, AMENAZANDO, AIRE }
 
 @export var objetivo: Node3D
-@export var velocidad := 4.6
+@export var velocidad := 3.4
 ## Si la araña está más lejos que "lejos", corre.
-@export var velocidad_correr := 6.4
+@export var velocidad_correr := 5.0
 @export var lejos_para_correr := Ataques.ARANA + 5.0 * TAMANO
 ## Cuánto gira por segundo, en radianes.
 @export var giro := 3.4
@@ -44,6 +44,8 @@ const ALTO_FUERA := 2.2
 const RECULA := 4.0
 ## Cuánto se le vencen las patas cuando le desvían un golpe: baja a donde llega la katana de la araña.
 const SE_VENCE := 0.6 * TAMANO
+## Tomando aire, la animación de reposo va así de lenta.
+const AIRE_RITMO := 0.55
 ## Cuando baja, le da este respiro antes de atacar.
 const AL_BAJAR := 0.5
 ## Si la araña está trepada justo encima, se aleja hasta que su aguijón quede así de lejos de ella
@@ -162,6 +164,12 @@ var _pasos: Array = []        # los golpes del patrón, en orden
 var _paso := 0                # por cuál va
 var _ultimo := ""
 var _repetidos := 0
+var _sin_aire := 0            # cuántos ataques van desde la última vez que tomó aire
+var _t_aire := 0.0            # cuánto le falta quieto
+var _cortes_aire := 0         # cuántos cortes recibió mientras tomaba aire
+var _cortes: Array[float] = []  # hace cuánto fue cada corte reciente
+var _espera_harto := 0.0
+var _harto := false           # en cuanto termine lo que está haciendo, toma aire
 var _arriba := false          # la araña está trepada: la espera cerca
 var _pegando := false
 var _perdido := false         # el golpe dio contra algo que la tapaba
@@ -226,6 +234,7 @@ func _physics_process(delta: float) -> void:
 	_sin_reaccion -= delta
 	_espera_enterrar -= delta
 	_espera_veneno -= delta
+	_contar_cortes(delta)
 	_espera_amenaza -= delta
 	_crecer_pinza(delta)
 	_cuidar_crias(delta)
@@ -276,14 +285,21 @@ func _physics_process(delta: float) -> void:
 		Estado.LATIGANDO:
 			_rapidez = 0.0
 			ritmo = _latiguear(delta)
+		Estado.AIRE:
+			_rapidez = 0.0
+			ritmo = AIRE_RITMO
+			_t_aire -= delta
+			if _t_aire <= 0.0:
+				estado = Estado.REPOSO
+				_pausa = Ataques.DESCANSO_DESVIADO
 		Estado.AMENAZANDO:
 			_rapidez = 0.0
 			_amenazar(delta)
 	_gesticular(delta)
 	position.y = lerpf(position.y, _altura_del_suelo(), 1.0 - exp(-10.0 * delta))
-	var vencido := SE_VENCE if estado == Estado.DESVIADO else 0.0
+	var vencido := SE_VENCE if estado in [Estado.DESVIADO, Estado.AIRE] else 0.0
 	modelo.position.y = lerpf(modelo.position.y, -vencido, 1.0 - exp(-9.0 * delta))
-	var agacha: bool = estado in [Estado.REPOSO, Estado.SIGUIENDO, Estado.GOLPEADO] and modelo.techo_bajo()
+	var agacha: bool = estado in [Estado.REPOSO, Estado.SIGUIENDO, Estado.GOLPEADO, Estado.AIRE] and modelo.techo_bajo()
 	modelo.cola_baja = move_toward(modelo.cola_baja, 1.0 if agacha else 0.0, delta * (2.5 if agacha else 6.0))
 	modelo.actualizar(delta, ritmo, estado != Estado.MUERTO)
 	_mover_cola_solida()
@@ -486,6 +502,35 @@ func _descansar(cuanto := -1.0) -> void:
 	_soltar_ataque()
 	estado = Estado.REPOSO
 	_pausa = Ataques.DESCANSO[fase - 1] if cuanto < 0.0 else cuanto
+	if _arriba:  # con la araña trepada no pelea de cerca: la sigue esperando abajo
+		return
+	_sin_aire += 1
+	if _harto or _sin_aire >= Ataques.AIRE_CADA[fase - 1]:
+		tomar_aire()
+
+
+## Se queda quieto un rato: ni sigue a la araña, ni gira, ni ataca.
+func tomar_aire() -> void:
+	if _harto:
+		_espera_harto = Ataques.HARTO_ESPERA
+	_harto = false
+	_sin_aire = 0
+	_cortes_aire = 0
+	_cortes.clear()
+	_soltar_ataque()
+	estado = Estado.AIRE
+	_t_aire = Ataques.AIRE_DURA[fase - 1]
+	modelo.reproducir("reposo", 0.3)
+	Sonidos.tocar(self, "escorpion_amenaza", 0.0, 0.7)
+
+
+## Lleva la cuenta de los cortes recientes.
+func _contar_cortes(delta: float) -> void:
+	_espera_harto -= delta
+	for i in _cortes.size():
+		_cortes[i] += delta
+	while not _cortes.is_empty() and _cortes[0] > Ataques.HARTO_RATO:
+		_cortes.pop_front()
 
 
 ## Terminó un golpe entero: va el que sigue del patrón. Si la araña ya se fue, lo corta y descansa.
@@ -699,6 +744,8 @@ func _al_golpear(_golpe: Golpe) -> void:
 		_fase_tres()
 		cambia = true
 	if cambia:  # le duele: se sacude un rato, pase lo que pase
+		_harto = false
+		_cortes.clear()
 		Sonidos.tocar(self, "escorpion_chillido", 0.0, 1.0 if fase == 2 else 0.85)
 		_terminar_enterrar()
 		_soltar_ataque()
@@ -710,6 +757,17 @@ func _al_golpear(_golpe: Golpe) -> void:
 		_sin_reaccion = Ataques.ENTRE_REACCIONES * REACCION_FASE[fase - 1]
 		modelo.reproducir("golpe_recibido", 0.05, true)
 		return
+	if estado == Estado.AIRE:
+		_cortes_aire += 1
+		if _cortes_aire >= Ataques.AIRE_CORTES:
+			_t_aire = 0.0
+		return
+	_cortes.append(0.0)
+	if _cortes.size() >= Ataques.HARTO_CORTES and _espera_harto <= 0.0:
+		_harto = true
+		if estado in [Estado.REPOSO, Estado.SIGUIENDO, Estado.GOLPEADO]:
+			tomar_aire()
+			return
 	if estado == Estado.ENTERRANDO:  # con la cola clavada no se encoge: es el momento de pegarle
 		return
 	# mientras ataca o está tambaleando, los cortes no lo interrumpen
@@ -1272,6 +1330,7 @@ func _amenazar(delta: float) -> void:
 		if colas:
 			colas.soltar_todo()
 		modelo.reproducir("reposo", 0.3)
+		_sin_aire -= 1  # amenazar no lo cansa
 		_descansar()
 		_pausa = maxf(_pausa, 0.25)
 
@@ -1300,7 +1359,7 @@ func _gesticular(delta: float) -> void:
 	if estado == Estado.AMENAZANDO:
 		alza = smoothstep(0.0, 0.3, _t_amenaza) * (1.0 - smoothstep(AMENAZA_DURA - 0.35, AMENAZA_DURA, _t_amenaza))
 		abre = maxf(abre, absf(sin(_t_amenaza / 0.42 * PI)) * alza)
-	var respira := sin(_t_vida * TAU * 0.55) * 0.025 if quieto or estado == Estado.AMENAZANDO else 0.0
+	var respira := sin(_t_vida * TAU * 0.8) * 0.08 if estado == Estado.AIRE else sin(_t_vida * TAU * 0.55) * 0.025 if quieto or estado == Estado.AMENAZANDO else 0.0
 	var tiembla := sin(_t_vida * TAU * 7.0) * (0.06 + 0.1 * alza) if quieto or estado == Estado.AMENAZANDO else 0.0
 	modelo.gestos = {
 		"cuerpo": Basis(Vector3.RIGHT, respira - 0.4 * alza),

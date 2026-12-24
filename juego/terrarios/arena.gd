@@ -9,8 +9,19 @@ extends Terrario
 
 ## Desde cuánto por debajo de un saliente la araña cuenta como parada arriba.
 const TOLERANCIA := 0.6
-## Cuánto antes de tapar a la araña se esconden la rama y la lámpara.
-const MARGEN_VISTA := 1.2
+## Lo que se mete entre la cámara y la araña se esconde antes de llegar a taparla. Cada par es cuánto se
+## agranda la pieza y a qué distancia de la araña se deja de mirar: el margen es grande junto a la cámara y se
+## afina al llegar a la araña, así lo que ella tiene adelante (el saliente al que va a subir) no desaparece.
+const MARGENES: Array[Vector2] = [Vector2(4.0, 5.6), Vector2(2.0, 3.0), Vector2(0.6, 1.0), Vector2(0.0, 0.0)]
+## Lo que está parado en el piso (rocas, postes, faroles, plantas) se esconde con menos margen: si no,
+## desaparecería con solo pasarle al lado.
+const MARGENES_PISO: Array[Vector2] = [Vector2(2.0, 3.0), Vector2(0.6, 1.0), Vector2(0.0, 0.0)]
+## Una pieza ya escondida usa márgenes un poco mayores, para no titilar en el borde.
+const AGUANTE := 1.15
+## Cuánto antes de atravesar una pared se esconde la pared.
+const ANTES_PARED := 0.6
+## Más bajo que esto no tapa nada (charcos, piedritas).
+const ALTO_MINIMO := 1.0
 
 ## Lo que cuelga en lo alto y puede tapar la vista: se esconde y deja la sombra.
 @export var altas: Array[StringName] = [&"Rama", &"BarraLampara", &"Lampara"]
@@ -19,7 +30,30 @@ const MARGEN_VISTA := 1.2
 ## fijado. Si no, desaparecería justo cuando la araña se cubre detrás.
 @export var macizas: Array[StringName] = []
 
-var _sombras := {}
+## Una cosa del escenario que se esconde entera.
+class Pieza:
+	var nodo: Node3D
+	var mallas: Array[GeometryInstance3D] = []
+	var sombras: Array[int] = []
+	var caja: AABB          # todo lo que se ve, en los ejes de la pieza
+	var techo: AABB         # donde se puede parar la araña
+	var lado := ""          # la pared de la que sale, si es un saliente
+	var del_piso := false
+	var tapa_al_jefe := false
+	var choca := false      # tiene choque propio
+	var escondida := false
+
+	func esconder(si: bool) -> void:
+		if si == escondida:
+			return
+		escondida = si
+		for i in mallas.size():
+			if sombras[i] == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				mallas[i].visible = not si
+			else:  # deja la sombra
+				mallas[i].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if si else sombras[i]
+
+var _piezas: Array[Pieza] = []
 
 
 func _ready() -> void:
@@ -30,8 +64,7 @@ func _ready() -> void:
 	if has_node("Afuera"):
 		for malla: MeshInstance3D in $Afuera.find_children("*", "MeshInstance3D", true, false):
 			malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for nombre in altas + macizas:
-		_sombras[nombre] = (modelo.get_node(NodePath(nombre)) as CSGShape3D).cast_shadow
+	_juntar_piezas.call_deferred()  # las formas CSG recién tienen tamaño después de armarse
 	if OS.has_feature("web"):
 		_aliviar()
 
@@ -48,56 +81,136 @@ func _aliviar() -> void:
 		sol.directional_shadow_max_distance = 35.0
 
 
+## Todo lo que puede tapar: lo que hay en el modelo y en el decorado, menos piso, paredes y tapa.
+## Una pieza nueva en la escena entra sola.
+func _juntar_piezas() -> void:
+	for nodo: Node3D in modelo.get_children():
+		var nombre := String(nodo.name)
+		if nombre == "Piso" or nombre == "Tapa" or nombre.begins_with("Pared"):
+			continue
+		if nombre.begins_with("Salientes"):
+			for s: Node3D in nodo.get_children():
+				_sumar_pieza(s, nombre.trim_prefix("Salientes"), false, true)
+		elif nodo is GeometryInstance3D or nodo.scene_file_path:
+			var alta := nodo.name in altas
+			_sumar_pieza(nodo, "", not alta, alta)
+		else:  # un grupo, como los faroles
+			for n: Node3D in nodo.get_children():
+				_sumar_pieza(n, "", true, false)
+	if not has_node("Decorado"):
+		return
+	for nodo: Node3D in $Decorado.get_children():
+		if nodo is GeometryInstance3D or nodo.scene_file_path:
+			_sumar_pieza(nodo, "", true, false)
+		else:
+			for n: Node3D in nodo.get_children():
+				_sumar_pieza(n, "", true, false)
+
+
+func _sumar_pieza(nodo: Node3D, lado: String, del_piso: bool, tapa_al_jefe: bool) -> void:
+	var p := Pieza.new()
+	p.nodo = nodo
+	p.lado = lado
+	p.del_piso = del_piso
+	p.tapa_al_jefe = tapa_al_jefe
+	p.choca = nodo is CSGShape3D and (nodo as CSGShape3D).use_collision
+	var candidatas := nodo.find_children("*", "GeometryInstance3D", true, false)
+	candidatas.push_front(nodo)
+	for malla in candidatas:
+		if not malla is GeometryInstance3D or (malla is CSGShape3D and not malla.is_root_shape()):
+			continue
+		var caja: AABB = nodo.global_transform.affine_inverse() * malla.global_transform * malla.get_aabb()
+		p.caja = p.caja.merge(caja) if p.mallas else caja
+		if nodo is CSGShape3D and nodo.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			malla.cast_shadow = nodo.cast_shadow  # el modelo colgado hace la sombra que diga su caja
+		p.mallas.append(malla)
+		p.sombras.append(malla.cast_shadow)
+	if not p.mallas:
+		return
+	p.techo = (nodo as CSGShape3D).get_aabb() if nodo is CSGShape3D else p.caja
+	var tamano := (nodo.global_transform * p.caja).size
+	# los detalles del piso son una sola malla del tamaño del terrario: no tapan
+	if tamano.y >= ALTO_MINIMO or not del_piso:
+		if not del_piso or tamano.x < INTERIOR.size.x * 0.5:
+			_piezas.append(p)
+
+
+## Si esa pieza del escenario está escondida porque tapaba. El choque sigue estando.
+func escondida(nodo: Node) -> bool:
+	for p in _piezas:
+		if p.escondida and (p.nodo == nodo or p.nodo.is_ancestor_of(nodo)):
+			return true
+	return false
+
+
 ## Esconde lo que queda entre la cámara y la pelea. El choque sigue estando.
 ## También en la vista de lejos (C): acá las paredes son macizas.
 func despejar_vista(camara: Vector3, _activo := true) -> void:
 	var p := camara - global_position
-	_despejar("Fondo", p.z < INTERIOR.position.z, camara)
-	_despejar("Frente", p.z > INTERIOR.end.z, camara)
-	_despejar("Izquierda", p.x < INTERIOR.position.x, camara)
-	_despejar("Derecha", p.x > INTERIOR.end.x, camara)
-	_despejar_lo_alto(camara)
+	var ocultas := {
+		"Fondo": p.z < INTERIOR.position.z + ANTES_PARED,
+		"Frente": p.z > INTERIOR.end.z - ANTES_PARED,
+		"Izquierda": p.x < INTERIOR.position.x + ANTES_PARED,
+		"Derecha": p.x > INTERIOR.end.x - ANTES_PARED,
+	}
+	for lado: String in ocultas:
+		(modelo.get_node("Pared" + lado) as Node3D).visible = not ocultas[lado]
 	var tapa := modelo.get_node_or_null("Tapa") as Node3D
 	if tapa:  # mirando desde arriba del terrario, el tejido no molesta
 		tapa.visible = p.y < INTERIOR.end.y
-
-
-## Los salientes se esconden solo si la araña está más abajo: nunca queda parada en el aire.
-func _despejar(lado: String, tapa: bool, camara: Vector3) -> void:
-	modelo.get_node("Pared" + lado).visible = not tapa
 	var arana := get_tree().get_first_node_in_group("aranas") as Node3D
-	for s: CSGBox3D in modelo.get_node("Salientes" + lado).get_children():
-		var arriba := s.global_position.y + s.size.y / 2.0
-		var sobre: bool = arana and arana.global_position.y > arriba - TOLERANCIA
-		s.visible = sobre or not (tapa or (is_instance_valid(fijado) and arana and _en_el_medio(s, camara, arana)))
+	for pieza in _piezas:
+		pieza.esconder(_molesta(pieza, camara, arana, ocultas.get(pieza.lado, false)))
+	_despejar_postes(camara, arana)
 
 
-## Con la cámara fijada no se puede girar para destapar: lo que se mete en el medio se esconde.
-func _en_el_medio(s: CSGBox3D, camara: Vector3, arana: Node3D) -> bool:
-	var caja := s.get_aabb()
-	var desde := s.to_local(camara)
-	return caja.grow(MARGEN_VISTA).intersects_segment(desde, s.to_local(arana.global_position + Vector3.UP)) != null \
-		or caja.intersects_segment(desde, s.to_local(fijado.global_position + Vector3.UP)) != null
+func _molesta(pieza: Pieza, camara: Vector3, arana: Node3D, sin_pared: bool) -> bool:
+	if not arana:
+		return sin_pared
+	var pies := pieza.nodo.to_local(arana.global_position)
+	var arriba := pies.y > pieza.techo.end.y - TOLERANCIA
+	if arriba and pieza.techo.grow(Arana.RADIO).has_point(Vector3(pies.x, pieza.techo.end.y, pies.z)):
+		return false  # nunca queda parada en el aire
+	if sin_pared and not arriba:
+		return true
+	var desde := pieza.nodo.to_local(camara)
+	var cuerpo := pieza.nodo.to_local(arana.global_position + Vector3.UP)
+	var tapa: bool
+	if pieza.caja.has_point(cuerpo) and pieza.choca:  # al lado de una forma que no es una caja: mide de verdad
+		tapa = _choca_en_el_medio(pieza, camara, arana.global_position + Vector3.UP)
+	else:
+		# trepada a la pieza se tiene que ver: ahí cuenta solo si de verdad la tapa
+		var trepada: bool = arana.get("pegada") and pieza.caja.grow(Arana.RADIO + 0.3).has_point(cuerpo)
+		tapa = pieza.caja.intersects_segment(desde, cuerpo) != null if trepada else _tapa_a(pieza, desde, cuerpo)
+	if tapa:
+		return true
+	return pieza.tapa_al_jefe and is_instance_valid(fijado) \
+		and pieza.caja.intersects_segment(desde, pieza.nodo.to_local(fijado.global_position + Vector3.UP)) != null
 
 
-## Las piezas altas dejan de verse si se meten entre la cámara y la araña, o el jefe fijado.
-## La sombra queda.
-func _despejar_lo_alto(camara: Vector3) -> void:
-	var arana := get_tree().get_first_node_in_group("aranas") as Node3D
-	for nombre in altas + macizas:
-		var pieza: CSGShape3D = modelo.get_node(NodePath(nombre))
-		var tapa := false
-		if arana:
-			var caja := pieza.get_aabb()
-			var pies := pieza.to_local(arana.global_position)
-			# parada arriba de la rama no la esconde
-			if pies.y < caja.end.y - TOLERANCIA:
-				var cuerpo := pieza.to_local(arana.global_position + Vector3.UP)
-				# trepada a la pieza está adentro del margen: ahí cuenta solo si de verdad la tapa
-				var margen := 0.0 if caja.grow(MARGEN_VISTA + Arana.RADIO).has_point(cuerpo) else MARGEN_VISTA
-				tapa = caja.grow(margen).intersects_segment(pieza.to_local(camara), cuerpo) != null
-				if not tapa and is_instance_valid(fijado) and not nombre in macizas:
-					tapa = caja.intersects_segment(pieza.to_local(camara), pieza.to_local(fijado.global_position + Vector3.UP)) != null
-		pieza.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if tapa else _sombras[pieza.name]
-		for vista: GeometryInstance3D in pieza.find_children("*", "MeshInstance3D", true, false):
-			vista.cast_shadow = pieza.cast_shadow
+func _tapa_a(pieza: Pieza, desde: Vector3, cuerpo: Vector3) -> bool:
+	var largo := desde.distance_to(cuerpo)
+	for m in MARGENES_PISO if pieza.del_piso else MARGENES:
+		var hasta := cuerpo.move_toward(desde, minf(m.y, largo))
+		if pieza.caja.grow(m.x * (AGUANTE if pieza.escondida else 1.0)).intersects_segment(desde, hasta) != null:
+			return true
+	return false
+
+
+func _choca_en_el_medio(pieza: Pieza, camara: Vector3, cuerpo: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(camara, cuerpo, 1 | 8 | 16)
+	var saltear: Array[RID] = []
+	for i in 8:
+		var r := get_world_3d().direct_space_state.intersect_ray(q)
+		if not r:
+			return false
+		if r.collider == pieza.nodo or pieza.nodo.is_ancestor_of(r.collider):
+			return true
+		saltear.append(r.rid)
+		q.exclude = saltear
+	return false
+
+
+## Los postes de las esquinas del marco, con la cámara afuera del terrario.
+func _marcos() -> Array[Node]:
+	return $Afuera.find_children("Marco", "", false) + $Afuera.find_children("Poste*", "", false) if has_node("Afuera") else []

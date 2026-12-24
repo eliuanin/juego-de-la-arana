@@ -163,13 +163,14 @@ func _probar() -> void:
 	_comprobar(arana.global_position.y > 5.0 and _en_pantalla(esc.global_position + Vector3.UP) and _en_pantalla(arana.global_position), "trepada al saliente alto se ven los dos")
 
 	# de espaldas a la cueva
+	var terrario: Terrario = e.get_node("Terrario")
 	var techo: Node3D = e.get_node("Terrario/Modelo/SalientesFondo/CuevaTecho")
 	arana.colocar(Vector3(1, 0, -13))
 	await _esperar(1.5)
-	_comprobar(not techo.visible, "el techo de la cueva no tapa a la araña")
+	_comprobar(terrario.escondida(techo), "el techo de la cueva no tapa a la araña")
 	arana.colocar(Vector3(1, 0, 9))
 	await _esperar(1.5)
-	_comprobar(techo.visible, "y vuelve a verse cuando no molesta")
+	_comprobar(not terrario.escondida(techo), "y vuelve a verse cuando no molesta")
 
 	# el mouse
 	var g := cam.giro
