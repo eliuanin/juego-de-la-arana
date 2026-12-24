@@ -23,6 +23,8 @@ var _principal := VBoxContainer.new()
 var _opciones := VBoxContainer.new()
 var _boton_opciones := Button.new()
 var _primer_deslizador: HSlider
+var _controles := MenuControles.new()
+var _boton_controles := Button.new()
 
 
 func _ready() -> void:
@@ -47,6 +49,12 @@ func _ready() -> void:
 		_boton(_principal, Button.new(), "Salir", func() -> void: get_tree().quit())
 	_armar_opciones()
 	_opciones.hide()
+	_controles.set_anchors_preset(Control.PRESET_CENTER)
+	_controles.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_controles.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_controles.volver.connect(_ver_controles.bind(false))
+	_fondo.add_child(_controles)
+	_controles.hide()
 	_fondo.hide()
 
 
@@ -92,9 +100,18 @@ func _armar_opciones() -> void:
 		grilla.add_child(numero)
 		if _primer_deslizador == null:
 			_primer_deslizador = desliza
-	var volver := Button.new()
-	_boton(_opciones, volver, "Volver", _ver_opciones.bind(false))
-	volver.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for b: Array in [[_boton_controles, "Controles", _ver_controles.bind(true)], [Button.new(), "Volver", _ver_opciones.bind(false)]]:
+		_boton(_opciones, b[0], b[1], b[2])
+		b[0].size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+
+
+func _ver_controles(ver: bool) -> void:
+	_opciones.visible = not ver
+	_controles.visible = ver
+	if ver:
+		_controles.entrar()
+	else:
+		_boton_controles.grab_focus()
 
 
 func _ver_opciones(ver: bool) -> void:
@@ -183,7 +200,10 @@ func _unhandled_input(evento: InputEvent) -> void:
 		cerrar() if abierto() else abrir()
 		get_viewport().set_input_as_handled()
 	elif abierto() and evento.is_action_pressed("ui_cancel"):
-		if _opciones.visible:
+		if _controles.visible:
+			if not _controles.esperando():
+				_ver_controles(false)
+		elif _opciones.visible:
 			_ver_opciones(false)
 		else:
 			cerrar()
@@ -198,6 +218,8 @@ func abrir() -> void:
 
 
 func cerrar() -> void:
+	if _controles.visible:
+		_ver_controles(false)
 	if _opciones.visible:
 		_ver_opciones(false)
 	_fondo.hide()
