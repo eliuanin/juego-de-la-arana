@@ -1,10 +1,11 @@
 class_name EstiloMundo
 ## Viste los modelos de escenario: a cada superficie le pone la pintura que dice el nombre de su material.
-## Los modelos y las pinturas salen de terrario/fuentes/escorpion.
+## Los modelos y las pinturas salen de terrario/fuentes/escorpion y terrario/fuentes/sapo.
 
 const MUNDO := preload("res://estilo/comic_mundo.gdshader")
 const TINTA := preload("res://estilo/tinta.gdshader")
-const PINTURAS := "res://terrarios/escorpion/%s.png"
+## Una pintura sin carpeta es de las del escorpión.
+const PINTURAS := "res://terrarios/%s.png"
 
 ## material: [pintura, color, grosor de la tinta (0 = sin borde)]
 const PINTADOS := {
@@ -36,6 +37,29 @@ const PINTADOS := {
 	"agave": ["agave", "ffffff", 2.0],
 	"barro_adentro": ["", "4c2a25", 0.0],
 	"barro_claro": ["", "e2b586", 0.0],
+	# el jardín del sapo
+	"corteza_humeda": ["corteza", "b7a596", 2.6],
+	"tabla_vieja": ["tabla", "b9a288", 2.0],
+	"musgo_manto": ["sapo/musgo", "ffffff", 0.0],
+	"musgo_fleco": ["", "4c6a31", 0.0],
+	"hongo": ["", "d8a35c", 1.4],
+	"laca_torii": ["laca", "ffb09a", 2.6],
+	"laca_oscura": ["", "5a1f20", 2.0],
+	"laton_plano": ["", "d9a83a", 0.0],
+	"bambu": ["sapo/bambu", "ffffff", 1.8],
+	"bambu_rama": ["", "71863c", 0.0],
+	"hoja_bambu": ["", "5f7f37", 0.0],
+	"hoja_bambu_clara": ["", "8fa74c", 0.0],
+	"helecho": ["", "4f7a37", 0.0],
+	"helecho_claro": ["", "7a9c48", 0.0],
+	"pasto_verde": ["", "66863a", 0.0],
+	"junco": ["", "4d7a45", 0.0],
+	"lirio": ["", "7d6bc4", 0.0],
+	"camalote": ["", "4f8a4a", 0.0],
+	"loto": ["", "e79ab0", 0.0],
+	"loto_claro": ["", "f7d9dc", 0.0],
+	"arce_hoja": ["", "d2452c", 0.0],
+	"arce_suelta": ["", "a8322a", 0.0],
 }
 ## Piedra: caras planas y pintura proyectada.
 const TALLADOS := {
@@ -47,9 +71,22 @@ const TALLADOS := {
 	"canto": ["", "", "a08a72", 1.6],
 	"canto_claro": ["", "", "cdb592", 1.6],
 	"canto_oscuro": ["", "", "6b5a55", 1.6],
+	# el jardín del sapo
+	"roca_musgo": ["sapo/piedra", "sapo/musgo", "ffffff", 2.8],
+	"laja_musgo": ["sapo/piedra", "sapo/musgo", "e6e6e0", 2.0],
+	"piedra_clara": ["sapo/piedra", "sapo/piedra", "fff6e4", 2.2],
+	"piedra_paso": ["sapo/piedra", "sapo/piedra", "cfccc0", 1.6],
+	"canto_gris": ["", "", "7c8584", 1.4],
+	"canto_gris_claro": ["", "", "a9ada0", 1.4],
+	"canto_gris_oscuro": ["", "", "545e62", 1.4],
+	"arce": ["sapo/hojas", "sapo/hojas", "d8492e", 2.4],
+	"arce_oscuro": ["sapo/hojas", "sapo/hojas", "9a2c2a", 2.4],
+	"pino": ["sapo/agujas", "sapo/agujas", "6f9348", 2.4],
+	"pino_oscuro": ["sapo/agujas", "sapo/agujas", "4a6a3a", 2.4],
 }
 ## Lo que brilla solo o no recibe luz.
 const PLANOS := {"negro": "06050a", "foco": "fff0b0", "brasa": "ff8a2b", "lumbre": "ffc65c", "papel": "d6d3bd"}
+const CASCADA := preload("res://terrarios/sapo/cascada.gdshader")
 const AGUA := preload("res://terrarios/escorpion/agua_plato.gdshader")
 
 static var _hechos := {}
@@ -87,6 +124,10 @@ static func material(nombre: String) -> Material:
 	return _hechos[nombre]
 
 
+static func _pintura(nombre: String) -> Texture2D:
+	return load(PINTURAS % (nombre if "/" in nombre else "escorpion/" + nombre))
+
+
 static func _hacer(nombre: String) -> Material:
 	if PLANOS.has(nombre):
 		var plano := StandardMaterial3D.new()
@@ -95,8 +136,8 @@ static func _hacer(nombre: String) -> Material:
 		plano.albedo_color = Color(PLANOS[nombre])
 		return plano
 	var m := ShaderMaterial.new()
-	if nombre == "agua":
-		m.shader = AGUA
+	if nombre == "agua" or nombre == "cascada":
+		m.shader = AGUA if nombre == "agua" else CASCADA
 		return m
 	m.shader = MUNDO
 	_iluminar(m)
@@ -104,14 +145,14 @@ static func _hacer(nombre: String) -> Material:
 	if PINTADOS.has(nombre):
 		var p: Array = PINTADOS[nombre]
 		if p[0]:
-			m.set_shader_parameter("pintura", load(PINTURAS % p[0]))
+			m.set_shader_parameter("pintura", _pintura(p[0]))
 		m.set_shader_parameter("color", Color(p[1]))
 		grosor = p[2]
 	elif TALLADOS.has(nombre):
 		var p: Array = TALLADOS[nombre]
 		if p[0]:
-			m.set_shader_parameter("pintura", load(PINTURAS % p[0]))
-			m.set_shader_parameter("pintura_arriba", load(PINTURAS % p[1]))
+			m.set_shader_parameter("pintura", _pintura(p[0]))
+			m.set_shader_parameter("pintura_arriba", _pintura(p[1]))
 		m.set_shader_parameter("por_ejes", p[0] != "")
 		m.set_shader_parameter("facetas", true)
 		m.set_shader_parameter("color", Color(p[2]))

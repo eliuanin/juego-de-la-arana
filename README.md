@@ -9,7 +9,7 @@ Una tarántula samurái contra jefes de terrario.
 - **Online, en el navegador:** https://eliuanin.github.io/juego-de-la-arana/
 - **Bajar para Windows (no hace falta Godot):** [juego-de-la-arana-windows.zip](https://github.com/eliuanin/juego-de-la-arana/releases/download/ultima/juego-de-la-arana-windows.zip). Se descomprime y se abre `juego-de-la-arana.exe`. Si Windows avisa que no conoce el programa: **Más información**, **Ejecutar de todas formas**.
 
-Los dos se actualizan solos con cada cambio en la rama principal (`main`). La versión de arriba es la que tienen los dos, y también se ve abajo a la derecha mientras se juega.
+La de Windows se actualiza sola con cada cambio en la rama principal (`main`), y la versión de arriba es la suya. La del navegador se publica solo a mano, así que puede estar atrasada. En las dos, la versión se ve abajo a la derecha mientras se juega.
 
 ## Para el que programa
 

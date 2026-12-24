@@ -55,6 +55,22 @@ const ANTICIPA := 0.18
 const ANTICIPA_HASTA := 3.4
 ## Cada cuánto, como mucho, un corte lo hace encogerse. Sin esto quedaría trabado a golpes.
 const ENTRE_REACCIONES := 3.5
+## Si le entran tantos cortes en este rato (sin contar los que recibe sin postura), en cuanto termina lo que
+## estaba haciendo se cubre: cruza las pinzas, de frente los cortes le rebotan, y contesta con la cola.
+const HARTO_CORTES := 5
+const HARTO_RATO := 4.0
+const CUBRE_CADA := 7.0   # como mucho una vez cada tantos segundos
+const CUBRE_DURA := 0.9
+const CUBRE_CUADRO := 23.0  # en este cuadro de la tenaza las pinzas quedan cruzadas
+const CUBRE_REBOTE := 0.18  # si le rebota un corte, contesta a este rato
+const CUBRE_FRENTE := 80.0  # grados desde su frente, para cada lado
+const CUBRE_LEJOS := ARANA + 5.5 * TAMANO  # si la araña ya se fue más lejos, no hace falta
+## La tenaza que entra la agarra: la levanta, la sacude y la tira lejos. El daño es el del golpe, no suma más.
+const AGARRE_SUBE := 0.35
+const AGARRE_DURA := 0.95
+const AGARRE_GIRO := 3.0
+const AGARRE_TIRA := Vector2(13.0, 8.0)  # con qué velocidad sale: para adelante y para arriba
+const AGARRE_LUGAR := 11.0  # si adelante hay menos que esto hasta el vidrio, gira hacia el centro
 ## Cuántas veces seguidas puede repetir el mismo patrón, si tiene otro para elegir.
 const SEGUIDOS := 2
 ## Cuánto antes de pegar brilla el arma, en segundos.

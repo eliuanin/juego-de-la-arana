@@ -179,8 +179,8 @@ func _parte_casos() -> void:
 func _parte_trepar() -> void:
 	sapo.global_position = Vector3(0, 0, 0)
 	for nombre: String in PENONES:
-		var p: CSGShape3D = modelo.get_node(nombre)
-		var techo := p.get_aabb().end.y
+		var p: Node3D = modelo.get_node(nombre)
+		var techo: float = (modelo.get_parent() as Arena).techo_de(p)
 		var hacia := -p.global_position
 		if nombre == "PenonDerecho":  # de los otros lados están el sapo, la piedra y el puente
 			hacia = Vector3(-0.1, 0, -1)
@@ -201,7 +201,7 @@ func _parte_trepar() -> void:
 		await _esperar(0.5)
 		_ver("trepa %s caminando" % nombre, trepo and absf(arana.global_position.y - techo) < 0.4, "%s, arriba %.1f" % [arana.global_position, techo])
 	for nombre: String in COLGANTES + PUENTES:
-		var p: CSGShape3D = modelo.get_node(nombre)
+		var p: Node3D = modelo.get_node(nombre)
 		var desde := p.global_position + p.global_basis.x * 7.0
 		desde.y = 0.0
 		arana.colocar(desde)

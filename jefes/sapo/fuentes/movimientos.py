@@ -1,0 +1,318 @@
+"""Los movimientos del sapo: cada animación es una lista de poses clave, y acá se convierten en huesos.
+Lo usan animar.py (que arma el sapo desde cero) y reanimar.py (que solo rehace los movimientos).
+
+Una pose es un diccionario con lo que se aparta de estar quieto (QUIETO). Los giros van en radianes sobre los ejes
+del mundo: x positivo inclina hacia adelante, y ladea, z tuerce. Las distancias, en unidades del modelo.
+El sapo mira a -Y y su izquierda es +X; en manos y pies, la primera distancia es siempre "hacia afuera"."""
+import bpy, math
+import numpy as np
+from mathutils import Vector, Matrix
+
+QUIETO=dict(
+    cad=(0,0,0), cad_r=(0,0,0),          # la cadera, que lleva todo el cuerpo: cuánto se corre y cuánto gira
+    pecho=(0,0,0), cab=(0,0,0),          # la cabeza es respecto del mundo: en 0 mira al frente aunque el pecho gire
+    aire=0, boca=0, papada=0,            # panza llena, mandíbula abierta, garganta inflada
+    lengua=(0,0),                        # cuánto asoma y cuánto cuelga
+    mano_L=(0,0,0,0), mano_R=(0,0,0,0),  # afuera, atrás, arriba y cuánto se inclina la palma hacia abajo
+    agarra=0,                            # 1 = las dos manos agarran el tambor de los costados, esté donde esté
+    pie_L=(0,0,0,0), pie_R=(0,0,0,0),    # igual que las manos; inclinado = punta hacia abajo
+    tambor=(0,0,0,0),                    # costado, atrás, arriba y cuánto se inclina hacia adelante
+    tam=0,                               # cuánto cede el tambor
+    alza=0)                              # cuánto se levantan los papeles
+AGARRE=(1.42,.45,1.35)                   # de dónde agarra el tambor, desde el centro de su base
+ATRASA={'cab':1.2,'papada':1.5,'alza':2.,'lengua':2.}   # cuadros que tarda en seguir al cuerpo
+
+
+def _paso(k,modo):
+    """s suave, a acelera, f frena, r se pasa y vuelve"""
+    return {'s':k*k*(3-2*k),'a':k**2.2,'f':1-(1-k)**2.4,'r':1-math.exp(-5*k)*math.cos(8*k)*(1-k)}[modo]
+
+def claves(*K):
+    """De (cuadro, modo, pose) a una función que da la pose de cualquier cuadro. Lo que una pose no nombra está quieto."""
+    K=[(c,m,{**QUIETO,**p}) for c,m,p in K]
+    def f(t):
+        e={}
+        for n in QUIETO:
+            u=max(K[0][0],t-ATRASA.get(n,0)) if t<K[-1][0] else t
+            v=K[-1][2][n]
+            for (a,_,x),(b,m,y) in zip(K,K[1:]):
+                if u<=b:
+                    k=_paso((u-a)/(b-a),m); v=np.array(x[n],float)*(1-k)+np.array(y[n],float)*k; break
+            e[n]=np.array(v,float)
+        return e
+    return f
+
+def espejo(f):
+    """el mismo movimiento con el otro lado del cuerpo"""
+    def g(t):
+        e=f(t); r=dict(e)
+        for a,b in(('mano_L','mano_R'),('pie_L','pie_R')): r[a],r[b]=e[b],e[a]
+        for n in('cad_r','pecho','cab'): r[n]=e[n]*[1,-1,-1]
+        r['cad']=e['cad']*[-1,1,1]; r['tambor']=e['tambor']*[-1,1,1,1]; return r
+    return g
+
+def suma(f,g):
+    def h(t):
+        e=f(t)
+        for n,v in g(t).items(): e[n]=e[n]+np.array(v,float)
+        return e
+    return h
+
+def tamborazo(cuadro,fuerza):
+    """el tambor cede y rebota; los papeles vuelan"""
+    def f(t):
+        d=t-cuadro
+        if d<0: return {}
+        return dict(tam=fuerza*.09*math.exp(-d/4)*math.cos(d*1.25),
+                    alza=fuerza*1.15*(1-math.exp(-(d+.6)/1.1))*math.exp(-d/8)*math.cos(d*.42))
+    return f
+
+def temblor(desde,hasta,cuanto):
+    """el esfuerzo de aguantar: crece hasta el final"""
+    def f(t):
+        if not desde<t<hasta: return {}
+        a=cuanto*((t-desde)/(hasta-desde)); return dict(cad=(a*math.sin(t*2.6),0,a*.5*math.sin(t*3.3)),pecho=(0,a*.4*math.sin(t*2.6+1),0))
+    return f
+
+
+# ---------- las animaciones: (cuadros, función, en bucle) ----------
+def _reposo():
+    N=180; w=lambda t,n=1: 2*math.pi*n*t/N
+    def f(t):
+        aire=.5-.5*math.cos(w(t,2)); lado=math.sin(w(t)); croa=max(0,math.sin(w(t)-2.2))**6
+        toca=max(0,math.sin(w(t)+.6))**10*abs(math.sin(w(t,9)))      # los dedos sobre el parche, distraído
+        return {**QUIETO,'aire':.04*aire+.02*croa,'cad':(.07*lado,0,.03*aire-.02*abs(lado)),'cad_r':(0,.018*lado,.012*lado),
+                'pecho':(-.02*aire,-.012*lado,.02*lado),'cab':(-.02*aire-.04*croa,.02*lado,.03*math.sin(w(t)-.7)),
+                'papada':.03*(.5-.5*math.cos(w(t,6)))+.16*croa,'boca':.02*aire,'mano_R':(0,0,.13*toca,-.28*toca)}
+    return N,f,True
+
+ARRIBA=(1.15,1.75,3.55,-1.25)
+def _golpe():
+    f=claves((0,'s',{}),
+        (8,'s',dict(cad=(.10,-.05,-.16),pecho=(.10,.04,-.10),mano_L=(-.1,-.1,.1,.1),cab=(.05,0,0))),
+        (21,'f',dict(cad=(-.20,.16,.20),cad_r=(-.05,-.04,.10),pecho=(-.24,-.12,.34),cab=(-.02,.05,.08),mano_L=ARRIBA,mano_R=(.1,.05,0,.05),aire=.10,papada=.10)),
+        (26,'s',dict(cad=(-.23,.20,.25),cad_r=(-.07,-.05,.12),pecho=(-.29,-.14,.40),cab=(-.02,.06,.10),mano_L=(1.2,1.95,3.6,-1.4),mano_R=(.1,.05,0,.05),aire=.13,papada=.14)),
+        (30,'a',dict(cad=(.10,-.22,-.34),cad_r=(.05,.04,-.08),pecho=(.30,.12,-.26),cab=(.16,.02,-.05),mano_L=(-.45,-.3,-.05,.18),mano_R=(.12,.05,0,.05),boca=.30,aire=-.08)),
+        (34,'f',dict(cad=(.10,-.24,-.38),cad_r=(.05,.04,-.08),pecho=(.32,.12,-.26),cab=(.14,.02,-.05),mano_L=(-.45,-.3,-.02,.12),boca=.24,aire=-.08)),
+        (42,'f',dict(cad=(.03,-.08,-.12),pecho=(.12,.04,-.08),cab=(.04,0,0),mano_L=(-.1,.1,.95,-.5),boca=.08)),
+        (55,'s',dict(cad=(0,0,.03),pecho=(-.02,0,.02),mano_L=(0,0,.05,0))),(66,'s',{}))
+    return 66,suma(f,tamborazo(30,1.1)),False
+
+def _doble():
+    a=(1.35,1.75,3.6,-1.3); b=(1.45,1.95,3.7,-1.45)
+    f=claves((0,'s',{}),
+        (10,'s',dict(cad=(0,-.12,-.30),pecho=(.20,0,0),cab=(.08,0,0),mano_L=(-.1,-.1,.05,.1),mano_R=(-.1,-.1,.05,.1),aire=-.05)),
+        (30,'f',dict(cad=(0,.22,.42),cad_r=(-.10,0,0),pecho=(-.30,0,0),cab=(-.06,0,0),mano_L=a,mano_R=a,aire=.16,papada=.16)),
+        (37,'s',dict(cad=(0,.28,.50),cad_r=(-.13,0,0),pecho=(-.36,0,0),cab=(-.10,0,0),mano_L=b,mano_R=b,aire=.20,papada=.22,boca=.04)),
+        (42,'a',dict(cad=(0,-.30,-.48),cad_r=(.08,0,0),pecho=(.42,0,0),cab=(.20,0,0),mano_L=(-.2,-.25,-.05,.18),mano_R=(-.2,-.25,-.05,.18),boca=.48,aire=-.10)),
+        (48,'f',dict(cad=(0,-.32,-.52),cad_r=(.08,0,0),pecho=(.44,0,0),cab=(.16,0,0),mano_L=(-.2,-.25,-.02,.12),mano_R=(-.2,-.25,-.02,.12),boca=.40,aire=-.10)),
+        (62,'s',dict(cad=(0,-.1,-.16),pecho=(.18,0,0),cab=(.06,0,0),mano_L=(0,.05,.55,-.3),mano_R=(0,.05,.55,-.3),boca=.12)),
+        (76,'s',dict(cad=(0,.02,.04),pecho=(-.03,0,0))),(86,'s',{}))
+    return 86,suma(suma(f,temblor(28,38,.05)),tamborazo(42,1.6)),False
+
+# El salto se hace con el tambor: lo abraza, lo sube sobre la cabeza y cae clavándolo en el piso.
+AGACHADO=dict(cad=(0,-.05,-.62),cad_r=(.10,0,0),pecho=(.30,0,0),cab=(-.16,0,0),agarra=1,tambor=(0,.35,.05,-.06),aire=.06,papada=.10)
+CLAVADO=dict(cad=(0,-.15,-.55),cad_r=(.08,0,0),pecho=(.38,0,0),cab=(.10,0,0),agarra=1,tambor=(0,.2,0,0),boca=.45,aire=.10,
+    pie_L=(.35,.1,0,0),pie_R=(.35,.1,0,0))
+def _salto_carga():
+    f=claves((0,'s',{}),(5,'s',dict(cad=(0,.05,.14),pecho=(-.06,0,0),cab=(-.08,0,0),mano_L=(.3,.2,.5,-.2),mano_R=(.3,.2,.5,-.2),aire=.06)),
+        (13,'f',AGACHADO),(23,'s',{**AGACHADO,'cad':(0,0,-.74),'pecho':(.38,0,0),'cab':(-.22,0,0),'papada':.18}))
+    return 23,suma(f,temblor(11,23,.05)),False
+def _salto_vuelo():
+    estira=dict(pie_L=(-.7,1.7,-1.15,1.15),pie_R=(-.7,1.7,-1.15,1.15))
+    junta=dict(pie_L=(.25,-.3,.75,-.25),pie_R=(.25,-.3,.75,-.25))
+    f=claves((0,'s',{**AGACHADO,'cad':(0,0,-.74)}),
+        (5,'f',dict(cad=(0,-.3,.55),cad_r=(.22,0,0),pecho=(.05,0,0),cab=(-.22,0,0),agarra=1,tambor=(0,.9,1.0,-.15),alza=-.2,**estira)),
+        (12,'s',dict(cad=(0,-.2,.55),cad_r=(.05,0,0),pecho=(-.12,0,0),cab=(-.10,0,0),agarra=1,tambor=(0,.05,3.9,-.35),alza=0,pie_L=(-.3,1.0,-.3,.8),pie_R=(-.3,1.0,-.3,.8))),
+        (21,'f',dict(cad=(0,.1,.45),cad_r=(-.18,0,0),pecho=(-.28,0,0),cab=(.16,0,0),agarra=1,tambor=(0,2.3,5.6,-.3),aire=.12,papada=.16,alza=.3,**junta)),
+        (31,'s',dict(cad=(0,.18,.5),cad_r=(-.24,0,0),pecho=(-.34,0,0),cab=(.26,0,0),agarra=1,tambor=(0,2.7,5.7,-.45),aire=.14,papada=.2,boca=.1,alza=.9,**junta)),
+        (35,'a',dict(cad=(0,-.1,.35),cad_r=(.04,0,0),pecho=(.12,0,0),cab=(.18,0,0),agarra=1,tambor=(0,.3,3.6,.12),boca=.4,alza=1.2,pie_L=(.3,.1,.1,-.1),pie_R=(.3,.1,.1,-.1))),
+        (39,'s',CLAVADO))
+    return 39,f,False
+def _salto_cae():
+    f=claves((0,'s',CLAVADO),(4,'f',{**CLAVADO,'cad':(0,-.2,-.86),'pecho':(.42,0,0),'cab':(.22,0,0),'aire':.24,'boca':.2}),
+        (11,'f',{**CLAVADO,'cad':(0,-.12,-.36),'pecho':(.36,0,0),'cab':(.05,0,0),'aire':-.04,'boca':.12}),
+        (19,'s',{**CLAVADO,'cad':(0,-.1,-.50),'pecho':(.40,0,0),'cab':(.02,0,0),'aire':.05,'boca':.08}),
+        (30,'s',dict(cad=(0,0,-.1),pecho=(.1,0,0),cab=(-.02,0,0),mano_L=(.2,.1,.35,-.2),mano_R=(.2,.1,.2,-.1),pie_L=(.12,.05,.22,0),pie_R=(.35,.1,0,0))),
+        (37,'s',dict(cad=(0,0,-.02),pie_R=(.12,.05,.2,0))),(44,'s',{}))
+    return 44,suma(f,tamborazo(0,1.7)),False
+
+# La lengua: toma aire con la garganta, tira la cabeza atrás y la lanza con todo el cuerpo.
+LANZADA=dict(cad=(0,-.42,-.05),cad_r=(.12,0,0),pecho=(.30,0,0),cab=(.02,0,0),boca=.80,papada=.05,mano_L=(.25,.15,0,.05),mano_R=(.25,.15,0,.05),aire=-.08)
+def _lengua():
+    f=claves((0,'s',{}),(7,'s',dict(cad=(0,-.05,-.12),pecho=(.08,0,0),cab=(.12,0,0))),
+        (15,'f',dict(cad=(0,.32,.04),cad_r=(-.12,0,0),pecho=(-.20,0,0),cab=(-.20,0,0),papada=.34,aire=.14,boca=.02,mano_L=(.15,.1,0,.05),mano_R=(.15,.1,0,.05))),
+        (18,'s',dict(cad=(0,.36,.04),cad_r=(-.14,0,0),pecho=(-.23,0,0),cab=(-.24,0,0),papada=.38,aire=.16,boca=.10,mano_L=(.15,.1,0,.05),mano_R=(.15,.1,0,.05))),
+        (21,'a',LANZADA),(26,'f',{**LANZADA,'cad':(0,-.46,-.1),'boca':.86}))
+    return 26,f,False
+def _lengua_tira():
+    N=20
+    def f(t):
+        s=math.sin(2*math.pi*t/N); e={**QUIETO,**LANZADA}; e.update(cad=(.05*s,-.34+.10*s,-.12),pecho=(.24+.07*s,0,.03*s),cab=(-.02-.05*s,.05*s,0),boca=.80); return e
+    return N,f,True
+def _lengua_fin():
+    f=claves((0,'s',LANZADA),(4,'a',dict(cad=(0,.22,.05),cad_r=(-.08,0,0),pecho=(-.14,0,0),cab=(-.16,0,0),boca=-.02,papada=.22)),
+        (11,'s',dict(cad=(0,.05,-.05),pecho=(.05,0,0),cab=(.10,0,0),papada=.30)),(17,'s',dict(cab=(-.08,0,0),papada=.04,lengua=(.25,.1),boca=.10)),(26,'s',{}))
+    return 26,f,False
+def _postura_rota():
+    f=claves((0,'s',LANZADA),(4,'f',dict(cad=(-.25,.50,.10),cad_r=(-.22,.10,.1),pecho=(-.36,.12,.2),cab=(-.45,.25,.35),boca=.6,lengua=(.7,-.1),mano_L=(.8,.5,1.7,-.7),mano_R=(.6,.4,1.2,-.5),alza=.6)),
+        (12,'s',dict(cad=(.2,.1,-.25),pecho=(.12,-.12,-.1),cab=(.25,-.25,-.2),boca=.35,lengua=(.95,.25),mano_L=(.5,.2,.2,0),mano_R=(.5,.2,.1,0))),(18,'s',_mareado()[1](0)))
+    return 18,f,False
+def _mareado():
+    N=48
+    def f(t):
+        w=2*math.pi*t/N; s,c=math.sin(w),math.cos(w)
+        return {**QUIETO,'cad':np.array((.20*s,.05*c,-.28)),'cad_r':np.array((.03*c,.05*s,0)),'pecho':np.array((.14+.09*c,.09*s,.06*s)),'cab':np.array((.24+.22*math.cos(w-.7),.26*math.sin(w-.7),.12*s)),
+                'boca':.34+.05*c,'lengua':np.array((.95,.22+.12*math.sin(w-1.2))),'papada':.05,'mano_L':np.array((.35,.1,0,.1)),'mano_R':np.array((.35,.1,0,.1)),'alza':.12*s}
+    return N,f,True
+
+def _traga():
+    f=claves((0,'s',LANZADA),(5,'f',dict(cad=(0,.05,-.10),pecho=(-.10,0,0),cab=(-.34,0,0),boca=.95,mano_L=(.2,.4,1.2,-.5),mano_R=(.2,.4,1.2,-.5))),
+        (10,'a',dict(cad=(0,.2,.1),pecho=(-.22,0,0),cab=(-.48,0,0),boca=.98,mano_L=(.0,.5,1.6,-.6),mano_R=(.0,.5,1.6,-.6))),
+        (14,'a',dict(cad=(0,-.1,-.25),pecho=(.16,0,0),cab=(.16,0,0),boca=-.02,papada=.42,mano_L=(-.2,.4,.9,-.3),mano_R=(-.2,.4,.9,-.3))),
+        (26,'s',dict(cad=(0,.05,.1),pecho=(-.10,0,0),cab=(-.18,0,0),papada=.10,aire=.35)),(36,'r',dict(aire=.22)))
+    return 36,f,False
+def _escupe():
+    f=claves((0,'s',dict(cad=(0,.3,.1),pecho=(-.3,0,0),cab=(-.2,0,0),boca=.3,papada=.45,aire=.3)),
+        (3,'a',dict(cad=(0,-.5,-.3),cad_r=(.08,0,0),pecho=(.36,0,0),cab=(.14,0,0),boca=1.0,lengua=(.9,.1),mano_L=(.4,.1,0,.1),mano_R=(.4,.1,0,.1),aire=-.15,alza=.8)),
+        (11,'f',dict(cad=(0,-.5,-.45),cad_r=(.08,0,0),pecho=(.38,0,0),cab=(.36,0,0),boca=.85,lengua=(.95,.25),mano_L=(.4,.1,0,.1),mano_R=(.4,.1,0,.1),aire=-.12)),
+        (18,'s',dict(cad=(0,-.25,-.2),pecho=(.25,0,0),cab=(.10,0,0),boca=.55,lengua=(.95,.25),aire=.1)),(28,'s',_mareado()[1](0)))
+    return 28,f,False
+
+# Inflarse: traga aire a bocanadas, queda redondo con los brazos corridos, y después lo larga todo.
+INFLADO=dict(cad=(0,.10,.22),cad_r=(-.05,0,0),pecho=(-.18,0,0),cab=(-.10,0,0),aire=.50,papada=.42,mano_L=(1.35,.75,1.0,-.35),mano_R=(1.35,.75,1.0,-.35),alza=.45)
+def _inflar():
+    f=claves((0,'s',{}),(5,'f',dict(cad=(0,-.05,-.22),pecho=(.16,0,0),cab=(-.06,0,0),boca=.40,aire=-.12,mano_L=(.2,.1,.2,0),mano_R=(.2,.1,.2,0))),
+        (9,'s',dict(cad=(0,.05,.05),pecho=(-.10,0,0),cab=(-.16,0,0),aire=.20,papada=.25,mano_L=(.7,.4,.6,-.2),mano_R=(.7,.4,.6,-.2))),
+        (12,'s',dict(cad=(0,.04,-.02),pecho=(-.06,0,0),cab=(-.06,0,0),boca=.25,aire=.18,papada=.15,mano_L=(.8,.45,.6,-.2),mano_R=(.8,.45,.6,-.2))),(17,'r',INFLADO))
+    return 17,f,False
+def _inflado():
+    N=36
+    def f(t):
+        w=2*math.pi*t/N; s=math.sin(w); e={**QUIETO,**INFLADO}
+        e.update(cad=(.07*s,.10,.22+.03*math.sin(2*w)),cad_r=(-.05,.035*s,0),aire=.50+.03*math.sin(2*w),papada=.42+.04*math.sin(3*w),
+            mano_L=(1.35,.75,1.0+.12*s,-.35),mano_R=(1.35,.75,1.0-.12*s,-.35)); return e
+    return N,f,True
+def _desinflar():
+    f=claves((0,'s',INFLADO),(4,'f',{**INFLADO,'cab':(.05,0,0),'boca':.45,'papada':.25}),
+        (14,'s',dict(cad=(0,-.2,-.30),cad_r=(.05,0,0),pecho=(.30,0,0),cab=(.18,0,0),aire=-.05,boca=.38,mano_L=(.4,.1,0,.1),mano_R=(.4,.1,0,.1),alza=.9)),
+        (24,'s',dict(cad=(0,-.2,-.42),pecho=(.36,0,0),cab=(.34,0,0),aire=-.12,boca=.15,mano_L=(.3,.1,0,.1),mano_R=(.3,.1,0,.1))),
+        (32,'s',dict(cad=(0,-.05,-.1),pecho=(.12,0,0),cab=(.05,0,0),aire=.10,boca=.12)),(42,'s',{}))
+    return 42,suma(f,lambda t:dict(cad=(.05*math.sin(t*2.4),0,0),papada=.05*math.sin(t*3.)) if 4<t<15 else {}),False
+
+def _girar():
+    """pasos pesados en el lugar: levanta una pata, descarga el peso y levanta la otra"""
+    N=22
+    def f(t):
+        w=2*math.pi*t/N; s=math.sin(w); L,R=max(0,s),max(0,-s)
+        return {**QUIETO,'cad':(-.30*s,0,.05-.10*math.cos(2*w)),'cad_r':(0,-.08*s,.03*math.cos(w)),'pecho':(.05,.05*s,0),'cab':(.02,.03*s,0),
+                'pie_L':(.05*L,-.1*L,.72*L,-.30*L),'pie_R':(.05*R,-.1*R,.72*R,-.30*R),'mano_L':(.1,.1,.18*L,-.1*L),'mano_R':(.1,.1,.18*R,-.1*R),
+                'tambor':(0,0,.10*abs(s),.03*s),'papada':.04*abs(s),'alza':.15*math.cos(2*w)}
+    return N,f,True
+
+def _furia():
+    alto=(1.7,1.5,3.0,-.9)
+    f=claves((0,'s',{}),(7,'s',dict(cad=(0,0,-.55),pecho=(.38,0,0),cab=(.34,0,0),mano_L=(.1,.4,0,.1),mano_R=(.1,.4,0,.1),papada=.12)),
+        (13,'f',dict(cad=(0,.1,.62),cad_r=(-.12,0,0),pecho=(-.36,0,0),cab=(-.30,0,0),boca=.95,papada=.12,mano_L=alto,mano_R=alto,aire=.25,alza=1.0)),
+        (30,'s',dict(cad=(0,.1,.66),cad_r=(-.12,0,0),pecho=(-.38,0,0),cab=(-.26,0,0),boca=.90,papada=.16,mano_L=alto,mano_R=alto,aire=.20,alza=.7)),
+        (35,'a',dict(cad=(0,-.2,-.40),pecho=(.30,0,0),cab=(.06,0,0),boca=.2,mano_L=(.5,.2,0,.1),mano_R=(.5,.2,0,.1),alza=.9)),(48,'s',{}))
+    return 48,suma(f,lambda t:dict(cab=(0,.10*math.sin(t*1.5),.14*math.sin(t*1.5)),boca=.05*math.sin(t*2.8)) if 13<t<30 else {}),False
+
+JUNTAS=(-.95,.55,1.15,-1.15)   # las palmas juntas delante del pecho
+def _reverencia():
+    baja=dict(cad=(0,-.05,-.42),pecho=(.32,0,0),cab=(.62,0,0),mano_L=(-.95,-.1,.72,-.8),mano_R=(-.95,-.1,.72,-.8))
+    f=claves((0,'s',{}),(12,'s',dict(cad=(0,.05,.08),pecho=(-.08,0,0),cab=(-.02,0,0),mano_L=JUNTAS,mano_R=JUNTAS,aire=.08)),(16,'s',dict(cad=(0,.05,.08),pecho=(-.08,0,0),mano_L=JUNTAS,mano_R=JUNTAS,aire=.08)),
+        (30,'s',baja),(40,'s',baja),(52,'s',dict(cad=(0,.02,.03),pecho=(-.03,0,0),mano_L=JUNTAS,mano_R=JUNTAS)),(60,'s',{}))
+    return 60,f,False
+
+def _vencido():
+    """tambalea, se le caen los brazos y se sienta; junta las manos sobre el tambor y baja la cabeza"""
+    fin=dict(cad=(0,-.10,-.80),cad_r=(.08,0,0),pecho=(.40,0,0),cab=(.62,0,0),mano_L=(-.55,.1,.02,.1),mano_R=(-.55,.1,.02,.1),aire=-.12,pie_L=(.35,-.1,0,0),pie_R=(.35,-.1,0,0))
+    f=claves((0,'s',{}),(6,'f',dict(cad=(-.2,.35,.1),cad_r=(-.16,.05,0),pecho=(-.30,.1,.1),cab=(-.40,.15,.1),boca=.65,mano_L=(.9,.7,1.9,-.6),mano_R=(.7,.6,1.4,-.5),alza=.7)),
+        (20,'s',dict(cad=(.42,0,-.15),cad_r=(0,.10,0),pecho=(.10,.12,-.1),cab=(.20,.2,-.1),boca=.4,mano_L=(.6,.4,.3,.1),mano_R=(.5,.4,.8,-.2),pie_R=(.1,0,.3,0))),
+        (34,'s',dict(cad=(-.35,0,-.25),cad_r=(0,-.09,0),pecho=(.16,-.10,.1),cab=(.26,-.16,.1),boca=.3,mano_L=(.5,.4,.6,-.1),mano_R=(.4,.4,.2,.1),pie_L=(.35,-.1,.15,0),pie_R=(.35,-.1,0,0))),
+        (46,'a',{**fin,'cad':(0,-.05,-.92),'pecho':(.30,0,0),'cab':(.30,0,0),'boca':.25,'aire':.2,'mano_L':(.5,.3,.2,.1),'mano_R':(.5,.3,.2,.1),'alza':.5}),
+        (54,'s',{**fin,'cad':(0,-.05,-.72),'pecho':(.26,0,0),'cab':(.24,0,0),'boca':.1,'mano_L':(.2,.4,.6,-.2),'mano_R':(.2,.4,.6,-.2)}),
+        (72,'s',{**fin,'aire':.06,'pecho':(.32,0,0),'cab':(.36,0,0)}),(96,'s',fin))
+    return 96,f,False
+
+ANIMACIONES={'reposo':_reposo,'golpe_tambor':_golpe,'golpe_doble':_doble,
+    'golpe_tambor_R':lambda:(66,espejo(_golpe()[1]),False),
+    'salto_carga':_salto_carga,'salto_vuelo':_salto_vuelo,'salto_cae':_salto_cae,
+    'lengua':_lengua,'lengua_tira':_lengua_tira,'lengua_fin':_lengua_fin,'postura_rota':_postura_rota,'mareado':_mareado,
+    'traga':_traga,'escupe':_escupe,'inflar':_inflar,'inflado':_inflado,'desinflar':_desinflar,
+    'girar':_girar,'furia':_furia,'reverencia':_reverencia,'vencido':_vencido}
+
+
+# ---------- de la pose a los huesos ----------
+def giro(M,rx=0,ry=0,rz=0,mov=(0,0,0)):
+    """gira en ejes del mundo alrededor del nacimiento del hueso"""
+    c=M.translation.copy(); return Matrix.Translation(c+Vector(mov))@Matrix.Rotation(rz,4,'Z')@Matrix.Rotation(ry,4,'Y')@Matrix.Rotation(rx,4,'X')@Matrix.Translation(-c)@M
+def apuntar(M,cab,dirr):
+    y=(M.to_3x3()@Vector((0,1,0))).normalized(); R=y.rotation_difference(Vector(dirr).normalized()).to_matrix()@M.to_3x3(); N=R.to_4x4(); N.translation=cab; return N
+
+class Esqueleto:
+    def __init__(s,arm):
+        s.arm=arm; B=arm.data.bones; s.RE={b.name:b.matrix_local.copy() for b in B}; s.PA={b.name:(b.parent.name if b.parent else None) for b in B}
+        s.ORD=[b.name for b in B]; s.LAR={b.name:b.length for b in B}; s.cuelgan=[n for n in s.ORD if n.startswith(('papel','borla'))]
+
+    def dos_huesos(s,P,a,b,desde,meta,polo):
+        la,lb=s.LAR[a],s.LAR[b]; d=Vector(meta)-desde; L=max(min(d.length,(la+lb)*.995),abs(la-lb)*1.05); u=d.normalized(); c=(la*la+L*L-lb*lb)/(2*la*L); h=la*math.sqrt(max(0,1-c*c))
+        pl=Vector(polo)-Vector(polo).dot(u)*u; codo=desde+u*la*c+pl.normalized()*h
+        P[a]=apuntar(P[a],desde,codo-desde); P[b]=apuntar(P[b],codo,desde+u*L-codo); return desde+u*L
+
+    def pose(s,e,t,T):
+        """la matriz de cada hueso; el viento de los papeles da la vuelta justa en T cuadros"""
+        RE,PA,P=s.RE,s.PA,{}
+        def hijo(n): P[n]=P[PA[n]]@RE[PA[n]].inverted()@RE[n]; return P[n]
+        cr,pe,ca=[np.array(e[n],float) for n in('cad_r','pecho','cab')]; aire,papada,tam=float(e['aire']),float(e['papada']),float(e['tam'])
+        P['raiz']=RE['raiz'].copy()
+        P['cadera']=giro(hijo('cadera'),*cr,mov=e['cad'])@Matrix.Diagonal((1+aire*.3,1,1+aire*.3,1))
+        P['pecho']=giro(hijo('pecho'),*pe)
+        P['cabeza']=giro(hijo('cabeza'),*(ca-pe-cr))
+        P['mandibula']=giro(hijo('mandibula'),rx=float(e['boca']))@Matrix.Diagonal((1+papada,1+papada*.5,1+papada,1))
+        asoma,cuelga=e['lengua']; asoma=float(asoma); P['lengua']=giro(hijo('lengua'),rx=float(cuelga),mov=(0,-.35*asoma,.30*asoma))@Matrix.Diagonal((1,1+asoma,1,1))   # sube para pasar por encima del labio
+        x,y,z,inc=[float(v) for v in e['tambor']]; P['tambor']=giro(hijo('tambor'),rx=inc,mov=(x,y,z)); suelto=P['tambor']@RE['tambor'].inverted()
+        P['tambor']=P['tambor']@Matrix.Diagonal((1+tam*.4,1-tam,1+tam*.4,1))
+        for l,k in(('L',1),('R',-1)):
+            hijo('ojo_'+l)
+            dx,dy,dz,inc=[float(v) for v in e['mano_'+l]]; m=Vector(RE['mano_'+l].translation)+Vector((dx*k,dy,dz-tam*1.6*(dz<.05)))
+            g=float(e['agarra']); m=m.lerp(suelto@(RE['tambor'].translation+Vector((AGARRE[0]*k,AGARRE[1],AGARRE[2]))),g)
+            for n in('brazo_','antebrazo_'): hijo(n+l)
+            f=s.dos_huesos(P,'brazo_'+l,'antebrazo_'+l,P['brazo_'+l].translation.copy(),m,(k*.9,.25,-.35))
+            # agarrando, la palma mira al tambor
+            P['mano_'+l]=RE['mano_'+l].copy(); P['mano_'+l].translation=f; P['mano_'+l]=giro(P['mano_'+l],rx=inc*(1-g)+float(e['tambor'][3])*g,ry=k*1.1*g)
+            dx,dy,dz,inc=[float(v) for v in e['pie_'+l]]; P['pie_'+l]=giro(RE['pie_'+l].copy(),rx=inc,mov=(dx*k,dy,dz))
+            hijo('muslo_'+l); hijo('pantorrilla_'+l); r=RE['pantorrilla_'+l].translation-(RE['muslo_'+l].translation+RE['pie_'+l].translation)/2
+            alcanza=s.dos_huesos(P,'muslo_'+l,'pantorrilla_'+l,P['muslo_'+l].translation.copy(),P['pie_'+l].translation,r); P['pie_'+l].translation=alcanza
+        w=2*math.pi*t/T
+        for i,n in enumerate(s.cuelgan):
+            c=RE[n].translation; o=(c-Vector((0,-3.95 if PA[n]=='tambor' else .35,c.z))).normalized()
+            a=.05*math.sin(w+i*1.7)+.025*math.sin(2*w+i)+float(e['alza'])*(1 if i<8 else .5)*(.85+.15*math.sin(i*2.3))
+            M=hijo(n); q=M.translation.copy(); P[n]=Matrix.Translation(q)@Matrix.Rotation(-a,4,Vector((0,0,1)).cross(o))@Matrix.Translation(-q)@M
+        return P
+
+
+def animar(arm,S):
+    """Pone todas las animaciones en el esqueleto; si ya estaban, las reemplaza."""
+    E=Esqueleto(arm); arm.animation_data_create(); d=arm.animation_data; d.action=None
+    for tr in list(d.nla_tracks): d.nla_tracks.remove(tr)
+    for ac in list(bpy.data.actions): bpy.data.actions.remove(ac)
+    for pb in arm.pose.bones: pb.rotation_mode='QUATERNION'
+    for nom,hacer in ANIMACIONES.items():
+        n,f,_=hacer(); ac=bpy.data.actions.new(nom); ac.use_fake_user=True; d.action=ac; ant={}
+        for t in range(n+1):
+            P=E.pose(f(t),t,n)
+            for b in E.ORD:
+                pa=E.PA[b]; r=E.RE[pa].inverted()@E.RE[b] if pa else E.RE[b]; B=r.inverted()@((P[pa].inverted()@P[b]) if pa else P[b]); l,q,s=B.decompose()
+                if b in ant and ant[b].dot(q)<0: q=-q
+                ant[b]=q; pb=arm.pose.bones[b]; pb.location,pb.rotation_quaternion,pb.scale=l,q,s
+                for c in('location','rotation_quaternion','scale'): pb.keyframe_insert(c,frame=t,group=b)
+        tr=d.nla_tracks.new(); tr.name=nom; tr.strips.new(nom,0,ac); tr.mute=True
+    d.action=bpy.data.actions['reposo']; S.frame_set(0); S.frame_end=ANIMACIONES['reposo']()[0]
+
+def exportar(sal):
+    """Guarda sapo.blend y sapo.glb en la carpeta."""
+    bpy.context.preferences.filepaths.save_version=0
+    bpy.ops.wm.save_as_mainfile(filepath=sal+'/sapo.blend',compress=True)
+    bpy.ops.export_scene.gltf(filepath=sal+'/sapo.glb',export_format='GLB',export_animation_mode='ACTIONS',export_force_sampling=True,export_image_format='JPEG',export_jpeg_quality=92,export_optimize_animation_size=True,export_def_bones=False,export_yup=True)

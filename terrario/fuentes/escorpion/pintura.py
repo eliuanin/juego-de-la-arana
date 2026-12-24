@@ -306,11 +306,12 @@ def barro(w=512*S, h=512*S):
 
 
 ADORNOS = [laca, emblema, estandarte, dial, agave, barro]
-if len(sys.argv) > 2 and sys.argv[2] == 'adornos':          # solo lo nuevo
-    for f in ADORNOS: f()
-    sys.exit()
+if __name__ == '__main__':          # el jardin del sapo usa estas mismas herramientas
+    if len(sys.argv) > 2 and sys.argv[2] == 'adornos':          # solo lo nuevo
+        for f in ADORNOS: f()
+        sys.exit()
 
-corteza(); corte(); piedra(); cactus(); nopal(); paja(); fondo(); habitacion(); campos()
-tabla('tabla', ['#a87848', '#bf8d58', '#cfa168'], '#3b2219')
-tabla('marco', ['#40261d', '#533226', '#64402e'], '#170d12', cuantas=70)
-for f in ADORNOS: f()
+    corteza(); corte(); piedra(); cactus(); nopal(); paja(); fondo(); habitacion(); campos()
+    tabla('tabla', ['#a87848', '#bf8d58', '#cfa168'], '#3b2219')
+    tabla('marco', ['#40261d', '#533226', '#64402e'], '#170d12', cuantas=70)
+    for f in ADORNOS: f()

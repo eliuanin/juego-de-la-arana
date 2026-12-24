@@ -1,5 +1,5 @@
 extends SceneTree
-## Comprueba que los choques de la arena del escorpión coincidan con lo que se ve: tira rayos a cada pieza desde
+## Comprueba que los choques de las arenas del escorpión y del sapo coincidan con lo que se ve: tira rayos a cada pieza desde
 ## los costados y desde arriba, y compara dónde pega contra el dibujo y dónde contra el choque.
 ## godot --headless --path juego --script res://pruebas/probar_choques.gd
 
@@ -8,9 +8,12 @@ const HOLGURA := 0.45
 ## Se toleran huecos y flecos: hasta esta parte de los rayos puede pegar en uno solo de los dos.
 const SUELTOS := 0.3
 ## Hojas, ramitas y papeles que cuelgan: el choque es lo macizo del medio.
-const RAMAJE: Array[String] = ["Arbol"]
+const RAMAJE: Array[String] = ["Arbol", "Arce", "Pino", "Bambu"]
+## Follaje que se atraviesa: no cuenta como dibujo.
+const FOLLAJE: Array[String] = ["arce", "arce_oscuro", "arce_hoja", "pino", "pino_oscuro", "hoja_bambu", "hoja_bambu_clara", "bambu_rama", "musgo_fleco", "papel", "soga"]
 ## Hojas blandas, finitos, o pegados al vidrio donde el cuerpo de la araña no llega: no llevan choque.
-const SIN_CHOQUE: Array[String] = ["Agave", "Espadas", "Estandarte", "Reloj", "Detalles", "Laja", "BarraLampara"]
+const SIN_CHOQUE: Array[String] = ["Agave", "Espadas", "Estandarte", "Reloj", "Detalles", "Laja", "BarraLampara",
+	"Estanque", "Cascada", "Carpas", "Helechos", "HojasCayendo"]
 
 var fallas := 0
 
@@ -25,13 +28,21 @@ func _ver(que: String, bien: bool, dato: Variant = "") -> void:
 
 
 func _probar() -> void:
-	var arena: Node3D = load("res://terrarios/arena_desierto.tscn").instantiate()
+	for escena: String in ["arena_desierto", "arena_estanque"]:
+		print("-- ", escena)
+		await _revisar(escena)
+	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
+	quit(mini(fallas, 1))
+
+
+func _revisar(escena: String) -> void:
+	var arena: Node3D = load("res://terrarios/%s.tscn" % escena).instantiate()
 	root.add_child(arena)
 	for i in 5:
 		await physics_frame
 	var piezas: Array[Node3D] = []
 	for n: Node3D in arena.get_node("Modelo").get_children():
-		if n.name.begins_with("Salientes"):
+		if n.name.begins_with("Salientes") or n.name == &"Faroles":
 			for s: Node3D in n.get_children():
 				piezas.append(s)
 		elif not n.name.begins_with("Pared") and not n.name in [&"Piso", &"Tapa"]:
@@ -41,8 +52,17 @@ func _probar() -> void:
 	for p in piezas:
 		if not SIN_CHOQUE.any(func(x: String) -> bool: return p.name.begins_with(x)):
 			_medir(p)
-	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
-	quit(mini(fallas, 1))
+	arena.free()
+
+
+## La malla sin el follaje.
+func _macizo(malla: Mesh) -> Mesh:
+	var queda := ArrayMesh.new()
+	for i in malla.get_surface_count():
+		var m := malla.surface_get_material(i)
+		if not m or not m.resource_name in FOLLAJE:
+			queda.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, malla.surface_get_arrays(i))
+	return queda
 
 
 func _medir(pieza: Node3D) -> void:
@@ -53,7 +73,7 @@ func _medir(pieza: Node3D) -> void:
 			continue
 		var suya := m.global_transform * m.get_aabb()
 		caja = suya if mallas.is_empty() else caja.merge(suya)
-		mallas.append([m.global_transform.affine_inverse(), m.mesh.generate_triangle_mesh(), m.global_transform])
+		mallas.append([m.global_transform.affine_inverse(), _macizo(m.mesh).generate_triangle_mesh(), m.global_transform])
 	# solo lo que queda adentro de la pecera
 	caja = caja.intersection(AABB(Terrario.INTERIOR.position + Vector3(0.05, 0.4, 0.05), Terrario.INTERIOR.size - Vector3(0.1, 0.4, 0.1)))
 	var separa := PackedFloat32Array()

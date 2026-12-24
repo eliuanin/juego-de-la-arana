@@ -16,8 +16,10 @@ const Cria := preload("res://jefes/escorpion/cria_escorpion.gd")
 const SUENA := {"pinzazo": "escorpion_pinza", "tenaza": "escorpion_tenaza", "aguijonazo": "escorpion_cola", "coletazo": "escorpion_cola"}
 
 const TAMANO := Ataques.TAMANO
+## Cuánto más abajo que las puntas de las pinzas queda el centro de la araña agarrada.
+const AGARRE_BAJO := 0.9
 
-enum Estado { REPOSO, SIGUIENDO, GOLPEADO, ATACANDO, DESVIADO, MUERTO, ENTERRANDO, ESCUPIENDO, LATIGANDO, AMENAZANDO, AIRE }
+enum Estado { REPOSO, SIGUIENDO, GOLPEADO, ATACANDO, DESVIADO, MUERTO, ENTERRANDO, ESCUPIENDO, LATIGANDO, AMENAZANDO, AIRE, CUBIERTO, AGARRANDO }
 
 @export var objetivo: Node3D
 @export var velocidad := 3.4
@@ -181,6 +183,15 @@ var _cortes_aire := 0         # cuántos cortes recibió mientras tomaba aire
 var _arriba := false          # la araña está trepada: la espera cerca
 var _pegando := false
 var _perdido := false         # el golpe dio contra algo que la tapaba
+var _hartos: Array[float] = []  # cuándo le entraron los últimos cortes
+var _se_cubre := false          # está harto: se cubre en cuanto puede
+var _espera_cubrir := 0.0
+var _t_cubierto := 0.0          # cuánto le queda cubierto
+var _t_agarre := 0.0
+var _levanta := 0.0             # de 0 a 1: los gestos de levantar a la araña y de cruzar las pinzas
+var _cruza := 0.0
+var _agarrada: Arana            # a quién tiene en las pinzas
+var _agarrada_de := Vector3.ZERO
 var _t_desviado := 0.0
 var _filos: Array[Filo] = []
 var _destellos: Array[MeshInstance3D] = []
@@ -190,6 +201,7 @@ var _fuerza: MeshInstance3D    # el dibujo de la carga y del golpe contra la are
 func _ready() -> void:
 	modelo.crear_zonas(vida)
 	vida.golpeada.connect(_al_golpear)
+	vida.defensa = _defender
 	vida.agotada.connect(_morir)
 	for i in 5:
 		var filo := Filo.new()
@@ -240,6 +252,9 @@ func colocar(lugar: Vector3, angulo := 0.0) -> void:
 	if estado != Estado.MUERTO:
 		_soltar_ataque()
 		postura.reponer()
+		_soltar_agarrada(Vector3.ZERO)
+		_se_cubre = false
+		_hartos.clear()
 		estado = Estado.REPOSO
 		_pausa = Ataques.DESCANSO[fase - 1]
 
@@ -251,6 +266,7 @@ func _physics_process(delta: float) -> void:
 	_espera_enterrar -= delta
 	_espera_veneno -= delta
 	_espera_amenaza -= delta
+	_espera_cubrir -= delta
 	_crecer_pinza(delta)
 	_cuidar_crias(delta)
 	match estado:
@@ -263,7 +279,9 @@ func _physics_process(delta: float) -> void:
 			_acomodar_pinzas(delta)
 			if _arriba:  # esperándola abajo no se arrima tanto a las paredes
 				global_position = _adentro(global_position, rotation.y)
-			if _quiere_amenazar():
+			if _se_cubre and _empezar_cubierto():
+				pass
+			elif _quiere_amenazar():
 				_empezar_amenaza()
 			elif _quiere_escupir():
 				_empezar_escupir()
@@ -310,6 +328,12 @@ func _physics_process(delta: float) -> void:
 		Estado.AMENAZANDO:
 			_rapidez = 0.0
 			_amenazar(delta)
+		Estado.CUBIERTO:
+			_rapidez = 0.0
+			ritmo = _cubrirse(delta)
+		Estado.AGARRANDO:
+			_rapidez = 0.0
+			ritmo = _agarrar(delta)
 	_gesticular(delta)
 	position.y = lerpf(position.y, _altura_del_suelo(), 1.0 - exp(-10.0 * delta))
 	var vencido := SE_VENCE if estado in [Estado.DESVIADO, Estado.AIRE] else 0.0
@@ -319,6 +343,7 @@ func _physics_process(delta: float) -> void:
 	modelo.actualizar(delta, ritmo, estado != Estado.MUERTO)
 	_mover_cola_solida()
 	_mover_armas()
+	_llevar_agarrada()
 	_fuerza.actualizar(delta, ataque if estado == Estado.ATACANDO else "", cuadro, Ataques.LISTA.get(ataque, {}), _filos)
 	_mover_colas(delta)
 	_avisar()
@@ -608,10 +633,12 @@ func _mover_armas() -> void:
 
 
 ## El primer toque resuelve el ataque entero, aunque lleve varios filos.
-func _al_tocar(_zona: ZonaGolpeable, golpe: Golpe) -> void:
+func _al_tocar(zona: ZonaGolpeable, golpe: Golpe) -> void:
 	_terminar_filos()
 	_pego = golpe.resultado == Golpe.Resultado.RECIBIDO
 	Impacto.mostrar(get_parent(), golpe)
+	if _pego and ataque == "tenaza" and estado == Estado.ATACANDO:
+		_empezar_agarre(zona.vida.get_parent() as Arana)
 
 
 ## Le desviaron el golpe. No lo frena: pierde un poco de postura, y recién cuando se le termina queda descubierto.
@@ -649,6 +676,132 @@ func _acomodar_pinzas(delta: float) -> void:
 	if _estorba(global_position, rotation.y):
 		$ChoquePinzas.disabled = true
 		_mover(-global_basis.z * velocidad * delta, 0.0)
+
+
+# ---- cubrirse
+
+func _contar_corte(golpe: Golpe) -> void:
+	if not golpe.autor is Arana or _espera_cubrir > 0.0 or estado in [Estado.DESVIADO, Estado.AIRE, Estado.ENTERRANDO]:
+		return
+	_hartos.append(_t_vida)
+	_hartos = _hartos.filter(func(t: float) -> bool: return _t_vida - t < Ataques.HARTO_RATO)
+	_se_cubre = _hartos.size() >= Ataques.HARTO_CORTES
+
+
+## Devuelve si llegó a cubrirse: con la araña lejos, arriba o tapada ya no tiene de qué.
+func _empezar_cubierto() -> bool:
+	_se_cubre = false
+	_hartos.clear()
+	if not _hay_a_quien() or _arriba or _tapada() or modelo.pinza_derecha < 0.7:
+		return false
+	var d := objetivo.global_position - global_position
+	if Vector2(d.x, d.z).length() > Ataques.CUBRE_LEJOS:
+		return false
+	estado = Estado.CUBIERTO
+	_espera_cubrir = Ataques.CUBRE_CADA
+	_t_cubierto = Ataques.CUBRE_DURA
+	modelo.reproducir("tenaza", 0.08, true)
+	Sonidos.tocar(self, "escorpion_amenaza", 2.0, 1.3)
+	return true
+
+
+## Las pinzas cruzadas adelante, girando para seguirla. Después contesta siempre igual: el aguijonazo si la
+## tiene de frente, el coletazo si se le fue atrás; sin aguijón, los látigos.
+func _cubrirse(delta: float) -> float:
+	_t_cubierto -= delta
+	_mirarla(delta)
+	if _t_cubierto <= 0.0:
+		if colas and colas.crecida >= 1.0:
+			_empezar_latigo()
+		else:
+			_descansar(Ataques.DESCANSO_DESVIADO)
+			for nombre: String in ["aguijonazo", "coletazo"]:
+				if _hay_a_quien() and nombre in ataques and _puede(nombre) and _le_llega(nombre):
+					atacar(nombre)
+					break
+	return _hasta_cuadro(Ataques.CUBRE_CUADRO, 4.0)
+
+
+## A qué velocidad va la animación para quedarse clavada en ese cuadro.
+func _hasta_cuadro(cual: float, ritmo: float) -> float:
+	return ritmo if modelo.animacion.current_animation_position * Ataques.CUADROS < cual else 0.0
+
+
+func _defender(golpe: Golpe) -> Golpe.Resultado:
+	if estado != Estado.CUBIERTO or not golpe.autor is Arana:
+		return Golpe.Resultado.RECIBIDO
+	var d := (golpe.autor as Node3D).global_position - global_position
+	if absf(angle_difference(rotation.y, atan2(d.x, d.z))) > deg_to_rad(Ataques.CUBRE_FRENTE):
+		return Golpe.Resultado.RECIBIDO
+	golpe.suena_desviado = "guardia"
+	_t_cubierto = minf(_t_cubierto, Ataques.CUBRE_REBOTE)
+	return Golpe.Resultado.DESVIADO
+
+
+# ---- agarrar
+
+func _empezar_agarre(arana: Arana) -> void:
+	if not arana or arana.vida.actual <= 0.0:
+		return
+	_terminar_filos()
+	_pegando = false
+	_agarrada = arana
+	_agarrada_de = arana.global_position
+	_t_agarre = 0.0
+	arana.agarrar()
+	estado = Estado.AGARRANDO
+	Sonidos.tocar(self, "escorpion_amenaza", 2.0, 0.9)
+
+
+func _agarrar(delta: float) -> float:
+	if not is_instance_valid(_agarrada) or not _agarrada.agarrada:
+		_agarrada = null
+		_descansar()
+		return 1.0
+	_t_agarre += delta
+	var vuelta := _giro_para_tirar(delta)
+	if vuelta != 0.0 and not _mover(Vector3.ZERO, vuelta):  # las pinzas chocan con algo: se aparta y sigue girando
+		if not _mover(-global_basis.z * RECULA * delta, vuelta):
+			_mover(-global_basis.z * RECULA * delta, 0.0)
+	if _t_agarre >= Ataques.AGARRE_DURA:
+		_soltar_agarrada(global_basis.z * Ataques.AGARRE_TIRA.x + Vector3.UP * Ataques.AGARRE_TIRA.y)
+		Sonidos.tocar(self, "escorpion_cola")
+		get_tree().call_group("camara_accion", "sacudir", 0.25)
+		_descansar()
+		return 1.0
+	return _hasta_cuadro(Ataques.LISTA.tenaza.pega.y, 1.0)
+
+
+## La lleva entre las dos puntas. Se llama cuando el modelo ya tomó la pose de este paso.
+func _llevar_agarrada() -> void:
+	if not is_instance_valid(_agarrada) or not _agarrada.agarrada:
+		return
+	var sk: Skeleton3D = modelo.esqueleto
+	var medio := Vector3.ZERO
+	for arma: Array in Ataques.LISTA.tenaza.armas:
+		medio += sk.global_transform * sk.get_bone_global_pose(sk.find_bone(arma[0])) * (arma[2] as Vector3) / 2.0
+	_agarrada.llevar(_agarrada_de.lerp(medio + Vector3.DOWN * AGARRE_BAJO, smoothstep(0.0, 0.14, _t_agarre)))
+
+
+## Hacia adelante, si hay lugar para que vuele; si no, hacia el centro.
+func _giro_para_tirar(delta: float) -> float:
+	if not _terrario or _lugar_adelante() >= Ataques.AGARRE_LUGAR:
+		return 0.0
+	var d := _terrario.global_position - global_position
+	return clampf(angle_difference(rotation.y, atan2(d.x, d.z)), -Ataques.AGARRE_GIRO * delta, Ataques.AGARRE_GIRO * delta)
+
+
+func _lugar_adelante() -> float:
+	var desde := global_position + Vector3.UP * 2.0
+	var q := PhysicsRayQueryParameters3D.create(desde, desde + global_basis.z * 40.0, 1)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	return desde.distance_to(r.position) - Ataques.LISTA.tenaza.distancia.y if r else INF
+
+
+func _soltar_agarrada(vuelo: Vector3) -> void:
+	if is_instance_valid(_agarrada) and _agarrada.agarrada:
+		_agarrada.lanzar(vuelo, self)
+	_agarrada = null
 
 
 # ---- seguir a la araña
@@ -777,9 +930,10 @@ func _altura_del_suelo() -> float:
 
 # ---- golpes
 
-func _al_golpear(_golpe: Golpe) -> void:
+func _al_golpear(golpe: Golpe) -> void:
 	if vida.actual <= 0.0 or estado == Estado.MUERTO:
 		return
+	_contar_corte(golpe)
 	var cambia := false
 	if fase == 1 and vida.actual <= vida.maxima * FASE2_DESDE:
 		_fase_dos()
@@ -819,6 +973,7 @@ func _al_golpear(_golpe: Golpe) -> void:
 
 
 func _morir() -> void:
+	_soltar_agarrada(Vector3.ZERO)
 	_terminar_enterrar()
 	if colas:
 		colas.soltar_todo()
@@ -1399,12 +1554,21 @@ func _gesticular(delta: float) -> void:
 	if estado == Estado.AMENAZANDO:
 		alza = smoothstep(0.0, 0.3, _t_amenaza) * (1.0 - smoothstep(AMENAZA_DURA - 0.35, AMENAZA_DURA, _t_amenaza))
 		abre = maxf(abre, absf(sin(_t_amenaza / 0.42 * PI)) * alza)
+	# con la araña agarrada: la levanta, la sacude, y al tirarla baja de golpe
+	var sube := 0.0
+	if estado == Estado.AGARRANDO:
+		sube = 1.0 + 0.15 * sin(_t_agarre * TAU * 5.0) * smoothstep(Ataques.AGARRE_SUBE, Ataques.AGARRE_SUBE + 0.1, _t_agarre)
+	_levanta = move_toward(_levanta, sube, delta * (1.0 / Ataques.AGARRE_SUBE if sube > 0.0 else 9.0))
+	_cruza = move_toward(_cruza, 1.0 if estado == Estado.CUBIERTO else 0.0, delta * 8.0)
+	var sostiene := smoothstep(0.0, 1.0, minf(_levanta, 1.0)) + maxf(_levanta - 1.0, 0.0)
 	var respira := sin(_t_vida * TAU * 0.8) * 0.08 if estado == Estado.AIRE else sin(_t_vida * TAU * 0.55) * 0.025 if quieto or estado == Estado.AMENAZANDO else 0.0
 	var tiembla := sin(_t_vida * TAU * 7.0) * (0.06 + 0.1 * alza) if quieto or estado == Estado.AMENAZANDO else 0.0
 	modelo.gestos = {
-		"cuerpo": Basis(Vector3.RIGHT, respira - 0.4 * alza),
-		"brazo_L": Basis(Vector3.RIGHT, 0.6 * alza),
-		"brazo_R": Basis(Vector3.RIGHT, 0.6 * alza),
+		"cuerpo": Basis(Vector3.RIGHT, respira - 0.4 * alza + 0.4 * sostiene + 0.12 * _cruza),
+		"brazo_L": Basis(Vector3.BACK, -0.35 * _cruza) * Basis(Vector3.RIGHT, 0.6 * alza + 0.6 * sostiene + 0.35 * _cruza),
+		"brazo_R": Basis(Vector3.BACK, 0.35 * _cruza) * Basis(Vector3.RIGHT, 0.6 * alza + 0.6 * sostiene + 0.35 * _cruza),
+		"antebrazo_L": Basis(Vector3.RIGHT, 0.5 * _cruza),
+		"antebrazo_R": Basis(Vector3.RIGHT, 0.5 * _cruza),
 		"dedo_L": Basis(Vector3.RIGHT, 0.55 * abre),
 		"dedo_R": Basis(Vector3.RIGHT, 0.55 * abre),
 		"quelicero_L": Basis(Vector3.RIGHT, sin(_t_vida * TAU * 3.0) * 0.2),
