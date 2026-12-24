@@ -8,6 +8,7 @@ signal empezo_patron(nombre: String)
 
 const Ataques := preload("res://jefes/escorpion/ataques_escorpion.gd")
 const Destello := preload("res://jefes/escorpion/destello.gd")
+const FuerzaAtaque := preload("res://jefes/escorpion/fuerza_ataque.gd")
 const Veneno := preload("res://jefes/escorpion/veneno_escorpion.gd")
 const ColasLatigo := preload("res://jefes/escorpion/colas_latigo.gd")
 const Cria := preload("res://jefes/escorpion/cria_escorpion.gd")
@@ -74,6 +75,7 @@ const CAMBIO_FASE := 1.3
 const VENENO_DANO := 12.0
 const VENENO_AVISO := 0.55
 const VENENO_ENTRE := 0.14
+const VENENO_POSE := 21.0          # en este cuadro de la animación "escupir" se queda apuntando
 const VENENO_ARRIBA := 0.9         # la araña trepada este tiempo: le escupe
 const VENENO_CADA := 4.0
 const VENENO_LEJOS := Ataques.ARANA + 7.0 * TAMANO
@@ -164,12 +166,9 @@ var _pasos: Array = []        # los golpes del patrón, en orden
 var _paso := 0                # por cuál va
 var _ultimo := ""
 var _repetidos := 0
-var _sin_aire := 0            # cuántos ataques van desde la última vez que tomó aire
+var _toca_aire := false       # cambió de fase: después de rugir toma aire
 var _t_aire := 0.0            # cuánto le falta quieto
 var _cortes_aire := 0         # cuántos cortes recibió mientras tomaba aire
-var _cortes: Array[float] = []  # hace cuánto fue cada corte reciente
-var _espera_harto := 0.0
-var _harto := false           # en cuanto termine lo que está haciendo, toma aire
 var _arriba := false          # la araña está trepada: la espera cerca
 var _pegando := false
 var _perdido := false         # el golpe dio contra algo que la tapaba
@@ -177,6 +176,7 @@ var _t_desviado := 0.0
 var _dura_desviado := 1.0
 var _filos: Array[Filo] = []
 var _destellos: Array[MeshInstance3D] = []
+var _fuerza: MeshInstance3D    # el dibujo de la carga y del golpe contra la arena
 
 
 func _ready() -> void:
@@ -191,6 +191,8 @@ func _ready() -> void:
 	for i in 2:
 		_destellos.append(Destello.new())
 		add_child(_destellos[i])
+	_fuerza = FuerzaAtaque.new()
+	add_child(_fuerza)
 	for i in TRAMOS_SOLIDOS:
 		var medida: Vector2 = modelo.medida_cola(i)
 		var tramo := CapsuleShape3D.new()
@@ -234,7 +236,6 @@ func _physics_process(delta: float) -> void:
 	_sin_reaccion -= delta
 	_espera_enterrar -= delta
 	_espera_veneno -= delta
-	_contar_cortes(delta)
 	_espera_amenaza -= delta
 	_crecer_pinza(delta)
 	_cuidar_crias(delta)
@@ -304,6 +305,7 @@ func _physics_process(delta: float) -> void:
 	modelo.actualizar(delta, ritmo, estado != Estado.MUERTO)
 	_mover_cola_solida()
 	_mover_armas()
+	_fuerza.actualizar(delta, ataque if estado == Estado.ATACANDO else "", cuadro, Ataques.LISTA.get(ataque, {}), _filos)
 	_mover_colas(delta)
 	_avisar()
 
@@ -502,35 +504,17 @@ func _descansar(cuanto := -1.0) -> void:
 	_soltar_ataque()
 	estado = Estado.REPOSO
 	_pausa = Ataques.DESCANSO[fase - 1] if cuanto < 0.0 else cuanto
-	if _arriba:  # con la araña trepada no pelea de cerca: la sigue esperando abajo
-		return
-	_sin_aire += 1
-	if _harto or _sin_aire >= Ataques.AIRE_CADA[fase - 1]:
-		tomar_aire()
 
 
 ## Se queda quieto un rato: ni sigue a la araña, ni gira, ni ataca.
 func tomar_aire() -> void:
-	if _harto:
-		_espera_harto = Ataques.HARTO_ESPERA
-	_harto = false
-	_sin_aire = 0
+	_toca_aire = false
 	_cortes_aire = 0
-	_cortes.clear()
 	_soltar_ataque()
 	estado = Estado.AIRE
-	_t_aire = Ataques.AIRE_DURA[fase - 1]
+	_t_aire = Ataques.AIRE_DURA
 	modelo.reproducir("reposo", 0.3)
 	Sonidos.tocar(self, "escorpion_amenaza", 0.0, 0.7)
-
-
-## Lleva la cuenta de los cortes recientes.
-func _contar_cortes(delta: float) -> void:
-	_espera_harto -= delta
-	for i in _cortes.size():
-		_cortes[i] += delta
-	while not _cortes.is_empty() and _cortes[0] > Ataques.HARTO_RATO:
-		_cortes.pop_front()
 
 
 ## Terminó un golpe entero: va el que sigue del patrón. Si la araña ya se fue, lo corta y descansa.
@@ -744,8 +728,6 @@ func _al_golpear(_golpe: Golpe) -> void:
 		_fase_tres()
 		cambia = true
 	if cambia:  # le duele: se sacude un rato, pase lo que pase
-		_harto = false
-		_cortes.clear()
 		Sonidos.tocar(self, "escorpion_chillido", 0.0, 1.0 if fase == 2 else 0.85)
 		_terminar_enterrar()
 		_soltar_ataque()
@@ -754,6 +736,7 @@ func _al_golpear(_golpe: Golpe) -> void:
 		estado = Estado.GOLPEADO
 		_t_golpe = CAMBIO_FASE
 		_rugir = true
+		_toca_aire = true
 		_sin_reaccion = Ataques.ENTRE_REACCIONES * REACCION_FASE[fase - 1]
 		modelo.reproducir("golpe_recibido", 0.05, true)
 		return
@@ -762,12 +745,6 @@ func _al_golpear(_golpe: Golpe) -> void:
 		if _cortes_aire >= Ataques.AIRE_CORTES:
 			_t_aire = 0.0
 		return
-	_cortes.append(0.0)
-	if _cortes.size() >= Ataques.HARTO_CORTES and _espera_harto <= 0.0:
-		_harto = true
-		if estado in [Estado.REPOSO, Estado.SIGUIENDO, Estado.GOLPEADO]:
-			tomar_aire()
-			return
 	if estado == Estado.ENTERRANDO:  # con la cola clavada no se encoge: es el momento de pegarle
 		return
 	# mientras ataca o está tambaleando, los cortes no lo interrumpen
@@ -1186,10 +1163,10 @@ func _empezar_escupir() -> void:
 		colas.alzar(0)
 		colas.alzar(1)
 	else:
-		modelo.reproducir("aguijonazo", 0.12, true)
+		modelo.reproducir("escupir", 0.12, true)
 
 
-## Alza el aguijón (el principio del aguijonazo), lo apunta y escupe.
+## Alza el aguijón sobre el lomo, lo apunta y escupe.
 func _escupir(delta: float) -> float:
 	_t_accion += delta
 	if _t_accion < VENENO_AVISO:
@@ -1204,8 +1181,7 @@ func _escupir(delta: float) -> float:
 		_descansar()
 	if colas:
 		return 1.0
-	var fija: float = Ataques.LISTA.aguijonazo.fija / Ataques.CUADROS
-	return fija / VENENO_AVISO if _t_accion < VENENO_AVISO else 0.0
+	return VENENO_POSE / Ataques.CUADROS / VENENO_AVISO if _t_accion < VENENO_AVISO else 0.0
 
 
 ## Por dónde sale el veneno: la punta del aguijón, o de cada cola látigo.
@@ -1259,6 +1235,8 @@ var _crias_pendientes := 0
 func _cuidar_crias(delta: float) -> void:
 	crias = crias.filter(func(c: Node3D) -> bool: return is_instance_valid(c) and not c.muerta())
 	if fase < 3 or estado == Estado.MUERTO:
+		return
+	if _toca_aire or estado == Estado.AIRE:  # recién bajan cuando termina de tomar aire: antes no dejarían comer
 		return
 	_espera_crias -= delta
 	if _espera_crias > 0.0:
@@ -1330,9 +1308,10 @@ func _amenazar(delta: float) -> void:
 		if colas:
 			colas.soltar_todo()
 		modelo.reproducir("reposo", 0.3)
-		_sin_aire -= 1  # amenazar no lo cansa
 		_descansar()
 		_pausa = maxf(_pausa, 0.25)
+		if _toca_aire:
+			tomar_aire()
 
 
 ## Lo que lo hace parecer vivo, por encima de la animación: respira, chasquea las pinzas, tiembla el

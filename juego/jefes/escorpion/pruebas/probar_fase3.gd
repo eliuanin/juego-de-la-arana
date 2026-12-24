@@ -100,6 +100,8 @@ func _probar() -> void:
 	_comprobar(esc.fase == 3 and esc.modelo.cola_entera < 0.01 and esc.colas != null, "a un tercio se le parte la cola y le salen dos colas látigo")
 	_comprobar(esc.modelo.zonas.all(func(z: Node) -> bool: return z.name != "zona_aguijon"), "el aguijón viejo ya no recibe golpes")
 	_comprobar(not esc._puede("aguijonazo") and not esc._puede("coletazo"), "y ya no hace aguijonazos ni coletazos")
+	while esc._toca_aire or esc.estado == esc.Estado.AIRE:  # ruge y toma aire: las crías bajan después
+		await _pasar(1)
 	await _pasar(240)
 	_comprobar(esc.crias.size() == esc.CRIAS_AL_EMPEZAR, "le bajan %d crías del lomo" % esc.crias.size())
 
