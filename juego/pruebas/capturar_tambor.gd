@@ -1,6 +1,6 @@
 extends SceneTree
 ## Saca capturas del tambor del sapo: puesto, en su pedestal, y el coletazo con la onda.
-## godot --path juego --fixed-fps 60 --script res://pruebas/capturar_tambor.gd -- CARPETA PARTE   (PARTE: puesto u onda)
+## godot --path juego --fixed-fps 60 --script res://pruebas/capturar_tambor.gd -- CARPETA PARTE   (PARTE: puesto, onda, atras o frente; las dos últimas sacan cuadro por cuadro, para un video)
 
 var _destino: String
 var _camara := Camera3D.new()
@@ -46,6 +46,9 @@ func _capturar() -> void:
 	if parte == "onda":
 		await _capturar_onda(casa, arana)
 		return
+	if parte in ["atras", "frente"]:
+		await _filmar(casa, arana, parte)
+		return
 	_mirar(pedestal.position + Vector3(1.6, 2.6, 5.0), pedestal.position + Vector3(0, 0.9, 0))
 	await _cuadros(20)
 	await _foto("pedestal")
@@ -88,4 +91,33 @@ func _capturar_onda(casa: Node3D, arana: Arana) -> void:
 	for i in 6:
 		await _foto("onda%d" % i)
 		await _cuadros(6)
+	quit()
+
+
+## Todo el ataque, a 30 cuadros por segundo: correr con --fixed-fps 30.
+func _filmar(casa: Node3D, arana: Arana, desde: String) -> void:
+	arana.llevar_tambor(true)
+	for n in ["ColaEscorpion", "EntradaSapo", "EntradaEscorpion"]:
+		casa.get_node(n).hide()
+	casa.get_node("Muneco").position = Vector3(3.2, 0, 0)
+	arana.colocar(Vector3(10, 0, 0))
+	arana.mirar_hacia(Vector2(-1, 0))
+	await _cuadros(20)
+	if desde == "atras":
+		_mirar(Vector3(16.5, 4.6, 2.2), Vector3(5.5, 0.6, -0.4))
+	else:
+		_mirar(Vector3(2.6, 2.6, 6.0), Vector3(6.6, 0.7, 0.0))
+	await _cuadros(5)
+	arana.katana.atacar()
+	arana.katana.apretado = true
+	var desde_armado := 0
+	for i in 100:
+		if arana.katana.golpe == KatanaArana.RETUMBO:
+			desde_armado += 1
+		if desde_armado == 18:
+			arana.katana.apretado = false
+		await process_frame
+		if i >= 22:
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_jpg(_destino.path_join("%s_%03d.jpg" % [desde, i - 22]), 0.93)
 	quit()
