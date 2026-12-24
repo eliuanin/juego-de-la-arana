@@ -937,11 +937,6 @@ func _mover(paso: Vector3, vuelta: float) -> bool:
 	var angulo := rotation.y + vuelta
 	var lugar := _adentro(global_position + paso, angulo)
 	if _estorba(lugar, angulo):
-		if paso.length() < 0.001 and not _estorba(lugar, angulo, SIN_ARANA) and not _estorba(global_position, rotation.y, SIN_ARANA):
-			# girando en el lugar solo la toparía a ella: gira igual y ella se corre. Si no, con la araña pegada
-			# al costado no podía girar y se abría, y ella lo iba arrastrando hasta meterlo en las rocas.
-			rotation.y = angulo
-			return true
 		if not _estorba(global_position, rotation.y):
 			return _rodear(paso)
 		# ya estaban encimados (cayó encima): solo vale alejarse
