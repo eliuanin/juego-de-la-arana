@@ -8,7 +8,7 @@ const VISTAS := [
 	["tres_cuartos", Vector3(11, 6.0, 15), Vector3(0, 4.2, -0.6), 34.0],
 	["costado", Vector3(19, 5.0, 0), Vector3(0, 4.2, -0.9), 34.0],
 	["atras", Vector3(-9, 7.5, -17), Vector3(0, 4.0, -1.0), 34.0],
-	["cara", Vector3(2.2, 7.2, 8.0), Vector3(0, 6.9, 0.5), 28.0],
+	["cara", Vector3(1.6, 5.3, 9.5), Vector3(0, 6.2, 0.9), 26.0],
 	["tamano", Vector3(20, 6.0, 13), Vector3(0, 3.6, 4.0), 42.0],
 	["abierta", Vector3(11, 6.0, 15), Vector3(0, 4.6, 0.4), 38.0],
 ]
@@ -47,6 +47,10 @@ func _capturar(destino: String) -> void:
 	var cam := Camera3D.new()
 	root.add_child(cam)
 	var sk: Skeleton3D = mantis.find_children("*", "Skeleton3D", true, false)[0]
+	var an: AnimationPlayer = mantis.find_children("*", "AnimationPlayer", true, false)[0]
+	an.play("reposo")
+	an.seek(0.0, true)
+	an.pause()
 	for v: Array in VISTAS:
 		arana.visible = v[0] == "tamano"
 		if v[0] == "abierta":

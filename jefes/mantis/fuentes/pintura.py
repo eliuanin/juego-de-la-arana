@@ -4,9 +4,9 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter
 import piezas as Z
 
 hexc = lambda s: np.array([int(s[i:i + 2], 16) for i in (0, 2, 4)], np.float32) / 255
-VERDE, SOMBRA, CLARO, TINTA = hexc('6E9F3A'), hexc('38591F'), hexc('A9C75C'), hexc('1b1d24')
-BLANCO, ROSA, FUERTE = hexc('F8F3EF'), hexc('EE9DB5'), hexc('C2476F')
-OSCURO, CREMA, PALIDO = hexc('8E2C50'), hexc('F3DFA8'), hexc('FBDCE4')
+VERDE, SOMBRA, CLARO, TINTA = hexc('6E9F3A'), hexc('38591F'), hexc('A9C75C'), hexc('15141a')
+NEGRO, HONDO, FORRO = hexc('2B2724'), hexc('1A1716'), hexc('D3C39C')
+CREMA, SOMBRIO, OCRE = hexc('EFE3C8'), hexc('4A3B26'), hexc('A8864A')
 def mez(a, b, t): t = np.clip(t, 0, 1)[..., None]; return a * (1 - t) + b * t
 
 
@@ -24,67 +24,67 @@ def cuerpo(datos, pos, normal, usado):
     # patas de caza: filo claro, lomo oscuro, y adentro la mancha de ojo que muestran las mantis para asustar
     f = es(Z.FEMUR); pon(f & (lo < -.55), CLARO); pon(f & (lo > .8), SOMBRA); pon(f & (t > .93), SOMBRA)
     ax = np.abs(x); C, F = Z.CODO, Z.PUNTA_FEMUR; d = (F - C) / np.linalg.norm(F - C); q = np.stack([ax, y, z], -1) - (C + (F - C) * .36); q = q - (q @ d)[..., None] * d * .35; R = np.linalg.norm(q * [0.55, 1, 1], axis=-1)
-    adentro = f & (normal[..., 0] * np.sign(x) < -.15); pon(adentro & (R < .30), TINTA); pon(adentro & (R < .20), FUERTE); pon(adentro & (R < .10), hexc('FDF7E6'))
+    adentro = f & (normal[..., 0] * np.sign(x) < -.15); pon(adentro & (R < .30), TINTA)
     h = es(Z.HOJA); pon(h & (lo < -.2), CLARO); pon(h & (t > .72), mez(VERDE, SOMBRA, (t - .72) * 6)[h & (t > .72)]); pon(h & (t > .90), TINTA); pon(h & (lo > .75) & (t < .72), SOMBRA)
     e = es(Z.ESPINA); pon(e, hexc('EFE3B0')); pon(e & (t > .55), hexc('4a2438'))
     # cabeza
     c = es(Z.CABEZA); p = np.stack([ax, y, z], -1) - Z.CAB; px, py, pz = [p[..., i] for i in range(3)]
-    pon(c & (py < -.05) & (pz < .10 - .6 * px), CLARO); pon(c & (pz > .60) & (py > -.33), SOMBRA, .7); pon(c & (px < .035) & (pz > -.2) & (pz < .75), SOMBRA)
-    pon(c & (np.abs(px - .10 - (.30 - pz) * .17) < .02) & (pz < .16) & (pz > -.55) & (py < 0), SOMBRA); pon(c & (pz < -.86), SOMBRA)
-    pon(es(Z.MANDIBULA), SOMBRA); pon(es(Z.MANDIBULA) & (t > .6), TINTA); pon(es(Z.ANTENA), SOMBRA); pon(es(Z.ANTENA) & (t < .09), CLARO); pon(es(Z.ANTENA) & (np.sin(t * 62) > .8), VERDE); pon(es(Z.OCELO), hexc('F3DFA8'))
-    # ojo claro con la pupila falsa de las mantis, que siempre parece mirarte
-    o = es(Z.OJO); pon(o, hexc('F0E48C')); u = p - np.array([.90, -.10, .32])
-    g = np.hypot((u[..., 0] + .05 + .30 * u[..., 2]) / .60, (u[..., 2] - .0)) ; pon(o & (py < -.12) & (g < .235), hexc('C99A2E')); pon(o & (py < -.12) & (g < .165), TINTA)
-    b = u[..., 2] - .13 - .45 * u[..., 0]; pon(o & (b > 0), VERDE); pon(o & (np.abs(b) < .022), TINTA)      # párpado: baja hacia el medio, mirada severa
-    pon(o & (py > .16), VERDE)
-    T *= (1 + .035 * np.clip(nz, -1.5, 1.5) * ~es(Z.OJO, Z.OCELO))[..., None]
+    pon(c, SOMBRA); pon(c & (normal[..., 2] > .35), VERDE); pon(c & (px > 1.16), mez(CREMA, TINTA, (px - 1.24) * 9)[c & (px > 1.16)])       # cuernos con la punta negra
+    pon(es(Z.MANDIBULA), CREMA); pon(es(Z.MANDIBULA) & (t < .16), SOMBRA); pon(es(Z.MANDIBULA) & (t > .74), TINTA)
+    pon(es(Z.ANTENA), SOMBRA); pon(es(Z.ANTENA) & (np.sin(t * 62) > .8), VERDE)
+    # ojo negro con una raja encendida, sin pupila: no se sabe a quién mira
+    o = es(Z.OJO); pon(o, TINTA); lin = Z.OJO_B - Z.OJO_A; q = (p - Z.OJO_A) @ lin / (lin @ lin); alto = pz - (Z.OJO_A[2] + lin[2] * q) + .015
+    an = .062 * np.clip(np.sin(np.pi * np.clip((q - .08) / .84, 0, 1)), 0, 1) ** .7; fr = o & (normal[..., 1] < .25)
+    pon(fr & (np.abs(alto) < an), hexc('B9A36A')); pon(fr & (np.abs(alto) < an - .016), hexc('FBF1D2'))
+    # trapo: negro, con el ribete crema en la abertura
+    b = es(Z.TRAPO); pon(b, NEGRO); raja = np.maximum(np.maximum(-.24 + .46 * px - pz, pz - (.30 + .62 * px)), py.copy()); pon(b & (raja < .035), HONDO); pon(b & (raja > .05) & (raja < .085) & (pz > .1), CREMA)
+    T *= (1 + .035 * np.clip(nz, -1.5, 1.5) * ~es(Z.OJO))[..., None]
     ix = distance_transform_edt(~usado, return_distances=False, return_indices=True); return np.clip(T[ix[0], ix[1]], 0, 1)
 
 
-def flor(img, x, y, r, giro, petalo, centro, raya, esc=(1, 1)):
-    """flor de cinco pétalos con la punta partida"""
-    s = 16; o = np.array([x, y]); P = lambda q: np.rint((np.asarray(q) * esc + o) * s).astype(np.int32); g_ = max(1, int(r * min(esc) * .05))
-    for k in range(5):
-        a = giro + k * 2 * np.pi / 5; d, l = np.array([np.cos(a), np.sin(a)]), np.array([-np.sin(a), np.cos(a)]); g = np.linspace(0, 1, 14); w = .40 * np.sin(np.pi * g ** .8) ** .8
-        q = np.concatenate([np.outer(g, d) + np.outer(w, l), [d * .86], (np.outer(g, d) - np.outer(w, l))[::-1]]); q[13] = d * .99 + l * .13; q[15] = d * .99 - l * .13; q = P(q * r)
-        cv2.fillPoly(img, [q], petalo, cv2.LINE_AA, 4); cv2.polylines(img, [q], True, raya, g_, cv2.LINE_AA, 4)
-        cv2.line(img, tuple(P(d * r * .15)), tuple(P(d * r * .55)), raya, g_, cv2.LINE_AA, 4)
-    c = np.linspace(0, 6.283, 20); cv2.fillPoly(img, [P(np.stack([np.cos(c), np.sin(c)], 1) * r * .18)], centro, cv2.LINE_AA, 4)
+def emblema(img, x, y, r, esc):
+    """escudo: dos hoces cruzadas dentro de un aro"""
+    s = 16; P = lambda q: np.rint((np.asarray(q) * r * esc + [x, y]) * s).astype(np.int32); a = np.linspace(0, 2 * np.pi, 60); c = tuple(float(v) for v in CREMA); h = tuple(float(v) for v in HONDO)
+    aro = lambda R: np.stack([np.cos(a), np.sin(a)], 1) * R
+    cv2.fillPoly(img, [P(aro(1))], c, cv2.LINE_AA, 4); cv2.fillPoly(img, [P(aro(.86))], h, cv2.LINE_AA, 4)
+    g = np.linspace(-.35, 2.5, 24)
+    for k in (-1, 1):
+        hoja = np.concatenate([np.stack([np.cos(g), np.sin(g)], 1) * .52, (np.stack([np.cos(g), np.sin(g)], 1) * .52 * np.array([1, .72]) + [-.02, -.02])[::-1]]); hoja = hoja * [k, 1] + [k * .12, .08]
+        cv2.fillPoly(img, [P(hoja)], c, cv2.LINE_AA, 4); cv2.fillPoly(img, [P(np.array([(k * .60, -.05), (k * .68, .0), (-k * .34, -.70), (-k * .42, -.62)]))], c, cv2.LINE_AA, 4)
+
+
+def escamas(b, filas, columnas, desde, hasta, eje_u, gana, sem):
+    """triángulos de escama (uroko): apretados en el ruedo y cada vez más sueltos hacia arriba"""
+    h, w = b.shape[:2]; r = np.random.default_rng(sem); im = b.copy(); s = 16
+    for f in range(filas):
+        for c in range(columnas):
+            q0, q1 = desde + (hasta - desde) * f / filas, desde + (hasta - desde) * (f + 1) / filas; a = (c + .5 * (f % 2)) / columnas; m = .5 / columnas
+            if r.random() > gana(a + m) * ((f + 1) / filas) ** 1.3: continue
+            for tri in ([(a, q1), (a + 2 * m, q1), (a + m, q0)],): cv2.fillPoly(im, [np.rint(np.array([eje_u(*p) for p in tri]) * [w, h] * s).astype(np.int32)], tuple(float(v) for v in (CREMA if r.random() < .8 else OCRE)), cv2.LINE_AA, 4)
+    b[:] = im
 
 
 def kimono(telas, N=2048):
-    """telas: los puntos en el espacio de falda, torso y manga, para que las flores no salgan estiradas"""
-    T = np.tile(BLANCO, (N, N, 1)).astype(np.float32); r = np.random.default_rng(11); col = lambda c: tuple(float(v) for v in c)
+    """telas: los puntos en el espacio de falda, torso y manga, para que los dibujos no salgan estirados"""
+    T = np.tile(NEGRO, (N, N, 1)).astype(np.float32)
     def zona(R): x, y, w, h = [int(round(v * N)) for v in R]; return T[y:y + h, x:x + w]
-    def flores(b, n, donde, radios, tela, sep=1.12):
-        """radios en unidades del modelo"""
-        nu, nv = tela.shape[:2]; du = np.linalg.norm(np.gradient(tela, axis=0), axis=2) * nu / b.shape[1]; dv = np.linalg.norm(np.gradient(tela, axis=1), axis=2) * nv / b.shape[0]
-        h, w = b.shape[:2]; im = b.copy(); ya = []
-        for _ in range(9000):
-            if len(ya) >= n: break
-            x, y = r.random() * w, r.random() * h; q = r.uniform(*radios)
-            i, j = int(x / w * nu), int(y / h * nv); lugar = tela[i, j]
-            if not donde(x / w, y / h) or any(np.linalg.norm(lugar - a) < (q + d) * sep for a, d in ya): continue
-            z = r.random(); ya.append((lugar, q)); flor(im, x, y, q, r.random() * 6, col(FUERTE if z < .34 else ROSA if z < .67 else BLANCO), col(CREMA), col(OSCURO if z < .34 else FUERTE), (1 / max(du[i, j], 1e-3), 1 / max(dv[i, j], 1e-3)))
-        for _ in range(n * 2):                                                    # pétalos sueltos
-            x, y = r.random() * w, r.random() * h
-            i, j = int(x / w * nu), int(y / h * nv)
-            if donde(x / w, y / h): cv2.ellipse(im, (int(x), int(y)), (int(.06 / max(du[i, j], 3e-3)), int(.045 / max(dv[i, j], 3e-3))), r.random() * 180, 0, 360, col(ROSA), -1, cv2.LINE_AA)
-        b[:] = im
-    # falda: blanca arriba, se tiñe de rosa hacia el ruedo; v = 0 es la cintura
-    b = zona(Z.R_FALDA); h, w = b.shape[:2]; v = np.linspace(0, 1, h)[:, None] * np.ones((1, w)); u = np.linspace(0, 1, w)[None] * np.ones((h, 1)); on = .025 * np.sin(u * 40) + .015 * np.sin(u * 93 + 1)
-    b[:] = mez(BLANCO, PALIDO, (v + on > .50) * 1.); b[:] = mez(b, ROSA, (v + on > .76) * .85)
-    ang = lambda a: abs((a * 400 - 26 + 180) % 360 - 180); flores(b, 34, lambda a, c: .30 < c < .86 and (ang(a) < 42 or ang(a) > 135), (.17, .36), telas[0]); b[v > .945] = FUERTE; b[(v > .925) & (v < .933)] = FUERTE
-    b[(u > .985)] = FUERTE; b[(u > .975) & (u < .979)] = FUERTE; b[u < .006] = FUERTE
-    b = zona(Z.R_TORSO); flores(b, 11, lambda a, c: c > .45 and (.12 < a < .88), (.12, .20), telas[1])
+    def escudo(b, u, v, radio, tela):
+        nu, nv = tela.shape[:2]; i, j = int(u * nu) % nu, int(v * nv); du = np.linalg.norm(np.gradient(tela, axis=0), axis=2)[i, j] * nu / b.shape[1]; dv = np.linalg.norm(np.gradient(tela, axis=1), axis=2)[i, j] * nv / b.shape[0]
+        im = b.copy(); emblema(im, u * b.shape[1], v * b.shape[0], radio, np.array([1 / du, 1 / dv])); b[:] = im
+    # falda: v = 0 es la cintura
+    b = zona(Z.R_FALDA); h, w = b.shape[:2]; v = np.linspace(0, 1, h)[:, None] * np.ones((1, w)); u = np.linspace(0, 1, w)[None] * np.ones((h, 1))
+    b[v > .60] = HONDO; ang = lambda a: abs((a * 400 - 26 + 180) % 360 - 180); escamas(b, 6, 76, .56, .91, lambda a, q: (a, q), lambda a: 1.05 if ang(a) < 48 or ang(a) > 130 else .25, 5)
+    b[v > .955] = CREMA; b[(v > .925) & (v < .935)] = CREMA; b[(u > .988) | (u < .005)] = CREMA
+    b = zona(Z.R_TORSO); escudo(b, .5, .56, .42, telas[1])
     # manga: u da la vuelta (arriba, un lado, abajo, el otro lado); v va del hombro a la boca
-    b = zona(Z.R_MANGA); h, w = b.shape[:2]; v = np.linspace(0, 1, h)[:, None] * np.ones((1, w)); u = np.linspace(0, 1, w)[None] * np.ones((h, 1)); baja = 1 - np.abs(u * 2 - 1); on = .012 * np.sin(v * 21)
-    b[:] = mez(b, PALIDO, (baja + on > .60) * 1.); b[:] = mez(b, ROSA, (baja + on > .76) * .85); flores(b, 20, lambda a, c: 1 - abs(a * 2 - 1) > .42 and .28 < c < .86, (.14, .27), telas[2]); b[v > .95] = FUERTE; b[(v > .925) & (v < .934)] = FUERTE
-    b = zona(Z.R_CUELLO); b[:] = FUERTE; b[int(b.shape[0] * .86):] = ROSA
-    # faja: rosa fuerte con rombos
-    b = zona(Z.R_FAJA); h, w = b.shape[:2]; b[:] = FUERTE; X, Y = np.meshgrid(np.arange(w), np.arange(h)); p = h / 3.2; d = np.abs((X / p) % 1 - .5) + np.abs((Y / p) % 1 - .5); b[(d > .40) & (d < .46)] = ROSA; b[d < .10] = CREMA; b[:int(h * .10)] = OSCURO; b[int(h * .90):] = OSCURO
-    b = zona(Z.R_MONO); h, w = b.shape[:2]; b[:] = FUERTE; Y = np.linspace(0, 1, h)[:, None] * np.ones((1, w)); b[(Y < .09) | (Y > .91)] = ROSA; b[np.abs(Y - .5) < .012] = OSCURO; b[np.abs(np.abs(Y - .5) - .2) < .010] = OSCURO
-    b = zona(Z.R_COLA); h, w = b.shape[:2]; b[:] = FUERTE; Y = np.linspace(0, 1, h)[:, None] * np.ones((1, w)); X = np.linspace(0, 1, w)[None] * np.ones((h, 1)); b[(Y < .10) | (Y > .90) | (X > .95)] = ROSA; flores(b, 5, lambda a, c: a > .45 and .3 < c < .7, (.13, .17), telas[3])
-    for n, c in dict(rosa=ROSA, fuerte=FUERTE, blanco=BLANCO, oscuro=OSCURO, crema=CREMA, palido=PALIDO).items():
+    b = zona(Z.R_MANGA); h, w = b.shape[:2]; v = np.linspace(0, 1, h)[:, None] * np.ones((1, w)); u = np.linspace(0, 1, w)[None] * np.ones((h, 1)); b[1 - np.abs(u * 2 - 1) > .62] = HONDO
+    for lado in (0, 1): escamas(b, 6, 9, .58, .93, (lambda a, q: (q / 2, a)) if lado == 0 else (lambda a, q: (1 - q / 2, a)), lambda a: 1.05 if a > .3 else .3, 8 + lado)
+    b[v > .955] = CREMA; b[(v > .92) & (v < .932)] = CREMA
+    b = zona(Z.R_CUELLO); b[:] = CREMA; b[int(b.shape[0] * .84):] = OCRE
+    # faja: ocre apagado con rombos negros
+    b = zona(Z.R_FAJA); h, w = b.shape[:2]; b[:] = OCRE; X, Y = np.meshgrid(np.arange(w), np.arange(h)); p = h / 3.2; d = np.abs((X / p) % 1 - .5) + np.abs((Y / p) % 1 - .5); b[(d > .38) & (d < .46)] = HONDO; b[d < .12] = HONDO; b[:int(h * .10)] = HONDO; b[int(h * .90):] = HONDO
+    b = zona(Z.R_BUF); b[:] = NEGRO; Y = np.linspace(0, 1, b.shape[0]); b[(Y < .07) | (Y > .93)] = HONDO
+    b = zona(Z.R_COLA); h, w = b.shape[:2]; b[:] = OCRE; Y = np.linspace(0, 1, h)[:, None] * np.ones((1, w)); X = np.linspace(0, 1, w)[None] * np.ones((h, 1)); b[(Y < .10) | (Y > .90) | (X > .80)] = HONDO; b[(X > .84) & (X < .88)] = CREMA
+    for n, c in dict(forro=FORRO, ribete=CREMA, interior=HONDO, sombra=SOMBRIO, cordon=CREMA, tela=NEGRO).items():
         x, y = [int(k * N) for k in Z.LISOS[n]]; T[y - 60:y + 60, x - 60:x + 60] = c
     return np.clip(T, 0, 1)

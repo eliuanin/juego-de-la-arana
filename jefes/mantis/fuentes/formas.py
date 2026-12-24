@@ -104,4 +104,8 @@ def cap(p, a, b, ra, rb):
 def esculpir(parte, f, mi, ma, paso):
     ej = [np.arange(mi[i], ma[i] + paso, paso) for i in range(3)]; G = np.stack(np.meshgrid(*ej, indexing='ij'), -1)
     v, c, _, _ = marching_cubes(f(G), 0, spacing=(paso,) * 3); v = v + mi
+    # se queda con el pedazo más grande: en las puntas finas quedan migas sueltas
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    _, g = connected_components(coo_matrix((np.ones(len(c) * 2), (np.r_[c[:, 0], c[:, 1]], np.r_[c[:, 1], c[:, 2]])), (len(v),) * 2), False)
+    ok = g == np.bincount(g).argmax(); c = c[ok[c[:, 0]]]; v = v[ok]; c = (np.cumsum(ok) - 1)[c]
     return Pieza(v, c[:, ::-1], None, np.stack([np.full(len(v), parte), np.zeros(len(v)), np.zeros(len(v))], 1))

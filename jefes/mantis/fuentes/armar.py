@@ -31,9 +31,9 @@ def objeto(nombre, p):
 # ---------- mallas ----------
 organico = Z.cuerpo() + Z.cabeza() + Z.patas_de_andar(); caza = Z.patas_de_caza()
 cuerpo = objeto('cuerpo', juntar(organico + caza)); n_cuerpo = sum(len(p.f) for p in organico)
-falda, torso, mangas, mono = Z.falda(), Z.torso(), Z.manga(), Z.mono(); TELAS = [falda.P, torso.P, mangas[0].P, mono[-2].P]
-kimono = objeto('kimono', juntar([falda, Z.falda(1), torso, *Z.cuellos(), *mangas]))
-faja = objeto('faja', juntar(Z.faja() + mono))
+falda, torso, mangas = Z.falda(), Z.torso(), Z.manga(); TELAS = [falda.P, torso.P, mangas[0].P]
+kimono = objeto('kimono', juntar([falda, Z.falda(1), torso, *Z.cuellos(), *mangas, *Z.bufanda()]))
+faja = objeto('faja', juntar(Z.faja() + Z.nudo()))
 
 # ---------- texturas ----------
 solo(cuerpo); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.0015); bpy.ops.object.mode_set(mode='OBJECT')
@@ -71,18 +71,31 @@ for o in [o for o in S.objects if o.type == 'MESH']:
     bpy.ops.object.vertex_group_limit_total(limit=4); bpy.ops.object.vertex_group_normalize_all(lock_active=False)
 
 # ---------- reposo: respira, se hamaca como una hoja, mueve las antenas; los pies no se mueven ----------
-N = 150; arm.animation_data_create(); ac = bpy.data.actions.new('reposo'); ac.use_fake_user = True; arm.animation_data.action = ac
+N = 150; AGACHA = -.70; arm.animation_data_create(); ac = bpy.data.actions.new('reposo'); ac.use_fake_user = True; arm.animation_data.action = ac
 def giros(t):
-    w = 2 * math.pi * t / N; s = math.sin; G = {'pecho': (.018 * s(w), .035 * s(w), 0), 'cuello': (0, -.02 * s(w), 0), 'cabeza': (.03 * s(w - .5), -.02 * s(w), .10 * s(w - .8)), 'abdomen_1': (.02 * s(2 * w), 0, 0), 'abdomen_2': (.03 * s(2 * w - .5), 0, 0)}
+    w = 2 * math.pi * t / N; s = math.sin; G = {'pecho': (.20 + .018 * s(w), .035 * s(w), 0), 'cuello': (-.06, -.02 * s(w), 0), 'cabeza': (.12 + .03 * s(w - .5), -.02 * s(w), .10 * s(w - .8)), 'abdomen_1': (.02 * s(2 * w), 0, 0), 'abdomen_2': (.03 * s(2 * w - .5), 0, 0)}
     for i in (1, 2, 3): G[f'cola{i}'] = (.018 * s(w - .5 * i), 0, .015 * s(w - .6 * i))
+    for i in (1, 2, 3): G[f'bufanda{i}'] = (.07 * s(2 * w - .9 * i), 0, .06 * s(w - .8 * i))
     G['falda1'] = (.02 * s(w - .5), 0, 0); G['falda2'] = (.035 * s(w - 1), 0, 0)
     for l, k in (('L', 1), ('R', -1)):
         for i in (1, 2, 3): G[f'antena{i}_{l}'] = (.05 * s(2 * w - .6 * i + k), .05 * k * s(3 * w - .7 * i + k), 0)
         G['coxa_' + l] = (.025 * s(w - .3), 0, 0); G['femur_' + l] = (.03 * s(w - .7 + .3 * k), 0, 0); G['hoja_' + l] = (.05 * s(2 * w + k), 0, 0); G['mandibula_' + l] = (0, 0, .10 * k * max(0, s(3 * w)))
-        G['manga1_' + l] = (.03 * s(w - .8), -.03 * s(w - .6), 0); G['manga2_' + l] = (.05 * s(w - 1.3), -.05 * s(w - 1.1), 0); G['mono_' + l] = (0, .03 * k * s(w - .5), 0); G['punta1_' + l] = (.02 * s(w - .7), 0, 0); G['punta2_' + l] = (.03 * s(w - 1.2), 0, 0)
+        G['manga1_' + l] = (.03 * s(w - .8), -.03 * s(w - .6), 0); G['manga2_' + l] = (.05 * s(w - 1.3), -.05 * s(w - 1.1), 0); G['punta1_' + l] = (.02 * s(w - .7), 0, 0); G['punta2_' + l] = (.03 * s(w - 1.2), 0, 0)
     return G
+def agachar(t):
+    """baja la cadera y dobla las cuatro patas de andar para que los pies queden donde estaban"""
+    baja = Vector((0, -.12, AGACHA + .03 * math.sin(4 * math.pi * t / N))); B = ad.bones; pb = arm.pose.bones['cadera']
+    pb.location = B['cadera'].matrix_local.to_quaternion().inverted() @ baja; pb.keyframe_insert('location', frame=t, group='cadera')
+    for k in 'MT':
+        for l in 'LR':
+            m, c, p = [B[f'{n}{k}_{l}'] for n in ('muslo', 'canilla', 'pie')]; a, b, f = m.head_local, c.head_local, p.head_local; A = a + baja
+            la, lb = (b - a).length, (f - b).length; d = f - A; D = d.length; u = d / D; x = (la * la + D * D - lb * lb) / (2 * la * D); pol = b - A; pol = (pol - pol.dot(u) * u).normalized(); K = A + u * la * x + pol * la * math.sqrt(max(0, 1 - x * x))
+            q1, q2 = (b - a).rotation_difference(K - A), (f - b).rotation_difference(f - K)
+            for h, q in ((m, q1), (c, q1.inverted() @ q2), (p, q2.inverted())):
+                R = h.matrix_local.to_quaternion(); pb = arm.pose.bones[h.name]; pb.rotation_quaternion = R.inverted() @ q @ R; pb.keyframe_insert('rotation_quaternion', frame=t, group=h.name)
 for pb in arm.pose.bones: pb.rotation_mode = 'QUATERNION'
-for t in range(0, N + 1, 5):
+for t in range(0, N + 1, 3):
+    agachar(t)
     for n, g in giros(t).items():
         R = ad.bones[n].matrix_local.to_quaternion(); q = Quaternion((0, 0, 1), g[2]) @ Quaternion((0, 1, 0), g[1]) @ Quaternion((1, 0, 0), g[0]); pb = arm.pose.bones[n]; pb.rotation_quaternion = R.inverted() @ q @ R; pb.keyframe_insert('rotation_quaternion', frame=t, group=n)
 S.frame_start, S.frame_end = 0, N; S.frame_set(0)
