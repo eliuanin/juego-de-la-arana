@@ -1,7 +1,8 @@
 class_name ModeloMantis
 extends Node3D
 ## El cuerpo que se ve: viste mantis.glb al estilo del juego, pasa el reposo y le suma encima la mirada, los
-## pasos para girar en el lugar y el sacudón cuando le pegan. También arma la fase 2: se le caen los brazos,
+## pasos, las reverencias y el sacudón cuando le pegan. Los pies quedan clavados en el piso y dan un paso cuando el
+## cuerpo se les va, así camina para cualquier lado y gira sin patinar. También arma la fase 2: se le caen los brazos,
 ## los ojos se ponen rojos, crece y de la espalda le salen las hoces fantasma. No sabe nada de pelear.
 ## Los modelos se hacen en jefes/mantis/fuentes.
 
@@ -11,6 +12,7 @@ const HALO := preload("res://jefes/mantis/hoz_halo.gdshader")
 const TINTA := 2.4
 const TAMANO_FASE2 := 1.25
 const OJOS_ROJOS := Color(1.0, 0.07, 0.05)
+const OJOS_CREMA := Color("fff3cf")
 const VIOLETA := Color("8a3ffc")
 ## Las capas del resplandor, de adentro para afuera: grosor, fuerza y color. La primera hace de contorno.
 const CAPAS := [[0.022, 1.0, Color("d8b4ff")], [0.06, 0.34, Color("6a2be0")], [0.13, 0.17, Color("6a2be0")], [0.23, 0.09, Color("6a2be0")]]
@@ -20,48 +22,94 @@ const MANGAS := 0.75
 ## Hasta dónde gira la cabeza para seguirla, y qué tan rápido.
 const CABEZA_GIRO := 0.8
 const CABEZA_RAPIDEZ := 3.0
-## Los pasos para girar en el lugar: cuánto levanta las patas y cuántas vueltas del paso por segundo.
-const PASO_ALTO := 0.22
-const PASO_RITMO := 2.2
+## Las patas, de a dos cruzadas: nunca se levantan las cuatro juntas.
+const PATAS := [["M_L", 0], ["T_R", 0], ["M_R", 1], ["T_L", 1]]
+## Cuánto se le puede ir el cuerpo a un pie antes de dar el paso, cuánto dura y cuánto lo levanta. Un pie que
+## quedó más lejos que ARRASTRA va a la rastra: pasa cuando se lanza.
+const PASO_LARGO := 0.38
+const PASO_DURA := 0.17
+const PASO_ALTO := 0.30
+const ARRASTRA := 0.95
+## Agazapada, cuánto baja; y lanzada, cuánto se tira para adelante.
+const AGACHA := 0.32
+const INCLINA := 0.5
+## La reverencia entera: cuánto baja el pecho y la cabeza.
+const REVERENCIA := Vector2(0.75, 0.55)
 ## Cuánto se dobla para atrás cuando le pegan.
 const ENCAJE := 0.14
 
-## Está girando el cuerpo: da pasos.
-var girando := false
+## A dónde va, en el mundo: los pasos caen un poco más adelante.
+var velocidad := Vector3.ZERO
+## De 0 a 1: agazapada, a punto de saltar. De -1 a 1: tirada para atrás o para adelante.
+var agazapada := 0.0
+var inclinada := 0.0
+## Saltando: las patas van recogidas con el cuerpo.
+var en_aire := false
 ## Hacia dónde mira, en el mundo. INF: de frente.
 var mirar_a := Vector3.INF
+
+## Una pata de andar: sus huesos, dónde va el pie respecto del cuerpo y dónde está en el piso.
+class Pie:
+	var muslo: int
+	var canilla: int
+	var pie: int
+	var par: int
+	var casa: Vector3       # en los ejes del modelo
+	var lugar: Vector3      # en el mundo
+	var sale: Vector3
+	var paso := -1.0        # de 0 a 1 mientras está en el aire
 
 var _huesos: Skeleton3D
 var _animacion: AnimationPlayer
 var _ojos: MeshInstance3D
+var _tinta_ojos: MeshInstance3D
+var _pinta_ojos: Texture2D
 var _brazos: Array[MeshInstance3D] = []
 var _hoces: Node3D
 var _vuelan: AnimationPlayer
 var _luces: Array[OmniLight3D] = []
 var _hueso := {}
 var _giro := 0.0
-var _paso := 0.0
-var _anda := 0.0
+var _pies: Array[Pie] = []
+var _baja := 0.0
+var _cuelga := 0.0
+var _reverencia := 0.0
 var _encaje := 0.0
 var _sin_brazos := false
+var _centro_ojos: Array[Vector3] = []
 var _vencida := 0.0
 
 
 func _ready() -> void:
 	_huesos = find_children("*", "Skeleton3D", true, false)[0]
 	_animacion = find_children("*", "AnimationPlayer", true, false)[0]
-	for nombre: String in ["pecho", "cabeza", "coxa_L", "coxa_R", "musloM_L", "musloM_R", "musloT_L", "musloT_R"]:
+	for nombre: String in ["pecho", "cabeza", "coxa_L", "coxa_R", "cadera"]:
 		_hueso[nombre] = _huesos.find_bone(nombre)
 	for malla: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		_vestir(malla)
 	_correr(_animacion, "reposo")
 	_armar_hoces()
+	for pata: Array in PATAS:
+		var p := Pie.new()
+		p.muslo = _huesos.find_bone("muslo" + pata[0])
+		p.canilla = _huesos.find_bone("canilla" + pata[0])
+		p.pie = _huesos.find_bone("pie" + pata[0])
+		p.par = pata[1]
+		p.casa = _al_modelo() * _huesos.get_bone_global_pose(p.pie).origin
+		p.lugar = global_transform * p.casa
+		_pies.append(p)
+
+
+## Del esqueleto a los ejes de este nodo.
+func _al_modelo() -> Transform3D:
+	return global_transform.affine_inverse() * _huesos.global_transform
 
 
 func _process(delta: float) -> void:
 	_huesos.reset_bone_poses()  # los gestos se suman a la animación, no a los del cuadro anterior
 	_animacion.advance(delta)
 	_gestos(delta)
+	_caminar(delta)
 	if _hoces.visible:
 		_vuelan.advance(delta)
 		_poner_hoces()
@@ -105,12 +153,61 @@ func encajar(fuerza := 1.0) -> void:
 ## Vencida: se le apagan las hoces y los ojos, y baja la cabeza.
 func caer() -> void:
 	mirar_a = Vector3.INF
-	girando = false
+	velocidad = Vector3.ZERO
+	agazapada = 0.0
+	inclinada = 0.0
 	var t := create_tween().set_parallel()
 	t.tween_property(self, "_vencida", 1.0, 1.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	t.tween_property(_ojos.material_override, "albedo_color", Color(0.12, 0.10, 0.12), 1.0)
 	t.tween_method(_abrir, 1.0, 0.02, 0.8).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	t.chain().tween_callback(_hoces.hide)
+
+
+## Se inclina y vuelve. "hondo" 1 es la reverencia del saludo; menos, un gesto con la cabeza.
+func reverencia(hondo: float, dura: float) -> void:
+	var t := create_tween().set_trans(Tween.TRANS_SINE)
+	t.tween_property(self, "_reverencia", hondo, dura * 0.35).set_ease(Tween.EASE_OUT)
+	t.tween_interval(dura * 0.3)
+	t.tween_property(self, "_reverencia", 0.0, dura * 0.35).set_ease(Tween.EASE_IN_OUT)
+
+
+## Adentro de la neblina los ojos se dibujan por encima de ella, lisos y encendidos enteros. Fuera, como siempre.
+func ojos_en_neblina(si: bool) -> void:
+	var m := _ojos.material_override as StandardMaterial3D
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if si else BaseMaterial3D.TRANSPARENCY_DISABLED
+	m.render_priority = 5 if si else 0
+	m.albedo_texture = null if si else _pinta_ojos
+	m.albedo_color = Color.WHITE
+	_tinta_ojos.visible = not si
+
+
+## De 0 a 1: cuánto se le ven los ojos en la neblina.
+func abrir_ojos(cuanto: float) -> void:
+	if _ojos.material_override.albedo_texture == null:
+		_ojos.material_override.albedo_color = Color(OJOS_CREMA, clampf(cuanto * 1.6, 0.0, 1.0))
+
+
+## El centro de cada ojo, en el mundo.
+func lugar_ojo(cual: int) -> Vector3:
+	var b: int = _hueso["cabeza"]
+	if _centro_ojos.is_empty():
+		var suma := [Vector3.ZERO, Vector3.ZERO]
+		var son := [0, 0]
+		for p: Vector3 in _ojos.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var lado := int(p.x < 0.0)
+			suma[lado] += p
+			son[lado] += 1
+		var de_la_malla := _huesos.get_bone_global_rest(b).affine_inverse()
+		for lado in 2:
+			_centro_ojos.append(de_la_malla * (suma[lado] / son[lado]))
+	return _huesos.global_transform * _huesos.get_bone_global_pose(b) * _centro_ojos[cual]
+
+
+## Lleva los pies a donde está ahora el cuerpo. Después de cambiarla de lugar de golpe.
+func plantar() -> void:
+	for p in _pies:
+		p.lugar = global_transform * p.casa
+		p.paso = -1.0
 
 
 func _gestos(delta: float) -> void:
@@ -119,17 +216,76 @@ func _gestos(delta: float) -> void:
 		var l := to_local(mirar_a)
 		meta = clampf(atan2(l.x, l.z), -CABEZA_GIRO, CABEZA_GIRO)
 	_giro = move_toward(_giro, meta, CABEZA_RAPIDEZ * delta * maxf(absf(meta - _giro), 0.15))
-	_girar("cabeza", Quaternion(Vector3.UP, _giro) * Quaternion(Vector3.RIGHT, 0.7 * _vencida))
 	_encaje = move_toward(_encaje, 0.0, delta * 4.0)
-	_girar("pecho", Quaternion(Vector3.LEFT, ENCAJE * _encaje) * Quaternion(Vector3.RIGHT, 0.45 * _vencida))
+	_baja = lerpf(_baja, agazapada, 1.0 - exp(-12.0 * delta))
+	_cuelga = lerpf(_cuelga, inclinada, 1.0 - exp(-16.0 * delta))
+	var cae := INCLINA * _cuelga + 0.18 * _baja
+	_girar("pecho", Quaternion(Vector3.RIGHT, cae + REVERENCIA.x * _reverencia + 0.45 * _vencida - ENCAJE * _encaje))
+	# la cabeza la sigue mirando aunque el pecho se incline, salvo en la reverencia
+	_girar("cabeza", Quaternion(Vector3.UP, _giro) * Quaternion(Vector3.RIGHT, 0.7 * _vencida + REVERENCIA.y * _reverencia - 0.8 * cae))
+	var cadera: int = _hueso["cadera"]
+	var abajo := _huesos.get_bone_global_pose(_huesos.get_bone_parent(cadera)).basis.inverse() * (_al_modelo().basis.inverse() * Vector3.DOWN)
+	_huesos.set_bone_pose_position(cadera, _huesos.get_bone_pose_position(cadera) + abajo * AGACHA * _baja)
 	if _sin_brazos:
 		for lado: String in ["coxa_L", "coxa_R"]:
 			_girar(lado, Quaternion(Vector3.RIGHT, MANGAS))
-	# los pasos: levanta de a dos patas cruzadas
-	_anda = move_toward(_anda, float(girando), delta * 6.0)
-	_paso = fmod(_paso + delta * TAU * PASO_RITMO, TAU)
-	for pata: Array in [["musloM_L", 1.0, 0.0], ["musloT_R", -1.0, 0.0], ["musloM_R", -1.0, PI], ["musloT_L", 1.0, PI]]:
-		_girar(pata[0], Quaternion(Vector3.BACK, pata[1] * PASO_ALTO * _anda * maxf(sin(_paso + pata[2]), 0.0)))
+
+
+## Cada pie se queda donde pisó. Cuando el cuerpo se le fue, da un paso; después se dobla la pata para que llegue.
+func _caminar(delta: float) -> void:
+	var rapido := velocidad.length()
+	var dura := PASO_DURA / clampf(rapido / 3.0, 1.0, 3.0)
+	for par in 2:
+		var libre := _pies.all(func(p: Pie) -> bool: return p.par == par or p.paso < 0.0)
+		var falta := 0.0
+		for p in _pies:
+			if p.par == par and p.paso < 0.0:
+				falta = maxf(falta, p.lugar.distance_to(global_transform * p.casa))
+		if libre and falta > PASO_LARGO * scale.x:
+			for p in _pies:
+				if p.par == par:
+					p.sale = p.lugar
+					p.paso = 0.0
+	var al_hueso := _huesos.global_transform.affine_inverse()
+	if en_aire:
+		for p in _pies:
+			p.paso = -1.0
+			p.lugar = global_transform * (p.casa * Vector3(0.8, 1.0, 0.8) + Vector3(0, 0.45, 0.25))
+			_pisar(p, al_hueso * p.lugar)
+		return
+	for p in _pies:
+		var casa := global_transform * p.casa
+		if p.paso >= 0.0:
+			p.paso = minf(p.paso + delta / dura, 1.0)
+			p.lugar = p.sale.lerp(casa + velocidad * dura, smoothstep(0.0, 1.0, p.paso)) + Vector3.UP * PASO_ALTO * sin(PI * p.paso)
+			if p.paso >= 1.0:
+				p.paso = -1.0
+		p.lugar = casa + (p.lugar - casa).limit_length(ARRASTRA * scale.x)
+		p.lugar = _huesos.global_transform * _pisar(p, al_hueso * p.lugar)
+
+
+## Dobla el muslo y la canilla para que el pie llegue a ese lugar, en los ejes del esqueleto. Devuelve hasta dónde llegó.
+func _pisar(p: Pie, meta: Vector3) -> Vector3:
+	var gm := _huesos.get_bone_global_pose(p.muslo)
+	var gc := _huesos.get_bone_global_pose(p.canilla)
+	var gp := _huesos.get_bone_global_pose(p.pie)
+	var a := gm.origin
+	var largo_m := a.distance_to(gc.origin)
+	var largo_c := gc.origin.distance_to(gp.origin)
+	var hasta := (meta - a).limit_length((largo_m + largo_c) * 0.999)
+	var d := maxf(hasta.length(), absf(largo_m - largo_c) * 1.001)
+	var hacia := hasta.normalized()
+	var x := clampf((largo_m * largo_m + d * d - largo_c * largo_c) / (2.0 * largo_m * d), -1.0, 1.0)
+	var arriba := _huesos.global_basis.inverse() * Vector3.UP
+	var codo := ((gc.origin - a).normalized() + arriba.normalized() * 0.3).slide(hacia).normalized()
+	var rodilla := a + (hacia * x + codo * sqrt(1.0 - x * x)) * largo_m
+	var pie := a + hacia * d
+	var giro_m := Quaternion((gc.origin - a).normalized(), (rodilla - a).normalized())
+	var giro_c := Quaternion((gp.origin - gc.origin).normalized(), (pie - rodilla).normalized())
+	_huesos.set_bone_global_pose(p.muslo, Transform3D(Basis(giro_m) * gm.basis, a))
+	_huesos.set_bone_global_pose(p.canilla, Transform3D(Basis(giro_c) * gc.basis, rodilla))
+	_huesos.set_bone_global_pose(p.pie, Transform3D(gp.basis, pie))
+	return pie
 
 
 ## Suma un giro, en los ejes del modelo, al que dejó la animación.
@@ -157,6 +313,9 @@ func _vestir(malla: MeshInstance3D) -> void:
 	else:
 		malla.material_override = EstiloComic.pintura(original.albedo_texture)
 	EstiloComic.agregar_tinta_animada(malla, TINTA, 9.0)
+	if original.resource_name == "ojos":
+		_pinta_ojos = original.albedo_texture
+		_tinta_ojos = malla.get_parent().get_node(NodePath(malla.name + "_tinta"))
 	if original.resource_name == "patas":
 		_brazos = [malla, malla.get_parent().get_node(NodePath(malla.name + "_tinta"))]
 
