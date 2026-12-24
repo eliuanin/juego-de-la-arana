@@ -195,7 +195,9 @@ func _tela() -> void:
 		await _esperar(1)
 		fin += 1
 	_comprobar(fin < 480 and not esc._estorba(esc.global_position, esc.rotation.y), "la araña se engancha y queda al lado (%.2f)" % _dist())
-	await _esperar(80)
+	esc.objetivo = arana
+	arana.colocar(Vector3(8, 0, 4))
+	await _esperar(240)
 	_comprobar(not is_instance_valid(tela), "la tela se borra enseguida")
 	esc.objetivo = null
 	esc.colocar(Vector3(0, 0, 0), PI / 2)
