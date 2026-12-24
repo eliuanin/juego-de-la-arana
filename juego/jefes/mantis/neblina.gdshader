@@ -17,9 +17,12 @@ float ruido(vec2 p) {
 	return mix(mix(azar(i), azar(i + vec2(1, 0)), f.x), mix(azar(i + vec2(0, 1)), azar(i + vec2(1, 1)), f.x), f.y);
 }
 
+varying float alto;
+
 void vertex() {
 	float ancho = length(MODEL_MATRIX[0].xyz);
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * ancho, INV_VIEW_MATRIX[1] * ancho, INV_VIEW_MATRIX[2] * ancho, MODEL_MATRIX[3]);
+	alto = (INV_VIEW_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).y;
 }
 
 void fragment() {
@@ -28,5 +31,6 @@ void fragment() {
 	float bulto = 1.0 - length(UV - 0.5) * 2.0;
 	float a = smoothstep(0.10, 0.55, bulto * 1.1 + (n - 0.5) * 0.7);
 	ALBEDO = mix(hondo, claro, smoothstep(0.50, 0.56, n + 0.25 * (0.5 - UV.y)));
-	ALPHA = a * fuerza * smoothstep(1.0, 0.72, UV.y);
+	// se aclara al tocar el piso, y pegada a la cámara, para que no tape a la araña
+	ALPHA = a * fuerza * smoothstep(0.0, 0.9, alto) * smoothstep(5.0, 11.0, -VERTEX.z);
 }
