@@ -28,7 +28,7 @@ Según el dibujo de DrSaper: pierde los dos brazos, las mangas quedan vacías, l
 - `pruebas/capturar_fase2_mantis.gd` arma y captura la escena; ahí está el tamaño (1,25 veces la fase 1, elección de Claude).
 - `mantis_fases.blend`: las dos fases lado a lado, con colores, tinta, esqueletos y la animación de reposo de cada una. Lo hace `fuentes/fases.py` (`python3 fases.py mantis.blend CARPETA [render]`) y es solo para ver y editar: el juego usa los `.glb`.
 
-## En el juego (v0.90, todavía sin ataques)
+## En el juego (v0.90; los ataques, abajo en "La pelea")
 - Se entra por el círculo violeta del terrario de la casa: `juego/terrarios/pelea_mantis.tscn`. La arena es `arena_tatami.tscn`.
 - Personalidad elegida por DrSaper: entre asesina callada y maestra con honor.
 - `entrada_mantis.gd`: la presentación. Una neblina densa cubre casi toda la arena y ella aparece cerca, con los ojos encendidos; acecha, se va caminando hacia atrás y espera en guardia. Al empezar de nuevo solo inclina la cabeza.
@@ -37,7 +37,7 @@ Según el dibujo de DrSaper: pierde los dos brazos, las mangas quedan vacías, l
 - `modelo_mantis.gd`: el aspecto, la mirada, los pies que pisan y la transformación.
 - Pruebas: `pruebas/probar_mantis.gd`, `pruebas/capturar_mantis.gd` y `pruebas/filmar_mantis.gd`.
 
-## Ataques de la fase 1 (animaciones hechas, todavía sin daño)
+## Ataques de la fase 1
 Las poses están en `fuentes/ataques.py` (`python3 ataques.py CARPETA`, unos segundos; después copiar `mantis.blend` y `mantis.glb`). Si se rehace el modelo con `armar.py`, hay que correrlo después. Los tiempos de cada golpe y cuánto avanza están en `juego/jefes/mantis/ataques_mantis.gd`; si cambia una pose, revisar los dos.
 - `combo`: dos tajos, pausa con las dos hojas arriba, dos cruzados y un remate con las dos.
 - `guardia` y `contesta`: espera con las hojas cruzadas, desvía, y contesta con un golpe fuerte.
@@ -47,7 +47,7 @@ Las poses están en `fuentes/ataques.py` (`python3 ataques.py CARPETA`, unos seg
 
 Se filman con `pruebas/filmar_ataques_mantis.gd`. 
 
-## Ataques de la fase 2 (animaciones hechas, todavía sin daño)
+## Ataques de la fase 2
 Las hace `fuentes/ataques_hoces.py` (`python3 ataques_hoces.py CARPETA`, siempre después de `ataques.py`): el cuerpo va a `mantis.glb` y las hoces a `hoces.glb`, con los mismos nombres. `hoces.blend` es el de las hoces. `hoces.py` solo da la malla: el `hoces.glb` del juego sale de `ataques_hoces.py`.
 - `guardia_2` y `contesta_2`: el parry, con las hoces cruzadas adelante.
 - `combo_largo`: dos, pausa, tres más y dos remates con las dos hoces.
@@ -70,3 +70,23 @@ Las hace `fuentes/ataques_hoces.py` (`python3 ataques_hoces.py CARPETA`, siempre
 
 ## Propuesto, sin confirmar
 Los cuernos del ceño, los colmillos por debajo de la máscara, la bufanda, las escamas del ruedo, el escudo de dos hoces en la espalda y la faja ocre.
+
+## La pelea (v0.98)
+
+`mantis.gd` decide qué hace; `combate_mantis.gd` lleva el ataque que está haciendo; `ataques_mantis.gd` tiene los tiempos
+y los daños; `efecto_hoz.gd`, las medialunas y las hoces del piso. Los números los eligió Claude: son para ajustar jugando.
+
+- **Daño** (la araña tiene 100): combo 9, 9, 10, 10, 18. Contesta 22. Desenvaine 24. Tijera 9, 9 y la roja 26. Ráfaga
+  8 cuatro veces y 12. Fase 2: contesta 26, combo largo 9, 9, 10, 10, 10, 16, 18, medialunas 12 cada una y 20 el remate,
+  clavada 16 y 26 las del piso, gancho 10, 12 (la levanta) y 20 en el aire. Después de un golpe de lleno la araña no
+  recibe otro por 0,6 s, así que un combo entero no entra completo.
+- **Avisos**: la hoja brilla crema 0,35 s antes de cada golpe que se desvía, y roja 0,62 s antes de los que no.
+- **Elige** por distancia y peso, sin repetir el último. En la fase 2 ataca dos veces antes de alejarse. Después de cada
+  ataque descansa 1,0 s (0,7 en la fase 2): ahí se le pega.
+- **Se cubre** si le entran 3 cortes en 3 s y no está atacando, como mucho cada 5 s: desvía lo que venga de frente y
+  contesta. Por atrás le entra, y el ataque cargado le rompe la guardia.
+- **Postura**: aguanta 3. Desviarle un golpe fuerte gasta 1, uno de los chicos 0,3. Al perderla queda 2,4 s descubierta.
+- **Honor**: si le desvían el remate inclina la cabeza; si vence a la araña, la despide con una reverencia.
+
+Pruebas: `probar_ataques_mantis.gd -- golpes|desvio|cubre|pelea` (se pueden correr a la vez) y `probar_mantis.gd`.
+Video: `filmar_pelea_mantis.gd`.

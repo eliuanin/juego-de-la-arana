@@ -1,7 +1,7 @@
 class_name EfectoHoz
 extends Node3D
 ## Lo que sueltan las hoces fantasma: la medialuna que vuela pegada al piso y las hoces que salen de abajo.
-## Por ahora es solo dibujo: no lastima.
+## Lastiman si llevan un golpe (lleva()); si no, son solo dibujo.
 
 const PIEZAS := preload("res://jefes/mantis/efectos_hoces.glb")
 const ROJO := Color(1.0, 0.16, 0.12)
@@ -14,7 +14,14 @@ const AVISA := 0.65
 const QUEDAN := 0.45
 const RADIO := 1.7
 
+## Hasta dónde alcanzan: la medialuna, para los costados, para adelante y para arriba (se salta). Las del piso, además de
+## la marca, un poco más, y para arriba.
+const LUNA := Vector3(2.4, 1.3, 1.0)
+const BROTE := Vector2(0.4, 1.4)
+
 var _direccion := Vector3.ZERO
+var _golpe: Golpe
+var _arana: Arana
 
 
 ## Sale desde "desde" hacia "hacia" (en el piso).
@@ -49,8 +56,28 @@ static func del_piso(en: Node, donde: Vector3) -> EfectoHoz:
 	return e
 
 
-func _process(delta: float) -> void:
+## El golpe que hace si alcanza a la araña.
+func lleva(golpe: Golpe, arana: Arana) -> void:
+	_golpe = golpe
+	_arana = arana
+
+
+func _physics_process(delta: float) -> void:
 	position += _direccion * VUELA * delta
+	if _direccion == Vector3.ZERO or not _golpe or not is_instance_valid(_arana):
+		return
+	var d := to_local(_arana.global_position)
+	if absf(d.x) < LUNA.x and absf(d.z) < LUNA.y and d.y + ALTO < LUNA.z:
+		_pegar()
+		if _golpe.resultado != Golpe.Resultado.IGNORADO:
+			queue_free()
+
+
+func _pegar() -> void:
+	_golpe.punto = _arana.global_position + Vector3.UP
+	_golpe.resultado = Golpe.Resultado.RECIBIDO
+	_arana.vida.recibir(_golpe)
+	Impacto.mostrar(get_parent(), _golpe)
 
 
 func _pieza(nombre: String) -> Node3D:
@@ -93,6 +120,12 @@ func _marcar() -> void:
 
 
 func _brotar() -> void:
+	Sonidos.tocar(self, "corte_cargado", 0.0, 0.6)
+	get_tree().call_group("camara_accion", "sacudir", 0.12)
+	if _golpe and is_instance_valid(_arana):
+		var d := _arana.global_position - global_position
+		if Vector2(d.x, d.z).length() < RADIO + BROTE.x and d.y < BROTE.y:
+			_pegar()
 	for i in 3:
 		var hoz := _pieza("hoz_del_piso")
 		var a := TAU * i / 3.0 + 0.4

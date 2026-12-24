@@ -18,6 +18,8 @@ var tono := Color(1.0, 0.97, 0.88)
 var veneno := false
 ## Grupo de los que están de su lado: les pasa de largo. Si no, el primero que se cruza frena el golpe.
 var no_toca := &""
+## Cuánto más abajo de la hoja también corta: para el que pega desde más arriba que la araña.
+var grueso := 0.0
 
 var _golpe: Golpe
 var _tocados: Array[Vida] = []
@@ -70,10 +72,12 @@ func mover(base: Vector3, punta: Vector3) -> void:
 
 
 func _barrer(base: Vector3, punta: Vector3) -> void:
-	_buscar(base, punta, punta - _punta)
-	for i in MUESTRAS:
-		var s := float(i) / (MUESTRAS - 1)
-		_buscar(_base.lerp(_punta, s), base.lerp(punta, s), punta - _punta)
+	var corte := punta - _punta
+	for baja: Vector3 in ([Vector3.ZERO] if grueso == 0.0 else [Vector3.ZERO, Vector3.DOWN * grueso * 0.5, Vector3.DOWN * grueso]):
+		_buscar(base + baja, punta + baja, corte)
+		for i in MUESTRAS:
+			var s := float(i) / (MUESTRAS - 1)
+			_buscar(_base.lerp(_punta, s) + baja, base.lerp(punta, s) + baja, corte)
 
 
 func _buscar(desde: Vector3, hasta: Vector3, corte: Vector3) -> void:

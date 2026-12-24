@@ -1,0 +1,247 @@
+class_name CombateMantis
+extends Node3D
+## Lo que pasa mientras la mantis ataca: lleva la animación, avanza hacia la araña, barre con las hojas, avisa con el
+## brillo (crema se desvía, rojo no) y suelta las medialunas y las hoces del piso. Qué ataque toca lo decide mantis.gd;
+## los tiempos y los daños están en ataques_mantis.gd.
+
+const Destello := preload("res://jefes/escorpion/destello.gd")
+const CREMA := Color(1.0, 0.95, 0.72)
+const ROJO := Color(1.0, 0.23, 0.18)
+const VIOLETA := Color("c79bff")
+## Cuánto antes del golpe brilla la hoja; la roja avisa más.
+const AVISA := 0.35
+const AVISA_ROJA := 0.62
+## La hoja corta desde un poco antes hasta un poco después del momento del golpe.
+const CORTA := Vector2(0.06, 0.09)
+## Hasta dónde se acerca, y cuánto puede estirar cada avance si la araña quedó lejos.
+const CERCA := 2.0
+const CERCA_FASE2 := 4.4
+const ESTIRA := 2.8
+## Sus hojas pasan a la altura de la cabeza de la araña: cortan también un poco más abajo.
+const GRUESO := 0.7
+## Cuánto gira por segundo para seguirla. Desde FIJA antes de pegar ya no corrige: ahí se la esquiva.
+const GIRO := 7.0
+const FIJA := 0.13
+## El desenvaine pasa de largo: cuánto más allá de ella, y entre qué distancias.
+const PASA := 5.0
+const CRUZA := Vector2(7.0, 15.0)
+## El gancho: con qué fuerza la sube, y cuánto tarda en poder moverse en el aire para salvarse del segundo golpe.
+const SUBE := 11.0
+const SUBE_ATURDE := 0.25
+
+signal pego(golpe: Golpe)
+
+var mantis: Mantis
+var nombre := ""
+var t := 0.0
+## Cuántos golpes de este ataque le desviaron, y si fue el último.
+var desviados := 0
+var remate_desviado := false
+var _datos := {}
+var _dura := 0.0
+var _hecho := {}
+var _filos := {}
+var _brillos := {}
+var _largo := {}            # cuánto avanza cada tramo, medido cuando arranca
+var _golpe: Golpe
+var _cual := -1
+
+
+func _init(de: Mantis) -> void:
+	mantis = de
+
+
+func _ready() -> void:
+	for lado: String in ["L", "R"]:
+		_filos[lado] = Filo.new()
+		_filos[lado].grueso = GRUESO
+		add_child(_filos[lado])
+		_filos[lado].impacto.connect(_al_tocar)
+		_brillos[lado] = Destello.new()
+		add_child(_brillos[lado])
+
+
+func empezar(cual: String) -> void:
+	nombre = cual
+	_datos = AtaquesMantis.datos(cual)
+	_dura = mantis.modelo.dura(cual)
+	t = 0.0
+	desviados = 0
+	remate_desviado = false
+	_hecho.clear()
+	_largo.clear()
+	_cual = -1
+	mantis.modelo.atacar(cual)
+
+
+## Un paso del ataque. Devuelve si todavía sigue.
+func pasar(delta: float, arana: Arana) -> bool:
+	var antes := t
+	t += delta
+	_girar(delta, arana)
+	_avanzar(antes, delta, arana)
+	for i in _datos.golpes.size():
+		var g: Array = _datos.golpes[i]
+		if _toca("golpe %d" % i, g[0] - CORTA.x):
+			_empezar_golpe(i, g)
+		if _cual == i and t > g[0] + CORTA.y:
+			_terminar_golpe()
+	for s: Array in _datos.get("suelta", []):
+		if _toca(s[1] + str(s[0]), s[0]):
+			_soltar(s, arana)
+	if not _datos.is_empty():  # un desvío lo puede haber cortado recién
+		_mover_hojas()
+	return not _datos.is_empty() and t < _dura
+
+
+## Lo corta por la mitad y vuelve a la guardia.
+func cortar() -> void:
+	_terminar_golpe()
+	nombre = ""
+	_datos = {}
+	for lado: String in _brillos:
+		_brillos[lado].hide()
+	mantis.modelo.atacar("reposo", 0.2)
+
+
+## Aunque no ataque: las estelas se borran solas.
+func quieta() -> void:
+	for lado: String in _filos:
+		_filos[lado].terminar()
+		var h := mantis.modelo.hoja(lado, true)
+		_filos[lado].mover(h[0], h[1])
+		_brillos[lado].hide()
+
+
+func _toca(que: String, cuando: float) -> bool:
+	if t < cuando or _hecho.has(que):
+		return false
+	_hecho[que] = true
+	return true
+
+
+func _roja(g: Array) -> bool:
+	return is_equal_approx(_datos.get("roja", -1.0), g[0])
+
+
+func _girar(delta: float, arana: Arana) -> void:
+	var apunta := 0.0
+	for g: Array in _datos.golpes:
+		if t > g[0] - FIJA and t < g[0] + CORTA.y:
+			return
+		if t < g[0]:
+			apunta = g[3] if g.size() > 3 else 0.0
+			break
+	if nombre == "desenvaine" and t > _datos.avances[0][0] - FIJA:  # ya se tiró, y termina de espaldas
+		return
+	if not _datos.golpes.is_empty() and t > _datos.golpes[-1][0]:  # terminó: queda descubierta hacia donde pegó
+		return
+	var d := mantis.to_local(arana.global_position)
+	var falta := angle_difference(apunta, atan2(d.x, d.z))
+	mantis.rotate_y(clampf(falta, -GIRO * delta, GIRO * delta))
+
+
+func _avanzar(antes: float, delta: float, arana: Arana) -> void:
+	var paso := 0.0
+	var cerca := CERCA_FASE2 if mantis.fase == 2 else CERCA
+	var d := (arana.global_position - mantis.global_position) * Vector3(1, 0, 1)
+	for a: Array in _datos.avances:
+		if t < a[0] or antes > a[1]:
+			continue
+		if not _largo.has(a):
+			if nombre == "desenvaine":
+				_largo[a] = clampf(d.length() + PASA, CRUZA.x, CRUZA.y)
+				Sonidos.tocar(mantis, "dash", 3.0, 0.7)
+			else:
+				_largo[a] = a[2] if a[2] < 0.0 else clampf(d.length() - cerca, 0.0, a[2] * ESTIRA)
+		paso += _largo[a] * (smoothstep(a[0], a[1], t) - smoothstep(a[0], a[1], antes))
+	if paso > 0.0 and nombre != "desenvaine":  # por si ella se le vino encima
+		paso = minf(paso, maxf(d.length() - cerca, 0.0))
+	mantis.collision_layer = 0 if nombre == "desenvaine" and t > _datos.avances[0][0] and d.length() < 6.0 and t < _datos.avances[0][1] + 0.1 else Mantis.CAPA
+	mantis._andar(mantis.global_basis.z * paso / delta, delta)
+
+
+func _empezar_golpe(i: int, g: Array) -> void:
+	_terminar_golpe()
+	_cual = i
+	_golpe = Golpe.new(g[2], clampf(g[2] / 12.0, 0.7, 2.0), mantis)
+	_golpe.desviable = not _roja(g)
+	for lado: String in _filos:
+		if lado in g[1]:
+			_filos[lado].tono = VIOLETA if mantis.fase == 2 else Color(1.0, 0.97, 0.88)
+			_filos[lado].empezar(_golpe)
+	var pesado: bool = AtaquesMantis.fuerte(g)
+	Sonidos.tocar(mantis, "corte_cargado" if pesado else "corte_fuerte", 0.0, (0.8 if pesado else 0.95) * (0.85 if mantis.fase == 2 else 1.0))
+
+
+func _terminar_golpe() -> void:
+	_cual = -1
+	for lado: String in _filos:
+		_filos[lado].terminar()
+
+
+func _mover_hojas() -> void:
+	var zonas := mantis.zonas
+	if _cual >= 0:  # las suyas taparían a la araña
+		for z in zonas:
+			z.collision_layer = 0
+	for lado: String in _filos:
+		var h := mantis.modelo.hoja(lado, true)
+		_filos[lado].mover(h[0], h[1])
+		if _datos.is_empty():
+			break
+		var brilla := 0.0
+		var color := CREMA
+		for g: Array in _datos.golpes:
+			var antes := AVISA_ROJA if _roja(g) else AVISA
+			var falta: float = g[0] - t
+			if lado in g[1] and falta > 0.05 and falta < antes:
+				brilla = 1.0 - falta / antes
+				color = ROJO if _roja(g) else CREMA
+				if _roja(g) and _toca("aviso rojo", 0.0):
+					Sonidos.tocar(mantis, "chispazo", 10.0, 0.5)
+		_brillos[lado].mostrar(h[1], color, brilla)
+	for z in zonas:
+		z.collision_layer = Mantis.CAPA_ZONAS
+
+
+## El primer toque resuelve el golpe, aunque venga con las dos hojas.
+func _al_tocar(zona: ZonaGolpeable, golpe: Golpe) -> void:
+	var levanta := _cual >= 0 and is_equal_approx(_datos.get("levanta", -1.0), _datos.golpes[_cual][0])
+	_terminar_golpe()
+	Impacto.mostrar(mantis.get_parent(), golpe)
+	if golpe.resultado == Golpe.Resultado.IGNORADO:
+		return
+	pego.emit(golpe)
+	var arana := zona.vida.get_parent() as Arana
+	if levanta and arana and golpe.resultado == Golpe.Resultado.RECIBIDO and arana.vida.actual > 0.0:
+		arana.agarrar()
+		arana.lanzar(mantis.global_basis.z * 1.5 + Vector3.UP * SUBE, mantis, false)
+		arana._aturdida = SUBE_ATURDE
+
+
+## Lo llama la vida de la araña, antes de _al_tocar. Devuelve cuánta postura le gasta.
+func anotar_desvio() -> float:
+	if _cual < 0:
+		return 0.0
+	desviados += 1
+	var g: Array = _datos.golpes[_cual]
+	remate_desviado = _cual == _datos.golpes.size() - 1
+	return 1.0 if AtaquesMantis.fuerte(g) else AtaquesMantis.POSTURA_CHICO
+
+
+func _soltar(que: Array, arana: Arana) -> void:
+	var golpe := Golpe.new(que[2], 1.2, mantis)
+	golpe.de_lejos = true
+	if que[1] == "piso":
+		golpe.desviable = false
+		var piso := Vector3(arana.global_position.x, mantis.global_position.y, arana.global_position.z)
+		EfectoHoz.del_piso(mantis.get_parent(), piso).lleva(golpe, arana)
+	else:
+		var desde := mantis.global_position + mantis.global_basis.z * 2.0
+		var hacia := arana.global_position
+		hacia.y = mantis.global_position.y
+		if (hacia - desde).dot(mantis.global_basis.z) < 0.5:
+			hacia = desde + mantis.global_basis.z
+		EfectoHoz.medialuna(mantis.get_parent(), desde, hacia).lleva(golpe, arana)
+		Sonidos.tocar(mantis, "rafaga", 10.0, 1.3)

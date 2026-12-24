@@ -1,5 +1,5 @@
 extends SceneTree
-## La mantis en su arena, sin ataques: se presenta en la neblina, la mide en círculo, se le aparece al lado, gira, recibe golpes, no traba a la araña, cambia de fase y se la vence.
+## La mantis en su arena, con los ataques apagados (esos los prueba probar_ataques_mantis.gd): se presenta en la neblina, la mide en círculo, se le aparece al lado, gira, recibe golpes, no traba a la araña, cambia de fase y se la vence.
 ## godot --headless --path juego --fixed-fps 120 --script res://jefes/mantis/pruebas/probar_mantis.gd
 
 var fallas := 0
@@ -129,6 +129,7 @@ func _probar() -> void:
 	var arana: Arana = e.get_node("Arana")
 	arana.controlada = false
 	var mantis: Mantis = e.get_node("Mantis")
+	mantis.ataca = false
 	var modelo := mantis.modelo
 	await _probar_caracter(arana, mantis)
 	mantis.se_mueve = false

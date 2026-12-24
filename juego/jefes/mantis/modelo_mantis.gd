@@ -129,20 +129,33 @@ func _process(delta: float) -> void:
 func atacar(nombre: String, mezcla := 0.08) -> void:
 	_animacion.play(nombre, mezcla)
 	_animacion.clear_queue()
-	_animacion.queue("reposo")
-	if _hoces.visible and _vuelan.has_animation(nombre):
-		_vuelan.play(nombre, mezcla)
+	if nombre != "reposo":
+		_animacion.queue("reposo")
+	if _hoces.visible:
+		_vuelan.play(nombre if _vuelan.has_animation(nombre) else "flotar", mezcla)
 		_vuelan.clear_queue()
-		_vuelan.queue("flotar")
+		if nombre != "reposo":
+			_vuelan.queue("flotar")
 
 
-## Las dos puntas de la hoja de ese lado ("L" o "R"), en el mundo: la del brazo o, en la fase 2, la de la hoz.
-func hoja(lado: String) -> Array[Vector3]:
+func dura(nombre: String) -> float:
+	return _animacion.get_animation(nombre).length
+
+
+## Las dos puntas de la hoja de ese lado ("L" o "R"), en el mundo: la del brazo o, en la fase 2, la mitad de adelante
+## de la hoz. "entera": todo lo que corta, desde el codo del brazo o desde donde nace la hoz.
+func hoja(lado: String, entera := false) -> Array[Vector3]:
 	if _hoces.visible:
 		var h := _huesos_hoces.global_transform * _huesos_hoces.get_bone_global_pose(_huesos_hoces.find_bone("hoz4_" + lado))
-		return [h.origin, h.origin + h.basis.y.normalized() * LARGO_HOZ * scale.x * _abierto]
+		var nace := h.origin
+		if entera:
+			nace = _huesos_hoces.global_transform * _huesos_hoces.get_bone_global_pose(_huesos_hoces.find_bone("hoz3_" + lado)).origin
+		return [nace, h.origin + h.basis.y.normalized() * LARGO_HOZ * scale.x * _abierto]
 	var t := _huesos.global_transform * _huesos.get_bone_global_pose(_huesos.find_bone("hoja_" + lado))
-	return [t.origin, t.origin + t.basis.y.normalized() * LARGO_HOJA * scale.x]
+	var codo := t.origin
+	if entera:
+		codo = _huesos.global_transform * _huesos.get_bone_global_pose(_huesos.find_bone("femur_" + lado)).origin
+	return [codo, t.origin + t.basis.y.normalized() * LARGO_HOJA * scale.x]
 
 
 ## Lo que queda de los brazos cae al piso, uno para cada lado, y se deshace.

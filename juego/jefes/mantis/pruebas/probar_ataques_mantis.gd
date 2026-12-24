@@ -1,0 +1,200 @@
+extends SceneTree
+## Los ataques de la mantis: cada uno le pega a una araña quieta, se desvían los que se pueden, la roja no, se esquivan,
+## ella desvía y contesta, pierde la postura, y una pelea entera no se traba.
+## godot --headless --path juego --fixed-fps 120 --script res://jefes/mantis/pruebas/probar_ataques_mantis.gd -- [golpes|desvio|cubre|pelea]
+
+const LEJOS := {"combo": 3.6, "tijera": 3.6, "rafaga": 6.0, "desenvaine": 7.0, "contesta": 3.0, "combo_largo": 4.5, "gancho": 4.5, "medialunas": 8.0, "clavada": 6.0, "contesta_2": 3.6}
+
+var fallas := 0
+var arana: Arana
+var mantis: Mantis
+var llegan: Array[Golpe] = []
+var desviados: Array[Golpe] = []
+
+
+func _initialize() -> void:
+	_probar(OS.get_cmdline_user_args())
+
+
+func _ver(que: String, bien: bool, dato: Variant = "") -> void:
+	print("%s  %s  %s" % ["OK   " if bien else "FALLA", que, dato])
+	fallas += int(not bien)
+
+
+func _armar(fase: int) -> void:
+	if mantis:
+		mantis.get_parent().free()
+	var e: Node3D = load("res://terrarios/pelea_mantis.tscn").instantiate()
+	root.add_child(e)
+	await physics_frame
+	arana = e.get_node("Arana")
+	mantis = e.get_node("Mantis")
+	arana.controlada = false
+	mantis.azar.seed = 3
+	mantis.ataca = false
+	if mantis._entrada:
+		mantis._entrada.terminar()
+	arana.vida.golpeada.connect(func(g: Golpe) -> void: llegan.append(g))
+	arana.vida.desviado.connect(func(g: Golpe) -> void: desviados.append(g))
+	if fase == 2:
+		mantis.fase = 2
+		mantis.vida.actual = 190.0
+		mantis.modelo.en_fase2()
+		mantis.agrandar_choques()
+	await physics_frame
+
+
+## Hace un ataque con la araña a esa distancia. "cada" se llama en cada paso.
+func _hacer(nombre: String, cada := Callable()) -> void:
+	llegan.clear()
+	desviados.clear()
+	arana.vida.actual = arana.vida.maxima
+	mantis.position = Vector3(0, 0, -4)
+	mantis.rotation = Vector3.ZERO
+	mantis.modelo.vencido = 0.0
+	mantis.modelo.plantar()
+	arana.colocar(Vector3(0, 0, -4 + LEJOS[nombre]))
+	arana.rotation.y = PI
+	await physics_frame
+	mantis._empezar_ataque(nombre)
+	for i in 120 * 7:
+		await physics_frame
+		if cada.is_valid():
+			cada.call()
+		if mantis.estado != "ataque":
+			break
+	for i in 60:
+		await physics_frame
+
+
+func _probar(que: PackedStringArray) -> void:
+	for parte: String in (que if que else PackedStringArray(["golpes", "desvio", "cubre", "pelea"])):
+		await call("_probar_" + parte)
+	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
+	quit(mini(fallas, 1))
+
+
+func _de_la_fase(fase: int) -> Array:
+	return (Mantis.ATAQUES[fase - 1].keys() as Array) + ["contesta" if fase == 1 else "contesta_2"]
+
+
+func _probar_golpes() -> void:
+	for fase: int in [1, 2]:
+		await _armar(fase)
+		for nombre: String in _de_la_fase(fase):
+			var alto := [0.0]
+			await _hacer(nombre, func() -> void: alto[0] = maxf(alto[0], arana.global_position.y))
+			var saco := arana.vida.maxima - arana.vida.actual
+			_ver("%s: le pega a la que se queda quieta" % nombre, llegan.size() >= 1 and saco >= 9.0, [llegan.size(), saco])
+			if nombre == "gancho":
+				_ver("gancho: la levanta y le pega de nuevo en el aire", alto[0] > 1.8 and llegan.size() >= 3, [alto[0], llegan.size()])
+			_ver("%s: queda chocable y adentro" % nombre, mantis.collision_layer == Mantis.CAPA and Terrario.INTERIOR.grow(-3.9).has_point(mantis.position + Vector3.UP * 5))
+		if fase == 2:
+			await _hacer("clavada", func() -> void:
+				if mantis.combate.t > 1.3 and mantis.combate.t < 1.4:
+					arana.colocar(mantis.position + Vector3(5, 0, 5)))
+			_ver("clavada: si sale de la marca se salva de las del piso", llegan.all(func(g: Golpe) -> bool: return g.dano != 26.0), llegan.size())
+
+
+## Una araña que levanta la katana justo antes de cada golpe.
+func _desviar() -> void:
+	var c := mantis.combate
+	if mantis.estado == "ataque":
+		for g: Array in c._datos.golpes:
+			if c.t >= g[0] - 0.12 and c.t < g[0] - 0.12 + 1.0 / 120.0:  # una sola vez
+				arana.desvio.pedir()
+
+
+func _probar_desvio() -> void:
+	for fase: int in [1, 2]:
+		await _armar(fase)
+		for nombre: String in _de_la_fase(fase):
+			mantis.postura.reponer()
+			await _hacer(nombre, _desviar)
+			var a := AtaquesMantis.datos(nombre)
+			if a.has("roja"):
+				_ver("%s: la roja entra igual" % nombre, llegan.any(func(g: Golpe) -> bool: return not g.desviable), [llegan.size(), desviados.size()])
+			elif nombre == "medialunas":
+				_ver("medialunas: se puede desviar", desviados.size() >= 1, [llegan.size(), desviados.size()])
+			else:
+				_ver("%s: se desvía entero" % nombre, desviados.size() >= a.golpes.size() - 1 and llegan.size() <= 1, "%d desviados de %d, entraron %d" % [desviados.size(), a.golpes.size(), llegan.size()])
+	await _armar(1)
+	mantis.postura.gastada = 2.9
+	await _hacer("combo", _desviar)
+	_ver("sin postura queda descubierta", mantis.estado == "rota", mantis.estado)
+	var tenia := mantis.vida.actual
+	mantis.vida.recibir(Golpe.new(12.0, 1.0, arana))
+	_ver("y ahí los cortes le entran", mantis.vida.actual == tenia - 12.0)
+	for i in 120 * 3:
+		await physics_frame
+	_ver("después se recupera", mantis.estado not in ["rota", "ataque"] and mantis.modelo.vencido == 0.0, mantis.estado)
+
+
+func _probar_cubre() -> void:
+	for fase: int in [1, 2]:
+		await _armar(fase)
+		mantis.ataca = true
+		mantis.position = Vector3(0, 0, -4)
+		arana.colocar(Vector3(0, 0, -1))
+		await physics_frame
+		mantis._pasar("descanso", 9.0)
+		for i in 3:
+			mantis.vida.recibir(Golpe.new(5.0, 1.0, arana))
+		for i in 30:
+			await physics_frame
+		_ver("fase %d: con tres cortes seguidos se cubre" % fase, mantis._cubierta(), [mantis.estado, mantis.combate.nombre])
+		var tenia := mantis.vida.actual
+		var golpe := Golpe.new(10.0, 1.0, arana)
+		mantis.vida.recibir(golpe)
+		await physics_frame
+		await physics_frame
+		_ver("fase %d: desvía el corte y contesta" % fase, golpe.resultado == Golpe.Resultado.DESVIADO and mantis.vida.actual == tenia and mantis.combate.nombre.begins_with("contesta"), mantis.combate.nombre)
+		await _hacer("contesta" if fase == 1 else "contesta_2")
+		mantis._empezar_ataque("guardia" if fase == 1 else "guardia_2")
+		for i in 30:
+			await physics_frame
+		arana.colocar(mantis.position - mantis.global_basis.z * 3.0)
+		golpe = Golpe.new(10.0, 1.0, arana)
+		mantis.vida.recibir(golpe)
+		_ver("fase %d: por atrás le entra" % fase, golpe.resultado == Golpe.Resultado.RECIBIDO)
+		arana.colocar(mantis.position + mantis.global_basis.z * 3.0)
+		mantis._empezar_ataque("guardia" if fase == 1 else "guardia_2")
+		for i in 30:
+			await physics_frame
+		mantis.vida.recibir(Golpe.new(20.0, 2.6, arana))
+		_ver("fase %d: el cargado le rompe la guardia" % fase, mantis.estado == "rota", mantis.estado)
+
+
+## Una pelea larga contra una araña que camina: usa todos los ataques, cambia de fase, se la vence y no se traba.
+func _probar_pelea() -> void:
+	await _armar(1)
+	mantis.ataca = true
+	arana.vida.inmortal = true
+	var usados := {}
+	var quieta := 0.0
+	var mas_quieta := 0.0
+	var antes := ""
+	for i in 120 * 110:
+		await physics_frame
+		if i % 90 == 0:
+			var hacia := mantis.position - arana.global_position
+			arana.direccion = Vector2(hacia.x, hacia.z).rotated(1.2).normalized() * (0.0 if i % 360 == 0 else 1.0)
+		if mantis.estado == "ataque":
+			usados[mantis.combate.nombre] = usados.get(mantis.combate.nombre, 0) + 1.0 / 120.0
+		quieta = quieta + 1.0 / 120.0 if mantis.estado == antes else 0.0
+		antes = mantis.estado
+		mas_quieta = maxf(mas_quieta, quieta)
+		if i == 120 * 50:
+			mantis.vida.recibir(Golpe.new(230.0))
+	_ver("usa los cuatro ataques de cada fase", usados.has_all(Mantis.ATAQUES[0].keys() + Mantis.ATAQUES[1].keys()), usados.keys())
+	_ver("no se queda trabada", mas_quieta < 9.0, mas_quieta)
+	_ver("le pega a la que solo camina", llegan.size() > 10, llegan.size())
+	arana.vida.inmortal = false
+	arana.vida.recibir(Golpe.new(999.0))
+	for i in 120 * 12:
+		await physics_frame
+	_ver("si la vence, la despide con una reverencia", mantis.estado == "despide", mantis.estado)
+	mantis.vida.recibir(Golpe.new(999.0))
+	for i in 120 * 2:
+		await physics_frame
+	_ver("vencida, deja todo en su lugar", not mantis.modelo._hoces.visible and mantis.collision_layer == Mantis.CAPA)
