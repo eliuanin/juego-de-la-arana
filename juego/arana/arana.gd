@@ -119,6 +119,9 @@ const SUELTA := 1.2
 const CAIDA_DESDE := 2.0
 const CAIDA_POR_METRO := 0.35
 const TOPE_CAIDA := 3.0
+## Encajada: en el aire, queriendo caer, y sin moverse más que esto en este tiempo. Ahí se la saca a un lugar libre.
+const ENCAJADA_TIEMPO := 0.45
+const ENCAJADA_PASO := 0.06
 
 var _enganchada := false
 var _saltando := false
@@ -167,6 +170,8 @@ var _dash_lleva := -1.0       # cuánto lleva apretado el botón del dash, -1 si
 var _giro_ataque := INF       # hacia dónde girar de golpe para el próximo ataque (ver _apuntar_ataque)
 var _giro_ataque_vence := 0.0
 var _sin_aire := false         # se quedó sin estamina corriendo: hasta que suelte no vuelve a correr
+var _quieta_en_aire := 0.0     # cuánto hace que está en el aire sin poder moverse (encajada)
+var _lugar_en_aire := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -261,8 +266,11 @@ func _physics_process(delta: float) -> void:
 		var rapidez := (GIRO_MIRANDO if _mira != Vector2.ZERO else giro) * (TORPE_COMIENDO if comiendo else 1.0)
 		rotation.y = lerp_angle(rotation.y, atan2(d.x, d.y), 1.0 - exp(-rapidez * delta))
 	move_and_slide()
+	var movida := _no_quedar_atrapada(delta)
 	var suelo := patas.altura_del_suelo()
-	if en_aire:
+	if movida:
+		pass  # recién la sacaron de donde estaba: lo que tenía abajo ya no es su piso
+	elif en_aire:
 		_revisar_llegada(delta, suelo)
 	elif position.y - patas.suelo_debajo() > ESCALON:
 		if not salto.quiere_saltar():
@@ -272,6 +280,7 @@ func _physics_process(delta: float) -> void:
 		_hueco = Vector3(velocity.x, 0, velocity.z).normalized()
 	else:
 		position.y = lerpf(position.y, suelo + (salto.altura() if esquivando else 0.0), 1.0 - exp(-(40.0 if esquivando else 12.0) * delta))
+	_bajo_la_tapa()  # la llegada al piso no la puede dejar parada arriba de la tapa
 	if patas.en_aire and not en_aire and not esquivando:
 		patas.aterrizar(0.35)
 	patas.en_aire = en_aire or esquivando
@@ -280,6 +289,72 @@ func _physics_process(delta: float) -> void:
 	patas.actualizar(delta, get_real_velocity(), katana.pose(), katana.torso())
 	katana.despues_de_mover(patas.katana_en_mundo)
 	moscas.despues_de_mover(patas.mano_en_mundo)
+
+
+## Nunca queda arriba de la tapa del terrario ni encajada en el aire entre dos cosas (como entre la lámpara y el
+## techo): si pasa, vuelve adentro o al lugar libre más cercano, y sigue cayendo.
+func _no_quedar_atrapada(delta: float) -> bool:
+	if _bajo_la_tapa():
+		return true
+	if not en_aire or pegada or _enganchada:
+		_quieta_en_aire = 0.0
+		_lugar_en_aire = global_position
+		return false
+	if global_position.distance_to(_lugar_en_aire) > ENCAJADA_PASO:
+		_quieta_en_aire = 0.0
+		_lugar_en_aire = global_position
+		return false
+	_quieta_en_aire += delta
+	if _quieta_en_aire < ENCAJADA_TIEMPO:
+		return false
+	_quieta_en_aire = 0.0
+	var libre := _lugar_libre_cerca()
+	_lugar_en_aire = global_position
+	if not libre.is_finite():
+		return false
+	global_position = libre
+	velocity = Vector3(0, minf(velocity.y, 0.0), 0)
+	_lugar_en_aire = global_position
+	return true
+
+
+## Si quedó arriba de la tapa del terrario (o metida en ella), la vuelve adentro, cayendo. Devuelve si la movió.
+func _bajo_la_tapa() -> bool:
+	var terrario := get_tree().get_first_node_in_group("terrario") as Node3D
+	if not terrario or pegada:
+		return false
+	var p := terrario.to_local(global_position)
+	var techo := Terrario.INTERIOR.end.y
+	if p.y <= techo - 0.3 or p.y > techo + 6.0 or not Terrario.INTERIOR.grow(2.0).has_point(Vector3(p.x, Terrario.INTERIOR.get_center().y, p.z)):
+		return false
+	p.y = techo - ALTO - 0.1
+	global_position = _lejos_del_vidrio(terrario.to_global(p))
+	velocity = Vector3(0, minf(velocity.y, 0.0), 0)
+	en_aire = true
+	patas.en_aire = true
+	_lugar_en_aire = global_position
+	return true
+
+
+## El lugar libre más cercano para el cuerpo, primero hacia abajo y después alrededor. INF si no hay.
+func _lugar_libre_cerca() -> Vector3:
+	var choque: CollisionShape3D = $Choque
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = choque.shape
+	q.collision_mask = collision_mask
+	q.exclude = [get_rid()]
+	q.margin = 0.05
+	var espacio := get_world_3d().direct_space_state
+	for radio: float in [0.0, 1.0, 2.0, 3.0, 4.5]:
+		var vueltas := 1 if radio == 0.0 else 12
+		for bajada: float in [0.6, 1.5, 3.0, 0.0]:
+			for k in vueltas:
+				var a := TAU * k / vueltas
+				var lugar := global_position + Vector3(cos(a) * radio, -bajada, sin(a) * radio)
+				q.transform = Transform3D(global_basis, lugar + global_basis * choque.position)
+				if espacio.intersect_shape(q, 1).is_empty():
+					return lugar
+	return Vector3.INF
 
 
 ## Cuánto puede cambiar la velocidad por segundo, caminando por el piso.
