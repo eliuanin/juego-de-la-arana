@@ -29,6 +29,8 @@ var en_aire := false
 ## Se suelta con Espacio, con otra telaraña o si la golpean.
 var pegada := false
 var _con_mando := false
+## El sombrero del escorpión, si lo lleva puesto.
+var sombrero: SombreroArana
 
 ## Frenar y doblar cortan más rápido que arrancar: así al soltar la tecla se queda donde uno quiere.
 const FRENADO := 70.0
@@ -181,6 +183,8 @@ func _ready() -> void:
 	if controlada:
 		_poner_barra()
 	vida.inmortal = practica
+	if controlada:
+		llevar_sombrero(Progreso.sombrero_puesto())
 	vida.suena = "golpe_arana"
 	vida.golpeada.connect(_al_golpear)
 	vida.agotada.connect(func() -> void: Sonidos.tocar(self, "muerte_arana"))
@@ -344,6 +348,26 @@ func fuerza_de_caida() -> float:
 	if not en_aire:
 		return 1.0
 	return clampf(1.0 + CAIDA_POR_METRO * (_cima - patas.suelo_debajo() - CAIDA_DESDE), 1.0, TOPE_CAIDA)
+
+
+## Se pone o se saca el sombrero del escorpión. Es solo para verse bien: no cambia la pelea.
+func llevar_sombrero(si: bool) -> void:
+	if si and not sombrero:
+		sombrero = SombreroArana.poner(patas.esqueleto)
+	elif not si and sombrero:
+		sombrero.queue_free()
+		sombrero = null
+
+
+## Dónde queda en el mundo el sombrero puesto, lo tenga o no.
+func lugar_sombrero() -> Transform3D:
+	var sk := patas.esqueleto
+	var h := sk.find_bone("cuerpo")
+	return sk.global_transform * sk.get_bone_global_pose(h) * sk.get_bone_global_rest(h).affine_inverse() * SombreroArana.lugar()
+
+
+func con_mando() -> bool:
+	return _con_mando
 
 
 func mirar_hacia(d: Vector2) -> void:
