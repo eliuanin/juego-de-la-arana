@@ -238,9 +238,13 @@ func _dibujar_rayos(ojo: Vector3) -> void:
 ## "crece" la hace salir, "clava" la lleva de la guardia al golpe y "queda" la deshace.
 func _dibujar_cola(ojo: Vector3, crece: float, clava: float, queda: float) -> void:
 	var lugar := Transform3D(katana.arana.global_basis.orthonormalized(), katana.arana.global_position)
+	var rumbo := Vector3(0, sin(katana.inclinacion), cos(katana.inclinacion))
 	var p: Array[Vector3] = []
 	for i in 4:
-		var q: Vector3 = COLA[i].lerp(COLA_CLAVA[i], clava * clava)
+		var fin: Vector3 = COLA_CLAVA[i]
+		if i == 3:  # la punta va para donde apunta la katana
+			fin = Vector3(0, 0.95, 1.0) + rumbo * 2.3
+		var q: Vector3 = COLA[i].lerp(fin, clava * clava)
 		if clava == 0.0:  # en guardia se mece, más cuanto más cerca de la punta
 			q += Vector3(sin(_t * 3.1 + i) * 0.05, sin(_t * 4.3 + i * 0.7) * 0.05, 0.0) * i
 		p.append(lugar * q)
@@ -256,6 +260,7 @@ func _dibujar_cola(ojo: Vector3, crece: float, clava: float, queda: float) -> vo
 	# la bolsa del veneno y la púa
 	var bolsa := _curva(p, 0.90 * crece)
 	var hacia := (_curva(p, crece) - _curva(p, 0.88 * crece)).normalized()
+	hacia = hacia.slerp((lugar.basis * rumbo).normalized(), clava)
 	var abajo := (Vector3.DOWN - hacia * hacia.dot(Vector3.DOWN)).normalized()
 	# al clavar, la púa se estira derecha como una lanza: su punta es hasta donde llega el golpe
 	var ancho_pua := ancho * lerpf(0.62, 1.0, clava)
