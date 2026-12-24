@@ -440,4 +440,4 @@ func _parte_pelea() -> void:
 	await _esperar(1.6)
 	sapo.vida.recibir(Golpe.new(9999.0, 1.0, null))
 	await _esperar(3.0)
-	_ver("vencido el sapo, se corta el golpe y se van las ondas", sapo.ataque == "" and _ondas().is_empty() and sapo.modelo.animacion.current_animation == "reposo")
+	_ver("vencido el sapo, se corta el golpe y se van las ondas", sapo.ataque == "" and _ondas().is_empty() and sapo.modelo.animacion.current_animation == "vencido")

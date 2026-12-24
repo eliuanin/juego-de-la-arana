@@ -13,7 +13,7 @@ extends CharacterBody3D
 ## cada uno más rápido que el anterior.
 ## Es un jefe de temple, no de furia: al empezar saluda con una reverencia (durante el arranque, que ya
 ## existía), la sigue con la mirada sin apurarse, casi no se inmuta con los golpes y, si la vence, se
-## inclina ante ella. Esos gestos son solo del modelo: no agregan pausas ni cambian ningún tiempo.
+## inclina ante ella. Los movimientos son del modelo (modelo_sapo.gd) y siguen los tiempos de acá, no al revés.
 ## El origen está en el piso, en el centro del sapo, y mira a +Z.
 ## Las zonas que reciben golpes son las de la escena, con las mismas formas que el choque.
 
@@ -54,7 +54,7 @@ const CAPA_FRENA := 16
 const LUGAR_RADIO := 8.4
 const LUGAR_ALTO := 9.6
 ## Volando va estirado: así de más alto.
-const VUELO_ESTIRADO := 1.16
+const VUELO_ESTIRADO := 1.05
 
 const LENGUA_AVISO := 0.7
 const LENGUA_APUNTA_HASTA := 0.15
@@ -81,7 +81,7 @@ const REBOTE_TOPE := 18.0
 const HARTO_GOLPES := 5
 const HARTO_RATO := 5.0
 
-## Cuánto queda descubierto cuando pierde la postura: la cabeza gacha, sin girar ni atacar.
+## Cuánto queda descubierto cuando pierde la postura: mareado, con la lengua afuera, sin girar ni atacar.
 const POSTURA_ROTA := 3.0
 
 ## Enojado: desde qué parte de la vida, y cuánto más rápido hace todo.
@@ -89,6 +89,8 @@ const FURIA_DESDE := 0.5
 const FURIA_RAPIDEZ := 1.25
 const FURIA_DESCANSO := 0.7
 const REDOBLE := [1.2, 1.45, 1.75, 2.05, 2.4]
+## El rugido de cuando se enoja, una sola vez: al menos esto descansa.
+const RUGIDO := 1.1
 
 ## Si es falso, no arranca ataques solo.
 @export var ataca := true
@@ -122,6 +124,7 @@ var _anteriores: Array[String] = []
 var _lengua := LenguaSapo.new()
 var _sombra := MeshInstance3D.new()
 var _la_vencio := false
+var _por_rugir := false    # se enojó en medio de un ataque: ruge al terminarlo
 
 @onready var vida: Vida = $Vida
 @onready var postura := Postura.new(vida)
@@ -146,7 +149,7 @@ func _ready() -> void:
 func _saludar() -> void:
 	if not is_inside_tree() or vida.actual <= 0.0:
 		return
-	modelo.reverencia(ARRANQUE * 0.6)
+	modelo.hacer("reverencia")
 	Sonidos.tocar(self, "sapo_croa", -6.0, 0.78)
 
 
@@ -245,14 +248,22 @@ func atacar(nombre: String) -> void:
 		Sonidos.tocar(self, "sapo_croa", 0.0, 1.12 if enojado else 1.0)
 	if TAMBORES.has(nombre):
 		_ritmo = _rapidez()
-		modelo.golpear(nombre, _ritmo)
+		modelo.hacer(nombre, modelo.REPOSO, 0.15, _ritmo)
+	match nombre:
+		"salto":
+			modelo.hacer("salto_carga", "")
+		"lengua":
+			modelo.hacer("lengua", "lengua_tira")
+		"inflar":
+			modelo.hacer("inflar", "inflado")
 
 
 func _terminar(descanso := -1.0) -> void:
 	_descanso = DESCANSO[ataque] * (FURIA_DESCANSO if enojado else 1.0) if descanso < 0.0 else descanso
 	ataque = ""
-	modelo.boca = 0.0
 	modelo.estirado = 1.0
+	if _por_rugir:
+		_rugir()
 
 
 # ---- el tambor
@@ -281,7 +292,8 @@ func _redoblar(delta: float) -> void:
 		return
 	if not _hecho:
 		_hecho = true
-		modelo.golpear("golpe_tambor", ritmo)
+		# una mano y la otra; después del primero, el golpe ya viene empezado (_t no arranca de cero)
+		modelo.hacer("golpe_tambor_R" if _numero % 2 else "golpe_tambor", modelo.REPOSO, 0.12, ritmo, _t * ritmo)
 	if _t < (a.pega - APUNTA_HASTA) / ritmo:
 		_apuntar(delta)
 	if _t >= a.pega / ritmo:
@@ -315,7 +327,7 @@ func _largar(a: Dictionary, desvio: float) -> void:
 
 func _saltar() -> void:
 	if not _hecho:
-		modelo.estirado = 0.78
+		modelo.estirado = 0.94
 		_apuntar(get_physics_process_delta_time())
 		if _t >= SALTO_AVISO:
 			_despegar()
@@ -344,6 +356,7 @@ func _despegar() -> void:
 	_chocar(false)
 	_sombra.global_position = _cae_en + Vector3.UP * 0.07
 	_sombra.show()
+	modelo.hacer("salto_vuelo", "", 0.05)
 	Sonidos.tocar(self, "sapo_salta")
 
 
@@ -411,7 +424,8 @@ func _caer() -> void:
 	global_position = _cae_en
 	_chocar(true)
 	_sombra.hide()
-	modelo.estirado = 0.72
+	modelo.estirado = 0.86
+	modelo.hacer("salto_cae", modelo.REPOSO, 0.03)
 	Sonidos.tocar(self, "sapo_cae")
 	get_tree().call_group("camara_accion", "sacudir", 0.45)
 	_hacer_lugar()
@@ -454,7 +468,6 @@ func _chocar(si: bool) -> void:
 # ---- la lengua
 
 func _lamer(delta: float) -> void:
-	modelo.boca = 1.0
 	if not _hecho:
 		if _t < LENGUA_AVISO - LENGUA_APUNTA_HASTA:
 			_apuntar(delta)
@@ -469,6 +482,7 @@ func _lamer(delta: float) -> void:
 	elif arana and _lengua.paso == LenguaSapo.Paso.SALIENDO:
 		_probar_agarrar(arana)
 	if ataque == "lengua" and _lengua.paso == LenguaSapo.Paso.GUARDADA:  # si la desviaron, ya terminó
+		modelo.hacer("lengua_fin", modelo.REPOSO, 0.08)
 		_terminar()
 
 
@@ -526,9 +540,8 @@ func _perder_postura() -> void:
 	_agarrada = false
 	inflado = false
 	modelo.descansar()
-	modelo.estirado = 0.8
-	modelo.boca = 0.5
-	modelo.reverencia(POSTURA_ROTA * 0.75)
+	modelo.hacer("postura_rota", "mareado", 0.08)
+	_enderezarse(POSTURA_ROTA)
 	ataque = "descubierto"
 	_t = 0.0
 	Sonidos.tocar(self, "sapo_croa", 2.0, 0.6)
@@ -537,8 +550,8 @@ func _perder_postura() -> void:
 
 func _enderezarse(espera: float) -> void:
 	get_tree().create_timer(espera, false).timeout.connect(func() -> void:
-		if ataque == "":
-			modelo.estirado = 1.0)
+		if vida.actual > 0.0 and ataque in ["", "descubierto"] and modelo.animacion.current_animation == "mareado":
+			modelo.descansar())
 
 
 # ---- tragársela
@@ -549,14 +562,13 @@ func _empezar_a_tragar(arana: Arana) -> void:
 	_t = 0.0
 	_espera_tragar = TRAGA_CADA
 	_desde = arana.global_position
-	modelo.boca = 1.0
+	modelo.hacer("traga", modelo.REPOSO, 0.05)
 
 
 ## La levanta hasta la boca, y adentro. De ahí en más espera: sale cuando ella corta (_escupir).
 func _tragar() -> void:
 	var arana := _rival()
 	if estomago.adentro:
-		modelo.boca = 0.0
 		modelo.estirado = 1.0 + 0.05 * sin(_t * 9.0)
 		return
 	if not arana:
@@ -583,8 +595,8 @@ func _escupir() -> void:
 	estomago.salir(lugar, rotation.y + PI, self)
 	Sonidos.tocar(self, "sapo_escupe")
 	get_tree().call_group("camara_accion", "sacudir", 0.35)
+	modelo.hacer("escupe", "mareado", 0.05)
 	_terminar(DESCANSO.tragar)
-	modelo.estirado = 0.86
 	_enderezarse(DESCANSO.tragar * 0.8)
 	var golpe := Golpe.new(TRAGA_DUELE, 2.0)
 	golpe.punto = to_global(Vector3(0, 3.9, 3.6))
@@ -630,6 +642,7 @@ func _inflar() -> void:
 		Sonidos.tocar(self, "sapo_infla")
 	if _t >= INFLAR_AVISO + INFLAR_AGUANTA:
 		modelo.inflado = 0.0
+		modelo.hacer("desinflar")
 		Sonidos.tocar(self, "sapo_desinfla")
 		_terminar()
 
@@ -665,6 +678,16 @@ func _al_golpear(_golpe: Golpe) -> void:
 		modelo.enojarse()
 		Sonidos.tocar(self, "sapo_furia")
 		get_tree().call_group("camara_accion", "sacudir", 0.3)
+		if ataque == "":
+			_rugir()
+		else:
+			_por_rugir = true
+
+
+func _rugir() -> void:
+	_por_rugir = false
+	_descanso = maxf(_descanso, RUGIDO)
+	modelo.hacer("furia")
 
 
 func _rapidez() -> float:
@@ -676,10 +699,10 @@ func _rapidez() -> float:
 ## Mientras descansa la sigue con la cabeza. Si ella cae, le hace una reverencia.
 func _mirarla() -> void:
 	var arana := get_tree().get_first_node_in_group("aranas") as Arana
-	if arana and arana.vida.actual <= 0.0 and not _la_vencio:
+	if arana and arana.vida.actual <= 0.0 and ataque == "" and not _la_vencio:
 		_la_vencio = true
 		modelo.mirar_a = Vector3.INF
-		modelo.reverencia(2.5)
+		modelo.hacer("reverencia", modelo.REPOSO, 0.4, 0.7)
 		return
 	if _la_vencio:
 		return
@@ -743,5 +766,4 @@ func _vencido() -> void:
 	ataque = ""
 	Sonidos.tocar(self, "sapo_muerte")
 	_lengua.guardar()
-	modelo.descansar()
 	modelo.meditar()

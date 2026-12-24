@@ -4,7 +4,7 @@ Uso: python3 animar.py sapo_base.blend cuerpo.npz carpeta_salida
 import bpy, numpy as np, math, sys, os
 from mathutils import Vector, Matrix, Quaternion
 from scipy.ndimage import distance_transform_edt, gaussian_filter
-sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import cuerpo as C
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import cuerpo as C, movimientos as M
 base,npz,sal=sys.argv[1:4]; TAM=2048; os.makedirs(sal,exist_ok=True)
 bpy.ops.wm.open_mainfile(filepath=base); S=bpy.context.scene; S.render.fps=30
 for o in list(bpy.data.collections['Terrario_provisorio'].objects): bpy.data.objects.remove(o)
@@ -113,86 +113,9 @@ for nom,partes in(('piel',['Sapo','Lengua']),('ojos',['Ojo_I','Ojo_D','Pupila_I'
 mv=[m for m in bpy.data.materials if m.users==0]; [bpy.data.materials.remove(m) for m in mv]
 
 # ---------- animaciones ----------
-RE={b.name:b.matrix_local.copy() for b in ad.bones}; PA={b.name:(b.parent.name if b.parent else None) for b in ad.bones}; ORD=[b.name for b in ad.bones]; LAR={b.name:b.length for b in ad.bones}
-def curva(cl):
-    """cl: (cuadro, valor, entrada) con entrada 's' suave, 'a' acelera, 'f' frena"""
-    def f(t):
-        if t<=cl[0][0]: return np.array(cl[0][1],float)
-        for (a,x,_),(b,y,m) in zip(cl,cl[1:]):
-            if t<=b: k=(t-a)/(b-a); k={'s':k*k*(3-2*k),'a':k**2.2,'f':1-(1-k)**2.4}[m]; return np.array(x,float)*(1-k)+np.array(y,float)*k
-        return np.array(cl[-1][1],float)
-    return f
-def giro(M,rx=0,ry=0,rz=0,mov=(0,0,0)):
-    """gira en ejes del mundo alrededor del nacimiento del hueso"""
-    c=M.translation.copy(); return Matrix.Translation(c+Vector(mov))@Matrix.Rotation(rz,4,'Z')@Matrix.Rotation(ry,4,'Y')@Matrix.Rotation(rx,4,'X')@Matrix.Translation(-c)@M
-def apuntar(M,cab,dirr):
-    y=(M.to_3x3()@Vector((0,1,0))).normalized(); R=y.rotation_difference(Vector(dirr).normalized()).to_matrix()@M.to_3x3(); N=R.to_4x4(); N.translation=cab; return N
-def dos_huesos(P,a,b,desde,meta,polo):
-    la,lb=LAR[a],LAR[b]; d=Vector(meta)-desde; L=min(d.length,(la+lb)*.995); u=d.normalized(); c=(la*la+L*L-lb*lb)/(2*la*L); h=la*math.sqrt(max(0,1-c*c)); pl=Vector(polo)-Vector(polo).dot(u)*u; codo=desde+u*la*c+pl.normalized()*h
-    P[a]=apuntar(P[a],desde,codo-desde); P[b]=apuntar(P[b],codo,desde+u*L-codo); return desde+u*L
-def pose(e):
-    """arma la pose de todos los huesos a partir de unos pocos valores"""
-    P={}
-    def hijo(n): P[n]=P[PA[n]]@RE[PA[n]].inverted()@RE[n]; return P[n]
-    P['raiz']=RE['raiz'].copy()
-    P['cadera']=giro(hijo('cadera'),rx=e['cad_x'],mov=e['cad']); P['cadera']=P['cadera']@Matrix.Diagonal((1+e['aire']*.3,1,1+e['aire']*.3,1))
-    P['pecho']=giro(hijo('pecho'),rx=e['pecho'][0],ry=e['pecho'][1],rz=e['pecho'][2])
-    P['cabeza']=giro(hijo('cabeza'),rx=e['cab'][0]-e['pecho'][0]-e['cad_x'],ry=e['cab'][1]-e['pecho'][1],rz=e['cab'][2]-e['pecho'][2])   # la mirada no se mueve
-    P['mandibula']=giro(hijo('mandibula'),rx=e['boca'])@Matrix.Diagonal((1+e['papada'],1+e['papada']*.5,1+e['papada'],1)); hijo('lengua')
-    P['tambor']=hijo('tambor')@Matrix.Diagonal((1+e['tam']*.4,1-e['tam'],1+e['tam']*.4,1))
-    for s,x in(('L',1),('R',-1)):
-        hijo('ojo_'+s)
-        dx,dy,dz,inc=e['mano_'+s]; m=Vector(RE['mano_'+s].translation)+Vector((dx*x,dy,dz-e['tam']*1.6*(dz<.05)))
-        for n in('brazo_','antebrazo_'): hijo(n+s)
-        f=dos_huesos(P,'brazo_'+s,'antebrazo_'+s,P['brazo_'+s].translation.copy(),m,(x*.9,.25,-.35)); P['mano_'+s]=RE['mano_'+s].copy(); P['mano_'+s].translation=f; P['mano_'+s]=giro(P['mano_'+s],rx=inc)
-        P['pie_'+s]=RE['pie_'+s].copy(); hijo('muslo_'+s); hijo('pantorrilla_'+s); r=RE['pantorrilla_'+s].translation-(RE['muslo_'+s].translation+RE['pie_'+s].translation)/2; dos_huesos(P,'muslo_'+s,'pantorrilla_'+s,P['muslo_'+s].translation.copy(),RE['pie_'+s].translation,r)
-    for i,n in enumerate([n for n in ORD if n.startswith(('papel','borla'))]):
-        c=RE[n].translation; o=(c-Vector((0,-3.95 if PA[n]=='tambor' else .35,c.z))).normalized(); a=e['viento'](i)+e['vuelo'](i)*(1 if n[0]=='p' else .5); eje=Vector((0,0,1)).cross(o); M=hijo(n); t=M.translation.copy()
-        P[n]=Matrix.Translation(t)@Matrix.Rotation(-a,4,eje)@Matrix.Translation(-t)@M
-    return P
-QU=dict(cad_x=0,cad=(0,0,0),aire=0,pecho=(0,0,0),cab=(0,0,0),boca=0,papada=0,tam=0,mano_L=(0,0,0,0),mano_R=(0,0,0,0),viento=lambda i:0,vuelo=lambda i:0)
-def respira(t,T): w=2*math.pi*t/T; return dict(aire=.035*(.5-.5*math.cos(w)),cad=(0,0,.02-.02*math.cos(w)),papada=.03*(.5-.5*math.cos(w*3)),viento=lambda i:.05*math.sin(w+i*1.7)+.025*math.sin(2*w+i))
-def e_reposo(t):
-    e=dict(QU); e.update(respira(t,90)); a=e['aire']/.035; e['pecho']=(-.015*a,0,0); e['cab']=(-.012*a,0,0); e['boca']=.02*a; return e
-def golpe_de(tiempo,fuerza):
-    """el tambor cede y rebota; los papeles vuelan"""
-    def f(t):
-        d=t-tiempo
-        if d<0: return 0,lambda i:0
-        return fuerza*.09*math.exp(-d/4)*math.cos(d*1.25),lambda i:fuerza*(1.15 if i<8 else .5)*(1-math.exp(-(d+.6)/1.1))*math.exp(-d/8)*math.cos(d*.42+.2*math.sin(i*2.3))
-    return f
-def mezclar(e,t,T): r=respira(t,T); e['viento']=r['viento']; e['papada']=r['papada']; return e
-ALTA=(1.3,1.0,3.2,-.95)
-IMP1=30; N1=66
-kL=curva([(0,(0,0,0,0),'s'),(5,(0,.05,-.03,0),'s'),(20,ALTA,'s'),(26,(1.35,1.12,3.3,-1.05),'s'),(IMP1,(-.35,-.25,-.03,.12),'a'),(38,(-.35,-.25,0,.05),'s'),(44,(-.2,-.1,.5,-.25),'s'),(56,(0,0,0,0),'s')])
-kP=curva([(0,(0,0,0),'s'),(20,(-.1,-.07,.14),'s'),(26,(-.13,-.08,.16),'s'),(IMP1,(.17,.07,-.13),'a'),(40,(.13,.04,-.09),'s'),(60,(0,0,0),'s')])
-kC=curva([(0,(0,0,0),'s'),(24,(0,.08,.12),'s'),(IMP1,(0,-.08,-.17),'a'),(36,(0,-.05,-.12),'s'),(60,(0,0,0),'s')])
-kB=curva([(0,.0,'s'),(24,-.03,'s'),(IMP1,.16,'a'),(42,.05,'s'),(60,0,'s')])
-g1=golpe_de(IMP1,1.)
-def e_golpe(t): e=mezclar(dict(QU),t,N1); e.update(mano_L=kL(t),pecho=kP(t),cad=kC(t),boca=kB(t)); e['cab']=np.array(kP(t))*[.35,.3,0]; e['tam'],e['vuelo']=g1(t); return e
-IMP2=42; N2=86
-kD=curva([(0,(0,0,0,0),'s'),(6,(0,.05,-.03,0),'s'),(30,ALTA,'s'),(38,(1.4,1.15,3.35,-1.1),'s'),(IMP2,(-.12,-.2,-.03,.12),'a'),(54,(-.12,-.2,0,.05),'s'),(62,(0,0,.35,-.2),'s'),(74,(0,0,0,0),'s')])
-kQ=curva([(0,(0,0,0),'s'),(30,(-.2,0,0),'s'),(38,(-.24,0,0),'s'),(IMP2,(.27,0,0),'a'),(56,(.2,0,0),'s'),(80,(0,0,0),'s')])
-kE=curva([(0,(0,0,0),'s'),(30,(0,.12,.22),'s'),(38,(0,.14,.25),'s'),(IMP2,(0,-.12,-.27),'a'),(52,(0,-.08,-.2),'s'),(80,(0,0,0),'s')])
-kF=curva([(0,0,'s'),(34,-.03,'s'),(IMP2,.3,'a'),(58,.12,'s'),(80,0,'s')])
-g2=golpe_de(IMP2,1.5)
-def e_doble(t): e=mezclar(dict(QU),t,N2); e.update(mano_L=kD(t),mano_R=kD(t),pecho=kQ(t),cad=kE(t),boca=kF(t)); e['cab']=np.array(kQ(t))*[.3,0,0]; e['tam'],e['vuelo']=g2(t); return e
-arm.animation_data_create()
-for pb in arm.pose.bones: pb.rotation_mode='QUATERNION'
-for nom,f,n in(('reposo',e_reposo,90),('golpe_tambor',e_golpe,N1),('golpe_doble',e_doble,N2)):
-    ac=bpy.data.actions.new(nom); ac.use_fake_user=True; arm.animation_data.action=ac; ant={}
-    for t in range(n+1):
-        P=pose(f(t%n if nom=='reposo' else t))
-        for b in ORD:
-            r=RE[PA[b]].inverted()@RE[b] if PA[b] else RE[b]; B=r.inverted()@((P[PA[b]].inverted()@P[b]) if PA[b] else P[b]); l,q,s=B.decompose()
-            if b in ant and ant[b].dot(q)<0: q=-q
-            ant[b]=q; pb=arm.pose.bones[b]; pb.location,pb.rotation_quaternion,pb.scale=l,q,s
-            for c in('location','rotation_quaternion','scale'): pb.keyframe_insert(c,frame=t,group=b)
-    tr=arm.animation_data.nla_tracks.new(); tr.name=nom; tr.strips.new(nom,0,ac); tr.mute=True
-arm.animation_data.action=bpy.data.actions['reposo']; S.frame_set(0); S.frame_end=90
+M.animar(arm,S)
 tri=0
 for o in O:
     if o.type=='MESH': o.data.calc_loop_triangles(); tri+=len(o.data.loop_triangles)
-print('TRIS',tri,'HUESOS',len(ORD))
-bpy.ops.wm.save_as_mainfile(filepath=sal+'/sapo.blend',compress=True)
-bpy.ops.export_scene.gltf(filepath=sal+'/sapo.glb',export_format='GLB',export_animation_mode='ACTIONS',export_force_sampling=True,export_image_format='JPEG',export_jpeg_quality=92,export_optimize_animation_size=True,export_def_bones=False,export_yup=True)
+print('TRIS',tri,'HUESOS',len(ad.bones))
+M.exportar(sal)
