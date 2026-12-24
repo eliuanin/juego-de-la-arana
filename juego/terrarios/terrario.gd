@@ -67,12 +67,24 @@ func punto_apuntado(desde: Vector3, dir: Vector3) -> Vector3:
 		var r := get_world_3d().direct_space_state.intersect_ray(q)
 		if not r:
 			break
-		# lo escondido que quedó entre la cámara y la araña no se ve: se apunta a lo que hay detrás
-		if (r.position - desde).dot(dir) > hasta_arana or not escondida(r.collider):
+		# lo escondido que quedó entre la cámara y la araña no se ve: se apunta a lo que hay detrás.
+		# Mirando para abajo, lo mismo con todo lo escondido y con lo que la araña tiene encima: al piso.
+		var pasa: bool = escondida(r.collider) and (dir.y < 0.0 or (r.position - desde).dot(dir) <= hasta_arana)
+		if not pasa and not (dir.y < 0.0 and arana and _le_da_de_abajo(arana, r)):
 			return r.position
 		saltear.append(r.rid)
 		q.exclude = saltear
 	return desde + dir * sale
+
+
+## Si la cámara ve esa pieza desde arriba pero la araña está debajo: su telaraña pegaría en la cara de abajo.
+func _le_da_de_abajo(arana: Node3D, visto: Dictionary) -> bool:
+	if visto.collider.collision_layer & 8:  # a los enemigos se les tira igual
+		return false
+	var boca := arana.global_transform * TelaranaArana.BOCA
+	var q := PhysicsRayQueryParameters3D.create(boca, boca + (visto.position - boca) * 1.01, 1)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	return not r.is_empty() and r.normal.y < -0.5 and (visto.normal.y > 0.5 or r.collider == visto.collider)
 
 
 ## Si esa pieza del escenario está escondida porque tapaba.

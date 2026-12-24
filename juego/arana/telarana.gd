@@ -7,7 +7,10 @@ signal pegada(punto: Vector3, normal: Vector3, contra: Node3D)
 
 const VELOCIDAD := 34.0
 const ESPERA := 0.35
-const MAXIMAS := 14
+## Cuánto se ve la tela desde que se pega. En los enemigos, casi nada: que no tape la pelea.
+const DURA := 2.5
+const DURA_ENEMIGO := 0.6
+const SE_BORRA := 0.2      # lo último de ese tiempo, achicándose
 const ANCHO := 0.022
 ## De dónde sale, en ejes de la araña.
 const BOCA := Vector3(0, 0.95, 0.95)
@@ -73,7 +76,7 @@ func tirar(destino: Vector3) -> bool:
 	return true
 
 
-## Suelta el hilo: se afloja y desaparece. La tela queda.
+## Suelta el hilo: se afloja y desaparece. La tela se borra sola a su tiempo.
 func soltar() -> void:
 	_enganche = null
 
@@ -107,6 +110,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(_delta: float) -> void:
+	# también se van las que estaban en un enemigo que ya no existe
+	telas.assign(telas.filter(func(t: Variant) -> bool: return is_instance_valid(t)))
 	_dibujar_hilos()
 	_despejar_vista()
 
@@ -145,14 +150,17 @@ func _dejar_tela(h: Hilo) -> void:
 	var t := tela.create_tween()
 	t.tween_property(tela, "scale", Vector3.ONE * 1.15, 0.08)
 	t.tween_property(tela, "scale", Vector3.ONE, 0.10)
+	t.tween_interval((DURA_ENEMIGO if _es_enemigo(h.contra) else DURA) - 0.18 - SE_BORRA)
+	t.tween_property(tela, "scale", Vector3.ONE * 0.01, SE_BORRA)
+	t.tween_callback(tela.queue_free)
 	telas.append(tela)
-	if telas.size() > MAXIMAS:
-		var vieja: Node3D = telas.pop_front()
-		var s := vieja.create_tween()
-		s.tween_property(vieja, "scale", Vector3.ONE * 0.01, 0.3)
-		s.tween_callback(vieja.queue_free)
 	Sonidos.tocar(tela, "tela_pega")
 	pegada.emit(punto, h.normal, h.contra)
+
+
+## Un jefe o el muñeco: lo que se puede golpear.
+func _es_enemigo(contra: Node3D) -> bool:
+	return is_instance_valid(contra) and (contra is CharacterBody3D or contra.get("vida") is Vida)
 
 
 ## Los trazos de una telaraña despareja: rayos y vueltas hundidas hacia el centro.
