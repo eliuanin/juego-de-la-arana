@@ -8,6 +8,8 @@ extends CamaraTerrario
 ##
 ## Con Q se fija en el enemigo: queda siempre detrás de la araña mirándolo a él, así que al caminar
 ## para los costados gira a su alrededor. Se puede fijar a cualquiera que tenga zonas golpeables.
+##
+## Sin fijar, el jugador elige en Opciones > Cámara entre la vista normal y la misma de cuando fija ("vista_camara").
 
 @export var objetivo: Node3D
 @export var terrario: Terrario
@@ -82,6 +84,11 @@ const TOMA_CIERRA := Vector2(0.9, 1.45)
 const TOMA_DURA := 5.0
 const TOMA_VUELVE := 1.3
 
+## Cada cuánto busca al enemigo más grande de la pelea, para la vista libre (segundos).
+const CADA_GRANDE := 0.5
+## La vista libre sube la mirada como si el enemigo fijado estuviera a esta distancia.
+const LEJOS_DE_PELEA := 12.0
+
 var siguiendo := true
 ## A quién mira. null = cámara libre.
 var fijado: Node3D
@@ -111,6 +118,11 @@ var _mira_color := MIRA_NO
 ## Cada cuánto se fija si la telaraña llega: son varios rayos, y a 20 veces por segundo ya se ve instantáneo.
 const CADA_MIRA := 0.05
 var _falta_mira := 0.0
+## La vista libre que eligió el jugador, ya suavizada: cuánto se adelanta la mirada, y cuánto pide el enemigo más grande.
+var _adelanto_libre := 0.0
+var _grande_libre := 0.0
+var _mas_grande := 0.0
+var _falta_grande := 0.0
 
 
 func _ready() -> void:
@@ -126,6 +138,8 @@ func _ready() -> void:
 	_armar_mira()
 	_atrapar(true)
 	super()
+	_pasar_vista_libre(INF)
+	_ubicar()
 	make_current()
 
 
@@ -318,6 +332,7 @@ func _process(delta: float) -> void:
 	if siguiendo:
 		_centro_meta.y += SUBE_ENCUADRE * encuadre
 	centro = centro.lerp(_centro_meta, 1.0 - exp(-9.0 * delta))
+	_pasar_vista_libre(delta)
 	super(delta)
 	_sacudon = _sacudon * exp(-11.0 * delta)
 	fov += (_tension - tension) * FOV_TENSION * (1.0 - exp(-9.0 * delta))
@@ -330,6 +345,68 @@ func _process(delta: float) -> void:
 		terrario.despejar_vista(global_position, siguiendo)
 
 
+# ---- la vista libre, a gusto del jugador
+
+## Sin fijar, lleva la mirada para adelante y la aleja como si hubiera un enemigo fijado enfrente, según "vista_camara".
+func _pasar_vista_libre(delta: float) -> void:
+	var cuanto := Ajustes.valor("vista_camara") if siguiendo and not fijado else 0.0
+	_falta_grande -= delta
+	if cuanto > 0.0 and _falta_grande <= 0.0:
+		_falta_grande = CADA_GRANDE
+		_mas_grande = _grandote_cerca()
+	var suave := 1.0 - exp(-9.0 * delta)
+	_adelanto_libre = lerpf(_adelanto_libre, _lugar_adelante(ADELANTO_MAX * cuanto), suave)
+	_grande_libre = lerpf(_grande_libre, _mas_grande * cuanto, suave)
+
+
+## Lo más que se puede adelantar la mirada, hasta "cuanto", sin pasar del otro lado de una pared del terrario.
+func _lugar_adelante(cuanto: float) -> float:
+	var desde := terrario.to_local(centro) if terrario else centro
+	if not Terrario.INTERIOR.has_point(desde):  # en otro lado, como el estómago del sapo
+		return 0.0
+	return _hasta_el_borde(Terrario.INTERIOR, desde, _adelante(), cuanto)
+
+
+## Para dónde mira la cámara, sin contar si mira para arriba o para abajo.
+func _adelante() -> Vector3:
+	return Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(_actual.x))
+
+
+## Cuánto sube la mirada: lo mismo que fijada, donde se adelanta hacia el pecho del enemigo y no derecho para adelante.
+func _sube_libre() -> float:
+	var hacia_el_pecho := _adelanto_libre * (PECHO.y - VISTA_ARANA.centro.y) + ADELANTO_MAX * _grande_libre
+	return hacia_el_pecho / LEJOS_DE_PELEA + SUBE_GRANDE * _grande_libre
+
+
+func _grandote_cerca() -> float:
+	var mayor := 0.0
+	for zona: ZonaGolpeable in get_tree().get_nodes_in_group("objetivos"):
+		if objetivo.is_ancestor_of(zona) or not zona.vida or zona.vida.actual <= 0.0:
+			continue
+		if zona.global_position.distance_to(objetivo.global_position) < ALCANCE_FIJAR:
+			mayor = maxf(mayor, _grandote(zona.vida.get_parent() as Node3D))
+	return mayor
+
+
+## Con el juego en pausa, muestra cómo queda la vista libre elegida, aunque haya un enemigo fijado o se esté viendo
+## el terrario de lejos. No cambia nada de eso: al seguir jugando, la cámara vuelve sola a donde estaba.
+func mostrar_vista(delta: float) -> void:
+	var antes := [siguiendo, fijado, _toma]
+	var meta := Vector3(giro, altura, distancia) if siguiendo else Vector3(VISTA_ARANA.giro, VISTA_ARANA.altura, VISTA_ARANA.distancia)
+	siguiendo = true
+	fijado = null
+	_toma = 0.0
+	centro = centro.lerp(objetivo.global_position + VISTA_ARANA.centro, 1.0 - exp(-9.0 * delta))
+	_actual = _actual.lerp(meta, 1.0 - exp(-SUAVIDAD * delta))
+	_pasar_vista_libre(delta)
+	_ubicar()
+	if terrario:
+		terrario.despejar_vista(global_position, true)
+	siguiendo = antes[0]
+	fijado = antes[1]
+	_toma = antes[2]
+
+
 # ---- fijada
 
 func _pecho() -> Vector3:
@@ -338,8 +415,8 @@ func _pecho() -> Vector3:
 
 
 ## Cuánto más alto que un enemigo común es el que está fijado.
-func _grandote() -> float:
-	var propio := fijado.get_node_or_null("Pecho") as Node3D
+func _grandote(quien := fijado) -> float:
+	var propio := quien.get_node_or_null("Pecho") as Node3D
 	return maxf(propio.position.y - PECHO.y, 0.0) if propio else 0.0
 
 
@@ -383,16 +460,17 @@ func _ubicar() -> void:
 	var g := deg_to_rad(_actual.x)
 	var orbita := maxf(_actual.y, ORBITA_MIN)
 	var a := deg_to_rad(orbita)
-	var lejos := _actual.z
+	var mirado := centro + _adelante() * _adelanto_libre + Vector3.UP * _sube_libre()
+	var lejos := minf(_actual.z + _adelanto_libre + ALEJA_GRANDE * _grande_libre, maxf(_actual.z, LEJOS_FIJADA))
 	if _actual.y < ACERCA_DESDE:
 		lejos *= lerpf(1.0, ACERCA_MIN, smoothstep(ACERCA_DESDE, ALTURA_MIN, _actual.y))
 	var dir := Vector3(sin(g) * cos(a), sin(a), cos(g) * cos(a))
 	if siguiendo:
-		lejos = _sin_irse(dir, lejos)
-	var piso := _piso_bajo(centro) + 0.5
-	position = centro + dir * lejos
+		lejos = _sin_irse(mirado, dir, lejos)
+	var piso := _piso_bajo(mirado) + 0.5
+	position = mirado + dir * lejos
 	position.y = maxf(position.y, piso)
-	look_at(centro)
+	look_at(mirado)
 	if orbita > _actual.y:
 		rotate_object_local(Vector3.RIGHT, deg_to_rad(orbita - _actual.y))
 	if siguiendo:
@@ -402,11 +480,15 @@ func _ubicar() -> void:
 
 
 ## Hasta dónde puede ir la cámara para ese lado sin salir demasiado del terrario.
-func _sin_irse(dir: Vector3, lejos: float) -> float:
+func _sin_irse(mirado: Vector3, dir: Vector3, lejos: float) -> float:
 	var zona := Terrario.INTERIOR.grow(AFUERA_MAX)
-	var desde := terrario.to_local(centro) if terrario else centro
+	var desde := terrario.to_local(mirado) if terrario else mirado
 	if not zona.has_point(desde):  # en otro lado, como el estómago del sapo
 		return lejos
+	return _hasta_el_borde(zona, desde, dir, lejos)
+
+
+func _hasta_el_borde(zona: AABB, desde: Vector3, dir: Vector3, lejos: float) -> float:
 	for i in 3:
 		if absf(dir[i]) > 0.001:
 			var borde := zona.end[i] if dir[i] > 0.0 else zona.position[i]
