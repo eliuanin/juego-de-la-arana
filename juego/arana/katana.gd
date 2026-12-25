@@ -36,7 +36,7 @@ const GOLPES := [
 			[Vector3(0.0, 0.85, 1.15), Vector3(0.0, -0.10, 1.0), Vector3(0, -1, -0.1)]],
 	},
 	{ # cayendo sobre alguien: empieza igual que el anterior y termina clavando hacia abajo
-		"dano": 25.0, "estamina": 22.0, "fuerza": 1.7, "prep": 0.27, "corte": 0.10, "vuelta": 0.45, "impulso": 0.0, "torso": [0.0, 0.0],
+		"dano": 15.0, "estamina": 22.0, "fuerza": 1.7, "prep": 0.27, "corte": 0.10, "vuelta": 0.45, "impulso": 0.0, "torso": [0.0, 0.0],
 		"poses": [[Vector3(0.0, 1.55, 0.70), Vector3(0.05, 0.75, -0.65), Vector3(0, 0.65, 0.75)],
 			[Vector3(0.0, 1.10, 1.15), Vector3(0.0, 0.0, 1.0), Vector3(0, -1, 0)],
 			[Vector3(0.0, 0.65, 1.00), Vector3(0.0, -1.0, -0.15), Vector3(0, 0.15, -1)]],
