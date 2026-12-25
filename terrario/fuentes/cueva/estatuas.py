@@ -71,8 +71,9 @@ def estatua(jefe):
     print(jefe, 'mide', (b-a).round(2), 'escala', round(e, 2)); c = np.array([(a[0]+b[0])/2, a[1], (a[2]+b[2])/2])
     m = Malla(); piso = pedestal(m, max(2.75, min(3.3, e*max(b[0]-a[0], b[2]-a[2])*.46)))
     for (V, F), mat in P: m.sumar((V-c)*e+[0, piso-.04, 0], F, mat)
-    ped = m.V[0], m.V[2]; cuerpo = (T-c)*e+[0, piso, 0]
-    m.guardar(f'{SALIDA}/estatua_{jefe}', [ped[0], ped[1], m.V[1], bulto(cuerpo, aprieta=90)])
+    for x in list(bpy.data.materials): bpy.data.materials.remove(x)      # si no, la estatua se lleva la pintura del jefe
+    cuerpo = (T-c)*e+[0, piso, 0]
+    m.guardar(f'{SALIDA}/estatua_{jefe}', [m.V[0], m.V[1], m.V[2], bulto(cuerpo, aprieta=90)])
 
 
 for j in CUALES or JEFES: estatua(j)
