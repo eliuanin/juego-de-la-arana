@@ -40,13 +40,14 @@ static func contorno(c: CanvasItem, puntos: PackedVector2Array, ancho := 2.0, co
 
 
 ## Un pedazo de barra acostada, de "desde" a "hasta" (0 a 1). "borde" recibe el lugar (0 a 1) y devuelve
-## la altura de arriba y la de abajo. "sesgo" inclina el corte del final, en píxeles.
-static func tira(origen: Vector2, largo: float, borde: Callable, desde := 0.0, hasta := 1.0, sesgo := 0.0) -> PackedVector2Array:
+## la altura de arriba y la de abajo. "sesgo" inclina el corte del final, en píxeles. "paso" es cada
+## cuántos píxeles va un punto: más chico para una punta redonda.
+static func tira(origen: Vector2, largo: float, borde: Callable, desde := 0.0, hasta := 1.0, sesgo := 0.0, paso := 6.0) -> PackedVector2Array:
 	var arriba := PackedVector2Array()
 	var abajo := PackedVector2Array()
 	if hasta - desde < 0.004:
 		return arriba
-	var pasos := maxi(2, ceili((hasta - desde) * largo / 6.0))
+	var pasos := maxi(2, ceili((hasta - desde) * largo / paso))
 	for i in pasos + 1:
 		var s := float(i) / pasos
 		var corrido := sesgo * s / largo

@@ -1,20 +1,27 @@
 class_name BarraJefe
 extends BarraVida
 ## La vida del jefe, abajo en el medio, con su nombre. Cada jefe tiene su forma: la cola del escorpión,
-## que termina en el aguijón, o la caña de bambú del sapo, con su tambor. Para un jefe nuevo, sumar
-## una Forma con su borde y su adorno.
+## que termina en el aguijón, o la lengua del sapo, que sale de su tambor y termina en la punta pegajosa.
+## Para un jefe nuevo, sumar una Forma con su borde y su adorno.
 
-enum Forma { LISA, COLA, BAMBU }
+enum Forma { LISA, COLA, LENGUA }
 
 const LARGO := 560.0
 ## Desde el borde de abajo de la pantalla hasta el medio de la barra.
 const ALTURA := 40.0
-const PARTES := {Forma.LISA: 1, Forma.COLA: 9, Forma.BAMBU: 6}
-const COLORES := {Forma.LISA: Color(0.55, 0.09, 0.08), Forma.COLA: Color(0.42, 0.50, 0.20), Forma.BAMBU: Color(0.32, 0.46, 0.26)}
+const PARTES := {Forma.LISA: 1, Forma.COLA: 9, Forma.LENGUA: 1}
+const COLORES := {Forma.LISA: Color(0.55, 0.09, 0.08), Forma.COLA: Color(0.42, 0.50, 0.20), Forma.LENGUA: Color(0.74, 0.20, 0.30)}
 const VENENO := Color(0.60, 0.72, 0.26)
 ## Envenenado, la barra se pone de este verde y late.
 const ENVENENADA := Color(0.42, 0.78, 0.14)
 const CAPARAZON := Color(0.12, 0.22, 0.30)
+## Los colores de la lengua, los mismos que la que tira (jefes/sapo/lengua.gdshader).
+const LENGUA_CLARA := Color(0.93, 0.42, 0.36)
+const LENGUA_HONDA := Color(0.43, 0.08, 0.21)
+const BOTON := Color(1.0, 0.78, 0.55)
+const BABA := Color(1.0, 0.96, 0.90)
+## Desde dónde (0 a 1) empieza la punta redonda de la lengua.
+const PUNTA := 0.925
 
 var nombre := ""
 var forma := Forma.LISA
@@ -30,22 +37,30 @@ func _draw() -> void:
 	draw_set_transform(sacudida())
 	if forma == Forma.COLA:
 		_aguijon(origen + Vector2(LARGO, 0))
-	var entera := Trazo.tira(origen, LARGO, _borde)
+	var paso := 2.0 if forma == Forma.LENGUA else 6.0
+	var entera := Trazo.tira(origen, LARGO, _borde, 0.0, 1.0, 0.0, paso)
 	Trazo.forma_tira(self, entera, Trazo.VACIO)
-	Trazo.llenar(self, Trazo.tira(origen, LARGO, _borde, 0.0, _atras, 6.0), Trazo.PAPEL)
+	Trazo.llenar(self, Trazo.tira(origen, LARGO, _borde, 0.0, _atras, 6.0, paso), Trazo.PAPEL)
 	var color: Color = COLORES[forma]
 	if vida.veneno > 0.0:
 		color = color.lerp(ENVENENADA, 0.75 + 0.2 * sin(_reloj * 5.0))
+	var brillo := color.lerp(Color(1, 1, 0.8), 0.18)
+	var sombra := color.darkened(0.35)
+	if forma == Forma.LENGUA:  # carne mojada: brillo rosado y sombra morada, como la que tira
+		brillo = color.lerp(LENGUA_CLARA, 0.45)
+		sombra = LENGUA_HONDA.lerp(color, 0.35)
 	var queda := parte()
-	Trazo.llenar(self, Trazo.tira(origen, LARGO, _borde, 0.0, queda, 6.0), color)
-	Trazo.llenar(self, Trazo.tira(origen, LARGO, _brillo, 0.0, queda), color.lerp(Color(1, 1, 0.8), 0.18))
-	Trazo.llenar(self, Trazo.tira(origen, LARGO, _sombra, 0.0, queda), color.darkened(0.35))
+	Trazo.llenar(self, Trazo.tira(origen, LARGO, _borde, 0.0, queda, 6.0, paso), color)
+	Trazo.llenar(self, Trazo.tira(origen, LARGO, _brillo, 0.0, queda, 0.0, paso), brillo)
+	Trazo.llenar(self, Trazo.tira(origen, LARGO, _sombra, 0.0, queda, 0.0, paso), sombra)
 	_uniones(origen)
+	if forma == Forma.LENGUA:
+		_carne(origen, queda)
 	Trazo.contorno(self, entera)
-	if forma == Forma.BAMBU:
-		_hojas(origen + Vector2(LARGO, 0))
+	if forma == Forma.LENGUA:
+		_baba(origen + Vector2(LARGO * (PUNTA + 1.0) * 0.5, 0), queda)
 		_tambor(origen)
-	var izquierda := origen.x + (24.0 if forma == Forma.BAMBU else 4.0)
+	var izquierda := origen.x + (24.0 if forma == Forma.LENGUA else 4.0)
 	Trazo.escribir(self, Vector2(izquierda, origen.y - 21), nombre, 22)
 	var n := numeros()
 	Trazo.cifras(self, Vector2(origen.x + LARGO - 26.0 - Trazo.ancho_cifras(n, 16), origen.y - 20), n, 16)
@@ -58,9 +73,24 @@ func _borde(x: float) -> Vector2:
 	match forma:
 		Forma.COLA:  # cada segmento, abombado
 			alto = 7.0 + 5.0 * pow(sin(PI * p), 0.6)
-		Forma.BAMBU:  # la caña, con los nudos salidos
-			alto = 8.5 + 3.0 * pow(absf(2.0 * p - 1.0), 14.0)
+		Forma.LENGUA:
+			return _lengua(x)
 	return Vector2(-alto, alto)
+
+
+## La lengua sale finita de la boca, se va ensanchando con una onda blanda, se angosta en el cuello y
+## termina en la punta redonda y pegajosa.
+func _lengua(x: float) -> Vector2:
+	var cuerpo := lerpf(6.5, 10.0, minf(x / 0.85, 1.0)) + 0.7 * sin(x * TAU * 4.5)
+	cuerpo = lerpf(cuerpo, 6.5, smoothstep(0.86, 0.95, x))  # el cuello, antes de la punta
+	if x > 0.965:
+		cuerpo = 0.0
+	var punta := 0.0
+	if x > PUNTA:
+		var t := (x - PUNTA) / (1.0 - PUNTA) * 2.0 - 1.0
+		punta = 15.0 * sqrt(maxf(1.0 - t * t, 0.0))
+	var alto := maxf(cuerpo, punta)
+	return Vector2(-alto * 1.05, alto * 0.95)
 
 
 func _brillo(x: float) -> Vector2:
@@ -111,10 +141,62 @@ func _tambor(c: Vector2) -> void:
 		draw_polyline(coma, Trazo.TINTA, 2.2, true)
 
 
-func _hojas(c: Vector2) -> void:
-	for h: Array in [[-0.75, 34.0], [-0.1, 40.0], [0.55, 30.0]]:
-		var lado := Vector2.from_angle(h[0])
-		var cruza := lado.orthogonal()
-		var hoja := PackedVector2Array([c - lado * 2.0, c + lado * h[1] * 0.35 + cruza * 5.5, c + lado * h[1], c + lado * h[1] * 0.35 - cruza * 5.5])
-		Trazo.forma(self, hoja, COLORES[Forma.BAMBU].darkened(0.12), 2.5)
-		draw_line(c + lado * 3.0, c + lado * h[1] * 0.8, Trazo.TINTA, 1.4, true)
+## Lo que la hace carne, solo en la parte que queda: los pliegues que la cruzan, el surco del medio,
+## los botones de arriba y el brillo mojado cortado en tramos.
+func _carne(origen: Vector2, queda: float) -> void:
+	var hasta := queda * LARGO - 5.0
+	var pliegue := LENGUA_HONDA.lerp(COLORES[Forma.LENGUA], 0.25)
+	var x := 30.0
+	while x < minf(hasta, LARGO * 0.88):
+		var b := _borde(x / LARGO)
+		var arco := PackedVector2Array()
+		for j in 7:
+			var s := j / 3.0 - 1.0
+			arco.append(origen + Vector2(x - 5.0 * (1.0 - s * s), lerpf(b.x, b.y, (s + 1.0) * 0.5) * 0.8))
+		draw_polyline(arco, pliegue, 1.8, true)
+		x += 47.0 + 9.0 * sin(x * 0.13)
+	var surco := PackedVector2Array()
+	x = 26.0
+	while x < minf(hasta, LARGO * (PUNTA + 0.02)):
+		surco.append(origen + Vector2(x, 0.8 + 0.7 * sin(x * 0.045)))
+		x += 6.0
+	if surco.size() > 1:
+		draw_polyline(surco, Color(LENGUA_HONDA, 0.7), 1.6, true)
+	for i in 30:  # los botones, una hilera despareja de cada lado del surco
+		var bx := 34.0 + i * 17.5 + 5.0 * sin(i * 2.3)
+		if bx > minf(hasta, LARGO * 0.9):
+			break
+		var arriba := i % 2 == 0
+		var b := _borde(bx / LARGO)
+		var c := origen + Vector2(bx, (b.x if arriba else b.y) * (0.48 + 0.1 * sin(i * 5.3)))
+		var r := 1.5 + 0.5 * sin(i * 3.7)
+		if arriba:
+			draw_circle(c + Vector2(0, 0.6), r * 1.3, Color(LENGUA_HONDA, 0.6))
+			draw_circle(c, r, BOTON)
+		else:
+			draw_circle(c, r * 0.8, Color(LENGUA_HONDA, 0.45))
+	x = 40.0
+	while x < hasta - 12.0:  # el brillo mojado
+		var largo := minf(26.0 + 10.0 * sin(x * 0.07), hasta - x)
+		var brillo := PackedVector2Array()
+		for j in 5:
+			var bx := x + largo * j / 4.0
+			brillo.append(origen + Vector2(bx, _borde(bx / LARGO).x * 0.66))
+		draw_polyline(brillo, Color(BABA, 0.8), 2.0, true)
+		x += largo + 38.0 + 14.0 * sin(x * 0.05)
+
+
+## La punta pegajosa: el brillo y la baba que cuelga. Solo si la punta todavía está.
+func _baba(c: Vector2, queda: float) -> void:
+	if queda < 1.0 - (1.0 - PUNTA) * 0.4:
+		return
+	draw_colored_polygon(Trazo.ovalo(c + Vector2(-4, -6), Vector2(7, 3.2), -0.3), Color(BABA, 0.8))
+	draw_circle(c + Vector2(5, -8), 1.8, Color(BABA, 0.9))
+	var hilo := PackedVector2Array()
+	for j in 6:
+		var s := j / 5.0
+		hilo.append(c + Vector2(3.0 + 2.0 * s * s, 13.0 + 11.0 * s))
+	draw_polyline(hilo, Color(BABA, 0.7), 2.0, true)
+	var gota := Trazo.ovalo(c + Vector2(5, 26), Vector2(3.8, 4.4))
+	Trazo.forma(self, gota, Color(BABA.lerp(LENGUA_CLARA, 0.25), 0.9), 1.6, 0.0)
+	draw_circle(c + Vector2(4, 25), 0.9, Color(1, 1, 1, 0.9))
