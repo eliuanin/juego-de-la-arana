@@ -40,6 +40,17 @@ func _acomodar(lejos: float) -> void:
 	esc.objetivo = arana
 
 
+## Cuántos chorros hubo en un segundo.
+func _contar_veneno() -> int:
+	var vistos := {}
+	for i in 120:
+		await physics_frame
+		for n in esc.get_parent().get_children():
+			if n.get_script() == esc.Veneno:
+				vistos[n.get_instance_id()] = true
+	return vistos.size()
+
+
 func _probar() -> void:
 	var e: Node3D = load("res://terrarios/pelea_escorpion.tscn").instantiate()
 	root.add_child(e)
@@ -57,7 +68,8 @@ func _probar() -> void:
 	# ---- veneno en la primera fase
 	await _acomodar(10.0)
 	esc._empezar_escupir()
-	await _pasar(150)
+	_comprobar(await _contar_veneno() == 3, "ya en la primera escupe tres chorros en abanico")
+	await _pasar(30)
 	_comprobar(golpes == 1, "quieta lejos, el veneno le pega (%d)" % golpes)
 
 	await _acomodar(6.0)
@@ -90,10 +102,7 @@ func _probar() -> void:
 
 	await _acomodar(10.0)
 	esc._empezar_escupir()
-	var veneno := 0
-	for i in 120:
-		await physics_frame
-		veneno = maxi(veneno, e.get_children().filter(func(n: Node) -> bool: return n.get_script() == esc.Veneno).size())
+	var veneno := await _contar_veneno()
 	_comprobar(veneno == 3, "en la segunda escupe tres chorros en abanico (%d)" % veneno)
 
 	# ---- tercera fase
