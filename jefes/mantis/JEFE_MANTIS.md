@@ -96,7 +96,7 @@ y los daños; `efecto_hoz.gd`, las medialunas y las hoces del piso. Los números
 Pruebas: `probar_ataques_mantis.gd -- golpes|desvio|cubre|pelea` (se pueden correr a la vez) y `probar_mantis.gd`.
 Video: `filmar_pelea_mantis.gd`.
 
-## Cómo camina (v1.01)
+## Cómo camina (v1.02)
 
 No es una animación de Blender: lo calcula `_caminar` en `modelo_mantis.gd`, así sirve para cualquier rumbo y velocidad.
 Hasta 8 m/s camina por turnos (`PATAS`: la de atrás y enseguida la de adelante del otro lado), con zancadas largas que
