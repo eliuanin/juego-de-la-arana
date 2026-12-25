@@ -24,8 +24,10 @@ Hecho en Godot 4.8. Para jugar: en Godot, **Import**, elegir `project.godot` de 
 | Coletazo con tres olas hacia adelante, con el tambor del sapo atado a la cola | Seguir apretando un poco más después de que se llena, y soltar | Igual, con X |
 | Ráfaga de cuatro cortes, con las garras fantasma de la mantis en la espalda | Seguir apretando un poco más después de que se llena, y soltar | Igual, con X |
 | Ver el terrario de lejos | C | Select |
-| Empezar de nuevo | R | |
+| Empezar de nuevo | Ctrl + Shift + R | |
 | Pausa y ajustes | Esc | Start |
+
+En la pausa, Opciones > Cámara cambia la vista desde la normal hasta la misma que queda al fijar a un enemigo, y se ve en el momento. Prueba: `pruebas/probar_vista_libre.gd`.
 
 Los controles que se cambian en el menú se guardan solos en esa computadora.
 

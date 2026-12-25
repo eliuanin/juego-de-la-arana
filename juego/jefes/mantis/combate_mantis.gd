@@ -15,7 +15,7 @@ const AVISA_ROJA := 0.62
 const CORTA := Vector2(0.06, 0.09)
 ## Hasta dónde se acerca, y cuánto puede estirar cada avance si la araña quedó lejos.
 const CERCA := 2.0
-const CERCA_FASE2 := 4.4
+const CERCA_FASE2 := 5.2
 const ESTIRA := 2.8
 ## Sus hojas pasan a la altura de la cabeza de la araña: cortan también un poco más abajo.
 const GRUESO := 0.7
@@ -29,6 +29,14 @@ const PASA := 5.0
 const CRUZA := Vector2(7.0, 15.0)
 ## El golpe de adentro de un combo la aturde menos, así llega a desviar el que sigue.
 const ATURDE := 0.25
+## Desde este rato antes de un golpe (en tiempo del ataque) ya no lo suelta para parar un corte.
+const NO_PARA := 0.35
+## Las fintas (ataques_mantis.gd): cuánto se frena, en segundos de verdad, cuánto antes del golpe (en tiempo del ataque), a
+## qué parte de su rapidez queda mientras, y cuánto dura el brillo del amague.
+const AMAGA := Vector2(0.35, 0.65)
+const AMAGA_ANTES := 0.55
+const AMAGA_LENTO := 0.06
+const AMAGA_BRILLA := 0.16
 ## El gancho: con qué fuerza la sube, y cuánto tarda en poder moverse en el aire para salvarse del segundo golpe.
 const SUBE := 11.0
 const SUBE_ATURDE := 0.25
@@ -47,6 +55,13 @@ var _hecho := {}
 var _filos := {}
 var _brillos := {}
 var _largo := {}            # cuánto avanza cada tramo, medido cuando arranca
+## De 0 a 1, qué tan seguido amaga y cambia el final, por fase.
+var fintas := [0.4, 0.55]
+var finales := [0.45, 0.55]
+var _finta := INF           # en qué momento de este ataque amaga
+var _aguanta := 0.0         # cuánto le queda quieta en el amague
+var _aguanta_todo := 0.0
+var _final := []            # en qué momento deja la cadena, y con cuál sigue
 var _golpe: Golpe
 var _cual := -1
 
@@ -66,27 +81,78 @@ func _ready() -> void:
 
 
 func empezar(cual: String) -> void:
-	nombre = cual
-	_datos = AtaquesMantis.datos(cual)
-	_dura = mantis.modelo.dura(cual)
-	t = 0.0
 	desviados = 0
 	remate_desviado = false
+	_cargar(cual, -1.0)
+	_final = []
+	if AtaquesMantis.FINALES.has(cual) and mantis.azar.randf() < finales[mantis.fase - 1]:
+		_final = AtaquesMantis.FINALES[cual][mantis.azar.randi() % AtaquesMantis.FINALES[cual].size()]
+	_finta = INF
+	if AtaquesMantis.FINTAS.has(cual) and mantis.azar.randf() < fintas[mantis.fase - 1]:
+		var puede: Array = AtaquesMantis.FINTAS[cual].filter(func(g: float) -> bool: return not _final or g < _final[0])
+		if puede:
+			var golpe: float = puede[mantis.azar.randi() % puede.size()]
+			_finta = golpe - AMAGA_ANTES
+			for g: Array in _datos.golpes:
+				if g[0] < golpe:
+					_finta = maxf(_finta, g[0] + CORTA.y + 0.02)
+
+
+## Pone un ataque, desde el principio o ya empezado: los golpes que quedaron atrás no salen.
+func _cargar(cual: String, desde: float) -> void:
+	_terminar_golpe()
+	_aguanta = 0.0
+	nombre = cual
+	_datos = AtaquesMantis.datos(cual)
+	var anima: String = _datos.get("anima", cual)
+	_dura = mantis.modelo.dura(anima)
+	t = desde if desde >= 0.0 else _datos.get("desde", 0.0)
 	_hecho.clear()
 	_largo.clear()
 	_cual = -1
-	mantis.modelo.atacar(cual)
+	for i in _datos.golpes.size():
+		if _datos.golpes[i][0] - CORTA.x < t:
+			_hecho["golpe %d" % i] = true
+	for s: Array in _datos.get("suelta", []):
+		if s[0] < t:
+			_hecho[s[1] + str(s[0])] = true
+	mantis.modelo.atacar(anima, 0.08 if desde < 0.0 else 0.15, t)
+
+
+## Amagando va casi quieta: por cuánto se multiplica su rapidez.
+func freno() -> float:
+	return AMAGA_LENTO if _aguanta > 0.0 else 1.0
+
+
+## Está por pegar o pegando: ahí no para un corte.
+func pegando() -> bool:
+	return _cual >= 0 or _datos.get("golpes", []).any(func(g: Array) -> bool: return g[0] > t and g[0] - t < NO_PARA)
 
 
 ## Un paso del ataque. Devuelve si todavía sigue.
 func pasar(delta: float, arana: Arana) -> bool:
+	if _aguanta > 0.0:
+		var de_verdad := delta / (Mantis.RAPIDEZ * AMAGA_LENTO)
+		_aguanta -= de_verdad
+		_girar(de_verdad, arana)  # la sigue: esquivar el amague no alcanza
+		if _aguanta <= 0.0:
+			mantis.modelo.ajustar(t)
+	elif t >= _finta:
+		_finta = INF
+		_aguanta_todo = mantis.azar.randf_range(AMAGA.x, AMAGA.y)
+		_aguanta = _aguanta_todo
+		Sonidos.tocar(mantis, "dash", -2.0, 1.3)
+	if _final and t >= _final[0]:
+		var sigue := _final
+		_final = []
+		_cargar(sigue[1], sigue[2])
 	var antes := t
 	t += delta
 	_girar(delta, arana)
 	_avanzar(antes, delta, arana)
 	for i in _datos.golpes.size():
 		var g: Array = _datos.golpes[i]
-		if _toca("golpe %d" % i, g[0] - CORTA.x):
+		if _toca("golpe %d" % i, g[0] - _datos.get("abre", CORTA.x)):
 			_empezar_golpe(i, g)
 		if _cual == i and t > g[0] + CORTA.y:
 			_terminar_golpe()
@@ -222,6 +288,14 @@ func _mover_hojas() -> void:
 				color = ROJO if _roja(g) else CREMA
 				if _roja(g) and _toca("aviso rojo", 0.0):
 					Sonidos.tocar(mantis, "chispazo", 10.0, 0.5)
+		if _aguanta > 0.0:  # el amague: brilla y se apaga
+			brilla = 0.0
+			for g: Array in _datos.golpes:
+				if g[0] > t:
+					if lado in g[1]:
+						color = ROJO if _roja(g) else CREMA
+						brilla = 0.75 * maxf(1.0 - (_aguanta_todo - _aguanta) / AMAGA_BRILLA, 0.0)
+					break
 		_brillos[lado].mostrar(h[1], color, brilla)
 	for z in zonas:
 		z.collision_layer = Mantis.CAPA_ZONAS

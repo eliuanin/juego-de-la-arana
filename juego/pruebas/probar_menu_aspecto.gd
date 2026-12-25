@@ -1,5 +1,5 @@
 extends SceneTree
-## El aspecto del menú de pausa: la hoja entra entera en la pantalla en Pausa, Opciones y Controles,
+## El aspecto del menú de pausa: la hoja entra entera en la pantalla en Pausa, Opciones, Cámara y Controles,
 ## y el mouse arriba de un botón lo elige (así hay una sola pincelada, la del mouse o la del mando).
 ## godot --headless --path juego --script res://pruebas/probar_menu_aspecto.gd
 
@@ -40,6 +40,9 @@ func _probar() -> void:
 	_comprobar(tema.get_stylebox("normal", "Button") is StyleBoxEmpty, "los demás van sin caja")
 	menu._ver_opciones(true)
 	await _entra(menu, "Opciones")
+	menu._ver_camara(true)
+	await _entra(menu, "Cámara")
+	menu._ver_camara(false)
 	menu._ver_controles(true)
 	await _entra(menu, "Controles")
 	var teclas := menu._controles.find_children("*", "Button", true, false).filter(

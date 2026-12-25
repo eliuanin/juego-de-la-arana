@@ -156,7 +156,7 @@ func _probar() -> void:
 			_ver("el corte le pega desde %d°, fase %d" % [i * 45, fase + 1], golpes == 1, golpes)
 		if fase == 0:
 			await _probar_cambio(arana, mantis)
-			_ver("le salen las hoces y crece", modelo._hoces.visible and is_equal_approx(modelo.scale.x, 1.25), modelo.scale)
+			_ver("le salen las hoces y crece", modelo._hoces.visible and is_equal_approx(modelo.scale.x, ModeloMantis.TAMANO_FASE2), modelo.scale)
 			_ver("con los ojos rojos", modelo._ojos.material_override.albedo_color.is_equal_approx(ModeloMantis.OJOS_ROJOS))
 	_ver("no le hizo daño a la araña", arana.vida.actual == arana.vida.maxima, arana.vida.actual)
 	_ver("no se movió del lugar", mantis.position.is_equal_approx(lugar), mantis.position)

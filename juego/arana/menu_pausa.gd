@@ -1,7 +1,8 @@
 class_name MenuPausa
 extends CanvasLayer
 ## Pausa: Esc o el botón Menú del mando congelan el juego y muestran Continuar, Opciones, Reiniciar y
-## Salir, en una hoja de laca con el sello de la araña (el aspecto está en EstiloMenu). Opciones tiene los volúmenes y la sensibilidad de la cámara (ver Ajustes).
+## Salir, en una hoja de laca con el sello de la araña (el aspecto está en EstiloMenu). Opciones tiene los volúmenes, y de ahí
+## se va a Cámara y a Controles (ver Ajustes). En Cámara la hoja se corre a un costado y no oscurece, así se ve el cambio en el momento.
 ## Con el mando se elige con la cruceta o la palanca y A, y los deslizadores se mueven a los costados;
 ## B vuelve atrás y Menú sigue jugando.
 
@@ -13,9 +14,17 @@ const OPCIONES := [
 	["volumen_general", "Volumen general", 0.0, 1.0, true],
 	["volumen_musica", "Música y ambiente", 0.0, 1.0, true],
 	["volumen_efectos", "Efectos", 0.0, 1.0, true],
-	["sensibilidad_mouse", "Sensibilidad del mouse", 0.25, 3.0, false],
-	["sensibilidad_mando", "Sensibilidad del mando", 0.25, 3.0, false],
 ]
+## Los de Cámara, iguales, y qué se lee en cada punta del deslizador.
+const OPCIONES_CAMARA := [
+	["vista_camara", "Vista", 0.0, 1.0, true, "Normal", "Como al fijar"],
+	["sensibilidad_mouse", "Sensibilidad del mouse", 0.25, 3.0, false, "Lenta", "Rápida"],
+	["sensibilidad_mando", "Sensibilidad del mando", 0.25, 3.0, false, "Lenta", "Rápida"],
+]
+const ANCHO_CAMARA := 340.0
+const OSCURO := 0.62
+const AYUDA := "A o Enter: elegir      B o Esc: volver      Menú: seguir jugando"
+const AYUDA_CORTA := "B o Esc: volver"
 
 var _fondo := ColorRect.new()
 var _continuar := Button.new()
@@ -23,6 +32,11 @@ var _principal := VBoxContainer.new()
 var _opciones := VBoxContainer.new()
 var _boton_opciones := Button.new()
 var _primer_deslizador: HSlider
+var _pagina_camara := VBoxContainer.new()
+var _boton_camara := Button.new()
+var _desliza_vista: HSlider
+var _centro := CenterContainer.new()
+var _vineta := EstiloMenu.vineta()
 var _controles := MenuControles.new()
 var _boton_controles := Button.new()
 var _hoja := EstiloMenu.Hoja.new()
@@ -34,18 +48,17 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 50
 	Ajustes.valor("volumen_general")  # pone los volúmenes guardados desde el arranque
-	_fondo.color = Color(TINTA, 0.62)
+	_fondo.color = Color(TINTA, OSCURO)
 	_fondo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_fondo.theme = EstiloMenu.tema()
 	add_child(_fondo)
-	_fondo.add_child(EstiloMenu.vineta())
-	var centro := CenterContainer.new()
-	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_fondo.add_child(centro)
-	centro.add_child(_hoja)
+	_fondo.add_child(_vineta)
+	_centro.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fondo.add_child(_centro)
+	_centro.add_child(_hoja)
 	var pagina := VBoxContainer.new()
 	_hoja.add_child(pagina)
-	for caja: VBoxContainer in [_principal, _opciones]:
+	for caja: VBoxContainer in [_principal, _opciones, _pagina_camara]:
 		caja.add_theme_constant_override("separation", 8)
 		pagina.add_child(caja)
 	_principal.add_child(EstiloMenu.Sello.new())
@@ -59,6 +72,8 @@ func _ready() -> void:
 		_boton(_principal, Button.new(), "Salir", func() -> void: get_tree().quit())
 	_armar_opciones()
 	_opciones.hide()
+	_armar_camara()
+	_pagina_camara.hide()
 	_controles.volver.connect(_ver_controles.bind(false))
 	pagina.add_child(_controles)
 	_controles.hide()
@@ -67,7 +82,7 @@ func _ready() -> void:
 	_ayuda.add_theme_font_size_override("font_size", 17)
 	_ayuda.add_theme_color_override("font_color", Color(PAPEL, 0.5))
 	_ayuda.add_theme_constant_override("outline_size", 0)
-	_ayuda.text = "A o Enter: elegir      B o Esc: volver      Menú: seguir jugando"
+	_ayuda.text = AYUDA
 	pagina.add_child(_ayuda)
 	_fondo.hide()
 
@@ -84,6 +99,7 @@ func _armar_opciones() -> void:
 	_espacio(_opciones, 14)
 	var grilla := GridContainer.new()
 	grilla.columns = 3
+	grilla.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	grilla.add_theme_constant_override("h_separation", 26)
 	grilla.add_theme_constant_override("v_separation", 20)
 	_opciones.add_child(grilla)
@@ -92,26 +108,8 @@ func _armar_opciones() -> void:
 		nombre.text = o[1]
 		nombre.add_theme_font_size_override("font_size", 24)
 		grilla.add_child(nombre)
-		var desliza := HSlider.new()
-		desliza.min_value = o[2]
-		desliza.max_value = o[3]
-		desliza.step = 0.05
-		desliza.custom_minimum_size = Vector2(300, 28)
-		desliza.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		desliza.value = Ajustes.valor(o[0])
-		var numero := Label.new()
-		numero.custom_minimum_size.x = 70
-		numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		numero.add_theme_font_override("font", Trazo.NUMEROS)
-		numero.add_theme_font_size_override("font_size", 24)
-		numero.add_theme_color_override("font_color", EstiloMenu.ORO.lightened(0.2))
-		var mostrar := func(v: float) -> void:
-			numero.text = ("%d%%" % roundi(v * 100.0)) if o[4] else ("x%.2f" % v)
-		mostrar.call(desliza.value)
-		desliza.value_changed.connect(mostrar)
-		desliza.value_changed.connect(func(v: float) -> void: Ajustes.poner(o[0], v))
-		desliza.drag_ended.connect(func(_cambio: bool) -> void: Sonidos.tocar(self, "boton"))
-		desliza.mouse_entered.connect(desliza.grab_focus)
+		var numero := _numero()
+		var desliza := _deslizador(o, numero)
 		grilla.add_child(desliza)
 		grilla.add_child(numero)
 		if _primer_deslizador == null:
@@ -121,8 +119,90 @@ func _armar_opciones() -> void:
 	abajo.alignment = BoxContainer.ALIGNMENT_CENTER
 	abajo.add_theme_constant_override("separation", 40)
 	_opciones.add_child(abajo)
+	_boton(abajo, _boton_camara, "Cámara", _ver_camara.bind(true))
 	_boton(abajo, _boton_controles, "Controles", _ver_controles.bind(true))
 	_boton(abajo, Button.new(), "Volver", _ver_opciones.bind(false))
+	for b: Button in abajo.get_children():
+		b.custom_minimum_size.x = 220
+
+
+## El número al costado de un deslizador.
+func _numero() -> Label:
+	var numero := Label.new()
+	numero.custom_minimum_size.x = 70
+	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	numero.add_theme_font_override("font", Trazo.NUMEROS)
+	numero.add_theme_font_size_override("font_size", 24)
+	numero.add_theme_color_override("font_color", EstiloMenu.ORO.lightened(0.2))
+	return numero
+
+
+## Un deslizador que cambia el ajuste "o" (ver OPCIONES) y lo muestra en "numero".
+func _deslizador(o: Array, numero: Label) -> HSlider:
+	var desliza := HSlider.new()
+	desliza.min_value = o[2]
+	desliza.max_value = o[3]
+	desliza.step = 0.05
+	desliza.custom_minimum_size = Vector2(300, 28)
+	desliza.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	desliza.value = Ajustes.valor(o[0])
+	var mostrar := func(v: float) -> void:
+		numero.text = ("%d%%" % roundi(v * 100.0)) if o[4] else ("x%.2f" % v)
+	mostrar.call(desliza.value)
+	desliza.value_changed.connect(mostrar)
+	desliza.value_changed.connect(func(v: float) -> void: Ajustes.poner(o[0], v))
+	desliza.drag_ended.connect(func(_cambio: bool) -> void: Sonidos.tocar(self, "boton"))
+	desliza.mouse_entered.connect(desliza.grab_focus)
+	return desliza
+
+
+## Angosta y con el nombre arriba de cada deslizador, para tapar lo menos posible.
+func _armar_camara() -> void:
+	_pagina_camara.add_child(EstiloMenu.titulo("CÁMARA", 46))
+	_pagina_camara.add_child(EstiloMenu.Divisor.new(300))
+	_espacio(_pagina_camara, 6)
+	for o: Array in OPCIONES_CAMARA:
+		var nombre := Label.new()
+		nombre.text = o[1]
+		nombre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nombre.add_theme_font_size_override("font_size", 24)
+		var numero := _numero()
+		var arriba := HBoxContainer.new()
+		arriba.add_child(nombre)
+		arriba.add_child(numero)
+		var desliza := _deslizador(o, numero)
+		desliza.custom_minimum_size.x = ANCHO_CAMARA
+		var puntas := HBoxContainer.new()
+		for i in 2:
+			var punta := Label.new()
+			punta.text = o[5 + i]
+			punta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			punta.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if i else HORIZONTAL_ALIGNMENT_LEFT
+			punta.add_theme_font_size_override("font_size", 17)
+			punta.add_theme_color_override("font_color", Color(PAPEL, 0.6))
+			puntas.add_child(punta)
+		for c: Control in [arriba, desliza, puntas]:
+			_pagina_camara.add_child(c)
+		_espacio(_pagina_camara, 6)
+		if o[0] == "vista_camara":
+			_desliza_vista = desliza
+	_boton(_pagina_camara, Button.new(), "Volver", _ver_camara.bind(false))
+
+
+## La hoja va a la derecha y el fondo queda sin oscurecer, para ver la cámara mientras se la ajusta.
+func _ver_camara(ver: bool) -> void:
+	_opciones.visible = not ver
+	_pagina_camara.visible = ver
+	_vineta.visible = not ver
+	_fondo.color.a = 0.0 if ver else OSCURO
+	_centro.anchor_left = 1.0 if ver else 0.0
+	_centro.offset_left = -(ANCHO_CAMARA + 150.0) if ver else 0.0
+	_ayuda.autowrap_mode = TextServer.AUTOWRAP_WORD if ver else TextServer.AUTOWRAP_OFF
+	_ayuda.text = AYUDA_CORTA if ver else AYUDA
+	if ver:
+		_desliza_vista.grab_focus()
+	else:
+		_boton_camara.grab_focus()
 
 
 func _ver_controles(ver: bool) -> void:
@@ -148,7 +228,9 @@ var _atrapado := false
 
 
 ## En el navegador, Esc suelta el mouse antes de que el juego se entere: si se soltó solo, pausa.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _pagina_camara.visible:
+		get_tree().call_group("camara_accion", "mostrar_vista", delta)
 	if not OS.has_feature("web"):
 		return
 	var ahora := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
@@ -184,6 +266,8 @@ func _unhandled_input(evento: InputEvent) -> void:
 		if _controles.visible:
 			if not _controles.esperando():
 				_ver_controles(false)
+		elif _pagina_camara.visible:
+			_ver_camara(false)
 		elif _opciones.visible:
 			_ver_opciones(false)
 		else:
@@ -206,6 +290,8 @@ func abrir() -> void:
 func cerrar() -> void:
 	if _controles.visible:
 		_ver_controles(false)
+	if _pagina_camara.visible:
+		_ver_camara(false)
 	if _opciones.visible:
 		_ver_opciones(false)
 	if _aparecer:

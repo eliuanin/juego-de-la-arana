@@ -83,8 +83,8 @@ const REACCION_FASE := [1.0, 2.0, 1000.0]
 const CAMBIO_FASE := 1.3
 
 ## Veneno: escupe chorros en arco (como los escorpiones escupidores de verdad). Es lo que la baja de las
-## paredes: si la araña se queda trepada, le escupe. También a veces si está lejos. En la segunda fase
-## escupe tres en abanico; en la tercera, desde las dos colas.
+## paredes: si la araña se queda trepada, le escupe. También a veces si está lejos. Son
+## siempre tres, en abanico; en la tercera fase salen de las dos colas.
 const VENENO_DANO := 12.0
 const VENENO_AVISO := 0.55
 const VENENO_ENTRE := 0.14
@@ -93,7 +93,8 @@ const VENENO_ARRIBA := 0.9         # la araña trepada este tiempo: le escupe
 const VENENO_CADA := 4.0
 const VENENO_LEJOS := Ataques.ARANA + 7.0 * TAMANO
 const VENENO_PROBABILIDAD := 0.35
-const VENENO_VELOCIDAD := 17.0
+const VENENO_CUANTOS := 3
+const VENENO_VELOCIDAD := 22.0
 ## La pinza nueva tarda esto en crecer entera, y queda así de grande.
 const PINZA_CRECE := 7.0
 const PINZA_NUEVA := 1.3
@@ -1465,7 +1466,7 @@ func _empezar_escupir() -> void:
 	estado = Estado.ESCUPIENDO
 	_t_accion = 0.0
 	_hechos = 0
-	_cuantos = 1 if fase == 1 else 3
+	_cuantos = VENENO_CUANTOS
 	_espera_veneno = VENENO_CADA * (1.0 if fase == 1 else 0.7)
 	if colas:
 		colas.alzar(0)
@@ -1508,7 +1509,7 @@ func _largar_chorro(i: int) -> void:
 	var corre := Vector3.ZERO
 	if a is CharacterBody3D:
 		corre = (a as CharacterBody3D).get_real_velocity().limit_length(6.0)
-	var tiempo := clampf(desde.distance_to(centro) / VENENO_VELOCIDAD, 0.25, 0.9)
+	var tiempo := clampf(desde.distance_to(centro) / VENENO_VELOCIDAD, 0.2, 0.7)
 	if _arriba and not a.get("pegada"):  # parada arriba de algo: se la tira en globo, que suba más que ella y le caiga encima
 		var g := Veneno.GRAVEDAD
 		var cima := maxf(centro.y, desde.y) + 2.2
@@ -1516,10 +1517,11 @@ func _largar_chorro(i: int) -> void:
 			cima = maxf(minf(cima, modelo.limites.end.y - 0.6), maxf(centro.y, desde.y) + 0.3)
 		tiempo = (sqrt(2.0 * g * (cima - desde.y)) + sqrt(2.0 * g * (cima - centro.y))) / g
 	var meta := centro + corre * tiempo
-	if _cuantos > 1:  # en abanico: uno a donde va, y los otros a los costados
-		var lado := (meta - desde).cross(Vector3.UP).normalized()
-		meta += lado * [0.0, 1.4, -1.4][i % 3]
+	# en abanico: uno a donde va, y los otros a los costados
+	var lado := (meta - desde).cross(Vector3.UP).normalized()
+	meta += lado * [0.0, 1.4, -1.4][i % 3]
 	Veneno.lanzar(get_parent(), desde, meta, tiempo, VENENO_DANO, self, a)
+	Veneno.fogonazo(get_parent(), desde, (meta - desde).normalized())
 	Sonidos.tocar(self, "escorpion_veneno")
 
 
