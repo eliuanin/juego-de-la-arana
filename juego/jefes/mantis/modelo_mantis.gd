@@ -26,8 +26,23 @@ const MANGAS := 0.75
 ## Hasta dónde gira la cabeza para seguirla, y qué tan rápido.
 const CABEZA_GIRO := 0.8
 const CABEZA_RAPIDEZ := 3.0
-## Las patas, de a dos cruzadas: nunca se levantan las cuatro juntas.
-const PATAS := [["M_L", 0], ["T_R", 0], ["M_R", 1], ["T_L", 1]]
+## Las patas, de a dos cruzadas: nunca se levantan las cuatro juntas. Al final, en qué parte de la vuelta le toca a cada
+## una cuando camina: primero la de atrás y enseguida la de adelante del otro lado.
+const PATAS := [["M_L", 0, 0.62], ["T_R", 0, 0.5], ["M_R", 1, 0.12], ["T_L", 1, 0.0]]
+## Caminando: cuánto recorre cada pie apoyado (de costado, menos), qué parte de la vuelta está apoyado, despacio y
+## rápido, y cuánto levanta el pie. Entre estas velocidades camina; más rápido es una embestida y da pasos sueltos.
+const ZANCADA := 1.25
+const ZANCADA_COSTADO := 0.95
+const APOYADO := Vector2(0.68, 0.56)
+const LEVANTA := 0.36
+const CAMINA := Vector2(0.25, 8.0)
+## Cuánto acompaña el cuerpo: baja al andar, sube y baja con cada paso, se hamaca y se tira hacia donde va.
+const ANDAR_BAJA := 0.10
+const ANDAR_SUBE := 0.045
+const ANDAR_HAMACA := 0.07
+const ANDAR_TIRA := 0.10
+## Quieta, un pie que quedó corrido más que esto vuelve a su lugar.
+const ACOMODA := 0.12
 ## Cuánto se le puede ir el cuerpo a un pie antes de dar el paso, cuánto dura y cuánto lo levanta. Un pie que
 ## quedó más lejos que ARRASTRA va a la rastra: pasa cuando se lanza.
 const PASO_LARGO := 0.38
@@ -67,6 +82,7 @@ class Pie:
 	var lugar: Vector3      # en el mundo
 	var sale: Vector3
 	var paso := -1.0        # de 0 a 1 mientras está en el aire
+	var turno := 0.0        # cuándo le toca, en la vuelta
 
 var _huesos: Skeleton3D
 var _animacion: AnimationPlayer
@@ -88,12 +104,17 @@ var _encaje := 0.0
 var _sin_brazos := false
 var _centro_ojos: Array[Vector3] = []
 var _vencida := 0.0
+var _vuelta := 0.0          # la vuelta de las cuatro patas, de 0 a 1
+var _anda := 0.0            # de 0 a 1, cuánto está caminando
+var _rumbo := Vector3.ZERO  # la velocidad, en sus ejes y suavizada
+var _gira := 0.0            # cuánto gira por segundo
+var _frente := INF
 
 
 func _ready() -> void:
 	_huesos = find_children("*", "Skeleton3D", true, false)[0]
 	_animacion = find_children("*", "AnimationPlayer", true, false)[0]
-	for nombre: String in ["pecho", "cabeza", "coxa_L", "coxa_R", "cadera"]:
+	for nombre: String in ["pecho", "cabeza", "coxa_L", "coxa_R", "cadera", "abdomen_1", "cola1", "cola2", "falda1", "bufanda1", "bufanda2"]:
 		_hueso[nombre] = _huesos.find_bone(nombre)
 	for malla: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		_vestir(malla)
@@ -105,6 +126,7 @@ func _ready() -> void:
 		p.canilla = _huesos.find_bone("canilla" + pata[0])
 		p.pie = _huesos.find_bone("pie" + pata[0])
 		p.par = pata[1]
+		p.turno = pata[2]
 		p.casa = _al_modelo() * _huesos.get_bone_global_pose(p.pie).origin
 		p.lugar = global_transform * p.casa
 		_pies.append(p)
@@ -116,6 +138,7 @@ func _al_modelo() -> Transform3D:
 
 
 func _process(delta: float) -> void:
+	_medir(delta)
 	_huesos.reset_bone_poses()  # los gestos se suman a la animación, no a los del cuadro anterior
 	_animacion.advance(delta * rapidez)
 	_gestos(delta * rapidez)
@@ -289,37 +312,93 @@ func _gestos(delta: float) -> void:
 	_girar("cabeza", Quaternion(Vector3.UP, _giro) * Quaternion(Vector3.RIGHT, 0.7 * _vencida + 0.45 * vencido + REVERENCIA.y * _reverencia - 0.8 * cae))
 	var cadera: int = _hueso["cadera"]
 	var abajo := _huesos.get_bone_global_pose(_huesos.get_bone_parent(cadera)).basis.inverse() * (_al_modelo().basis.inverse() * Vector3.DOWN)
-	_huesos.set_bone_pose_position(cadera, _huesos.get_bone_pose_position(cadera) + abajo * AGACHA * _baja)
+	var sube := ANDAR_SUBE * cos(TAU * 2.0 * _vuelta) - ANDAR_BAJA
+	_huesos.set_bone_pose_position(cadera, _huesos.get_bone_pose_position(cadera) + abajo * (AGACHA * _baja - sube * _anda))
+	_acompanar()
 	if _sin_brazos:
 		for lado: String in ["coxa_L", "coxa_R"]:
 			_girar(lado, Quaternion(Vector3.RIGHT, MANGAS))
 
 
-## Cada pie se queda donde pisó. Cuando el cuerpo se le fue, da un paso; después se dobla la pata para que llegue.
+## Cuánto camina y cuánto gira.
+func _medir(delta: float) -> void:
+	var suave := 1.0 - exp(-10.0 * delta)
+	var frente := global_rotation.y
+	var gira := 0.0 if _frente == INF or delta <= 0.0 else angle_difference(_frente, frente) / delta
+	_frente = frente
+	_gira = lerpf(_gira, clampf(gira, -6.0, 6.0), suave)
+	_rumbo = _rumbo.lerp((global_basis.inverse() * velocidad * scale.x).limit_length(CAMINA.y), suave)
+	var rapido := velocidad.length()
+	_anda = lerpf(_anda, smoothstep(CAMINA.x, 1.8, rapido) * (1.0 - smoothstep(CAMINA.y * 0.8, CAMINA.y, rapido)), suave)
+
+
+## El cuerpo y el kimono siguen el paso: la cadera gira con la pata que avanza, el pecho compensa y se tira hacia
+## donde va, y la tela y el abdomen llegan un poco después.
+func _acompanar() -> void:
+	var vaiven := sin(TAU * _vuelta) * _anda
+	var tarde := sin(TAU * (_vuelta - 0.14)) * _anda
+	var tira := _rumbo / 4.0 * ANDAR_TIRA
+	_girar("cadera", Quaternion(Vector3.UP, ANDAR_HAMACA * vaiven) * Quaternion(Vector3.BACK, 0.5 * ANDAR_HAMACA * vaiven))
+	_girar("pecho", Quaternion(Vector3.UP, -1.3 * ANDAR_HAMACA * vaiven) * Quaternion(Vector3.BACK, -0.6 * ANDAR_HAMACA * vaiven - tira.x) * Quaternion(Vector3.RIGHT, tira.z))
+	_girar("cabeza", Quaternion(Vector3.UP, 0.3 * ANDAR_HAMACA * vaiven) * Quaternion(Vector3.BACK, 0.1 * ANDAR_HAMACA * vaiven + tira.x) * Quaternion(Vector3.RIGHT, -tira.z))
+	_girar("abdomen_1", Quaternion(Vector3.UP, -1.6 * ANDAR_HAMACA * tarde + 0.5 * tira.x) * Quaternion(Vector3.RIGHT, 0.05 * _anda * cos(TAU * (2.0 * _vuelta - 0.2))))
+	for tela: String in ["cola1", "cola2", "falda1"]:
+		_girar(tela, Quaternion(Vector3.UP, -1.2 * ANDAR_HAMACA * tarde) * Quaternion(Vector3.BACK, 1.5 * tira.x) * Quaternion(Vector3.RIGHT, 0.08 * _anda * sin(TAU * (2.0 * _vuelta - 0.3)) + 0.8 * tira.z))
+	for tela: String in ["bufanda1", "bufanda2"]:
+		_girar(tela, Quaternion(Vector3.UP, 1.6 * tira.x - 1.4 * ANDAR_HAMACA * tarde) * Quaternion(Vector3.RIGHT, 0.10 * _anda * sin(TAU * (2.0 * _vuelta - 0.35))))
+
+
+## Cada pie se queda donde pisó hasta que le toca dar el paso; después se dobla la pata para que llegue. Caminando o
+## girando van por turno; en una embestida, de a dos cuando el cuerpo se les fue; y quieta, vuelven a su lugar.
 func _caminar(delta: float) -> void:
 	var rapido := velocidad.length()
+	var brazo := Vector2(_pies[0].casa.x, _pies[0].casa.z).length() * scale.x
+	var del_pie := rapido + absf(_gira) * brazo  # girando, los pies andan aunque el cuerpo no
 	var dura := PASO_DURA / clampf(rapido / 3.0, 1.0, 3.0)
-	for par in 2:
-		var libre := _pies.all(func(p: Pie) -> bool: return p.par == par or p.paso < 0.0)
-		var falta := 0.0
+	var apoyo := 0.0  # cuánto va a estar apoyado después de este paso
+	if del_pie > CAMINA.x and rapido < CAMINA.y:
+		var parte := lerpf(APOYADO.x, APOYADO.y, smoothstep(1.5, 5.0, del_pie))
+		var de_costado := absf(_rumbo.x) / maxf(_rumbo.length(), 0.01) if rapido > CAMINA.x else 1.0
+		var zancada := lerpf(ZANCADA, ZANCADA_COSTADO, de_costado) * scale.x * lerpf(0.55, 1.0, smoothstep(0.5, 3.0, del_pie))
+		var una := zancada / parte / del_pie  # cuánto dura la vuelta
+		_vuelta = fposmod(_vuelta + delta / una, 1.0)
+		dura = (1.0 - parte) * una
+		apoyo = parte * una
 		for p in _pies:
-			if p.par == par and p.paso < 0.0:
-				falta = maxf(falta, p.lugar.distance_to(global_transform * p.casa))
-		if libre and falta > PASO_LARGO * scale.x:
+			var va := fposmod(_vuelta - p.turno, 1.0)  # el paso es lo primero de su turno
+			if p.paso < 0.0 and va < (1.0 - parte) * 0.5:
+				_levantar(p)
+	else:
+		var hasta := PASO_LARGO if rapido > CAMINA.x else ACOMODA
+		for par in 2:
+			var libre := _pies.all(func(p: Pie) -> bool: return p.par == par or p.paso < 0.0)
+			var falta := 0.0
 			for p in _pies:
-				if p.par == par:
-					p.sale = p.lugar
-					p.paso = 0.0
+				if p.par == par and p.paso < 0.0:
+					falta = maxf(falta, p.lugar.distance_to(global_transform * p.casa))
+			if libre and falta > hasta * scale.x:
+				for p in _pies:
+					if p.par == par:
+						_levantar(p)
 	var al_hueso := _huesos.global_transform.affine_inverse()
 	for p in _pies:
 		var casa := global_transform * p.casa
 		if p.paso >= 0.0:
 			p.paso = minf(p.paso + delta / dura, 1.0)
-			p.lugar = p.sale.lerp(casa + velocidad * dura, smoothstep(0.0, 1.0, p.paso)) + Vector3.UP * PASO_ALTO * sin(PI * p.paso)
+			# cae adelante: cuando el cuerpo termine de pasarle por arriba, el pie quedó igual de atrás
+			var va := velocidad + Vector3.UP.cross(casa - global_position) * _gira
+			var cae := casa + va * ((1.0 - p.paso) * dura + apoyo * 0.5 if apoyo > 0.0 else dura if rapido > CAMINA.x else 0.0)
+			var alto := (LEVANTA if apoyo > 0.0 else PASO_ALTO) * minf(p.sale.distance_to(cae) / 0.5, 1.0)
+			p.lugar = p.sale.lerp(cae, smoothstep(0.0, 1.0, p.paso)) + Vector3.UP * alto * scale.x * sin(PI * pow(p.paso, 0.8))
 			if p.paso >= 1.0:
 				p.paso = -1.0
 		p.lugar = casa + (p.lugar - casa).limit_length(ARRASTRA * scale.x)
 		p.lugar = _huesos.global_transform * _pisar(p, al_hueso * p.lugar)
+
+
+func _levantar(p: Pie) -> void:
+	p.sale = p.lugar
+	p.paso = 0.0
 
 
 ## Dobla el muslo y la canilla para que el pie llegue a ese lugar, en los ejes del esqueleto. Devuelve hasta dónde llegó.
@@ -342,7 +421,10 @@ func _pisar(p: Pie, meta: Vector3) -> Vector3:
 	var giro_c := Quaternion((gp.origin - gc.origin).normalized(), (pie - rodilla).normalized())
 	_huesos.set_bone_global_pose(p.muslo, Transform3D(Basis(giro_m) * gm.basis, a))
 	_huesos.set_bone_global_pose(p.canilla, Transform3D(Basis(giro_c) * gc.basis, rodilla))
-	_huesos.set_bone_global_pose(p.pie, Transform3D(gp.basis, pie))
+	# en el aire la punta cuelga, y al caer se levanta para apoyar
+	var punta := 0.0 if p.paso < 0.0 else 0.7 * sin(TAU * p.paso) * (1.0 - 0.4 * p.paso)
+	var eje := (_huesos.global_basis.inverse() * global_basis.x).normalized()
+	_huesos.set_bone_global_pose(p.pie, Transform3D(Basis(eje, punta) * gp.basis, pie))
 	return pie
 
 
