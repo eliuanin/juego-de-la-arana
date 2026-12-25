@@ -1,0 +1,60 @@
+extends SceneTree
+## Capturas de la madriguera del terrario y de la sala de los portales.
+## godot --path juego --script res://pruebas/capturar_cueva.gd -- CARPETA
+
+func _initialize() -> void:
+	_capturar(OS.get_cmdline_user_args()[0])
+
+
+func _foto(destino: String, nombre: String) -> void:
+	RenderingServer.render_loop_enabled = true
+	for i in 3:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(destino.path_join(nombre + ".png"))
+	RenderingServer.render_loop_enabled = false
+
+
+func _abrir(escena: String) -> Node3D:
+	RenderingServer.render_loop_enabled = false
+	var e: Node3D = load("res://terrarios/%s.tscn" % escena).instantiate()
+	root.add_child(e)
+	(e.get_node("Arana") as Arana).controlada = false
+	for i in 60:
+		await physics_frame
+	return e
+
+
+func _vistas(e: Node3D, destino: String, vistas: Array) -> void:
+	var cam := Camera3D.new()
+	cam.far = 900.0
+	e.add_child(cam)
+	cam.make_current()
+	e.get_node("CamaraArana").set_process(false)
+	for v: Array in vistas:
+		cam.fov = v[3]
+		cam.look_at_from_position(v[1], v[2])
+		(e.get_node("Terrario") as Terrario).despejar_vista(cam.global_position)
+		await _foto(destino, v[0])
+
+
+func _capturar(destino: String) -> void:
+	Progreso.vencer("escorpion")
+	Progreso.vencer("sapo")
+	Progreso.vencer("mantis")
+	var casa := await _abrir("casa")
+	await _foto(destino, "1_terrario")
+	var arana: Arana = casa.get_node("Arana")
+	arana.colocar(casa.get_node("Madriguera").to_global(Vector3(0, 0, 0.6)))
+	for i in 60:
+		await process_frame
+	await _foto(destino, "2_adentro")
+	arana.colocar(Vector3(-4.5, 0, 3.5))
+	await _vistas(casa, destino, [["3_madriguera", Vector3(-1.5, 4.2, -2.5), Vector3(-9, 2.4, 10), 50.0], ["4_entero", Vector3(-22, 22, 44), Vector3(0, 1, -1), 50.0]])
+	casa.free()
+	var cueva := await _abrir("cueva")
+	await _foto(destino, "5_sala")
+	await _vistas(cueva, destino, [["6_sapo", Vector3(-7, 3.4, -3.5), Vector3(-13, 3.4, -13), 55.0], ["7_mantis", Vector3(0, 3.4, -6), Vector3(0, 3.6, -18), 55.0],
+		["8_escorpion", Vector3(7, 3.4, -3.5), Vector3(13, 3.4, -13), 55.0], ["9_salida", Vector3(-4, 4, 4), Vector3(0, 2.6, 20), 60.0], ["10_arriba", Vector3(0, 34, 30), Vector3(0, 0, 0), 50.0]])
+	DirAccess.remove_absolute(Progreso.archivo)
+	quit()

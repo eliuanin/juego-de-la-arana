@@ -46,7 +46,7 @@ func _probar() -> void:
 	arana = casa.get_node("Arana")
 	arana.controlada = false
 	arana.vida.inmortal = true
-	for nombre: String in ["EntradaEscorpion", "EntradaSapo", "Muneco"]:
+	for nombre: String in ["Madriguera", "Muneco"]:
 		casa.get_node(nombre).free()
 
 	# en el piso

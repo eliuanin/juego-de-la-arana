@@ -36,7 +36,7 @@ func _capturar() -> void:
 	await process_frame
 	var arana: Arana = casa.get_node("Arana")
 	arana.controlada = false
-	for n in ["CamaraArana", "EntradaSapo", "EntradaEscorpion"]:
+	for n in ["CamaraArana", "Madriguera"]:
 		casa.get_node(n).set_process(false)
 		casa.get_node(n).set_physics_process(false)
 	_camara.fov = 42
@@ -97,7 +97,7 @@ func _capturar_onda(casa: Node3D, arana: Arana) -> void:
 ## Todo el ataque, a 30 cuadros por segundo: correr con --fixed-fps 30.
 func _filmar(casa: Node3D, arana: Arana, desde: String) -> void:
 	arana.llevar_tambor(true)
-	for n in ["ColaEscorpion", "EntradaSapo", "EntradaEscorpion"]:
+	for n in ["ColaEscorpion", "Madriguera"]:
 		casa.get_node(n).hide()
 	casa.get_node("Muneco").position = Vector3(3.2, 0, 0)
 	arana.colocar(Vector3(10, 0, 0))

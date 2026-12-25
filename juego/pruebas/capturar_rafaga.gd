@@ -47,7 +47,7 @@ func _capturar() -> void:
 			await _foto("puesta_" + v[0])
 		quit()
 		return
-	for n in ["EntradaSapo", "EntradaEscorpion", "EntradaMantis"]:
+	for n in ["Madriguera"]:
 		casa.get_node(n).hide()
 	var muneco: Muneco = casa.get_node("Muneco")
 	muneco.palo.activo = false

@@ -65,6 +65,10 @@ const PINTADOS := {
 	"loto_claro": ["", "f7d9dc", 0.0],
 	"arce_hoja": ["", "d2452c", 0.0],
 	"arce_suelta": ["", "a8322a", 0.0],
+	# la cueva de los portales
+	"seda": ["", "e9e2d6", 1.4],
+	"seda_vieja": ["", "c2b7a6", 2.0],
+	"seda_piso": ["", "8f8697", 0.0],
 }
 ## Piedra: caras planas y pintura proyectada.
 const TALLADOS := {
@@ -87,6 +91,11 @@ const TALLADOS := {
 	"arce": ["sapo/hojas", "sapo/hojas", "d8492e", 2.4],
 	"arce_oscuro": ["sapo/hojas", "sapo/hojas", "9a2c2a", 2.4],
 	"pino": ["sapo/agujas", "sapo/agujas", "6f9348", 2.4],
+	# la cueva de los portales
+	"roca_cueva": ["piedra", "piedra_arriba", "cbb39c", 2.8],
+	"piso_cueva": ["piedra_arriba", "piedra_arriba", "8c7f92", 0.0],
+	"estatua": ["", "", "7d7f86", 2.0],
+	"pedestal": ["sapo/piedra", "sapo/piedra", "a8a4b0", 2.4],
 	"pino_oscuro": ["sapo/agujas", "sapo/agujas", "4a6a3a", 2.4],
 }
 ## Lo que brilla solo o no recibe luz.

@@ -1,5 +1,5 @@
 extends SceneTree
-## Va del terrario a cada pelea y vuelve, caminando hasta cada círculo.
+## Va del terrario a la cueva de los portales, de ahí a cada pelea, y vuelve, caminando hasta cada círculo.
 ## godot --headless --path juego --script res://pruebas/probar_circulo.gd
 
 var fallas := 0
@@ -38,39 +38,58 @@ func _ir(lugar: Vector3, limite := 8.0, pasar := false) -> void:
 		arana.direccion = Vector2.ZERO
 
 
+## Del terrario a la sala de los portales, entrando a la madriguera.
+func _a_la_cueva() -> void:
+	await _ir((current_scene.get_node("Madriguera/EntradaCueva") as Node3D).global_position)
+	await _esperar(1.5)
+
+
 func _probar() -> void:
 	change_scene_to_file("res://terrarios/casa.tscn")
 	await _esperar(1.5)
 	_ver("al empezar no entra sola", current_scene.name == "Casa")
-	var c: Vector3 = current_scene.get_node("EntradaEscorpion").position
-	await _ir(c + Vector3(0, 0, -2.5))
-	await _ir(c + Vector3(-2.5, 0, 0), 8.0, true)
-	await _esperar(0.5)
-	_ver("al pasar por el borde no entra", current_scene.name == "Casa")
-	await _ir(c)
-	await _esperar(1.5)
-	_ver("el círculo lleva a la pelea", current_scene.name == "PeleaEscorpion", current_scene.name)
-	current_scene.get_node("Escorpion").ataca = false  # que la deje irse
-	_ver("la arena usa su tamaño", Terrario.INTERIOR.size == Vector3(52, 18, 42))
-	await _esperar(1.5)
-	_ver("en la pelea no sale sola", current_scene.name == "PeleaEscorpion")
+	_ver("en el terrario queda un solo círculo", current_scene.find_children("*", "Circulo", true, false).size() == 1)
+	await _a_la_cueva()
+	_ver("la madriguera lleva a la sala de los portales", current_scene.name == "Cueva", current_scene.name)
+	_ver("la sala usa su tamaño", Terrario.INTERIOR.size == Vector3(44, 11, 44))
+	await _esperar(1.0)
+	_ver("en la sala no entra sola a nada", current_scene.name == "Cueva")
 	await _ir(current_scene.get_node("Salida").position)
 	await _esperar(1.5)
-	_ver("el otro círculo vuelve al terrario", current_scene.name == "Casa", current_scene.name)
-	_ver("el terrario recupera su tamaño", Terrario.INTERIOR.size == Vector3(52, 11.2, 34))
-	await _ir(current_scene.get_node("EntradaSapo").position)
-	await _esperar(1.5)
-	_ver("el círculo del sapo lleva al sapo", current_scene.name == "PeleaSapo", current_scene.name)
-	current_scene.get_node("Sapo").ataca = false  # que la deje irse
-	_ver("el terrario del sapo usa su tamaño", Terrario.INTERIOR.size == Vector3(96, 16, 64))
-	await _ir(current_scene.get_node("Salida").position, 20.0)
-	await _esperar(1.5)
-	_ver("y también se vuelve", current_scene.name == "Casa", current_scene.name)
-	await _ir(current_scene.get_node("EntradaMantis").position)
-	await _esperar(1.5)
-	_ver("el círculo de la mantis lleva a la mantis", current_scene.name == "PeleaMantis", current_scene.name)
-	await _ir(current_scene.get_node("Salida").position, 20.0)
-	await _esperar(1.5)
-	_ver("y de ahí también se vuelve", current_scene.name == "Casa", current_scene.name)
+	_ver("la salida vuelve al terrario", current_scene.name == "Casa", current_scene.name)
+	var arana: Arana = current_scene.get_node("Arana")
+	var cuevita: Madriguera = current_scene.get_node("Madriguera")
+	_ver("y aparece en la boca de la madriguera", arana.global_position.distance_to(cuevita.to_global(Madriguera.SALE)) < 1.0, arana.global_position)
+	_ver("de espaldas a ella", arana.global_basis.z.dot(cuevita.global_basis.z) > 0.95)
+	await _a_la_cueva()
+
+	var portales := current_scene.get_node("Terrario/Portales").get_children()
+	_ver("hay un portal por jefe, cada uno con su estatua", portales.size() == 3 and portales.all(func(p: PortalJefe) -> bool: return p.figura != null))
+	for i in portales.size():
+		for j in i:
+			_ver("%s y %s no se tocan" % [portales[j].name, portales[i].name], (portales[i].figura as Node3D).global_position.distance_to(portales[j].figura.global_position) > 7.5)
+	var c: Vector3 = (portales[0] as Node3D).global_position
+	await _ir(c + Vector3(3.2, 0, 1.0))
+	await _ir(c + Vector3(0.5, 0, 3.2), 8.0, true)
+	await _esperar(0.4)
+	_ver("al pasar por el borde no entra", current_scene.name == "Cueva", current_scene.name)
+
+	var tamanos := {"Sapo": Vector3(96, 16, 64), "Mantis": Vector3(48, 15, 38), "Escorpion": Vector3(52, 18, 42)}
+	for jefe: String in tamanos:
+		if current_scene.name == "Casa":
+			await _a_la_cueva()
+		await _ir((current_scene.get_node("Terrario/Portales/" + jefe) as Node3D).global_position)
+		await _esperar(1.5)
+		_ver("el portal de %s lleva a su pelea" % jefe, current_scene.name == "Pelea" + jefe, current_scene.name)
+		if current_scene.name != "Pelea" + jefe:
+			break
+		current_scene.get_node(jefe).ataca = false  # que la deje irse
+		_ver("y usa su tamaño", Terrario.INTERIOR.size == tamanos[jefe])
+		await _esperar(1.0)
+		_ver("en la pelea no sale sola", current_scene.name == "Pelea" + jefe)
+		await _ir(current_scene.get_node("Salida").position, 20.0)
+		await _esperar(1.5)
+		_ver("y de ahí se vuelve al terrario", current_scene.name == "Casa", current_scene.name)
+		_ver("que recupera su tamaño", Terrario.INTERIOR.size == Vector3(52, 11.2, 34))
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
 	quit(mini(fallas, 1))
