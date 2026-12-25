@@ -28,6 +28,8 @@ func _probar() -> void:
 	arana.controlada = false
 	arana.vida.inmortal = true
 	sapo.ataca = false
+	while sapo.presentandose:  # saludando, los cortes le rebotan
+		await physics_frame
 	sapo.set_physics_process(false)
 	await _esperar(0.2)
 

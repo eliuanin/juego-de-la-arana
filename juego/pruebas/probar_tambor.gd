@@ -157,7 +157,7 @@ func _probar() -> void:
 
 	for escena: String in ["pelea_sapo", "pelea_escorpion"]:
 		arana = await _ir_a(escena)
-		await _esperar(9.0 if escena == "pelea_escorpion" else 0.0)  # que termine de salir de la cueva
+		await _esperar(9.0 if escena == "pelea_escorpion" else 7.5)  # que termine de presentarse
 		jefe = current_scene.get_node("Sapo" if escena == "pelea_sapo" else "Escorpion")
 		_ver("lo lleva a " + escena, arana.tambor != null)
 		arana.controlada = false

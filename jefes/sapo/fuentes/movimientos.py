@@ -283,6 +283,18 @@ def _reverencia():
         (30,'s',baja),(40,'s',baja),(52,'s',dict(cad=(0,.02,.03),pecho=(-.03,0,0),mano_L=JUNTAS,mano_R=JUNTAS)),(60,'s',{}))
     return 60,f,False
 
+def _saludo():
+    """la presentación, larga y solemne: se yergue y la mira, junta las palmas, se inclina hondo y se queda abajo,
+    vuelve sin apuro y apoya las dos manos en el tambor, que suena una vez (a los 6 s: Sapo.SALUDO_TAMBOR)"""
+    alto=dict(cad=(0,.05,.12),pecho=(-.10,0,0),cab=(-.04,0,0),aire=.12)
+    juntas=dict(alto,mano_L=JUNTAS,mano_R=JUNTAS)
+    hondo=dict(cad=(0,-.06,-.46),pecho=(.36,0,0),cab=(.68,0,0),mano_L=(-.95,-.12,.68,-.8),mano_R=(-.95,-.12,.68,-.8),aire=-.08)
+    f=claves((0,'s',{}),(18,'s',alto),(42,'s',juntas),(60,'s',dict(juntas,aire=.16)),
+        (90,'s',hondo),(122,'s',dict(hondo,cad=(0,-.06,-.48),aire=-.14)),
+        (150,'s',juntas),(164,'s',dict(juntas,aire=.16,mano_L=(-.6,.2,1.3,-.5),mano_R=(-.6,.2,1.3,-.5))),
+        (180,'a',dict(cad=(0,-.03,-.10),pecho=(.06,0,0),cab=(.02,0,0))),(192,'s',dict(cad=(0,0,.02),pecho=(-.02,0,0))),(204,'s',{}))
+    return 204,suma(f,tamborazo(180,.7)),False
+
 def _vencido():
     """tambalea, se le caen los brazos y se sienta; junta las manos sobre el tambor y baja la cabeza"""
     fin=dict(cad=(0,-.10,-.80),cad_r=(.08,0,0),pecho=(.40,0,0),cab=(.62,0,0),mano_L=(-.55,.1,.02,.1),mano_R=(-.55,.1,.02,.1),aire=-.12,pie_L=(.35,-.1,0,0),pie_R=(.35,-.1,0,0))
@@ -299,7 +311,7 @@ ANIMACIONES={'reposo':_reposo,'golpe_tambor':_golpe,'golpe_doble':_doble,
     'salto_carga':_salto_carga,'salto_vuelo':_salto_vuelo,'salto_cae':_salto_cae,
     'lengua':_lengua,'lengua_tira':_lengua_tira,'lengua_fin':_lengua_fin,'postura_rota':_postura_rota,'mareado':_mareado,
     'traga':_traga,'escupe':_escupe,'inflar':_inflar,'inflado':_inflado,'desinflar':_desinflar,
-    'girar':_girar,'furia':_furia,'reverencia':_reverencia,'vencido':_vencido}
+    'girar':_girar,'furia':_furia,'reverencia':_reverencia,'saludo':_saludo,'vencido':_vencido}
 
 
 # ---------- de la pose a los huesos ----------
