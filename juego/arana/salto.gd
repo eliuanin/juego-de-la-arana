@@ -36,9 +36,9 @@ var _pedido_lado := Vector3.ZERO
 
 
 ## Con un lado, esquiva hacia ahí. Sin lado, salta para arriba.
-func pedir(lado := Vector3.ZERO) -> void:
+func pedir(hacia := Vector3.ZERO) -> void:
 	_pedido = MEMORIA
-	_pedido_lado = Vector3(lado.x, 0, lado.z).normalized()
+	_pedido_lado = Vector3(hacia.x, 0, hacia.z).normalized()
 
 
 func esquivando() -> bool:

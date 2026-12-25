@@ -1,4 +1,4 @@
-# Juego de la araña: prueba de controles
+# Juego de la araña
 
 **Jugar en el navegador:** https://eliuanin.github.io/juego-de-la-arana/
 **Bajar para Windows, sin Godot:** https://github.com/eliuanin/juego-de-la-arana/releases/download/ultima/juego-de-la-arana-windows.zip
@@ -10,21 +10,24 @@ Hecho en Godot 4.8. Para jugar: en Godot, **Import**, elegir `project.godot` de 
 |---|---|---|
 | Moverse | WASD o flechas | Palanca izquierda |
 | Cámara | Mouse, rueda para acercar | Palanca derecha |
-| Correr (gasta estamina) | Shift | Apretar la palanca izquierda |
+| Dash para el lado al que vas (quieta, salta para atrás) | Toque de Shift | B |
+| Correr (gasta estamina) | Mantener Shift | Mantener B, o apretar la palanca izquierda |
+| Desviar golpes (parry) | F | LB |
+| Telaraña | E | RB o RT |
+| Fijar al enemigo | Q o clic del medio | Apretar la palanca derecha |
 | Comer una mosca envuelta en seda: cura 40, hay tres por pelea | G | Y |
 | Ponerte o dejar lo que ganaste, en tu terrario: el sombrero del escorpión, el tambor del sapo o las garras fantasma de la mantis (aparecen al vencerlos; se lleva uno por vez) | T | Cruceta para abajo |
 | Saltar | Espacio | A |
 | Katana: combo de 4 cortes con toques seguidos | Clic izquierdo | X |
 | Ataque cargado | Mantener clic izquierdo y soltar | Mantener X y soltar |
 | Aguijón venenoso, con el sombrero del escorpión puesto | Seguir apretando un poco más después de que se llena, y soltar | Igual, con X |
-| Coletazo con onda para todos lados, con el tambor del sapo atado a la cola | Seguir apretando un poco más después de que se llena, y soltar | Igual, con X |
+| Coletazo con tres olas hacia adelante, con el tambor del sapo atado a la cola | Seguir apretando un poco más después de que se llena, y soltar | Igual, con X |
 | Ráfaga de cuatro cortes, con las garras fantasma de la mantis en la espalda | Seguir apretando un poco más después de que se llena, y soltar | Igual, con X |
-| Esquivar (quieta, salta para atrás) | Clic derecho | B |
-| Ajustar controles | Tab | Start |
-| Volver al centro | R | Select |
-| Soltar el mouse | Esc | |
+| Ver el terrario de lejos | C | Select |
+| Empezar de nuevo | R | |
+| Pausa y ajustes | Esc | Start |
 
-Los valores que se mueven con Tab se guardan solos en esa computadora. Los originales están en `scripts/arana.gd` y `scripts/camara.gd`.
+Los controles que se cambian en el menú se guardan solos en esa computadora.
 
 ## Dónde está cada cosa
 - `sonido/sonidos.gd`: todos los sonidos salen de acá, con el volumen de cada uno. `sonido/ambiente.gd`: el fondo de cada terrario. Los `.wav` los hace desde cero `sonido/generar.py`; no hay grabaciones de terceros.
@@ -34,12 +37,12 @@ Los valores que se mueven con Tab se guardan solos en esa computadora. Los origi
 - `trofeos/garras.gd`: las garras fantasma de la mantis en la espalda de la araña: tamaños (`CHICAS`, `CARGADAS`, `GRANDES`) y cómo acompañan a la katana. Los cuatro cortes de la ráfaga son `RAFAGA` en `arana/katana.gd`. Prueba: `pruebas/probar_rafaga.gd`; fotos y video: `pruebas/capturar_rafaga.gd`.
 - `trofeos/soporte.gd`: los muebles donde quedan los trofeos. Para sumar otro, copiar `pedestal.gd`. El tambor y su pedestal salen de `../terrario/fuentes/trofeos/tambor.py`; la onda es `combate/onda_tambor.gd`, y las olas, la salpicadura y el sello se modelan en `../terrario/fuentes/trofeos/ola.py`.
 - `jefes/escorpion/entrada_escorpion.gd`: cómo sale el escorpión de la cueva al empezar la pelea; los tiempos y lugares están arriba. Una prueba que arma la escena suelta no la ve: el escorpión ya está afuera.
-- `escenas/principal.tscn`: junta el terrario, la araña, la cámara y los textos.
-- `scripts/arana.gd`: controles. `scripts/katana.gd`: posturas y tiempos de cada corte.
-- `scripts/cuerpo_arana.gd`: animación por código. Las patas buscan el suelo solas y los brazos siguen a la katana, así que no hay animaciones de Blender.
-- `scripts/terrario.gd`: esconde el vidrio que tapa a la araña y abre un hueco en la madera.
-- `scripts/estilo.gd` y `shaders/`: sombras planas y bordes de tinta. Sirven para cualquier modelo nuevo.
-- `modelos/arana.glb`: la tarántula con esqueleto. Se regenera con `../modelo3d/fuentes/esqueleto.py`.
-- `modelos/terrario.glb`: copia de `../terrario/terrario.glb`. Si el terrario cambia, reemplazarla.
-
-Los cortes todavía no lastiman a nadie: falta el muñeco. `Katana.cortando()` dice cuándo el corte pega.
+- `terrarios/terrario.gd`: esconde el vidrio que tapa a la araña y abre un hueco en la madera. `terrarios/arena.gd`: lo mismo para las peceras de los jefes, con todo lo que se mete entre la cámara y la pelea. `terrarios/pelea.gd`: empieza y termina cada pelea.
+- `arana/arana.gd`: cómo se mueve la araña. `arana/katana.gd`: posturas, tiempos y daño de cada corte. `arana/camara_arana.gd`: la cámara y el fijado.
+- `arana/patas.gd`: animación por código. Las patas buscan el suelo solas y los brazos siguen a la katana, así que no hay animaciones de Blender. La cuenta para doblar una pata es `combate/pierna.gd`, la misma del escorpión.
+- `arana/modelos/arana.glb`: la tarántula con esqueleto. Se regenera con `../modelo3d/fuentes/esqueleto.py`.
+- `combate/`: lo que comparten la araña, el muñeco y los jefes: golpes, vida, postura, filos e impactos.
+- `jefes/`: una carpeta por jefe, con su comportamiento, su modelo y sus pruebas.
+- `estilo/`: sombras planas y bordes de tinta. Sirven para cualquier modelo nuevo.
+- `interfaz/trazo.gd`: cómo se dibujan las barras de la pantalla. La forma de una barra se mide una sola vez (`Trazo.Tira`), así redibujarla cuesta poco.
+- `pruebas/`: cada `probar_*.gd` dice arriba cómo se corre. No van en el juego exportado.

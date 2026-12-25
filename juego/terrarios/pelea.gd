@@ -7,10 +7,10 @@ extends Node3D
 ## Si el nombre es de alguien ("El Viejo Rey de la Arena") y no de un bicho ("Sapo"): los carteles
 ## no le agregan "EL" adelante, y usan solo lo que va antes de una coma si la tiene.
 @export var nombre_propio := false
-## La forma de su barra de vida.
 ## Con qué nombre se guarda la victoria en Progreso, y qué se gana. Vacíos: no deja trofeo.
 @export var trofeo := ""
 @export var premio := ""
+## La forma de su barra de vida.
 @export var barra := BarraJefe.Forma.COLA
 
 @onready var arana: Arana = $Arana

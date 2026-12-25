@@ -175,7 +175,10 @@ func abierto() -> bool:
 
 func _unhandled_input(evento: InputEvent) -> void:
 	if evento.is_action_pressed("pausa"):
-		cerrar() if abierto() else abrir()
+		if abierto():
+			cerrar()
+		else:
+			abrir()
 		get_viewport().set_input_as_handled()
 	elif abierto() and evento.is_action_pressed("ui_cancel"):
 		if _controles.visible:

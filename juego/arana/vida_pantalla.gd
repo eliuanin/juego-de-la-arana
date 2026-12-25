@@ -12,6 +12,10 @@ const POCA := 0.3
 ## Envenenada, la hoja se pone verde y late despacio.
 const VENENO := Color(0.42, 0.72, 0.16)
 
+var _hoja := Trazo.Tira.new(HOJA, LARGO, _borde)
+var _hoja_lomo := Trazo.Tira.new(HOJA, LARGO, _lomo)
+var _hoja_temple := Trazo.Tira.new(HOJA, LARGO, _temple)
+
 
 func late() -> bool:
 	return parte() <= POCA or vida.veneno > 0.0
@@ -20,18 +24,18 @@ func late() -> bool:
 func _draw() -> void:
 	draw_set_transform(sacudida())
 	_mango()
-	var entera := Trazo.tira(HOJA, LARGO, _borde)
+	var entera := _hoja.pedazo()
 	Trazo.forma_tira(self, entera, Trazo.VACIO)
 	var queda := parte()
-	Trazo.llenar(self, Trazo.tira(HOJA, LARGO, _borde, 0.0, _atras, 7.0), Trazo.PAPEL)
+	Trazo.llenar(self, _hoja.pedazo(0.0, _atras, 7.0), Trazo.PAPEL)
 	var rojo := Trazo.ROJO
 	if parte() <= POCA:
 		rojo = rojo.lerp(Color(0.80, 0.30, 0.20), 0.5 + 0.5 * sin(_reloj * 9.0))
 	if vida.veneno > 0.0:
 		rojo = rojo.lerp(VENENO, 0.7 + 0.15 * sin(_reloj * 4.0))
-	Trazo.llenar(self, Trazo.tira(HOJA, LARGO, _borde, 0.0, queda, 7.0), rojo)
-	Trazo.llenar(self, Trazo.tira(HOJA, LARGO, _lomo, 0.0, queda, 2.0), rojo.darkened(0.35))
-	Trazo.llenar(self, Trazo.tira(HOJA, LARGO, _temple, 0.0, queda), rojo.lerp(Trazo.PAPEL, 0.25))
+	Trazo.llenar(self, _hoja.pedazo(0.0, queda, 7.0), rojo)
+	Trazo.llenar(self, _hoja_lomo.pedazo(0.0, queda, 2.0), rojo.darkened(0.35))
+	Trazo.llenar(self, _hoja_temple.pedazo(0.0, queda), rojo.lerp(Trazo.PAPEL, 0.25))
 	Trazo.contorno(self, entera)
 	# la guarda y el metal que abraza la hoja
 	Trazo.forma(self, PackedVector2Array([HOJA + Vector2(-3, -12), HOJA + Vector2(12, -11), HOJA + Vector2(12, 11), HOJA + Vector2(-3, 12)]), ORO.darkened(0.25), 2.0, 0.0)

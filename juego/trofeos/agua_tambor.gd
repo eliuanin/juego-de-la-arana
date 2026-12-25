@@ -20,13 +20,8 @@ static var _materiales := {}
 
 ## Una pieza nueva, con sus colores puestos.
 static func pieza(nombre: String, ambar := false) -> MeshInstance3D:
-	if _mallas.is_empty():
-		var modelo := MODELO.instantiate()
-		for m: MeshInstance3D in modelo.find_children("*", "MeshInstance3D", true, false):
-			_mallas[String(m.name)] = m.mesh
-		modelo.free()
 	var p := MeshInstance3D.new()
-	p.mesh = _mallas[nombre]
+	p.mesh = _malla(nombre)
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in p.mesh.get_surface_count():
 		p.set_surface_override_material(i, _material(p.mesh.surface_get_material(i).resource_name, ambar))
@@ -46,10 +41,8 @@ static func aclarar(p: MeshInstance3D, alfa: float) -> void:
 
 ## Gotas que saltan de la cresta.
 static func gotas(ambar := false) -> CPUParticles3D:
-	pieza("gota")
 	var g := CPUParticles3D.new()
-	g.mesh = _mallas["gota"].duplicate()
-	g.mesh.surface_set_material(0, _material("ola_espuma", ambar))
+	g.mesh = _gota(ambar)
 	g.position = Vector3(0, 1.45, 0.5)
 	g.amount = 22
 	g.lifetime = 0.5
@@ -67,6 +60,25 @@ static func gotas(ambar := false) -> CPUParticles3D:
 	g.particle_flag_align_y = true
 	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return g
+
+
+static func _malla(nombre: String) -> Mesh:
+	if _mallas.is_empty():
+		var modelo := MODELO.instantiate()
+		for m: MeshInstance3D in modelo.find_children("*", "MeshInstance3D", true, false):
+			_mallas[String(m.name)] = m.mesh
+		modelo.free()
+	return _mallas[nombre]
+
+
+## La gota de cada color: es la misma malla con otro material.
+static func _gota(ambar: bool) -> Mesh:
+	var clave := "gota_ambar" if ambar else "gota_clara"
+	if not _mallas.has(clave):
+		var gota: Mesh = _malla("gota").duplicate()
+		gota.surface_set_material(0, _material("ola_espuma", ambar))
+		_mallas[clave] = gota
+	return _mallas[clave]
 
 
 static func _material(nombre: String, ambar := false) -> ShaderMaterial:

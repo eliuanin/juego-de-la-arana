@@ -52,6 +52,15 @@ class Pieza:
 	var escondida := false
 	var velada := false     # se están viendo sus copias translúcidas
 	var _fuerza := 0.0
+	var _alcance: AABB      # la caja en el mundo, con el margen más grande
+	var _donde: Transform3D
+
+	## Si esa línea pasa cerca. Es una cuenta rápida que descarta casi todas las piezas antes de mirar de verdad.
+	func cerca(desde: Vector3, hasta: Vector3) -> bool:
+		if _donde != nodo.global_transform or not _alcance.has_volume():
+			_donde = nodo.global_transform
+			_alcance = _donde * caja.grow(MARGENES[0].x * AGUANTE + 0.1)
+		return _alcance.intersects_segment(desde, hasta) != null
 
 	## La saca de la vista de la cámara. En su lugar se ven las copias translúcidas: ver velar().
 	func esconder(si: bool) -> void:
@@ -290,6 +299,10 @@ func _parada_en(pieza: Pieza, arana: Node3D) -> bool:
 func _molesta(pieza: Pieza, camara: Vector3, arana: Node3D, sin_pared: bool) -> bool:
 	if not arana:
 		return sin_pared
+	var mira_al_jefe := pieza.tapa_al_jefe and is_instance_valid(fijado)
+	if not sin_pared and not pieza.cerca(camara, arana.global_position + Vector3.UP) \
+			and not (mira_al_jefe and pieza.cerca(camara, fijado.global_position + Vector3.UP)):
+		return false
 	var pies := pieza.nodo.to_local(arana.global_position)
 	var arriba := pies.y > pieza.techo.end.y - TOLERANCIA
 	var parada := _parada_en(pieza, arana)
@@ -308,7 +321,7 @@ func _molesta(pieza: Pieza, camara: Vector3, arana: Node3D, sin_pared: bool) -> 
 		tapa = pieza.caja.intersects_segment(desde, cuerpo) != null if trepada else _tapa_a(pieza, desde, cuerpo)
 	if tapa:
 		return true
-	return not parada and pieza.tapa_al_jefe and is_instance_valid(fijado) \
+	return not parada and mira_al_jefe \
 		and pieza.caja.intersects_segment(desde, pieza.nodo.to_local(fijado.global_position + Vector3.UP)) != null
 
 

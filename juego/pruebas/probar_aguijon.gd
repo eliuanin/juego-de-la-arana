@@ -146,6 +146,8 @@ func _probar() -> void:
 		# el jefe se pudo haber corrido mientras cargaba
 		arana.global_position = j.global_position + j.global_basis.z.normalized() * float(jefe[2])
 		arana.rotation.y = j.global_rotation.y + PI
+		for i in 2:  # sin medir: recién mudada, las manos siguen donde estaban hasta el paso que viene
+			await physics_frame
 		arana.katana.apretado = false
 		await _esperar(30)
 		_ver("%s: el aguijón le entra" % jefe[1], golpes.size() == 1 and vida.veneno > 0.0, [golpes.size(), arana.global_position - j.global_position, arana.global_basis.z])

@@ -58,11 +58,11 @@ func _material(nombre: String) -> Material:
 		pared.set_shader_parameter("color", Color(c[0]))
 		return pared
 	if c.size() > 2 and c[2]:
-		var plano := StandardMaterial3D.new()
-		plano.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		plano.cull_mode = BaseMaterial3D.CULL_DISABLED
-		plano.albedo_color = Color(c[0])
-		return plano
+		var liso := StandardMaterial3D.new()
+		liso.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		liso.cull_mode = BaseMaterial3D.CULL_DISABLED
+		liso.albedo_color = Color(c[0])
+		return liso
 	var m := ShaderMaterial.new()
 	m.shader = MUNDO
 	m.set_shader_parameter("color", Color(c[0]))
@@ -114,7 +114,7 @@ func esfera(centro: Vector3, medida: Vector3, material: String, base := Basis.ID
 	e.radius = 0.5
 	e.height = 1.0
 	e.radial_segments = lados
-	e.rings = maxi(lados / 2, 4)
+	e.rings = maxi(floori(lados * 0.5), 4)
 	_sumar(e, Transform3D(base.scaled(medida), centro), material)
 
 

@@ -26,7 +26,9 @@ const GRIETAS := 11
 const TERRONES := 22
 const GRAVEDAD := 15.0
 
-var _im := ImmediateMesh.new()
+var _malla := ArrayMesh.new()
+var _puntos := PackedVector3Array()   # los triángulos de este cuadro, y sus colores
+var _colores := PackedColorArray()
 var _azar := PackedFloat32Array()
 var _t := 0.0
 var _desde_golpe := INF
@@ -40,7 +42,7 @@ var _proximo_polvo := 0.0
 func _ready() -> void:
 	top_level = true
 	global_transform = Transform3D.IDENTITY
-	mesh = _im
+	mesh = _malla
 	cast_shadow = SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3(-80, -50, -80), Vector3(160, 100, 160))
 	var m := StandardMaterial3D.new()
@@ -87,14 +89,15 @@ func _golpear(punta: Vector3, fuerza: float) -> void:
 
 
 func _dibujar(a: Dictionary, cuadro: float, datos: Dictionary, filos: Array[Filo]) -> void:
-	_im.clear_surfaces()
+	_malla.clear_surfaces()
 	var cam := get_viewport().get_camera_3d()
 	var carga := 0.0
 	if not a.is_empty() and cuadro < datos.pega.x + 1.0:
 		carga = smoothstep(2.0, float(datos.fija) * 0.75, cuadro)
 	if not cam or (carga <= 0.0 and _desde_golpe >= DURA and _polvo.is_empty()):
 		return
-	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	_puntos.clear()
+	_colores.clear()
 	var ojo := cam.global_position
 	if carga > 0.0:
 		for i: int in a.armas:
@@ -103,8 +106,13 @@ func _dibujar(a: Dictionary, cuadro: float, datos: Dictionary, filos: Array[Filo
 		_marca(ojo)
 	for p in _polvo:
 		_nubecita(p, cam)
-	_triangulo(ojo, ojo, ojo, Color(0, 0, 0, 0))  # siempre hay algo: una superficie vacía da error
-	_im.surface_end()
+	if _puntos.is_empty():
+		return
+	var caras := []
+	caras.resize(Mesh.ARRAY_MAX)
+	caras[Mesh.ARRAY_VERTEX] = _puntos
+	caras[Mesh.ARRAY_COLOR] = _colores
+	_malla.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, caras)
 
 
 # ---- cargando
@@ -232,6 +240,8 @@ func _cuadro(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color) -> vo
 
 
 func _triangulo(a: Vector3, b: Vector3, c: Vector3, color: Color) -> void:
-	for v: Vector3 in [a, b, c]:
-		_im.surface_set_color(color)
-		_im.surface_add_vertex(v)
+	_puntos.append(a)
+	_puntos.append(b)
+	_puntos.append(c)
+	for i in 3:
+		_colores.append(color)

@@ -250,11 +250,11 @@ func caer() -> void:
 
 
 ## Se inclina y vuelve. "hondo" 1 es la reverencia del saludo; menos, un gesto con la cabeza.
-func reverencia(hondo: float, dura: float) -> void:
+func reverencia(hondo: float, tarda: float) -> void:
 	var t := create_tween().set_trans(Tween.TRANS_SINE)
-	t.tween_property(self, "_reverencia", hondo, dura * 0.35).set_ease(Tween.EASE_OUT)
-	t.tween_interval(dura * 0.3)
-	t.tween_property(self, "_reverencia", 0.0, dura * 0.35).set_ease(Tween.EASE_IN_OUT)
+	t.tween_property(self, "_reverencia", hondo, tarda * 0.35).set_ease(Tween.EASE_OUT)
+	t.tween_interval(tarda * 0.3)
+	t.tween_property(self, "_reverencia", 0.0, tarda * 0.35).set_ease(Tween.EASE_IN_OUT)
 
 
 ## Adentro de la neblina los ojos se dibujan por encima de ella, lisos y encendidos enteros. Fuera, como siempre.
@@ -354,7 +354,7 @@ func _caminar(delta: float) -> void:
 	var rapido := velocidad.length()
 	var brazo := Vector2(_pies[0].casa.x, _pies[0].casa.z).length() * scale.x
 	var del_pie := rapido + absf(_gira) * brazo  # girando, los pies andan aunque el cuerpo no
-	var dura := PASO_DURA / clampf(rapido / 3.0, 1.0, 3.0)
+	var tarda := PASO_DURA / clampf(rapido / 3.0, 1.0, 3.0)
 	var apoyo := 0.0  # cuánto va a estar apoyado después de este paso
 	if del_pie > CAMINA.x and rapido < CAMINA.y:
 		var parte := lerpf(APOYADO.x, APOYADO.y, smoothstep(1.5, 5.0, del_pie))
@@ -362,7 +362,7 @@ func _caminar(delta: float) -> void:
 		var zancada := lerpf(ZANCADA, ZANCADA_COSTADO, de_costado) * scale.x * lerpf(0.55, 1.0, smoothstep(0.5, 3.0, del_pie))
 		var una := zancada / parte / del_pie  # cuánto dura la vuelta
 		_vuelta = fposmod(_vuelta + delta / una, 1.0)
-		dura = (1.0 - parte) * una
+		tarda = (1.0 - parte) * una
 		apoyo = parte * una
 		for p in _pies:
 			var va := fposmod(_vuelta - p.turno, 1.0)  # el paso es lo primero de su turno
@@ -384,10 +384,10 @@ func _caminar(delta: float) -> void:
 	for p in _pies:
 		var casa := global_transform * p.casa
 		if p.paso >= 0.0:
-			p.paso = minf(p.paso + delta / dura, 1.0)
+			p.paso = minf(p.paso + delta / tarda, 1.0)
 			# cae adelante: cuando el cuerpo termine de pasarle por arriba, el pie quedó igual de atrás
 			var va := velocidad + Vector3.UP.cross(casa - global_position) * _gira
-			var cae := casa + va * ((1.0 - p.paso) * dura + apoyo * 0.5 if apoyo > 0.0 else dura if rapido > CAMINA.x else 0.0)
+			var cae := casa + va * ((1.0 - p.paso) * tarda + apoyo * 0.5 if apoyo > 0.0 else tarda if rapido > CAMINA.x else 0.0)
 			var alto := (LEVANTA if apoyo > 0.0 else PASO_ALTO) * minf(p.sale.distance_to(cae) / 0.5, 1.0)
 			p.lugar = p.sale.lerp(cae, smoothstep(0.0, 1.0, p.paso)) + Vector3.UP * alto * scale.x * sin(PI * pow(p.paso, 0.8))
 			if p.paso >= 1.0:
@@ -581,6 +581,7 @@ func _congelar(datos: Array) -> void:
 	var normales: PackedVector3Array = datos[Mesh.ARRAY_NORMAL]
 	var huesos: PackedInt32Array = datos[Mesh.ARRAY_BONES]
 	var pesos: PackedFloat32Array = datos[Mesh.ARRAY_WEIGHTS]
+	@warning_ignore("integer_division")
 	var por_punto := huesos.size() / puntos.size()
 	for i in puntos.size():
 		var p := Vector3.ZERO

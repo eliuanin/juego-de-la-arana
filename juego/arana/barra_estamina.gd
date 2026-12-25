@@ -16,6 +16,7 @@ const POCA := Color(0.55, 0.16, 0.12)
 ## [reserva, color, lo que cuesta usarla, dibujo], de arriba para abajo.
 var barras: Array = []
 var _atras: Array[float] = []
+var _tiras: Array[Dictionary] = []  # la forma de cada una: entera, y las franjas de luz y de sombra
 var _visto := []
 
 
@@ -24,7 +25,10 @@ func _ready() -> void:
 
 
 func agregar(reserva: EstaminaArana, color: Color, costo: float, dibujo: Dibujo) -> void:
+	var donde := LUGAR + Vector2(0, BAJA * barras.size())
 	barras.append([reserva, color, costo, dibujo])
+	_tiras.append({"forma": Trazo.Tira.new(donde, LARGO, _borde), "brillo": Trazo.Tira.new(donde, LARGO, _brillo),
+		"sombra": Trazo.Tira.new(donde, LARGO, _sombra)})
 	_atras.append(1.0)
 
 
@@ -47,15 +51,16 @@ func _avisa(reserva: EstaminaArana) -> bool:
 func _draw() -> void:
 	for i in barras.size():
 		var reserva: EstaminaArana = barras[i][0]
-		var donde := LUGAR + Vector2(0, BAJA * i)
+		var tira := _tiras[i]
+		var donde: Vector2 = tira.forma.origen
 		var color: Color = barras[i][1] if reserva.alcanza(barras[i][2]) else POCA
-		var entera := Trazo.tira(donde, LARGO, _borde)
+		var entera: PackedVector2Array = tira.forma.pedazo()
 		Trazo.forma_tira(self, entera, Trazo.VACIO, 2.5)
-		Trazo.llenar(self, Trazo.tira(donde, LARGO, _borde, 0.0, _atras[i], 5.0), Trazo.PAPEL)
+		Trazo.llenar(self, tira.forma.pedazo(0.0, _atras[i], 5.0), Trazo.PAPEL)
 		var parte := reserva.parte()
-		Trazo.llenar(self, Trazo.tira(donde, LARGO, _borde, 0.0, parte, 5.0), color)
-		Trazo.llenar(self, Trazo.tira(donde, LARGO, _brillo, 0.02, parte - 0.01), color.lerp(Color.WHITE, 0.18))
-		Trazo.llenar(self, Trazo.tira(donde, LARGO, _sombra, 0.0, parte), color.darkened(0.28))
+		Trazo.llenar(self, tira.forma.pedazo(0.0, parte, 5.0), color)
+		Trazo.llenar(self, tira.brillo.pedazo(0.02, parte - 0.01), color.lerp(Color.WHITE, 0.18))
+		Trazo.llenar(self, tira.sombra.pedazo(0.0, parte), color.darkened(0.28))
 		for n in range(1, ceili(EstaminaArana.MAXIMO / barras[i][2])):
 			var x: float = barras[i][2] * n / EstaminaArana.MAXIMO
 			var b := _borde(x)

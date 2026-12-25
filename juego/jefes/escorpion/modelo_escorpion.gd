@@ -55,13 +55,9 @@ const TOLERANCIA_QUIETA := 0.12 * TAMANO
 ## Más estirada que esto, la pata da el paso sin esperar a su grupo.
 const ESTIRADA_MAX := 0.95
 
-class Pata:
-	var muslo: int
-	var tibia: int
+class Pata extends Pierna:
 	var pie: int
-	var cadera: Vector3
-	var rodilla: Vector3
-	var tobillo: Vector3
+	var pie_quieto: Basis
 	var grupo: int
 	var pos: Vector3     # tobillo en el mundo
 	var desde: Vector3
@@ -99,6 +95,7 @@ var animacion: AnimationPlayer
 var limites := AABB()
 
 var _cuerpo: int
+var _desde_cuerpo: Transform3D
 var _peso_patas := 1.0      # 0 = manda la animación, 1 = patas apoyadas en el piso
 var _ultimo_grupo := 1
 var _enroscada := 0.0
@@ -116,17 +113,15 @@ func _ready() -> void:
 	for malla: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		_vestir(malla)
 	_cuerpo = esqueleto.find_bone("cuerpo")
+	_desde_cuerpo = esqueleto.get_bone_global_rest(_cuerpo).affine_inverse()
 	for nombre: String in COLA:
 		_cola.append(esqueleto.find_bone(nombre))
 	for g in 2:
 		for nombre: String in GRUPOS[g]:
 			var p := Pata.new()
-			p.muslo = esqueleto.find_bone("muslo_" + nombre)
-			p.tibia = esqueleto.find_bone("tibia_" + nombre)
 			p.pie = esqueleto.find_bone("pie_" + nombre)
-			p.cadera = esqueleto.get_bone_global_rest(p.muslo).origin
-			p.rodilla = esqueleto.get_bone_global_rest(p.tibia).origin
-			p.tobillo = esqueleto.get_bone_global_rest(p.pie).origin
+			p.pie_quieto = esqueleto.get_bone_global_rest(p.pie).basis
+			p.medir(esqueleto, esqueleto.find_bone("muslo_" + nombre), esqueleto.find_bone("tibia_" + nombre), p.pie)
 			p.grupo = g
 			patas.append(p)
 	_poner_sombrero()
@@ -169,6 +164,11 @@ func lugar_cola(i: int) -> Transform3D:
 	return Transform3D(t.basis.orthonormalized(), t * (PARTES[COLA[i]][1] as Vector3))
 
 
+## Dónde está ahora un hueso, en el mundo.
+func hueso_en_mundo(hueso: String) -> Transform3D:
+	return esqueleto.global_transform * esqueleto.get_bone_global_pose(esqueleto.find_bone(hueso))
+
+
 ## Un cadáver ya no recibe golpes ni atrae los cortes.
 func quitar_zonas() -> void:
 	for z in zonas:
@@ -194,7 +194,7 @@ func apoyar() -> void:
 ## ritmo: velocidad de la animación. pisar: si las patas buscan el piso o las lleva la animación.
 func actualizar(delta: float, ritmo := 1.0, pisar := true) -> void:
 	for p in patas:
-		for h: int in [p.muslo, p.tibia, p.pie]:
+		for h: int in [p.femur, p.tibia, p.pie]:
 			esqueleto.reset_bone_pose(h)
 	for h in _cola:
 		esqueleto.reset_bone_pose(h)
@@ -211,8 +211,7 @@ func actualizar(delta: float, ritmo := 1.0, pisar := true) -> void:
 	_peso_patas = move_toward(_peso_patas, 1.0 if pisar else 0.0, delta * 3.0)
 	_dar_pasos(delta)
 	if _peso_patas > 0.0:
-		for p in patas:
-			_doblar(p)
+		_doblar_patas()
 	if not pisar and limites.size != Vector3.ZERO:
 		_guardar_cola()
 	_previo = global_transform
@@ -375,11 +374,11 @@ func _suelo_en(punto: Vector3) -> float:
 
 ## Dónde tendría que ir un tobillo: su lugar natural, dentro del terrario y a la altura del piso.
 func _apoyo(p: Pata, adelanto: Vector3) -> Vector3:
-	var ideal := esqueleto.global_transform * p.tobillo + adelanto
+	var ideal := esqueleto.global_transform * p.punta + adelanto
 	if limites.size != Vector3.ZERO:
 		ideal.x = clampf(ideal.x, limites.position.x, limites.end.x)
 		ideal.z = clampf(ideal.z, limites.position.z, limites.end.z)
-	ideal.y = _suelo_en(ideal) + p.tobillo.y * TAMANO
+	ideal.y = _suelo_en(ideal) + p.punta.y * TAMANO
 	return ideal
 
 
@@ -387,9 +386,12 @@ func _dar_pasos(delta: float) -> void:
 	var en_aire := [0, 0]
 	var atraso := [0.0, 0.0]
 	var apoya := false
+	var mover := _mover_cuerpo()
+	var al_modelo := esqueleto.global_transform.affine_inverse()
+	var en_ejes := global_transform.affine_inverse() * esqueleto.global_transform
 	for p in patas:
 		# a qué velocidad se mueve el lugar de esta pata, contando el giro
-		var lugar := global_transform.affine_inverse() * esqueleto.global_transform * p.tobillo
+		var lugar := en_ejes * p.punta
 		var vel := (global_transform * lugar - _previo * lugar) / delta
 		vel.y = 0.0
 		if p.t < 1.0:
@@ -399,7 +401,7 @@ func _dar_pasos(delta: float) -> void:
 			p.pos = p.desde.lerp(hasta, smoothstep(0.0, 1.0, p.t)) + Vector3.UP * sin(p.t * PI) * ALTURA_PASO
 			if p.t < 1.0:
 				en_aire[p.grupo] += 1
-		elif _estirada(p) > ESTIRADA_MAX:  # se quedó muy atrás: da el paso ya, aunque no le toque
+		elif _estirada(p, mover, al_modelo) > ESTIRADA_MAX:  # se quedó muy atrás: da el paso ya, aunque no le toque
 			p.desde = p.pos
 			p.t = 0.0
 			en_aire[p.grupo] += 1
@@ -423,53 +425,33 @@ func _dar_pasos(delta: float) -> void:
 			return
 
 
+## Cuánto se movió el cuerpo desde el descanso.
+func _mover_cuerpo() -> Transform3D:
+	return esqueleto.get_bone_global_pose(_cuerpo) * _desde_cuerpo
+
+
 ## Qué tan estirada queda la pata hasta su apoyo: 1 = del todo, y ahí el pie ya no llega y se arrastra.
-func _estirada(p: Pata) -> float:
-	var cuerpo := esqueleto.get_bone_global_pose(_cuerpo)
-	var h := cuerpo * esqueleto.get_bone_global_rest(_cuerpo).affine_inverse() * p.cadera
-	var linea := esqueleto.global_transform.affine_inverse() * p.pos - h
-	return linea.length() / (p.cadera.distance_to(p.rodilla) + p.rodilla.distance_to(p.tobillo))
+func _estirada(p: Pata, mover: Transform3D, al_modelo: Transform3D) -> float:
+	return (al_modelo * p.pos).distance_to(mover * p.cadera) / p.largo
 
 
-# ---- doblar cada pata hasta su apoyo
-
-func _doblar(p: Pata) -> void:
-	var cuerpo := esqueleto.get_bone_global_pose(_cuerpo)
-	var padre := esqueleto.get_bone_global_pose(esqueleto.get_bone_parent(p.muslo))
-	var mover := cuerpo * esqueleto.get_bone_global_rest(_cuerpo).affine_inverse()
-	var h := mover * p.cadera
-	var linea := esqueleto.global_transform.affine_inverse() * p.pos - h
-	var a := p.cadera.distance_to(p.rodilla)
-	var b := p.rodilla.distance_to(p.tobillo)
-	var largo := clampf(linea.length(), absf(a - b) + 0.01, (a + b) * 0.998)
-	var dir := linea.normalized()
-	var f := h + dir * largo
-	var recta := (p.tobillo - p.cadera).normalized()
-	var codo := (p.rodilla - p.cadera) - recta * (p.rodilla - p.cadera).dot(recta)
-	var arriba := mover.basis * codo
-	arriba = (arriba - dir * arriba.dot(dir)).normalized()
-	var x := (a * a - b * b + largo * largo) / (2.0 * largo)
-	var k := h + dir * x + arriba * sqrt(maxf(a * a - x * x, 0.0))
-	var n0 := (p.rodilla - p.cadera).cross(p.tobillo - p.rodilla).normalized()
-	var n1 := (k - h).cross(f - k).normalized()
-	var muslo := Transform3D(_giro(p.rodilla - p.cadera, n0, k - h, n1) * esqueleto.get_bone_global_rest(p.muslo).basis, h)
-	var tibia := Transform3D(_giro(p.tobillo - p.rodilla, n0, f - k, n1) * esqueleto.get_bone_global_rest(p.tibia).basis, k)
-	var pie := Transform3D(esqueleto.get_bone_global_rest(p.pie).basis, f)
-	_poner(p.muslo, padre.affine_inverse() * muslo)
-	_poner(p.tibia, muslo.affine_inverse() * tibia)
-	_poner(p.pie, tibia.affine_inverse() * pie)
+## Dobla cada pata hasta su apoyo.
+func _doblar_patas() -> void:
+	# antes de mover ninguna: leer un hueso después de tocar otro hace recalcular el esqueleto entero
+	var mover := _mover_cuerpo()
+	var al_modelo := esqueleto.global_transform.affine_inverse()
+	var al_padre := esqueleto.get_bone_global_pose(esqueleto.get_bone_parent(patas[0].femur)).affine_inverse()
+	for p in patas:
+		p.doblar(mover, al_modelo * p.pos)
+		_poner(p.femur, al_padre * p.femur_doblado)
+		_poner(p.tibia, p.femur_doblado.affine_inverse() * p.tibia_doblada)
+		_poner(p.pie, p.tibia_doblada.affine_inverse() * Transform3D(p.pie_quieto, p.punta_doblada))
 
 
 func _poner(hueso: int, pose: Transform3D) -> void:
 	if _peso_patas < 1.0:
 		pose = esqueleto.get_bone_pose(hueso).interpolate_with(pose, smoothstep(0.0, 1.0, _peso_patas))
 	esqueleto.set_bone_pose(hueso, pose)
-
-
-func _giro(dir0: Vector3, n0: Vector3, dir1: Vector3, n1: Vector3) -> Basis:
-	dir0 = dir0.normalized()
-	dir1 = dir1.normalized()
-	return Basis(dir1, n1, dir1.cross(n1)) * Basis(dir0, n0, dir0.cross(n0)).transposed()
 
 
 # ---- aspecto

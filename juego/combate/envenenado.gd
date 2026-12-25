@@ -59,10 +59,10 @@ func _process(_delta: float) -> void:
 		get_tree().create_timer(lifetime).timeout.connect(queue_free)
 
 
-static func _color(color: Color, dado_vuelta: bool) -> StandardMaterial3D:
+static func _color(tono: Color, dado_vuelta: bool) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = color
+	m.albedo_color = tono
 	if dado_vuelta:
 		m.cull_mode = BaseMaterial3D.CULL_FRONT
 		m.grow = true

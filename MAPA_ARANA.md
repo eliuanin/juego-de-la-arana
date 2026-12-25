@@ -14,7 +14,7 @@ Nombre del juego: sin definir. Es un proyecto aparte de Momo.
 - El muñeco para practicar va adentro del terrario base, el mismo donde vive la araña y que se decora. No hay un terrario de prueba aparte.
 - Primero el terrario y que la araña funcione. Después, el resto.
 - Estética de cómic pintado a mano, con bordes de tinta, en 3D.
-- La araña apoya seis patas y usa las dos de adelante para la katana. Modelo en `modelo3d/arana.glb`; con esqueleto en `juego/modelos/arana.glb`.
+- La araña apoya seis patas y usa las dos de adelante para la katana. Modelo en `modelo3d/arana.glb`; con esqueleto en `juego/arana/modelos/arana.glb`.
 
 ## Propuesto, todavía sin confirmar
 No programar como si fuera decisión tomada.

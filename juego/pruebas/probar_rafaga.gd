@@ -104,6 +104,8 @@ func _premio() -> void:
 	_ver("la deja en el tatami", tatami.usar())
 	await _esperar(80)
 	_ver("y ahí queda", arana.garras == null and tatami._objeto.visible and not Progreso.garras_puestas())
+	current_scene.queue_free()  # la parte que sigue arma su propia casa
+	await _esperar(2)
 
 
 func _rafaga() -> void:

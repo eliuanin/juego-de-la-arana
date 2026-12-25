@@ -38,9 +38,9 @@ func _ready() -> void:
 	quitina.albedo_color = Color("3f7f8f")  # el azul del caparazón
 	quitina.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
 	quitina.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	var punta := StandardMaterial3D.new()
-	punta.albedo_color = Color("b8c23a")
-	punta.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	var amarillo := StandardMaterial3D.new()
+	amarillo.albedo_color = Color("b8c23a")
+	amarillo.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
 	for lado: float in [-1.0, 1.0]:
 		var l := Latigo.new()
 		l.lado = lado
@@ -63,7 +63,7 @@ func _ready() -> void:
 		cono.bottom_radius = 0.17 * TAMANO
 		cono.height = LARGO_AGUIJON
 		cono.radial_segments = 8
-		cono.material = punta
+		cono.material = amarillo
 		l.aguijon = MeshInstance3D.new()
 		l.aguijon.mesh = cono
 		add_child(l.aguijon)
@@ -208,10 +208,3 @@ func soltar_todo() -> void:
 		if l.modo != Modo.QUIETA:
 			l.modo = Modo.VUELVE
 			l.t = 0.0
-
-
-func ocupada() -> bool:
-	for l in latigos:
-		if l.modo == Modo.ALZADA or l.modo == Modo.LATIGO:
-			return true
-	return false
