@@ -19,6 +19,8 @@ const CERCA_FASE2 := 4.4
 const ESTIRA := 2.8
 ## Sus hojas pasan a la altura de la cabeza de la araña: cortan también un poco más abajo.
 const GRUESO := 0.7
+## Con la punta a menos de esto del piso, un golpe fuerte lo raja.
+const ROZA := 0.9
 ## Cuánto gira por segundo para seguirla. Desde FIJA antes de pegar ya no corrige: ahí se la esquiva.
 const GIRO := 7.0
 const FIJA := 0.13
@@ -93,6 +95,7 @@ func pasar(delta: float, arana: Arana) -> bool:
 			_soltar(s, arana)
 	if not _datos.is_empty():  # un desvío lo puede haber cortado recién
 		_mover_hojas()
+		_romper_piso()
 	return not _datos.is_empty() and t < _dura
 
 
@@ -113,6 +116,18 @@ func quieta() -> void:
 		var h := mantis.modelo.hoja(lado, true)
 		_filos[lado].mover(h[0], h[1])
 		_brillos[lado].hide()
+
+
+## Un golpe fuerte que termina con las hojas abajo raja el piso.
+func _romper_piso() -> void:
+	for i in _datos.golpes.size():
+		var g: Array = _datos.golpes[i]
+		if t > g[0] + CORTA.y or not AtaquesMantis.fuerte(g) or t < g[0]:
+			continue
+		for lado: String in _filos:
+			var punta: Vector3 = _filos[lado]._punta
+			if lado in g[1] and punta.y - mantis.global_position.y < ROZA and _toca("piso %d" % i, g[0]):
+				PisoRoto.golpear(mantis.get_parent(), punta, 2.6)
 
 
 func _toca(que: String, cuando: float) -> bool:

@@ -506,6 +506,7 @@ func _caer() -> void:
 	Sonidos.tocar(self, "sapo_aplasta")
 	get_tree().call_group("camara_accion", "sacudir", 0.45)
 	_aura.caer()
+	PisoRoto.golpear(get_parent(), global_position, 11.0, false)  # más ancho que él: si no, lo tapa el cuerpo
 	_hacer_lugar()
 	if vida.actual <= 0.0:  # lo vencieron en el aire
 		_vencido()

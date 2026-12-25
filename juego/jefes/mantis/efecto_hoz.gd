@@ -122,6 +122,7 @@ func _marcar() -> void:
 func _brotar() -> void:
 	Sonidos.tocar(self, "corte_cargado", 0.0, 0.6)
 	get_tree().call_group("camara_accion", "sacudir", 0.12)
+	PisoRoto.golpear(get_parent(), global_position, RADIO * 1.5)
 	if _golpe and is_instance_valid(_arana):
 		var d := _arana.global_position - global_position
 		if Vector2(d.x, d.z).length() < RADIO + BROTE.x and d.y < BROTE.y:

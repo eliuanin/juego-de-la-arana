@@ -97,6 +97,11 @@ func _le_da_de_abajo(arana: Node3D, visto: Dictionary) -> bool:
 	return not r.is_empty() and r.normal.y < -0.5 and (visto.normal.y > 0.5 or r.collider == visto.collider)
 
 
+## De qué es el piso en ese lugar: uno de los SUELOS de combate/piso_roto.gd.
+func suelo_en(_punto: Vector3) -> StringName:
+	return &"tierra"
+
+
 ## Si esa pieza del escenario está escondida porque tapaba.
 func escondida(_nodo: Node) -> bool:
 	return false
