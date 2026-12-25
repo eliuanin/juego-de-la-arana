@@ -186,8 +186,9 @@ func quieta() -> void:
 
 ## Un golpe fuerte que termina con las hojas abajo raja el piso.
 func _romper_piso() -> void:
-	for i in _datos.golpes.size():
-		var g: Array = _datos.golpes[i]
+	var golpes: Array = _datos.get("golpes", [])  # vacío si un desvío lo cortó en este mismo paso
+	for i in golpes.size():
+		var g: Array = golpes[i]
 		if t > g[0] + CORTA.y or not AtaquesMantis.fuerte(g) or t < g[0]:
 			continue
 		for lado: String in _filos:
