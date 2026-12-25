@@ -1,8 +1,9 @@
 class_name Mantis
 extends CharacterBody3D
 ## La mantis ninja: asesina callada, con honor. Se presenta desde la neblina (entrada_mantis.gd) y la espera en guardia.
-## Después la mide caminando en círculo, se queda quieta, y de golpe ataca. Si la cortan mucho se cubre: ahí desvía y
-## contesta. Un buen desvío se lo reconoce con la cabeza, y si le desvían demasiado pierde la postura y queda descubierta.
+## Después la mide caminando en círculo, se queda quieta, y de golpe ataca. Si le encadenan cortes los para y
+## contesta con un arrebato, y a veces espera cubierta. Amaga golpes y cambia el final de sus cadenas. Un buen desvío se lo reconoce
+## con la cabeza, y si le desvían demasiado pierde la postura y queda descubierta.
 ## No ruge ni se inmuta. A media vida pasa a la fase 2 (cambio_mantis.gd): se le caen los brazos y le salen las hoces.
 ## Cada ataque lo lleva combate_mantis.gd. El origen está en el piso y mira a +Z.
 
@@ -35,7 +36,7 @@ const LANZADA := 30.0
 const ENCIMA := 0.9
 const VUELVE := 15.0
 ## En la fase 2 espera menos y camina más rápido.
-const FASE2_APURO := 1.35
+const FASE2_APURO := 1.6
 ## Lo más cerca de las paredes que llega.
 const BORDE := 4.0
 ## La fase 2: desde qué parte de la vida. El cambio está en cambio_mantis.gd.
@@ -58,18 +59,23 @@ const ATAQUES := [
 		"rafaga": {"peso": 3.0, "desde": 3.0, "hasta": 8.0},
 		"desenvaine": {"peso": 3.0, "desde": 4.0, "hasta": 12.0}},
 	{
-		"combo_largo": {"peso": 4.0, "desde": 0.0, "hasta": 5.5},
-		"gancho": {"peso": 3.0, "desde": 0.0, "hasta": 5.5},
+		"combo_largo": {"peso": 4.0, "desde": 0.0, "hasta": 6.6},
+		"gancho": {"peso": 3.0, "desde": 0.0, "hasta": 6.6},
 		"medialunas": {"peso": 3.0, "desde": 4.5, "hasta": 14.0},
 		"clavada": {"peso": 2.5, "desde": 0.0, "hasta": 14.0}},
 ]
-## Cuánto queda quieta después de atacar, por fase: es el momento de pegarle. En la fase 2 ataca dos veces antes de alejarse.
-const DESCANSO := [1.0, 0.7]
-const SEGUIDOS := [1, 2]
-## Si le entran tantos cortes en este rato, y no está atacando, cruza las hojas. Como mucho una vez cada tantos segundos.
-const HARTA_CORTES := 3
-const HARTA_RATO := 3.0
-const CUBRE_CADA := 5.0
+## Cuánto queda quieta después de atacar, por fase: es el momento de pegarle. En la fase 2 es más
+## agresiva (pedido de DrSaper): descansa menos, ataca tres veces antes de alejarse y arranca atacando.
+const DESCANSO := [1.0, 0.55]
+const SEGUIDOS := [1, 3]
+## Encadenarle cortes: con qué probabilidad para el 4.º y los que siguen, si entre uno y otro pasa menos que este rato.
+## Contesta con un arrebato. No para el cargado, ni por atrás, ni sin postura, ni justo cuando está pegando.
+const PARA := {4: 0.8, 5: 0.95}
+const CADENA_RATO := 1.3
+## Después de un descanso, con la araña cerca, a veces cruza las hojas y espera el corte: como mucho cada tantos segundos.
+const CUBRE_AZAR := 0.35
+const CUBRE_CADA := 4.0
+const CUBRE_CERCA := 5.0
 ## Mientras las tiene cruzadas desvía lo que venga de frente (en grados, para cada lado). El ataque cargado la rompe.
 const CUBRE_DESDE := 0.12
 const CUBRE_FRENTE := 80.0
@@ -97,7 +103,8 @@ var _cambio: CambioMantis
 var _sigue := ""            # el ataque que hace cuando llega al lado
 var _ultimo := ""
 var _van := 0               # cuántos lleva sin alejarse
-var _cortes: Array[float] = []
+var _cadena := 0            # cuántos cortes seguidos le van
+var _ultimo_corte := -INF
 var _reloj := 0.0
 var _cubrio := -INF
 var combate: CombateMantis
@@ -147,7 +154,9 @@ func _physics_process(delta: float) -> void:
 		if not _cambio.pasar(delta, arana):
 			_cambio.terminar()
 			_cambio = null
-			_rondar()
+			_sigue = _elegir()
+			_pasar("acecho", ACECHO)
+			modelo.agazapada = 1.0
 	else:
 		var rapidez := _rapidez()
 		modelo.rapidez = rapidez
@@ -165,7 +174,7 @@ func _physics_process(delta: float) -> void:
 func _rapidez() -> float:
 	if estado in ["entrada", "saludo", "espera", "rota", "despide"] or estado == "ataque" and combate.nombre.begins_with("guardia"):
 		return 1.0
-	return RAPIDEZ
+	return RAPIDEZ * (combate.freno() if estado == "ataque" else 1.0)
 
 
 func _comportarse(delta: float, ella: Vector3) -> void:
@@ -180,9 +189,6 @@ func _comportarse(delta: float, ella: Vector3) -> void:
 			_alejarse(ella, afuera)
 		return
 	if not se_mueve and estado not in ["saludo", "entrada"]:
-		return
-	if estado in ["ronda", "encima", "descanso"] and _harta(lejos):
-		_empezar_ataque("guardia" if fase == 1 else "guardia_2")
 		return
 	match estado:
 		"entrada":
@@ -233,7 +239,10 @@ func _comportarse(delta: float, ella: Vector3) -> void:
 				_alejarse(ella, afuera)
 		"descanso":
 			if _t >= _dura:
-				if _van < SEGUIDOS[fase - 1] and lejos < RONDA * 1.6 and ella.y - global_position.y < ALTURA and not _vencio():
+				if ataca and lejos < CUBRE_CERCA and _reloj - _cubrio > CUBRE_CADA and not _vencio() and azar.randf() < CUBRE_AZAR:
+					_cubrio = _reloj
+					_empezar_ataque("guardia" if fase == 1 else "guardia_2")
+				elif _van < SEGUIDOS[fase - 1] and lejos < RONDA * 1.6 and ella.y - global_position.y < ALTURA and not _vencio():
 					_empezar_ataque(_elegir(lejos))
 				else:
 					_alejarse(ella, afuera)
@@ -315,7 +324,7 @@ func _romper() -> void:
 	combate.cortar()
 	postura.reponer()
 	collision_layer = CAPA
-	_cortes.clear()
+	_cadena = 0
 	_pasar("rota", POSTURA_ROTA)
 	modelo.encajar(1.5)
 	create_tween().tween_property(modelo, "vencido", 0.85, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -324,19 +333,29 @@ func _romper() -> void:
 
 # ---- cubrirse
 
-func _harta(lejos: float) -> bool:
-	return ataca and _cortes.size() >= HARTA_CORTES and _reloj - _cortes[-HARTA_CORTES] < HARTA_RATO \
-		and _reloj - _cubrio > CUBRE_CADA and lejos < 5.0
+## Le tiran otro corte: si ya le encadenaron varios, casi siempre lo para.
+func _para(golpe: Golpe) -> bool:
+	_cadena = _cadena + 1 if _reloj - _ultimo_corte < CADENA_RATO else 1
+	_ultimo_corte = _reloj
+	if not ataca or estado == "rota" or golpe.fuerza >= CUBRE_AGUANTA or _cadena < PARA.keys().min():
+		return false
+	if estado == "ataque" and (combate.pegando() or combate.nombre.begins_with("arrebato")):
+		return false
+	return azar.randf() < PARA[mini(_cadena, PARA.keys().max())]
 
 
 func _cubierta() -> bool:
 	return estado == "ataque" and combate.nombre.begins_with("guardia") and combate.t > CUBRE_DESDE
 
 
-## Desvía un corte: contesta enseguida.
-func _contestar(golpe: Golpe) -> void:
+## Desvía un corte: a la araña se le corta el combo, y le contesta enseguida.
+func _contestar(golpe: Golpe, con: String) -> void:
 	golpe.suena_desviado = "desvio"
-	_empezar_ataque.call_deferred("contesta" if fase == 1 else "contesta_2")
+	_cadena = 0
+	_empezar_ataque.call_deferred(con if fase == 1 else con + "_2")
+	var katana := (golpe.autor as Arana).katana
+	katana.cancelar.call_deferred()
+	katana.rebotar.call_deferred()
 
 
 func _caer() -> void:
@@ -403,14 +422,18 @@ func _adentro(lugar: Vector3) -> Vector3:
 func _defender(golpe: Golpe) -> Golpe.Resultado:
 	if estado in ["entrada", "cambio"]:
 		return Golpe.Resultado.IGNORADO
-	if _cubierta() and golpe.autor is Arana:
+	if golpe.autor is Arana and not golpe.de_lejos:
+		var para := _para(golpe)
 		var d := to_local((golpe.autor as Node3D).global_position)
 		if absf(atan2(d.x, d.z)) < deg_to_rad(CUBRE_FRENTE):
-			_cubrio = _reloj
-			if golpe.fuerza < CUBRE_AGUANTA:
-				_contestar(golpe)
+			if _cubierta():
+				if golpe.fuerza < CUBRE_AGUANTA:
+					_contestar(golpe, "contesta")
+					return Golpe.Resultado.DESVIADO
+				_romper()
+			elif para:
+				_contestar(golpe, "arrebato")
 				return Golpe.Resultado.DESVIADO
-			_romper()
 	if fase == 1:
 		golpe.dano = minf(golpe.dano, vida.actual - 1.0)
 	return Golpe.Resultado.RECIBIDO
@@ -418,8 +441,6 @@ func _defender(golpe: Golpe) -> Golpe.Resultado:
 
 func _al_golpear(golpe: Golpe) -> void:
 	modelo.encajar(golpe.fuerza)
-	if golpe.autor is Arana and estado != "rota":
-		_cortes.append(_reloj)
 
 
 func _transformarse() -> void:
@@ -428,7 +449,7 @@ func _transformarse() -> void:
 	combate.cortar()
 	collision_layer = CAPA
 	postura.reponer()
-	_cortes.clear()
+	_cadena = 0
 	_ultimo = ""
 	_van = 0
 	fase = 2

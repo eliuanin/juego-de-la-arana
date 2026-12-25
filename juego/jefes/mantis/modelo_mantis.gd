@@ -14,7 +14,7 @@ const TINTA := 2.4
 const LARGO_HOJA := 0.9
 ## Lo mismo para la mitad de adelante de cada hoz.
 const LARGO_HOZ := 2.1
-const TAMANO_FASE2 := 1.25
+const TAMANO_FASE2 := 1.5
 const OJOS_ROJOS := Color(1.0, 0.07, 0.05)
 const OJOS_CREMA := Color("fff3cf")
 const VIOLETA := Color("8a3ffc")
@@ -151,16 +151,25 @@ func _process(delta: float) -> void:
 
 
 ## Hace un ataque una vez y vuelve sola al reposo. Los nombres, en ataques_mantis.gd.
-func atacar(nombre: String, mezcla := 0.08) -> void:
+func atacar(nombre: String, mezcla := 0.08, desde := 0.0) -> void:
 	_animacion.play(nombre, mezcla)
+	_animacion.seek(desde)
 	_animacion.clear_queue()
 	if nombre != "reposo":
 		_animacion.queue("reposo")
 	if _hoces.visible:
 		_vuelan.play(nombre if _vuelan.has_animation(nombre) else "flotar", mezcla)
+		_vuelan.seek(desde)
 		_vuelan.clear_queue()
 		if nombre != "reposo":
 			_vuelan.queue("flotar")
+
+
+## Pone la animación justo en ese momento, después de un cambio de rapidez.
+func ajustar(momento: float) -> void:
+	_animacion.seek(momento)
+	if _hoces.visible:
+		_vuelan.seek(momento)
 
 
 func dura(nombre: String) -> float:

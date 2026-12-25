@@ -24,6 +24,7 @@ func _filmar(datos: PackedStringArray) -> void:
 	arana = current_scene.get_node("Arana")
 	mantis = current_scene.get_node("Mantis")
 	arana.controlada = false
+	arana.vida.inmortal = true
 	mantis._entrada.terminar()
 	mantis._entrada = null
 	mantis.azar.seed = int(datos[3]) if datos.size() > 3 else 5

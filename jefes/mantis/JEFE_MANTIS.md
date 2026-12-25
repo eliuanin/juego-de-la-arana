@@ -25,7 +25,7 @@ En el archivo, parada mide unas 8 unidades hasta la cabeza y 9,6 con las antenas
 Según el dibujo de DrSaper: pierde los dos brazos, las mangas quedan vacías, los ojos se ponen rojos, crece un poco y de la espalda le salen dos hoces fantasma violetas, estilo Susanoo.
 - `juego/jefes/mantis/hoces.glb`: la malla, hecha por `fuentes/hoces.py` (`python3 hoces.py CARPETA`). Se cuelga del hueso `pecho`. Tiene cuatro huesos por lado (`hoz1` a `hoz4`, `_L` y `_R`; el 1 y 2 son el brazo, el 3 y 4 la hoja) y la animación `flotar`.
 - `hoz_fantasma.gdshader` (cuerpo, con el fuego en movimiento) y `hoz_halo.gdshader` (contorno y resplandor).
-- `pruebas/capturar_fase2_mantis.gd` arma y captura la escena; ahí está el tamaño (1,25 veces la fase 1, elección de Claude).
+- `pruebas/capturar_fase2_mantis.gd` arma y captura la escena; ahí está el tamaño (en el juego es 1,5 veces la fase 1 desde la v1.08: DrSaper la pidió un poco más grande).
 - `mantis_fases.blend`: las dos fases lado a lado, con colores, tinta, esqueletos y la animación de reposo de cada una. Lo hace `fuentes/fases.py` (`python3 fases.py mantis.blend CARPETA [render]`) y es solo para ver y editar: el juego usa los `.glb`.
 
 ## En el juego (v0.90; los ataques, abajo en "La pelea")
@@ -86,14 +86,21 @@ y los daños; `efecto_hoz.gd`, las medialunas y las hoces del piso. Los números
   clavada 16 y 26 las del piso, gancho 10, 12 (la levanta) y 20 en el aire. Después de un golpe de lleno la araña no
   recibe otro por 0,6 s, así que un combo entero no entra completo.
 - **Avisos**: la hoja brilla crema 0,35 s antes de cada golpe que se desvía, y roja 0,62 s antes de los que no.
-- **Elige** por distancia y peso, sin repetir el último. En la fase 2 ataca dos veces antes de alejarse. Después de cada
-  ataque descansa 1,0 s (0,7 en la fase 2): ahí se le pega.
-- **Se cubre** si le entran 3 cortes en 3 s y no está atacando, como mucho cada 5 s: desvía lo que venga de frente y
-  contesta. Por atrás le entra, y el ataque cargado le rompe la guardia.
+- **Elige** por distancia y peso, sin repetir el último. Después de cada ataque descansa: ahí se le pega. En la fase 2 es
+  más agresiva (v1.08): descansa la mitad, ataca tres veces antes de alejarse, arranca atacando y amaga más.
+- **Para cortes** (v1.08): si le encadenan cortes con menos de 1,3 s entre uno y otro, el cuarto lo para el 80% de las
+  veces y del quinto en adelante el 95% (`PARA`), corta el combo de la araña y contesta con un arrebato
+  (`AtaquesMantis.ARREBATOS`): cinco golpes, todos se desvían. No para el cargado, ni por atrás, ni sin postura, ni
+  justo cuando está pegando. Pegarle de a dos o tres y esperar es siempre seguro.
+- **Se cubre** a veces al terminar un descanso con la araña cerca: desvía lo que venga de frente y contesta con un tajo
+  fuerte. Por atrás le entra, y el ataque cargado le rompe la guardia.
+- **Fintas** (`FINTAS`): el 40% de los ataques (55% en la fase 2) frena un golpe con las hojas arriba, brilla un instante,
+  espera entre 0,35 y 0,65 s y recién pega, con su aviso de siempre. Mientras amaga la sigue girando.
+- **Finales** (`FINALES`): el 45% de las cadenas (55% en la fase 2) sigue con otra a mitad de camino.
 - **Postura**: aguanta 3. Desviarle un golpe fuerte gasta 1, uno de los chicos 0,3. Al perderla queda 2,4 s descubierta.
 - **Honor**: si le desvían el remate inclina la cabeza; si vence a la araña, la despide con una reverencia.
 
-Pruebas: `probar_ataques_mantis.gd -- golpes|desvio|cubre|pelea` (se pueden correr a la vez) y `probar_mantis.gd`.
+Pruebas: `probar_ataques_mantis.gd -- golpes|desvio|varia|cubre|pelea` (se pueden correr a la vez) y `probar_mantis.gd`.
 Video: `filmar_pelea_mantis.gd`.
 
 ## Cómo camina (v1.02)
