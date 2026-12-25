@@ -1,5 +1,5 @@
 extends Node3D
-## Una pelea contra un jefe: muestra la vida del jefe (la de la araña la pone ella) y cómo terminó. R empieza de nuevo; la pausa (Esc o Menú) también tiene Reiniciar.
+## Una pelea contra un jefe: muestra la vida del jefe (la de la araña la pone ella) y cómo terminó. Ctrl + Shift + R empieza de nuevo; la pausa (Esc o Menú) también tiene Reiniciar.
 
 ## El jefe: cualquier nodo con una "vida".
 @export var jefe: Node3D
@@ -23,7 +23,7 @@ static var _de_nuevo := false
 
 
 func _ready() -> void:
-	texto.text = "G: comer una mosca (cura)   R: empezar de nuevo   Esc o Menú: pausa"
+	texto.text = "G: comer una mosca (cura)   Ctrl + Shift + R: empezar de nuevo   Esc o Menú: pausa"
 	_letra(texto, 15)
 	texto.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 20)
 	texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -93,7 +93,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 func _terminar(mensaje: String) -> void:
 	if cartel.visible:
 		return
-	cartel.text = mensaje + "\nR: empezar de nuevo"
+	cartel.text = mensaje + "\nCtrl + Shift + R: empezar de nuevo"
 	if arana.vida.actual > 0.0 and trofeo and Progreso.vencer(trofeo):
 		cartel.text = mensaje + "\n" + premio
 		cartel.add_theme_font_size_override("font_size", 44)
