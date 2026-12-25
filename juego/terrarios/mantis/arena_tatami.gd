@@ -6,6 +6,9 @@ extends Arena
 const TOCA := 0.35
 ## A esta rapidez los anillos se ven enteros; quieta, apenas.
 const RAPIDA := 6.0
+## Medio lado del tatami con su marco, y hasta dónde llega el río.
+const TATAMI := Vector2(17.85, 12.15)
+const ORILLA := Vector2(21.4, 15.7)
 
 @onready var _piso := ($Modelo/Piso as CSGBox3D).material as ShaderMaterial
 var _antes: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
@@ -24,6 +27,14 @@ func _process(delta: float) -> void:
 		_antes[i] = p
 		mojados.append(Vector3(p.x, p.z, _mueve[i]))
 	_piso.set_shader_parameter("mojados", mojados)
+
+
+## Las mismas medidas con que se pinta el piso (piso_tatami.gdshader): tatami, río alrededor y musgo afuera.
+func suelo_en(punto: Vector3) -> StringName:
+	var p := to_local(punto).abs()
+	if p.x < TATAMI.x and p.z < TATAMI.y:
+		return &"tatami"
+	return &"agua" if p.x < ORILLA.x and p.z < ORILLA.y else &"musgo"
 
 
 ## El marco va en cada pared y se esconde con ella: no hay postes aparte.

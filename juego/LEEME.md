@@ -44,6 +44,7 @@ Los controles que se cambian en el menú se guardan solos en esa computadora.
 - `arana/patas.gd`: animación por código. Las patas buscan el suelo solas y los brazos siguen a la katana, así que no hay animaciones de Blender. La cuenta para doblar una pata es `combate/pierna.gd`, la misma del escorpión.
 - `arana/modelos/arana.glb`: la tarántula con esqueleto. Se regenera con `../modelo3d/fuentes/esqueleto.py`.
 - `combate/`: lo que comparten la araña, el muñeco y los jefes: golpes, vida, postura, filos e impactos.
+- `combate/piso_roto.gd`: la marca, los cascotes y el polvo de los golpes que "rompen" el piso. Es solo dibujo y sirve para cualquier jefe: `PisoRoto.golpear(get_parent(), donde, radio)`. Los colores de cada suelo están en `SUELOS`; de qué es el piso lo dice `suelo_en()` de cada terrario. Prueba: `pruebas/probar_piso_roto.gd`; fotos: `pruebas/capturar_piso_roto.gd`.
 - `jefes/`: una carpeta por jefe, con su comportamiento, su modelo y sus pruebas.
 - `estilo/`: sombras planas y bordes de tinta. Sirven para cualquier modelo nuevo.
 - `interfaz/trazo.gd`: cómo se dibujan las barras de la pantalla. La forma de una barra se mide una sola vez (`Trazo.Tira`), así redibujarla cuesta poco.

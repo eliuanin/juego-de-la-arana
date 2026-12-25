@@ -96,6 +96,7 @@ class Pieza:
 		velada = escondida
 
 var _piezas: Array[Pieza] = []
+var _mapa: Image            # la pintura del piso del jardín del sapo
 
 
 func _ready() -> void:
@@ -232,6 +233,21 @@ func _sumar_pieza(nodo: Node3D, lado: String, del_piso: bool, tapa_al_jefe: bool
 	if tamano.y >= ALTO_MINIMO or not del_piso:
 		if not del_piso or tamano.x < INTERIOR.size.x * 0.5:
 			_piezas.append(p)
+
+
+## En el jardín del sapo lo dice el mismo mapa con que se pinta el piso (ver sapo/piso_jardin.gdshader).
+func suelo_en(punto: Vector3) -> StringName:
+	if not has_node("Decorado/Lomas"):
+		return &"arena" if has_node("Decorado/Medanos") else &"tierra"
+	if not _mapa:
+		var pintura := (($Modelo/Piso as CSGBox3D).material as ShaderMaterial).get_shader_parameter("mapa") as Texture2D
+		_mapa = pintura.get_image() if pintura else null
+		if not _mapa:
+			return &"musgo"
+	var p := to_local(punto)
+	var u := (Vector2(p.x, p.z) / (Vector2(interior.size.x, interior.size.z)) + Vector2(0.5, 0.5)).clampf(0.0, 0.999)
+	var c := _mapa.get_pixelv(Vector2i(u * Vector2(_mapa.get_size())))
+	return &"agua" if c.r < 0.5 else (&"grava" if c.g < 0.5 else &"musgo")
 
 
 ## La altura donde se para la araña arriba de un saliente.

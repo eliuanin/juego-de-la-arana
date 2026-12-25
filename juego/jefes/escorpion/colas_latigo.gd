@@ -94,6 +94,7 @@ func actualizar(delta: float, base: Transform3D, objetivo: Vector3) -> void:
 				l.punta = l.desde.lerp(l.hacia, smoothstep(0.0, 1.0, s)) + Vector3.UP * sin(s * PI) * 1.2 * TAMANO
 				if s >= 1.0:
 					l.filo.terminar()
+					PisoRoto.golpear(get_parent().get_parent(), l.punta, 1.5)
 					l.modo = Modo.VUELVE
 					l.t = 0.0
 			Modo.VUELVE:

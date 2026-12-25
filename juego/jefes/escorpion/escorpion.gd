@@ -1174,6 +1174,9 @@ func _enterrar(delta: float) -> void:
 		_donde_sale.y = _suelo_bajo(_donde_sale)
 		_grieta = _crear_grieta()
 		_grieta.global_position = _donde_sale + Vector3.UP * 0.08
+		var entra: Vector3 = colas.punta(0) if colas else modelo.hueso_en_mundo("aguijon").origin
+		entra.y = global_position.y  # la punta ya está abajo de la arena
+		PisoRoto.golpear(get_parent(), entra, 1.6)
 	if _grieta and t < sale:
 		var s := 0.25 + 0.75 * clampf((t - aviso) / ENTERRAR_AVISO, 0.0, 1.0)
 		_grieta.scale = Vector3(s, 1, s)
@@ -1181,6 +1184,9 @@ func _enterrar(delta: float) -> void:
 		_pua = _crear_pua()
 		_pua.global_position = _donde_sale
 		Sonidos.tocar(self, "escorpion_pua")
+		_grieta.hide()  # el aviso ya pasó: queda la marca
+		PisoRoto.golpear(get_parent(), _donde_sale, ENTERRAR_RADIO * 1.6)
+		get_tree().call_group("camara_accion", "sacudir", 0.18)
 		_pinchar()
 	if _pua:
 		var alto := clampf((t - sale) / ENTERRAR_SALE, 0.0, 1.0) if t < baja else clampf(1.0 - (t - baja) / 0.15, 0.0, 1.0)

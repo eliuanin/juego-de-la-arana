@@ -18,13 +18,11 @@ const ATAQUES := {
 	"tenaza": {"color": ROJO, "armas": [0, 1], "tamano": 1.0, "clava": 0.0, "fuerza": 0.0},
 	"coletazo": {"color": VENENO, "armas": [4], "tamano": 1.4, "clava": 0.0, "fuerza": 0.0, "arrastra": true},
 }
-const DURA := 1.1           # segundos que queda la marca del golpe
+const DURA := 0.45          # segundos que dura el estallido del golpe
+const ROMPE := 3.4          # hasta dónde se raja el piso con el golpe más fuerte
 const SACUDON := 0.22       # cuánto sacude la cámara el golpe más fuerte
 const PUAS := 9
 const HILOS := 14
-const GRIETAS := 11
-const TERRONES := 22
-const GRAVEDAD := 15.0
 
 var _malla := ArrayMesh.new()
 var _puntos := PackedVector3Array()   # los triángulos de este cuadro, y sus colores
@@ -86,6 +84,7 @@ func _golpear(punta: Vector3, fuerza: float) -> void:
 	var cam := get_viewport().get_camera_3d() as CamaraArana
 	if cam:
 		cam.sacudir(SACUDON * fuerza)
+	PisoRoto.golpear(get_parent().get_parent(), punta, ROMPE * fuerza, false)
 
 
 func _dibujar(a: Dictionary, cuadro: float, datos: Dictionary, filos: Array[Filo]) -> void:
@@ -98,12 +97,11 @@ func _dibujar(a: Dictionary, cuadro: float, datos: Dictionary, filos: Array[Filo
 		return
 	_puntos.clear()
 	_colores.clear()
-	var ojo := cam.global_position
 	if carga > 0.0:
 		for i: int in a.armas:
 			_encender(filos[i], a, carga, cuadro < datos.fija, cam)
 	if _desde_golpe < DURA:
-		_marca(ojo)
+		_marca()
 	for p in _polvo:
 		_nubecita(p, cam)
 	if _puntos.is_empty():
@@ -152,24 +150,9 @@ func _encender(filo: Filo, a: Dictionary, carga: float, junta: bool, cam: Camera
 
 # ---- el golpe
 
-## La arena rajada, un anillo que se abre y los terrones que saltan.
-func _marca(ojo: Vector3) -> void:
-	var s := _desde_golpe / DURA
-	var sale := clampf(_desde_golpe / 0.07, 0.0, 1.0)
+## Un anillo que se abre y la corona de arena. Las grietas y los cascotes los pone PisoRoto.
+func _marca() -> void:
 	var piso := _donde + Vector3.UP * 0.07
-	for i in GRIETAS:
-		var g := TAU * (i + 0.6 * _azar[i]) / GRIETAS
-		var largo := _fuerza * (2.2 + 2.6 * _azar[i + 12]) * sale
-		var desde := piso
-		var ancho := 0.30 * _fuerza
-		for tramo in 3:
-			var h := g + (_azar[i * 3 + tramo + 30] - 0.5) * 0.9
-			var hasta := desde + Vector3(cos(h), 0, sin(h)) * largo / 3.0
-			var fino := Vector3(-sin(h), 0, cos(h)) * ancho
-			var afina := (2.0 - tramo) / (3.0 - tramo)
-			_cuadro(desde - fino, desde + fino, hasta - fino * afina, hasta + fino * afina, Color(TINTA, 0.9 * (1.0 - s * s * s)))
-			desde = hasta
-			ancho *= afina
 	var u := clampf(_desde_golpe / 0.32, 0.0, 1.0)
 	if u < 1.0:
 		var radio := _fuerza * lerpf(0.8, 5.0, 1.0 - (1.0 - u) * (1.0 - u))
@@ -186,25 +169,6 @@ func _marca(ojo: Vector3) -> void:
 				var pie := _donde + dir * _fuerza * (0.7 + 1.3 * c)
 				var alto: float = _fuerza * (1.5 + 1.9 * _azar[i + 64]) * sin(sqrt(c) * PI) * capa[0]
 				_triangulo(pie - al_lado, pie + al_lado, pie + dir * alto * 0.55 + Vector3.UP * alto, Color(capa[1], 1.0 - c * c))
-	for i in TERRONES:
-		var g := TAU * _azar[i]
-		var v := Vector3(cos(g) * (1.8 + 3.2 * _azar[i + 25]), 5.0 + 5.0 * _azar[i + 50], sin(g) * (1.8 + 3.2 * _azar[i + 25])) * sqrt(_fuerza)
-		var p := _donde + v * _desde_golpe + Vector3.DOWN * GRAVEDAD * 0.5 * _desde_golpe * _desde_golpe
-		if p.y < _donde.y:
-			continue
-		var r := (0.10 + 0.14 * _azar[i + 75]) * _fuerza
-		_terron(p, r, ojo, _t * 9.0 + i)
-
-
-func _terron(p: Vector3, r: float, ojo: Vector3, giro: float) -> void:
-	var frente := (ojo - p).normalized()
-	var x := frente.cross(Vector3.UP).normalized().rotated(frente, giro)
-	var y := frente.cross(x)
-	for capa: Array in [[1.4, TINTA, 0.0], [1.0, ARENA, 0.06]]:
-		var q: Vector3 = p + frente * capa[2]
-		var l: float = r * capa[0]
-		_triangulo(q - x * l, q + y * l, q + x * l * 0.9, capa[1])
-		_triangulo(q - x * l, q - y * l * 0.8, q + x * l * 0.9, capa[1])
 
 
 ## Arena que levanta la cola al barrer: una púa que sube y se deshace.
