@@ -1,15 +1,16 @@
 extends SceneTree
 ## Los ataques de la mantis: cada uno le pega a una araña quieta, se desvían los que se pueden, la roja no, se esquivan,
 ## ella desvía y contesta, pierde la postura, y una pelea entera no se traba.
-## godot --headless --path juego --fixed-fps 120 --script res://jefes/mantis/pruebas/probar_ataques_mantis.gd -- [golpes|desvio|cubre|pelea]
+## godot --headless --path juego --fixed-fps 120 --script res://jefes/mantis/pruebas/probar_ataques_mantis.gd -- [golpes|desvio|varia|cubre|pelea]
 
-const LEJOS := {"combo": 3.6, "tijera": 3.6, "rafaga": 6.0, "desenvaine": 7.0, "contesta": 3.0, "combo_largo": 4.5, "gancho": 4.5, "medialunas": 8.0, "clavada": 6.0, "contesta_2": 3.6}
+const LEJOS := {"combo": 3.6, "tijera": 3.6, "rafaga": 6.0, "desenvaine": 7.0, "contesta": 3.0, "combo_largo": 4.5, "gancho": 4.5, "medialunas": 8.0, "clavada": 6.0, "contesta_2": 3.6, "arrebato": 3.0, "arrebato_2": 4.0}
 
 var fallas := 0
 var arana: Arana
 var mantis: Mantis
 var llegan: Array[Golpe] = []
 var desviados: Array[Golpe] = []
+var _antes := 0.0
 
 
 func _initialize() -> void:
@@ -32,6 +33,8 @@ func _armar(fase: int) -> void:
 	arana.controlada = false
 	mantis.azar.seed = 3
 	mantis.ataca = false
+	mantis.combate.fintas = [0.0, 0.0]
+	mantis.combate.finales = [0.0, 0.0]
 	if mantis._entrada:
 		mantis._entrada.terminar()
 	arana.vida.golpeada.connect(func(g: Golpe) -> void: llegan.append(g))
@@ -56,6 +59,7 @@ func _hacer(nombre: String, cada := Callable()) -> void:
 	arana.colocar(Vector3(0, 0, -4 + LEJOS[nombre]))
 	arana.rotation.y = PI
 	await physics_frame
+	_antes = 0.0
 	mantis._empezar_ataque(nombre)
 	for i in 120 * 7:
 		await physics_frame
@@ -68,14 +72,14 @@ func _hacer(nombre: String, cada := Callable()) -> void:
 
 
 func _probar(que: PackedStringArray) -> void:
-	for parte: String in (que if que else PackedStringArray(["golpes", "desvio", "cubre", "pelea"])):
+	for parte: String in (que if que else PackedStringArray(["golpes", "desvio", "varia", "cubre", "pelea"])):
 		await call("_probar_" + parte)
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
 	quit(mini(fallas, 1))
 
 
 func _de_la_fase(fase: int) -> Array:
-	return (Mantis.ATAQUES[fase - 1].keys() as Array) + ["contesta" if fase == 1 else "contesta_2"]
+	return (Mantis.ATAQUES[fase - 1].keys() as Array) + (["contesta", "arrebato"] if fase == 1 else ["contesta_2", "arrebato_2"])
 
 
 func _probar_golpes() -> void:
@@ -101,8 +105,10 @@ func _desviar() -> void:
 	var c := mantis.combate
 	if mantis.estado == "ataque":
 		for g: Array in c._datos.golpes:
-			if c.t >= g[0] - 0.12 * Mantis.RAPIDEZ and c.t < g[0] - 0.12 * Mantis.RAPIDEZ + Mantis.RAPIDEZ / 120.0:  # una sola vez
+			var cuando: float = g[0] - 0.12 * Mantis.RAPIDEZ
+			if _antes < cuando and c.t >= cuando and c.t < cuando + 0.1:  # una sola vez
 				arana.desvio.pedir()
+		_antes = c.t
 
 
 func _probar_desvio() -> void:
@@ -130,6 +136,40 @@ func _probar_desvio() -> void:
 	_ver("después se recupera", mantis.estado not in ["rota", "ataque"] and mantis.modelo.vencido == 0.0, mantis.estado)
 
 
+## Con todas las fintas y todos los finales: lo que no es rojo se sigue desviando, y el amague de verdad retrasa el golpe.
+func _probar_varia() -> void:
+	for fase: int in [1, 2]:
+		await _armar(fase)
+		for nombre: String in AtaquesMantis.FINTAS:
+			if not Mantis.ATAQUES[fase - 1].has(nombre):
+				continue
+			mantis.combate.finales = [0.0, 0.0]
+			var dura := [0.0, 0.0]
+			for con: int in 2:
+				mantis.combate.fintas = [float(con), float(con)]
+				mantis.postura.reponer()
+				await _hacer(nombre, func() -> void:
+					dura[con] += 1.0 / 120.0
+					_desviar())
+			var malos := llegan.filter(func(g: Golpe) -> bool: return g.desviable).size()
+			_ver("%s con finta: tarda más y se desvía igual" % nombre, dura[1] - dura[0] > 0.25 and malos <= (2 if nombre == "medialunas" else 0), "%.2f s más, entraron %d" % [dura[1] - dura[0], malos])
+			mantis.combate.fintas = [0.0, 0.0]
+			mantis.combate.finales = [1.0, 1.0]
+			var vistos := {}
+			for vez in 6 if AtaquesMantis.FINALES.has(nombre) else 0:
+				mantis.postura.reponer()
+				await _hacer(nombre, func() -> void:
+					if mantis.combate.nombre != nombre and mantis.combate.nombre:
+						vistos[mantis.combate.nombre] = true
+					_desviar())
+				malos = llegan.filter(func(g: Golpe) -> bool: return g.desviable).size()
+				if malos > (2 if nombre == "medialunas" else 0):
+					_ver("%s con otro final %s: se desvía" % [nombre, vistos.keys()], false, llegan.map(func(g: Golpe) -> float: return g.dano))
+			if AtaquesMantis.FINALES.has(nombre):
+				var otros: Array = AtaquesMantis.FINALES[nombre].map(func(f: Array) -> String: return f[1])
+				_ver("%s: termina de otras formas" % nombre, vistos.has_all(otros), vistos.keys())
+
+
 func _probar_cubre() -> void:
 	for fase: int in [1, 2]:
 		await _armar(fase)
@@ -137,18 +177,16 @@ func _probar_cubre() -> void:
 		mantis.position = Vector3(0, 0, -4)
 		arana.colocar(Vector3(0, 0, -1))
 		await physics_frame
-		mantis._pasar("descanso", 9.0)
-		for i in 3:
-			mantis.vida.recibir(Golpe.new(5.0, 1.0, arana))
+		mantis._empezar_ataque("guardia" if fase == 1 else "guardia_2")
 		for i in 30:
 			await physics_frame
-		_ver("fase %d: con tres cortes seguidos se cubre" % fase, mantis._cubierta(), [mantis.estado, mantis.combate.nombre])
 		var tenia := mantis.vida.actual
 		var golpe := Golpe.new(10.0, 1.0, arana)
 		mantis.vida.recibir(golpe)
 		await physics_frame
 		await physics_frame
-		_ver("fase %d: desvía el corte y contesta" % fase, golpe.resultado == Golpe.Resultado.DESVIADO and mantis.vida.actual == tenia and mantis.combate.nombre.begins_with("contesta"), mantis.combate.nombre)
+		_ver("fase %d: cubierta, desvía el corte y contesta" % fase, golpe.resultado == Golpe.Resultado.DESVIADO and mantis.vida.actual == tenia and mantis.combate.nombre.begins_with("contesta"), mantis.combate.nombre)
+		await _probar_cadena(fase)
 		await _hacer("contesta" if fase == 1 else "contesta_2")
 		mantis._empezar_ataque("guardia" if fase == 1 else "guardia_2")
 		for i in 30:
@@ -165,10 +203,46 @@ func _probar_cubre() -> void:
 		_ver("fase %d: el cargado le rompe la guardia" % fase, mantis.estado == "rota", mantis.estado)
 
 
+## Encadenarle cortes: los tres primeros entran y el cuarto casi siempre lo para; de a dos con una pausa, entran todos.
+func _probar_cadena(fase: int) -> void:
+	var paro := 0
+	var antes := 0
+	for vez in 40:
+		mantis._pasar("descanso", 99.0)
+		mantis._ultimo_corte = -INF
+		for i in 4:
+			var g := Golpe.new(0.1, 1.0, arana)
+			mantis.vida.recibir(g)
+			if g.resultado == Golpe.Resultado.DESVIADO:
+				paro += int(i == 3)
+				antes += int(i < 3)
+		await physics_frame
+		await physics_frame
+	_ver("fase %d: para el cuarto corte casi siempre, y ninguno antes" % fase, paro >= 25 and paro < 40 and antes == 0, "%d de 40" % paro)
+	mantis._pasar("descanso", 99.0)
+	mantis._ultimo_corte = -INF
+	var entraron := 0
+	for i in 12:
+		if i % 2 == 0:
+			mantis._reloj += 2.0
+		var g := Golpe.new(0.1, 1.0, arana)
+		mantis.vida.recibir(g)
+		entraron += int(g.resultado == Golpe.Resultado.RECIBIDO)
+	_ver("fase %d: de a dos y esperando, entran todos" % fase, entraron == 12, entraron)
+	mantis._cadena = 8
+	mantis._ultimo_corte = mantis._reloj
+	var cargado := Golpe.new(0.1, 2.6, arana)
+	mantis.vida.recibir(cargado)
+	_ver("fase %d: el cargado no lo para" % fase, cargado.resultado == Golpe.Resultado.RECIBIDO)
+
+
 ## Una pelea larga contra una araña que camina: usa todos los ataques, cambia de fase, se la vence y no se traba.
 func _probar_pelea() -> void:
 	await _armar(1)
 	mantis.ataca = true
+	mantis.combate.fintas = [0.4, 0.55]
+	mantis.combate.finales = [0.45, 0.55]
+	mantis.azar.seed = 8
 	arana.vida.inmortal = true
 	var usados := {}
 	var quieta := 0.0
