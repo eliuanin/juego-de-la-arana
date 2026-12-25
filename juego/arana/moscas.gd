@@ -2,7 +2,8 @@ class_name MoscasArana
 extends Node3D
 ## Las moscas envueltas en seda: lo que la cura. Trae tres por pelea. Comer una lleva su tiempo y mientras
 ## tanto no puede hacer nada más: ni pegar, ni defenderse, ni saltar, ni el dash, ni la telaraña; camina
-## lento y torpe (eso está en arana.gd). Los números son para ajustar jugando.
+## lento y torpe (eso está en arana.gd). También se puede trepada a una pared o al techo: ahí sigue agarrada
+## hasta terminar. Los números son para ajustar jugando.
 
 const CUANTAS := 3
 ## Cuánta vida devuelve cada una (la araña tiene 100).
@@ -128,7 +129,7 @@ func _tragar() -> void:
 	_brillos()
 
 
-## Chispitas verdes que suben alrededor del cuerpo.
+## Chispitas verdes que salen del lomo: para arriba, o alejándose de la pared o del techo si está trepada.
 func _brillos() -> void:
 	var p := CPUParticles3D.new()
 	var m := SphereMesh.new()
@@ -156,9 +157,9 @@ func _brillos() -> void:
 	achicar.add_point(Vector2(0, 1))
 	achicar.add_point(Vector2(1, 0))
 	p.scale_amount_curve = achicar
-	p.position = Vector3(0, 0.7, 0)
 	p.finished.connect(p.queue_free)
 	add_child(p)
+	p.global_transform = arana.patas.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.7, 0))
 	p.emitting = true
 
 

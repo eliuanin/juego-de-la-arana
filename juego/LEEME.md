@@ -15,7 +15,7 @@ Hecho en Godot 4.8. Para jugar: en Godot, **Import**, elegir `project.godot` de 
 | Desviar golpes (parry) | F | LB |
 | Telaraña | E | RB o RT |
 | Fijar al enemigo | Q o clic del medio | Apretar la palanca derecha |
-| Comer una mosca envuelta en seda: cura 40, hay tres por pelea | G | Y |
+| Comer una mosca envuelta en seda: cura 40, hay tres por pelea. También trepada a la pared o al techo | G | Y |
 | Ponerte o dejar lo que ganaste, en tu terrario: el sombrero del escorpión, el tambor del sapo o las garras fantasma de la mantis (aparecen al vencerlos; se lleva uno por vez) | T | Cruceta para abajo |
 | Saltar | Espacio | A |
 | Katana: combo de 4 cortes con toques seguidos | Clic izquierdo | X |

@@ -255,7 +255,7 @@ func _physics_process(delta: float) -> void:
 	if _en_dash_aire and not esquivando:
 		_terminar_dash_aire()
 	desvio.actualizar(delta, not aturdida() and not en_aire and not esquivando and not moscas.comiendo())
-	moscas.actualizar(delta, not aturdida() and not en_aire and not esquivando and not katana.atacando() and not desvio.ocupado())
+	moscas.actualizar(delta, not aturdida() and (not en_aire or pegada) and not esquivando and not katana.atacando() and not desvio.ocupado())
 	var comiendo := moscas.comiendo()
 	katana.bloqueada = desvio.ocupado() or aturdida() or esquivando or pegada or comiendo
 	katana.en_aire = en_aire
@@ -982,7 +982,7 @@ func _trepar(delta: float, d: Vector2) -> void:
 			mov = costado * d3.dot(costado) + _cabeza() * d3.dot(-plano)
 	if mov.length() < 0.05:
 		return
-	mov = mov.limit_length(1.0) * (velocidad_correr if _corriendo else velocidad) * TREPAR * (MOJADA if mojada else 1.0) * delta
+	mov = mov.limit_length(1.0) * (velocidad_correr if _corriendo else velocidad) * TREPAR * (MOJADA if mojada else 1.0) * (PASO_COMIENDO if moscas.comiendo() else 1.0) * delta
 	var hacia := mov.normalized()
 	# adelante hay otra superficie (de la pared al techo, del techo a la pared): pasa a esa
 	# con lugar para que el cuerpo no se meta en ella antes de pasar
@@ -1013,12 +1013,14 @@ func _trepar(delta: float, d: Vector2) -> void:
 				return
 			_pasar_a(vuelta.position, vuelta.normal, -n, d)
 			return
-		soltarse()
+		if not moscas.comiendo():
+			soltarse()
 		return
 	nuevo = abajo.position
 	var antes := _punto_pared
 	if n.y > -0.5 and mov.y < 0.0 and nuevo.y - _piso_bajo(nuevo + n * 0.5) < SUELTA:
-		soltarse()  # llegó abajo: baja al piso
+		if not moscas.comiendo():  # comiendo no se suelta: termina ahí
+			soltarse()  # llegó abajo: baja al piso
 		return
 	_punto_pared = nuevo
 	if not _cabe(_lugar_pegada()):  # ahí está el escorpión (u otro): no avanza
@@ -1357,7 +1359,7 @@ func _apuntar_ataque(cam: Camera3D) -> void:
 ## Sin estamina para ese golpe se queda pegada.
 func pedir_ataque() -> void:
 	if pegada:
-		if not estamina.alcanza(KatanaArana.GOLPES[KatanaArana.EN_CAIDA].estamina):
+		if moscas.comiendo() or not estamina.alcanza(KatanaArana.GOLPES[KatanaArana.EN_CAIDA].estamina):
 			return
 		soltarse()
 	katana.atacar()
@@ -1372,7 +1374,8 @@ func _leer_controles() -> void:
 	katana.apretado = Input.is_action_pressed("atacar")
 	if Input.is_action_just_pressed("saltar"):
 		if pegada:
-			soltarse()
+			if not moscas.comiendo():
+				soltarse()
 		else:
 			salto.pedir()
 	var mantiene := _boton_dash(e, cam)

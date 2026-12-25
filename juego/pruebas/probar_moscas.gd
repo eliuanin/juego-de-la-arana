@@ -37,6 +37,47 @@ func _andar(segundos: float) -> float:
 	return antes.distance_to(arana.global_position) / segundos
 
 
+## Come una mosca pegada: ahí tampoco puede hacer otra cosa, y no se suelta hasta terminar.
+func _trepada(donde: String, hacia: Vector3) -> void:
+	await _de_nuevo(20.0)
+	var alto := Terrario.INTERIOR.end.y
+	var destino := Vector3(8, alto, 0) if hacia.y > 0.5 else Vector3(8, alto * 0.5, Terrario.INTERIOR.end.z)
+	var r := arana._rayo(Vector3(8, alto * 0.5, 0), destino + hacia * 3.0)
+	arana.global_position = Vector3(8, alto * 0.5, 0)
+	arana._enganchar(r.position, r.normal, r.collider)
+	await _esperar(1.5)
+	var pegada := arana.pegada
+	arana.vida.actual = 20.0
+	var lado := Vector2(-1, 0)
+	arana.direccion = lado
+	await _esperar(0.3)
+	var normal := await _andar(0.3)
+	arana.moscas.pedir()
+	await _esperar(0.3)
+	var lenta := await _andar(0.5)
+	_comprobar(pegada and arana.moscas.comiendo() and arana.vida.actual == 20.0, "pegada a %s puede comer" % donde)
+	_comprobar(lenta > 0.3 and lenta < normal * 0.35, "  caminando lento (%.1f contra %.1f)" % [lenta, normal])
+	var siempre := true
+	for i in 80:
+		arana.pedir_ataque()
+		arana.desvio.pedir()
+		arana.salto.pedir(Vector3.RIGHT)
+		arana.tirar_telarana(Vector3(0, 1, 0))
+		await physics_frame
+		siempre = siempre and arana.pegada and not arana.katana.atacando() and not arana.salto.esquivando()
+	_comprobar(siempre, "  sin soltarse, atacar ni nada más")
+	_comprobar(arana.vida.actual == 60.0 and arana.moscas.quedan == 2, "  y cura igual (%.0f, quedan %d)" % [arana.vida.actual, arana.moscas.quedan])
+	arana.direccion = Vector2.ZERO
+	await _esperar(1.0)
+	_comprobar(arana.pegada and not arana.moscas.comiendo(), "  al terminar sigue pegada")
+	arana.moscas.pedir()
+	await _esperar(0.4)
+	arana.vida.recibir(Golpe.new(10.0, 1.0, otro))
+	await _esperar(1.5)
+	_comprobar(arana.vida.actual == 50.0 and arana.moscas.quedan == 2 and not arana.pegada, "  un golpe la tira y no pierde la mosca")
+	arana.vida.actual = 50.0
+
+
 func _probar() -> void:
 	var e: Node3D = load("res://terrarios/pelea_sapo.tscn").instantiate()
 	root.add_child(e)
@@ -115,6 +156,9 @@ func _probar() -> void:
 	arana.moscas.pedir()
 	await _esperar(2.0)
 	_comprobar(arana.vida.actual == 0.0, "muerta no se cura")
+
+	await _trepada("la pared", Vector3(0, 0, 1))
+	await _trepada("el techo", Vector3(0, 1, 0))
 
 	# correr
 	await _de_nuevo(100.0)
