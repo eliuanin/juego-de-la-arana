@@ -39,6 +39,8 @@ const ACERCA_DESDE := 8.0
 const ACERCA_MIN := 0.75
 ## Más abajo que esto la cámara ya no baja: solo inclina la mirada hacia arriba.
 const ORBITA_MIN := 4.0
+## Con qué altura queda la cámara después de mostrar a un jefe.
+const VISTA_PRESENTADO := 16.0
 ## La palanca derecha del mando: grados por segundo.
 const PALANCA := Vector2(160.0, 110.0)
 const MIRA_LISTA := Color("9fd6ff")
@@ -71,6 +73,15 @@ const AFUERA_MAX := 6.5
 ## Fijada, lo más lejos que se va sumando todo: la rueda, el adelanto y lo que pide un jefe grande.
 const LEJOS_FIJADA := 16.5
 
+## Mostrando a un jefe que se presenta: la cámara va detrás de la araña, baja, y mira al jefe. Cuánto queda detrás de
+## ella, cuánto al costado (para que no lo tape) y a qué altura; qué parte del "Pecho" del jefe queda en el centro;
+## cuánto se cierra al empezar y al final, en cuántos segundos; y cuánto tarda en volver.
+const TOMA := Vector3(3.6, 3.4, 9.0)
+const TOMA_MIRA := 1.1
+const TOMA_CIERRA := Vector2(0.9, 1.45)
+const TOMA_DURA := 5.0
+const TOMA_VUELVE := 1.3
+
 var siguiendo := true
 ## A quién mira. null = cámara libre.
 var fijado: Node3D
@@ -84,6 +95,10 @@ var _tension := 0.0
 ## De 0 a 1, la pone la entrada del jefe.
 var encuadre := 0.0
 var _encuadre := 0.0
+var _presentado: Node3D     # el jefe que se está presentando
+var _toma := 0.0            # de 0 a 1: cuánto manda la toma que lo muestra
+var _toma_lleva := 0.0
+var _toma_desde: Transform3D
 var _sacudon := 0.0
 var _mira := Control.new()
 var _sin_tocar := 0.0
@@ -115,6 +130,8 @@ func _unhandled_input(evento: InputEvent) -> void:
 	if evento is InputEventMouseButton and evento.pressed and siguiendo and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
 			and evento.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 		_atrapar(true)
+	if _presentado:  # hasta que termine de presentarse, la cámara es de él
+		return
 	if evento is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		if not fijado:  # fijada, el costado lo maneja sola; el mouse sigue subiendo y bajando
 			giro -= evento.relative.x * SENSIBILIDAD_MOUSE * Ajustes.valor("sensibilidad_mouse")
@@ -213,6 +230,51 @@ func _mas_cercano() -> Node3D:
 	return mejor
 
 
+## Muestra a un jefe mientras se presenta. null: terminó, y la cámara vuelve detrás de la araña, mirando para su lado.
+func presentar(quien: Node3D) -> void:
+	_presentado = quien
+	encuadre = TOMA_CIERRA.x if quien else 0.0
+	_sin_tocar = 0.0
+	if not quien:
+		return
+	if not siguiendo:
+		_seguir()
+	soltar()
+	_toma = 1.0
+	_toma_lleva = 0.0
+	altura = VISTA_PRESENTADO
+	_mirar_presentado()
+	_actual = Vector3(giro, altura, distancia)
+	centro = objetivo.global_position + VISTA_ARANA.centro
+	_encuadre = encuadre
+	fov = FOV_BASE - FOV_ENCUADRE * encuadre
+	_pasar_toma(0.0)
+	_ubicar()  # ya mismo: que no se vea ni un cuadro mirando para otro lado
+
+
+## Por debajo, la cámara de siempre lo sigue teniendo de frente: así al volver no pega un giro.
+func _mirar_presentado() -> void:
+	var d := _presentado.global_position - objetivo.global_position
+	if Vector2(d.x, d.z).length() > CERCA.x:
+		giro += wrapf(rad_to_deg(atan2(-d.x, -d.z)) - giro, -180.0, 180.0)
+
+
+func _pasar_toma(delta: float) -> void:
+	if _presentado and not is_instance_valid(_presentado):
+		presentar(null)
+	if not _presentado:
+		_toma = move_toward(_toma, 0.0, delta / TOMA_VUELVE)
+		return
+	_toma_lleva += delta
+	encuadre = lerpf(TOMA_CIERRA.x, TOMA_CIERRA.y, smoothstep(0.0, TOMA_DURA, _toma_lleva))
+	_mirar_presentado()
+	var pecho := _presentado.get_node_or_null("Pecho") as Node3D
+	var mira := _presentado.global_position + (pecho.position if pecho else PECHO) * TOMA_MIRA
+	var atras := Basis(Vector3.UP, deg_to_rad(giro))
+	_toma_desde.origin = objetivo.global_position + atras * TOMA
+	_toma_desde = _toma_desde.looking_at(mira)
+
+
 func sacudir(fuerza: float) -> void:
 	_sacudon = maxf(_sacudon, fuerza)
 
@@ -231,13 +293,14 @@ func _process(delta: float) -> void:
 	_sin_tocar += delta
 	_reloj += delta
 	_seguir_sola(delta)
-	if siguiendo and palanca != Vector2.ZERO:
+	_pasar_toma(delta)
+	if siguiendo and not _presentado and palanca != Vector2.ZERO:
 		_sin_tocar = 0.0
 		if not fijado:
 			giro -= palanca.x * PALANCA.x * Ajustes.valor("sensibilidad_mando") * delta
 		altura = clampf(altura + palanca.y * PALANCA.y * Ajustes.valor("sensibilidad_mando") * delta, ALTURA_MIN, ALTURA_MAX)
 		_al_instante()
-	_mira.visible = siguiendo
+	_mira.visible = siguiendo and not _presentado
 	_revisar_mira()
 	if fijado and (not is_instance_valid(fijado) or (_vida_fijado and _vida_fijado.actual <= 0.0)):
 		soltar()
@@ -328,6 +391,8 @@ func _ubicar() -> void:
 		rotate_object_local(Vector3.RIGHT, deg_to_rad(orbita - _actual.y))
 	if siguiendo:
 		position += global_basis.x * HOMBRO
+	if _toma > 0.0:
+		global_transform = global_transform.interpolate_with(_toma_desde, smoothstep(0.0, 1.0, _toma))
 
 
 ## Hasta dónde puede ir la cámara para ese lado sin salir demasiado del terrario.
@@ -353,7 +418,7 @@ func _seguir_sola(delta: float) -> void:
 	var v := arana.get_real_velocity()
 	var rapida := v.length() > 7.0 and not arana.pegada
 	fov = lerpf(fov, (FOV_RAPIDA if rapida else FOV_BASE) - cierra, 1.0 - exp(-4.0 * delta))
-	if fijado or _sin_tocar < SIGUE_DESPUES:
+	if fijado or _presentado or _sin_tocar < SIGUE_DESPUES:
 		return
 	var hacia := Vector3.ZERO
 	if arana.pegada and absf(arana._normal_pared.y) < 0.5:
