@@ -1,9 +1,15 @@
+class_name Circulo
 extends Node3D
-## Círculo en el piso que lleva a otra escena cuando la araña se queda parada encima. Es de prueba.
+## Círculo en el piso que lleva a otra escena cuando la araña se queda parada encima.
 
 @export_file("*.tscn") var destino: String
 @export var texto := ""
 @export var color := Color("ff4fd8")
+## A qué altura va el texto.
+@export var alto_texto := 2.3
+
+## La escena de la que se salió por el último círculo: madriguera.gd la mira para saber por dónde aparece la araña.
+static var vengo_de := ""
 
 const RADIO := 1.4
 ## Cuánto hay que quedarse, para no entrar sin querer al pasar corriendo.
@@ -25,7 +31,7 @@ func _ready() -> void:
 	cartel.font_size = 96
 	cartel.outline_size = 28
 	cartel.pixel_size = 0.006
-	cartel.position.y = 2.3
+	cartel.position.y = alto_texto
 	add_child(cartel)
 
 
@@ -44,6 +50,7 @@ func _physics_process(delta: float) -> void:
 	if _parada >= ESPERA:
 		_saliendo = true
 		Sonidos.tocar(self, "portal")
+		vengo_de = get_tree().current_scene.name
 		get_tree().change_scene_to_file(destino)
 
 

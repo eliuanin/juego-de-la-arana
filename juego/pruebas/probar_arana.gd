@@ -56,7 +56,7 @@ func _probar() -> void:
 	arana.controlada = false
 	arana.trepa_caminando = false  # acá se prueba caminar por el piso; trepar está en probar_trepar.gd
 	for nodo in casa.get_children():  # si se para en un círculo, se va a la pelea
-		if String(nodo.name).begins_with("Entrada"):
+		if nodo.name == "Madriguera":
 			nodo.free()
 	casa.get_node("Muneco").free()  # el muñeco se prueba aparte, en probar_combate.gd
 	await _ir(Vector2.ZERO, 60)

@@ -80,7 +80,7 @@ func _probar() -> void:
 	Progreso.poner_sombrero(true)
 	arana = await _ir_a("casa")
 	arana.controlada = false
-	for n in ["EntradaSapo", "EntradaEscorpion"]:
+	for n in ["Madriguera"]:
 		current_scene.get_node(n).queue_free()
 	var pedestal: SoporteTrofeo = current_scene.get_node("Pedestal")
 	var mesita: SoporteTrofeo = current_scene.get_node("Mesita")

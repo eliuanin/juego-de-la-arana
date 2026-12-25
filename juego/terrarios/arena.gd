@@ -78,7 +78,7 @@ class Pieza:
 		return caja.grow(PEGADA_CAMARA).has_point(nodo.to_local(camara))
 
 	## Muestra las copias translúcidas mientras la pieza está escondida, y las lleva de a poco a esa fuerza.
-	func velar(fuerza: float, paso: float, camara: Vector3, arena: Arena) -> void:
+	func velar(fuerza: float, paso: float, camara: Vector3, arena: Terrario) -> void:
 		if velos.is_empty() and escondida:
 			for i in mallas.size():
 				if mallas[i] is MeshInstance3D and capas[i] != 0:

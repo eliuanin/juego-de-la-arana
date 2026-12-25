@@ -1,0 +1,127 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://terrarios/cueva.gd" id="cueva"]
+[ext_resource type="PackedScene" path="res://terrarios/cueva/sala.glb" id="sala"]
+[ext_resource type="PackedScene" path="res://terrarios/cueva/salida.glb" id="salida"]
+[ext_resource type="PackedScene" path="res://terrarios/cueva/adornos.glb" id="adornos"]
+[ext_resource type="Script" path="res://terrarios/portal_jefe.gd" id="portal"]
+[ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_sapo.glb" id="sapo"]
+[ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_mantis.glb" id="mantis"]
+[ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_escorpion.glb" id="escorpion"]
+[ext_resource type="PackedScene" path="res://arana/arana.tscn" id="arana"]
+[ext_resource type="Script" path="res://arana/camara_arana.gd" id="camara"]
+[ext_resource type="Script" path="res://terrarios/circulo.gd" id="circulo"]
+[ext_resource type="Script" path="res://sonido/ambiente.gd" id="ambiente"]
+[ext_resource type="Shader" path="res://terrarios/vineta.gdshader" id="vineta"]
+
+[sub_resource type="Environment" id="penumbra"]
+background_mode = 1
+background_color = Color(0.035, 0.025, 0.05, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.62, 0.54, 0.82, 1)
+ambient_light_energy = 0.5
+
+[sub_resource type="ShaderMaterial" id="vineta"]
+shader = ExtResource("vineta")
+
+[node name="Cueva" type="Node3D"]
+
+[node name="Terrario" type="Node3D" parent="."]
+script = ExtResource("cueva")
+interior = AABB(-22, 0, -22, 44, 11, 44)
+
+[node name="Modelo" type="Node3D" parent="Terrario"]
+
+[node name="Sala" parent="Terrario/Modelo" instance=ExtResource("sala")]
+
+[node name="Tunel" parent="Terrario/Modelo" instance=ExtResource("salida")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 21.7)
+
+[node name="ParedFondo" type="Node3D" parent="Terrario/Modelo"]
+
+[node name="ParedFrente" type="Node3D" parent="Terrario/Modelo"]
+
+[node name="ParedIzquierda" type="Node3D" parent="Terrario/Modelo"]
+
+[node name="ParedDerecha" type="Node3D" parent="Terrario/Modelo"]
+
+[node name="Decorado" type="Node3D" parent="Terrario"]
+
+[node name="Adornos" parent="Terrario/Decorado" instance=ExtResource("adornos")]
+
+[node name="Portales" type="Node3D" parent="Terrario"]
+
+[node name="Sapo" type="Node3D" parent="Terrario/Portales"]
+script = ExtResource("portal")
+destino = "res://terrarios/pelea_sapo.tscn"
+texto = "Sapo"
+color = Color(0.56, 0.8, 0.25, 1)
+estatua = ExtResource("sapo")
+
+[node name="Mantis" type="Node3D" parent="Terrario/Portales"]
+script = ExtResource("portal")
+destino = "res://terrarios/pelea_mantis.tscn"
+texto = "Mantis"
+color = Color(0.541, 0.247, 0.988, 1)
+estatua = ExtResource("mantis")
+
+[node name="Escorpion" type="Node3D" parent="Terrario/Portales"]
+script = ExtResource("portal")
+destino = "res://terrarios/pelea_escorpion.tscn"
+texto = "Escorpión"
+color = Color(1, 0.31, 0.847, 1)
+estatua = ExtResource("escorpion")
+
+[node name="Ambiente" type="WorldEnvironment" parent="Terrario"]
+environment = SubResource("penumbra")
+
+[node name="Sol" type="DirectionalLight3D" parent="Terrario"]
+transform = Transform3D(0.906308, 0.323744, -0.271654, 0, 0.642788, 0.766044, 0.422618, -0.694272, 0.582563, 0, 15, 8)
+light_color = Color(1, 0.9, 0.8, 1)
+light_energy = 0.75
+shadow_enabled = true
+shadow_blur = 0.0
+directional_shadow_mode = 0
+directional_shadow_max_distance = 70.0
+
+[node name="Bordes" type="CanvasLayer" parent="Terrario"]
+layer = -1
+
+[node name="Vineta" type="ColorRect" parent="Terrario/Bordes"]
+material = SubResource("vineta")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Arana" parent="." instance=ExtResource("arana")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 6)
+practica = true
+
+[node name="CamaraArana" type="Camera3D" parent="." node_paths=PackedStringArray("objetivo", "terrario")]
+fov = 45.0
+near = 0.2
+far = 320.0
+script = ExtResource("camara")
+distancia = 58.0
+distancia_max = 80.0
+objetivo = NodePath("../Arana")
+terrario = NodePath("../Terrario")
+giro_inicial = 0.0
+altura_inicial = 12.0
+
+[node name="Salida" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 18.4)
+script = ExtResource("circulo")
+destino = "res://terrarios/casa.tscn"
+texto = "Volver al terrario"
+color = Color(0.3, 0.9, 1, 1)
+
+[node name="Ambiente" type="Node" parent="."]
+script = ExtResource("ambiente")
+fondo = "casa"
+sueltos = Array[String](["gota"])
+cada = Vector2(4, 11)
+pasos = "paso_tierra"
