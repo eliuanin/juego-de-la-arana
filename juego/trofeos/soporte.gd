@@ -36,15 +36,15 @@ func _apoyado() -> Transform3D:
 	return Transform3D.IDENTITY
 
 
-func _puesto(_arana: Arana) -> bool:
+func _puesto(_quien: Arana) -> bool:
 	return false
 
 
-func _lugar_puesto(_arana: Arana) -> Transform3D:
+func _lugar_puesto(_quien: Arana) -> Transform3D:
 	return Transform3D.IDENTITY
 
 
-func _llevar(_arana: Arana, _si: bool) -> void:
+func _llevar(_quien: Arana, _si: bool) -> void:
 	pass
 
 
@@ -113,14 +113,12 @@ func usar() -> bool:
 ## Va en arco del mueble a la araña, o al revés, siguiéndola si se mueve.
 func _volar(arana: Arana, poner: bool) -> void:
 	_volando = true
-	var suyo := _lugar_puesto(arana)
 	var mio := global_transform * _apoyado()
 	Sonidos.tocar(self, "dash", -4.0, 1.4)
 	_objeto.show()
 	var t := create_tween()
 	t.tween_method(func(q: float) -> void:
-		if is_instance_valid(arana):
-			suyo = _lugar_puesto(arana)
+		var suyo := _lugar_puesto(arana) if is_instance_valid(arana) else mio
 		_objeto.global_transform = mio.interpolate_with(suyo, q if poner else 1.0 - q)
 		_objeto.global_position.y += sin(q * PI) * 0.8, 0.0, 1.0, VUELO)
 	t.tween_callback(func() -> void:

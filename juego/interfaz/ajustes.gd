@@ -186,20 +186,20 @@ static func _leer_evento(d: Variant) -> InputEvent:
 	match d.get("tipo", ""):
 		"tecla":
 			var k := InputEventKey.new()
-			k.physical_keycode = int(d.get("fisica", 0))
-			k.keycode = int(d.get("codigo", 0))
+			k.physical_keycode = int(d.get("fisica", 0)) as Key
+			k.keycode = int(d.get("codigo", 0)) as Key
 			return k
 		"mouse":
 			var m := InputEventMouseButton.new()
-			m.button_index = int(d.get("boton", 1))
+			m.button_index = int(d.get("boton", 1)) as MouseButton
 			return m
 		"boton":
 			var b := InputEventJoypadButton.new()
-			b.button_index = int(d.get("boton", 0))
+			b.button_index = int(d.get("boton", 0)) as JoyButton
 			return b
 		"eje":
 			var e := InputEventJoypadMotion.new()
-			e.axis = int(d.get("eje", 0))
+			e.axis = int(d.get("eje", 0)) as JoyAxis
 			e.axis_value = float(d.get("valor", 1.0))
 			return e
 	return null

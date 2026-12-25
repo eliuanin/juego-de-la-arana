@@ -108,6 +108,9 @@ var _rueda_soltada := -10.0
 var _giro_rueda := -10.0          # cuándo giró por última vez
 var _distancia_antes := 0.0       # la que había antes de ese giro
 var _mira_color := MIRA_NO
+## Cada cuánto se fija si la telaraña llega: son varios rayos, y a 20 veces por segundo ya se ve instantáneo.
+const CADA_MIRA := 0.05
+var _falta_mira := 0.0
 
 
 func _ready() -> void:
@@ -301,7 +304,10 @@ func _process(delta: float) -> void:
 		altura = clampf(altura + palanca.y * PALANCA.y * Ajustes.valor("sensibilidad_mando") * delta, ALTURA_MIN, ALTURA_MAX)
 		_al_instante()
 	_mira.visible = siguiendo and not _presentado
-	_revisar_mira()
+	_falta_mira -= delta
+	if _falta_mira <= 0.0:
+		_falta_mira = CADA_MIRA
+		_revisar_mira()
 	if fijado and (not is_instance_valid(fijado) or (_vida_fijado and _vida_fijado.actual <= 0.0)):
 		soltar()
 	_centro_meta = objetivo.global_position + VISTA_ARANA.centro if siguiendo else _guardada.centro

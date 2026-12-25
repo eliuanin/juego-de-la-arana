@@ -20,7 +20,7 @@ static func forma(c: CanvasItem, puntos: PackedVector2Array, color: Color, tinta
 	c.draw_colored_polygon(puntos, color)
 
 
-## Lo mismo para una forma hecha con tira().
+## Lo mismo para un pedazo de una Tira.
 static func forma_tira(c: CanvasItem, puntos: PackedVector2Array, color: Color, tinta := 3.0) -> void:
 	_bordes(c, puntos, tinta, 1.5)
 	llenar(c, puntos, color)
@@ -35,37 +35,17 @@ static func _bordes(c: CanvasItem, puntos: PackedVector2Array, tinta: float, fil
 
 
 ## Solo la línea de tinta, para tapar el borde del color después de llenar.
-static func contorno(c: CanvasItem, puntos: PackedVector2Array, ancho := 2.0, color := TINTA) -> void:
-	c.draw_polyline(cerrar(puntos), color, maxf(ancho * 0.55, 1.0), true)
+static func contorno(c: CanvasItem, puntos: PackedVector2Array, grosor := 2.0, color := TINTA) -> void:
+	c.draw_polyline(cerrar(puntos), color, maxf(grosor * 0.55, 1.0), true)
 
 
-## Un pedazo de barra acostada, de "desde" a "hasta" (0 a 1). "borde" recibe el lugar (0 a 1) y devuelve
-## la altura de arriba y la de abajo. "sesgo" inclina el corte del final, en píxeles. "paso" es cada
-## cuántos píxeles va un punto: más chico para una punta redonda.
-static func tira(origen: Vector2, largo: float, borde: Callable, desde := 0.0, hasta := 1.0, sesgo := 0.0, paso := 6.0) -> PackedVector2Array:
-	var arriba := PackedVector2Array()
-	var abajo := PackedVector2Array()
-	if hasta - desde < 0.004:
-		return arriba
-	var pasos := maxi(2, ceili((hasta - desde) * largo / paso))
-	for i in pasos + 1:
-		var s := float(i) / pasos
-		var corrido := sesgo * s / largo
-		var x_abajo := lerpf(desde, hasta, s)
-		var x_arriba := clampf(x_abajo + corrido, 0.0, 1.0)
-		arriba.append(origen + Vector2(x_arriba * largo, borde.call(x_arriba).x))
-		abajo.append(origen + Vector2(x_abajo * largo, borde.call(x_abajo).y))
-	abajo.reverse()
-	arriba.append_array(abajo)
-	return arriba
-
-
-## Llena un pedazo de barra hecho con tira(). Va por columnas, así las puntas finitas también se llenan.
+## Llena un pedazo de barra de una Tira. Va por columnas, así las puntas finitas también se llenan.
 static func llenar(c: CanvasItem, puntos: PackedVector2Array, color: Color) -> void:
 	if puntos.is_empty():
 		return
 	var ultimo := puntos.size() - 1
 	var orden := PackedInt32Array()
+	@warning_ignore("integer_division")
 	for i in puntos.size() / 2 - 1:
 		orden.append_array([i, i + 1, ultimo - i, i + 1, ultimo - i - 1, ultimo - i])
 	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(), orden, puntos, PackedColorArray([color]))
@@ -109,3 +89,44 @@ static func ancho_cifras(texto: String, tamano: int) -> float:
 
 static func ancho(texto: String, tamano: int) -> float:
 	return LETRA.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamano).x
+
+
+## Una barra acostada con forma propia. La forma se mide una sola vez, al crearla: así redibujarla mientras
+## se vacía cuesta poco. "borde" recibe el lugar (0 a 1) y devuelve la altura de arriba y la de abajo.
+class Tira:
+	var origen: Vector2
+	var _largo: float
+	var _paso: float
+	var _medida := PackedVector2Array()  # las dos alturas, una por píxel
+
+
+	## "paso" es cada cuántos píxeles va un punto: más chico para una punta redonda.
+	func _init(desde_donde: Vector2, largo: float, borde: Callable, paso := 6.0) -> void:
+		origen = desde_donde
+		_largo = largo
+		_paso = paso
+		var pixeles := ceili(largo)
+		for i in pixeles + 1:
+			_medida.append(borde.call(float(i) / pixeles))
+
+
+	## Lo que va de "desde" a "hasta" (0 a 1). "sesgo" inclina el corte del final, en píxeles.
+	func pedazo(desde := 0.0, hasta := 1.0, sesgo := 0.0) -> PackedVector2Array:
+		var puntos := PackedVector2Array()
+		if hasta - desde < 0.004:
+			return puntos
+		var pasos := maxi(2, ceili((hasta - desde) * _largo / _paso))
+		puntos.resize((pasos + 1) * 2)
+		for i in pasos + 1:
+			var s := float(i) / pasos
+			var abajo := lerpf(desde, hasta, s)
+			var arriba := clampf(abajo + sesgo * s / _largo, 0.0, 1.0)
+			puntos[i] = origen + Vector2(arriba * _largo, _alturas(arriba).x)
+			puntos[-1 - i] = origen + Vector2(abajo * _largo, _alturas(abajo).y)
+		return puntos
+
+
+	func _alturas(x: float) -> Vector2:
+		var lugar := clampf(x, 0.0, 1.0) * (_medida.size() - 1)
+		var i := mini(int(lugar), _medida.size() - 2)
+		return _medida[i].lerp(_medida[i + 1], lugar - i)

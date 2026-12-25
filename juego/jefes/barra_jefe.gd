@@ -25,6 +25,17 @@ const PUNTA := 0.925
 
 var nombre := ""
 var forma := Forma.LISA
+var _entera: Trazo.Tira
+var _luz: Trazo.Tira
+var _oscura: Trazo.Tira
+
+
+func _ready() -> void:
+	super()
+	var paso := 2.0 if forma == Forma.LENGUA else 6.0
+	_entera = Trazo.Tira.new(Vector2.ZERO, LARGO, _borde, paso)
+	_luz = Trazo.Tira.new(Vector2.ZERO, LARGO, _brillo, paso)
+	_oscura = Trazo.Tira.new(Vector2.ZERO, LARGO, _sombra, paso)
 
 
 func late() -> bool:
@@ -37,10 +48,11 @@ func _draw() -> void:
 	draw_set_transform(sacudida())
 	if forma == Forma.COLA:
 		_aguijon(origen + Vector2(LARGO, 0))
-	var paso := 2.0 if forma == Forma.LENGUA else 6.0
-	var entera := Trazo.tira(origen, LARGO, _borde, 0.0, 1.0, 0.0, paso)
+	for tira: Trazo.Tira in [_entera, _luz, _oscura]:
+		tira.origen = origen
+	var entera := _entera.pedazo()
 	Trazo.forma_tira(self, entera, Trazo.VACIO)
-	Trazo.llenar(self, Trazo.tira(origen, LARGO, _borde, 0.0, _atras, 6.0, paso), Trazo.PAPEL)
+	Trazo.llenar(self, _entera.pedazo(0.0, _atras, 6.0), Trazo.PAPEL)
 	var color: Color = COLORES[forma]
 	if vida.veneno > 0.0:
 		color = color.lerp(ENVENENADA, 0.75 + 0.2 * sin(_reloj * 5.0))
@@ -50,9 +62,9 @@ func _draw() -> void:
 		brillo = color.lerp(LENGUA_CLARA, 0.45)
 		sombra = LENGUA_HONDA.lerp(color, 0.35)
 	var queda := parte()
-	Trazo.llenar(self, Trazo.tira(origen, LARGO, _borde, 0.0, queda, 6.0, paso), color)
-	Trazo.llenar(self, Trazo.tira(origen, LARGO, _brillo, 0.0, queda, 0.0, paso), brillo)
-	Trazo.llenar(self, Trazo.tira(origen, LARGO, _sombra, 0.0, queda, 0.0, paso), sombra)
+	Trazo.llenar(self, _entera.pedazo(0.0, queda, 6.0), color)
+	Trazo.llenar(self, _luz.pedazo(0.0, queda), brillo)
+	Trazo.llenar(self, _oscura.pedazo(0.0, queda), sombra)
 	_uniones(origen)
 	if forma == Forma.LENGUA:
 		_carne(origen, queda)

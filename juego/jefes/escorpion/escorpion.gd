@@ -109,7 +109,6 @@ const LATIGO_ALCANCE := Ataques.ARANA + 7.5 * TAMANO
 const AMENAZA_DURA := 1.7
 const AMENAZA_VE := 14.0 * TAMANO  # a esta distancia la ve por primera vez
 const AMENAZA_ARRIBA := 5.0        # trepada, la amenaza cada tanto entre escupida y escupida
-const AMENAZA_TRAS_PEGAR := 0.3
 const CHASQUIDO_CADA := Vector2(2.5, 5.0)
 ## Crías: cuántas bajan al empezar la tercera fase, cada cuánto bajan más y cuántas puede haber.
 const CRIAS_AL_EMPEZAR := 3
@@ -697,8 +696,7 @@ func _mover_armas() -> void:
 			z.collision_layer = 0
 	for i in a.armas.size():
 		var arma: Array = a.armas[i]
-		var sk: Skeleton3D = modelo.esqueleto
-		var t := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(arma[0]))
+		var t: Transform3D = modelo.hueso_en_mundo(arma[0])
 		_filos[i].mover(t * (arma[1] as Vector3), t * (arma[2] as Vector3))
 	if busca and estado != Estado.MUERTO:
 		for z: ZonaGolpeable in modelo.zonas:
@@ -859,10 +857,9 @@ func _agarrar(delta: float) -> float:
 func _llevar_agarrada() -> void:
 	if not is_instance_valid(_agarrada) or not _agarrada.agarrada:
 		return
-	var sk: Skeleton3D = modelo.esqueleto
 	var medio := Vector3.ZERO
 	for arma: Array in Ataques.LISTA.tenaza.armas:
-		medio += sk.global_transform * sk.get_bone_global_pose(sk.find_bone(arma[0])) * (arma[2] as Vector3) / 2.0
+		medio += modelo.hueso_en_mundo(arma[0]) * (arma[2] as Vector3) / 2.0
 	_agarrada.llevar(_agarrada_de.lerp(medio + Vector3.DOWN * AGARRE_BAJO, smoothstep(0.0, 0.14, _t_agarre)))
 
 
@@ -1271,8 +1268,7 @@ func _crear_pua() -> MeshInstance3D:
 ## Suelta una copia del pedazo que pierde: cae al piso dando tumbos y al rato se hunde en la arena.
 func _soltar_pedazo(hueso: String) -> void:
 	Sonidos.tocar(self, "escorpion_quiebra")
-	var sk: Skeleton3D = modelo.esqueleto
-	var corte := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(hueso)).origin
+	var corte: Vector3 = modelo.hueso_en_mundo(hueso).origin
 	var p: Node3D = modelo.pedazo(hueso, get_parent())
 	var cae := corte.y - _suelo_bajo(corte) - 0.25 * TAMANO  # el pedazo está a esta altura: lo baja eso
 	var t := p.create_tween()
@@ -1371,8 +1367,7 @@ func _partir_cola() -> void:
 
 ## La punta de lo que le quedó de cola, de donde salen las dos nuevas.
 func _base_colas() -> Transform3D:
-	var sk: Skeleton3D = modelo.esqueleto
-	var t := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("cola3"))
+	var t: Transform3D = modelo.hueso_en_mundo("cola3")
 	return Transform3D(t.basis, t * Vector3(0, 0.85, 0))
 
 
@@ -1495,9 +1490,7 @@ func _escupir(delta: float) -> float:
 func _boca(i: int) -> Vector3:
 	if colas:
 		return colas.punta(i % 2)
-	var sk: Skeleton3D = modelo.esqueleto
-	var t := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("aguijon"))
-	return t * Vector3(0, 1.35, 0.32)
+	return modelo.hueso_en_mundo("aguijon") * Vector3(0, 1.35, 0.32)
 
 
 func _largar_chorro(i: int) -> void:

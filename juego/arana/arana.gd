@@ -481,7 +481,10 @@ func _armar_choque_aire() -> void:
 ## el piso, una roca que le queda encima no la puede hundir.
 func _moverse(delta: float) -> void:
 	var choque: CollisionShape3D = $Choque
-	choque.shape = _choque_aire if en_aire else _choque_piso
+	if en_aire:
+		choque.shape = _choque_aire
+	else:
+		choque.shape = _choque_piso
 	var antes := global_position
 	var tope := (velocity.length() + SALIR_DE_ADENTRO) * delta
 	move_and_slide()
@@ -558,66 +561,69 @@ func fuerza_de_caida() -> float:
 	return clampf(1.0 + CAIDA_POR_METRO * (_cima - patas.suelo_debajo() - CAIDA_DESDE), 1.0, TOPE_CAIDA)
 
 
-## Se pone o se saca el sombrero del escorpión. Con él, el ataque cargado se puede volver aguijón. Se saca lo otro.
+## Se pone o se saca el sombrero del escorpión. Con él, el ataque cargado se puede volver aguijón.
 func llevar_sombrero(si: bool) -> void:
+	if si == (sombrero != null):
+		return
+	_dejar_prenda()
 	if si:
-		llevar_tambor(false)
-		llevar_garras(false)
-	if si and not sombrero:
 		sombrero = SombreroArana.poner(patas.esqueleto)
-	elif not si and sombrero:
-		sombrero.queue_free()
-		sombrero = null
-	katana.venenosa = sombrero != null
+		katana.venenosa = true
 
 
-## Se ata o se saca el tambor del sapo. Con él, el ataque cargado se puede volver coletazo. Se saca lo otro.
+## Se ata o se saca el tambor del sapo. Con él, el ataque cargado se puede volver coletazo.
 func llevar_tambor(si: bool) -> void:
+	if si == (tambor != null):
+		return
+	_dejar_prenda()
 	if si:
-		llevar_sombrero(false)
-		llevar_garras(false)
-	if si and not tambor:
 		tambor = TamborArana.poner(patas.esqueleto)
 		tambor.arana = self
-	elif not si and tambor:
-		tambor.queue_free()
-		tambor = null
-	katana.con_tambor = tambor != null
+		katana.con_tambor = true
 
 
-## Se pone o se saca las garras fantasma de la mantis. Con ellas, el ataque cargado se puede volver ráfaga. Se saca lo otro.
+## Se pone o se saca las garras fantasma de la mantis. Con ellas, el ataque cargado se puede volver ráfaga.
 func llevar_garras(si: bool) -> void:
+	if si == (garras != null):
+		return
+	_dejar_prenda()
 	if si:
-		llevar_sombrero(false)
-		llevar_tambor(false)
-	if si and not garras:
 		garras = GarrasArana.poner(patas.esqueleto)
 		garras.arana = self
-	elif not si and garras:
-		garras.queue_free()
-		garras = null
-	katana.con_garras = garras != null
+		katana.con_garras = true
 
 
-## Dónde queda en el mundo el tambor atado, lo tenga o no.
-func lugar_tambor() -> Transform3D:
-	var sk := patas.esqueleto
-	var h := sk.find_bone("abdomen")
-	return sk.global_transform * sk.get_bone_global_pose(h) * sk.get_bone_global_rest(h).affine_inverse() * TamborArana.lugar()
+## Se saca lo que lleve puesto: va una sola prenda por vez.
+func _dejar_prenda() -> void:
+	for prenda: Node in [sombrero, tambor, garras]:
+		if prenda:
+			prenda.queue_free()
+	sombrero = null
+	tambor = null
+	garras = null
+	katana.venenosa = false
+	katana.con_tambor = false
+	katana.con_garras = false
 
 
-## Dónde quedan en el mundo las garras puestas, las tenga o no.
-func lugar_garras() -> Transform3D:
-	var sk := patas.esqueleto
-	var h := sk.find_bone("cuerpo")
-	return sk.global_transform * sk.get_bone_global_pose(h) * sk.get_bone_global_rest(h).affine_inverse() * GarrasArana.lugar()
-
-
-## Dónde queda en el mundo el sombrero puesto, lo tenga o no.
+## Dónde queda en el mundo cada prenda puesta, la tenga o no.
 func lugar_sombrero() -> Transform3D:
+	return _lugar_puesto("cuerpo", SombreroArana.lugar())
+
+
+func lugar_tambor() -> Transform3D:
+	return _lugar_puesto("abdomen", TamborArana.lugar())
+
+
+func lugar_garras() -> Transform3D:
+	return _lugar_puesto("cuerpo", GarrasArana.lugar())
+
+
+## Lleva un lugar del modelo en descanso a donde está ahora ese hueso.
+func _lugar_puesto(hueso: String, lugar: Transform3D) -> Transform3D:
 	var sk := patas.esqueleto
-	var h := sk.find_bone("cuerpo")
-	return sk.global_transform * sk.get_bone_global_pose(h) * sk.get_bone_global_rest(h).affine_inverse() * SombreroArana.lugar()
+	var h := sk.find_bone(hueso)
+	return sk.global_transform * sk.get_bone_global_pose(h) * sk.get_bone_global_rest(h).affine_inverse() * lugar
 
 
 func con_mando() -> bool:
@@ -662,11 +668,7 @@ func colocar(lugar: Vector3) -> void:
 	agarrada = false
 	_lanzada = false
 	en_aire = false
-	_enganchada = false
-	_saltando = false
-	_envion = false
-	_dash_aire = true
-	_en_dash_aire = false
+	_reiniciar_vuelo()
 	pegada = false
 	patas.en_aire = false
 	patas.pegada = false
@@ -679,6 +681,15 @@ func colocar(lugar: Vector3) -> void:
 	patas.apoyar()
 
 
+## Termina cualquier salto, telaraña o dash del aire, y le devuelve el dash.
+func _reiniciar_vuelo() -> void:
+	_enganchada = false
+	_saltando = false
+	_envion = false
+	_dash_aire = true
+	_en_dash_aire = false
+
+
 # ---- que la agarren
 
 func agarrar() -> void:
@@ -687,11 +698,7 @@ func agarrar() -> void:
 	telarana.cortar()
 	agarrada = true
 	en_aire = true
-	_enganchada = false
-	_saltando = false
-	_envion = false
-	_dash_aire = true
-	_en_dash_aire = false
+	_reiniciar_vuelo()
 	_borde = 0.0
 	velocity = Vector3.ZERO
 
@@ -830,10 +837,7 @@ func _enganchar(punto: Vector3, normal: Vector3, contra: Node3D) -> void:
 	if _contra:
 		_contra_desde = _contra.global_position
 	salto.cortar()
-	_saltando = false
-	_envion = false
-	_dash_aire = true
-	_en_dash_aire = false
+	_reiniciar_vuelo()
 	_enganchada = true
 	en_aire = true
 	_borde = 0.0
@@ -947,11 +951,7 @@ func _probar_trepar(delta: float, d: Vector2) -> void:
 	desvio.bajar()
 	salto.cortar()
 	en_aire = true
-	_saltando = false
-	_envion = false
-	_dash_aire = true
-	_en_dash_aire = false
-	_enganchada = false
+	_reiniciar_vuelo()
 	_pegarse()
 	global_position = _lugar_pegada()
 
@@ -1262,10 +1262,7 @@ func _revisar_llegada(delta: float, suelo: float) -> void:
 	if position.y <= suelo + 0.02 and velocity.y <= 0.0:
 		en_aire = false
 		_dejar_de_atravesar()
-		_saltando = false
-		_envion = false
-		_dash_aire = true
-		_en_dash_aire = false
+		_reiniciar_vuelo()
 		patas.en_aire = false
 		patas.aterrizar(clampf(-velocity.y / 14.0, 0.2, 1.0))
 		velocity.y = 0.0
@@ -1305,7 +1302,6 @@ func tirar_telarana(destino: Vector3) -> void:
 	patas.cabecear()
 
 
-## A dónde apunta el mouse. Con el mando, hacia adelante y arriba.
 ## A dónde va la telaraña. Con la cámara que sigue a la araña, hacia la mira del centro de la pantalla,
 ## con el mouse o con el mando (la palanca derecha mueve la cámara). Si justo ahí no engancharía,
 ## prueba un poco alrededor de la mira y se queda con lo más cercano que sí.

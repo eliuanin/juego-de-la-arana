@@ -65,22 +65,22 @@ func punta() -> Vector3:
 
 
 ## Se llama en cada paso de física con la hoja en el mundo.
-func mover(base: Vector3, punta: Vector3) -> void:
+func mover(abajo: Vector3, arriba: Vector3) -> void:
 	if _golpe and _hay_previo:
-		_barrer(base, punta)
-	_dibujar(base, punta)
-	_base = base
-	_punta = punta
+		_barrer(abajo, arriba)
+	_dibujar(abajo, arriba)
+	_base = abajo
+	_punta = arriba
 	_hay_previo = true
 
 
-func _barrer(base: Vector3, punta: Vector3) -> void:
-	var corte := punta - _punta
+func _barrer(abajo: Vector3, arriba: Vector3) -> void:
+	var corte := arriba - _punta
 	for baja: Vector3 in ([Vector3.ZERO] if grueso == 0.0 else [Vector3.ZERO, Vector3.DOWN * grueso * 0.5, Vector3.DOWN * grueso]):
-		_buscar(base + baja, punta + baja, corte)
+		_buscar(abajo + baja, arriba + baja, corte)
 		for i in MUESTRAS:
 			var s := float(i) / (MUESTRAS - 1)
-			_buscar(_base.lerp(_punta, s) + baja, base.lerp(punta, s) + baja, corte)
+			_buscar(_base.lerp(_punta, s) + baja, abajo.lerp(arriba, s) + baja, corte)
 
 
 func _buscar(desde: Vector3, hasta: Vector3, corte: Vector3) -> void:
@@ -114,9 +114,9 @@ func _es_de_los_suyos(quien: Object) -> bool:
 	return zona and zona.vida and zona.vida.get_parent().is_in_group(no_toca)
 
 
-func _dibujar(base: Vector3, punta: Vector3) -> void:
+func _dibujar(abajo: Vector3, arriba: Vector3) -> void:
 	if _golpe:
-		_estela.push_front(PackedVector3Array([base.lerp(punta, 0.35), punta]))
+		_estela.push_front(PackedVector3Array([abajo.lerp(arriba, 0.35), arriba]))
 	elif _estela:
 		_estela.pop_back()
 	if _estela.size() > LARGO_ESTELA:
