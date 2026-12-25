@@ -225,6 +225,10 @@ func atacar() -> void:
 	_pedido = MEMORIA
 
 
+func cayendo() -> bool:
+	return _cayendo and golpe >= 0
+
+
 func atacando() -> bool:
 	return golpe >= 0
 

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Los ataques de la mantis: cada uno le pega a una araña quieta, se desvían los que se pueden, la roja no, se esquivan,
 ## ella desvía y contesta, pierde la postura, y una pelea entera no se traba.
-## godot --headless --path juego --fixed-fps 120 --script res://jefes/mantis/pruebas/probar_ataques_mantis.gd -- [golpes|desvio|varia|cubre|pelea]
+## godot --headless --path juego --fixed-fps 120 --script res://jefes/mantis/pruebas/probar_ataques_mantis.gd -- [golpes|desvio|varia|cubre|caida|pelea]
 
 const LEJOS := {"combo": 3.6, "tijera": 3.6, "rafaga": 6.0, "desenvaine": 7.0, "contesta": 3.0, "combo_largo": 4.5, "gancho": 4.5, "medialunas": 8.0, "clavada": 6.0, "contesta_2": 3.6, "arrebato": 3.0, "arrebato_2": 4.0}
 
@@ -72,7 +72,7 @@ func _hacer(nombre: String, cada := Callable()) -> void:
 
 
 func _probar(que: PackedStringArray) -> void:
-	for parte: String in (que if que else PackedStringArray(["golpes", "desvio", "varia", "cubre", "pelea"])):
+	for parte: String in (que if que else PackedStringArray(["golpes", "desvio", "varia", "cubre", "caida", "pelea"])):
 		await call("_probar_" + parte)
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
 	quit(mini(fallas, 1))
@@ -234,6 +234,44 @@ func _probar_cadena(fase: int) -> void:
 	var cargado := Golpe.new(0.1, 2.6, arana)
 	mantis.vida.recibir(cargado)
 	_ver("fase %d: el cargado no lo para" % fase, cargado.resultado == Golpe.Resultado.RECIBIDO)
+
+
+## El ataque en caída no le entra nunca: ni en un salto común, ni de alto, ni atacando, ni sin postura, ni en un rincón.
+func _probar_caida() -> void:
+	for fase: int in [1, 2]:
+		await _armar(fase)
+		mantis.ataca = true
+		arana.vida.inmortal = true
+		arana.fijado = mantis
+		for caso: Array in [["ronda", 3.5, Vector3.ZERO], ["ronda", 9.0, Vector3.ZERO], ["ataque", 3.5, Vector3.ZERO], ["rota", 6.0, Vector3.ZERO], ["ronda", 6.0, Vector3(21, 0, 12)], ["descanso", 1.5, Vector3.ZERO]]:
+			var tenia := mantis.vida.actual
+			var corrio := 0.0
+			var ataco := 0
+			for vez in 8:
+				mantis.position = caso[2]
+				mantis.modelo.vencido = 0.0
+				mantis.modelo.plantar()
+				var lugar: Vector3 = mantis.position + Vector3(-1, 0, -1).rotated(Vector3.UP, vez * 0.8 if caso[2] == Vector3.ZERO else 0.0) * 1.2
+				arana.colocar(lugar + Vector3.UP * float(caso[1]))
+				arana.estamina.sumar(999.0)
+				if caso[0] == "ataque":
+					mantis._empezar_ataque("combo" if fase == 1 else "combo_largo")
+				else:
+					mantis._pasar(caso[0], 3.0)
+				await physics_frame
+				arana.katana.atacar()
+				for i in 130:
+					await physics_frame
+					ataco += int(arana.katana.cayendo() and i == 8)
+					if mantis.estado == "esquiva":
+						corrio = maxf(corrio, mantis.velocity.length())
+			_ver("fase %d: cayéndole de %.1f en %s%s, nunca le entra" % [fase, caso[1], caso[0], "" if caso[2] == Vector3.ZERO else " contra un rincón"], mantis.vida.actual == tenia and corrio > 10.0 and ataco > 0, [tenia - mantis.vida.actual, corrio, ataco])
+		arana.colocar(mantis.position + Vector3(0, 0, 2.5))
+		mantis._pasar("descanso", 9.0)
+		mantis._ultimo_corte = -INF
+		var corte := Golpe.new(5.0, 1.0, arana)
+		mantis.vida.recibir(corte)
+		_ver("fase %d: el corte desde el piso le entra igual" % fase, corte.resultado == Golpe.Resultado.RECIBIDO)
 
 
 ## Una pelea larga contra una araña que camina: usa todos los ataques, cambia de fase, se la vence y no se traba.
