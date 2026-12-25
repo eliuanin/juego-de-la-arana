@@ -1,5 +1,5 @@
 extends SceneTree
-## Captura la pausa, opciones y controles. godot --path juego --script res://pruebas/capturar_menus.gd -- CARPETA PREFIJO [escena]
+## Captura la pausa, opciones, cámara y controles. godot --path juego --script res://pruebas/capturar_menus.gd -- CARPETA PREFIJO [escena]
 
 func _initialize() -> void:
 	_capturar()
@@ -23,6 +23,9 @@ func _capturar() -> void:
 	await _foto("pausa")
 	menu._ver_opciones(true)
 	await _foto("opciones")
+	menu._ver_camara(true)
+	await _foto("camara")
+	menu._ver_camara(false)
 	menu._ver_controles(true)
 	await _foto("controles")
 	quit()
