@@ -38,8 +38,10 @@ var _lanzada := false          # la tiraron: hasta que cae o se engancha no le p
 var _con_mando := false
 ## El sombrero del escorpión, si lo lleva puesto.
 var sombrero: SombreroArana
-## El tambor del sapo, si lo lleva atado a la cola. Se usa uno o el otro, nunca los dos.
+## El tambor del sapo, si lo lleva atado a la cola. Se lleva una sola prenda por vez.
 var tambor: TamborArana
+## Las garras fantasma de la mantis, si las lleva en la espalda. Tampoco van con las otras dos.
+var garras: GarrasArana
 
 ## Frenar y doblar cortan más rápido que arrancar: así al soltar la tecla se queda donde uno quiere.
 const FRENADO := 70.0
@@ -224,6 +226,7 @@ func _ready() -> void:
 	if controlada:
 		llevar_sombrero(Progreso.sombrero_puesto())
 		llevar_tambor(Progreso.tambor_puesto())
+		llevar_garras(Progreso.garras_puestas())
 	vida.suena = "golpe_arana"
 	vida.golpeada.connect(_al_golpear)
 	vida.agotada.connect(func() -> void: Sonidos.tocar(self, "muerte_arana"))
@@ -555,10 +558,11 @@ func fuerza_de_caida() -> float:
 	return clampf(1.0 + CAIDA_POR_METRO * (_cima - patas.suelo_debajo() - CAIDA_DESDE), 1.0, TOPE_CAIDA)
 
 
-## Se pone o se saca el sombrero del escorpión. Con él, el ataque cargado se puede volver aguijón. Se saca el tambor.
+## Se pone o se saca el sombrero del escorpión. Con él, el ataque cargado se puede volver aguijón. Se saca lo otro.
 func llevar_sombrero(si: bool) -> void:
 	if si:
 		llevar_tambor(false)
+		llevar_garras(false)
 	if si and not sombrero:
 		sombrero = SombreroArana.poner(patas.esqueleto)
 	elif not si and sombrero:
@@ -567,10 +571,11 @@ func llevar_sombrero(si: bool) -> void:
 	katana.venenosa = sombrero != null
 
 
-## Se ata o se saca el tambor del sapo. Con él, el ataque cargado se puede volver coletazo. Se saca el sombrero.
+## Se ata o se saca el tambor del sapo. Con él, el ataque cargado se puede volver coletazo. Se saca lo otro.
 func llevar_tambor(si: bool) -> void:
 	if si:
 		llevar_sombrero(false)
+		llevar_garras(false)
 	if si and not tambor:
 		tambor = TamborArana.poner(patas.esqueleto)
 		tambor.arana = self
@@ -580,11 +585,32 @@ func llevar_tambor(si: bool) -> void:
 	katana.con_tambor = tambor != null
 
 
+## Se pone o se saca las garras fantasma de la mantis. Con ellas, el ataque cargado se puede volver ráfaga. Se saca lo otro.
+func llevar_garras(si: bool) -> void:
+	if si:
+		llevar_sombrero(false)
+		llevar_tambor(false)
+	if si and not garras:
+		garras = GarrasArana.poner(patas.esqueleto)
+		garras.arana = self
+	elif not si and garras:
+		garras.queue_free()
+		garras = null
+	katana.con_garras = garras != null
+
+
 ## Dónde queda en el mundo el tambor atado, lo tenga o no.
 func lugar_tambor() -> Transform3D:
 	var sk := patas.esqueleto
 	var h := sk.find_bone("abdomen")
 	return sk.global_transform * sk.get_bone_global_pose(h) * sk.get_bone_global_rest(h).affine_inverse() * TamborArana.lugar()
+
+
+## Dónde quedan en el mundo las garras puestas, las tenga o no.
+func lugar_garras() -> Transform3D:
+	var sk := patas.esqueleto
+	var h := sk.find_bone("cuerpo")
+	return sk.global_transform * sk.get_bone_global_pose(h) * sk.get_bone_global_rest(h).affine_inverse() * GarrasArana.lugar()
 
 
 ## Dónde queda en el mundo el sombrero puesto, lo tenga o no.

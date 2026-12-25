@@ -14,6 +14,8 @@ jefe = NodePath("Mantis")
 nombre = "La Mantis"
 nombre_propio = true
 barra = 0
+trofeo = "mantis"
+premio = "Sus garras fantasma y sus brazos te esperan en tu terrario"
 
 [node name="Terrario" parent="." instance=ExtResource("1")]
 

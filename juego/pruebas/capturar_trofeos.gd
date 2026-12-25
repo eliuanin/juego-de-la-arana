@@ -14,7 +14,7 @@ func _foto(destino: String, nombre: String) -> void:
 
 
 func _capturar(destino: String) -> void:
-	for jefe: String in ["escorpion", "sapo"]:
+	for jefe: String in ["escorpion", "sapo", "mantis"]:
 		Progreso.vencer(jefe)
 	var casa: Node3D = load("res://terrarios/casa.tscn").instantiate()
 	root.add_child(casa)
@@ -33,7 +33,7 @@ func _capturar(destino: String) -> void:
 	var terrario: Terrario = casa.get_node("Terrario")
 	for vista: Array in [["2_entero", Vector3(-22, 22, 44), Vector3(0, 1, -1)], ["3_trofeos", Vector3(0, 7, 13), Vector3(0, 3.5, -14)],
 			["4_escorpion", Vector3(9, 4.5, 1), Vector3(13, 3.6, -13)], ["5_sapo", Vector3(-9, 4.5, 1), Vector3(-13, 3.6, -13)],
-			["6_cuarto", Vector3(-95, 75, 160), Vector3(40, -12, 15)]]:
+			["7_mantis", Vector3(-4, 4.5, 1), Vector3(0, 3.3, -13)], ["6_cuarto", Vector3(-95, 75, 160), Vector3(40, -12, 15)]]:
 		cam.look_at_from_position(vista[1], vista[2])
 		terrario.despejar_vista(cam.global_position, vista[0] != "6_cuarto")
 		await _foto(destino, vista[0])

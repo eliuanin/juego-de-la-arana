@@ -15,6 +15,13 @@
 [ext_resource type="PackedScene" path="res://trofeos/percha_escorpion.glb" id="percha_escorpion"]
 [ext_resource type="PackedScene" path="res://trofeos/percha_sapo.glb" id="percha_sapo"]
 
+[ext_resource type="Script" path="res://trofeos/tatami.gd" id="tatami"]
+[ext_resource type="Script" path="res://trofeos/brazos_colgados.gd" id="brazos"]
+[ext_resource type="PackedScene" path="res://trofeos/percha_mantis.glb" id="percha_mantis"]
+
+[sub_resource type="BoxShape3D" id="choque_tatami"]
+size = Vector3(2.5, 1, 1.9)
+
 [sub_resource type="CylinderShape3D" id="choque_pedestal"]
 height = 1.0
 radius = 1.3
@@ -60,7 +67,7 @@ color = Color(0.56, 0.8, 0.25, 1)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 10)
 script = ExtResource("circulo")
 destino = "res://terrarios/pelea_mantis.tscn"
-texto = "Mantis (sin ataques)"
+texto = "Mantis"
 color = Color(0.541, 0.247, 0.988, 1)
 
 [node name="Mesita" type="StaticBody3D" parent="."]
@@ -98,6 +105,24 @@ modelo = ExtResource("percha_sapo")
 [node name="LenguaSapo" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 6.65, -14.9)
 script = ExtResource("lengua")
+
+[node name="Tatami" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -11.8)
+script = ExtResource("tatami")
+
+[node name="Choque" type="CollisionShape3D" parent="Tatami"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+shape = SubResource("choque_tatami")
+
+[node name="PerchaMantis" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -14.9)
+script = ExtResource("percha")
+jefe = "mantis"
+modelo = ExtResource("percha_mantis")
+
+[node name="BrazosMantis" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.6, -14.9)
+script = ExtResource("brazos")
 
 [node name="Ambiente" type="Node" parent="."]
 script = ExtResource("ambiente")

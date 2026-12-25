@@ -12,6 +12,12 @@ const VERDE_CLARO := Color(0.90, 1.0, 0.62)
 ## Con el tambor del sapo: el color de las ondas de su tambor.
 const AGUA := Color(0.16, 0.72, 0.76)
 const AGUA_CLARA := Color(0.80, 1.0, 0.96)
+## Con las garras fantasma de la mantis: el violeta de sus hoces.
+const VIOLETA := Color("8a3ffc")
+const VIOLETA_CLARO := Color("e2c8ff")
+const VIOLETA_HONDO := Color(0.20, 0.05, 0.42)
+## Cuánto se ve a través de las medialunas de las hoces: son de fantasma.
+const TRANSLUCIDA := 0.62
 const TIERRA := Color(0.80, 0.42, 0.24)
 
 ## Cuánto duran el estallido de la carga llena, la medialuna, la marca que deja en el piso y las líneas
@@ -20,6 +26,10 @@ const ESTALLIDO := 0.42
 const MEDIALUNA := 0.42
 const MARCA := 0.9
 const LINEAS := 0.24
+## Los cortes de la ráfaga de la mantis, uno por golpe: [hacia dónde barre (1 = de derecha a izquierda), cuánto se
+## inclina]. El último cruza dos en X.
+const CORTES := [[[-1.0, -0.75]], [[1.0, 0.10]], [[-1.0, 0.85]], [[1.0, 1.25], [-1.0, -1.25]]]
+const DEL_CARGADO := [[1.0, -0.45]]
 ## Hasta dónde llega la medialuna. Apenas más que la hoja, para que no parezca que pega más lejos.
 const RADIO := 3.2
 ## Qué ángulo abarca hacia cada lado del frente.
@@ -43,7 +53,8 @@ var _desde_corte := INF
 var _verde := 0.0          # 0 dorado, 1 aguijón: tiñe todo
 var _cola := 0.0           # cuánto creció la cola
 var _clavo := false        # el último corte fue el del aguijón
-var _barrio := true        # el último corte fue el cargado común: deja medialuna y marca
+var _barrio := true        # el último corte fue el cargado común o uno de la ráfaga: deja marca
+var _lunas: Array[Dictionary] = []   # las medialunas que se ven: desde cuándo, dónde, para qué lado y con qué color
 var _fuerza := 0.0         # con cuánta carga salió el corte
 var _lugar := Transform3D.IDENTITY   # dónde estaba la araña al cortar
 var _alturas := PackedFloat32Array() # el piso debajo de la marca
@@ -73,6 +84,7 @@ func _ready() -> void:
 	katana.carga_soltada.connect(_al_soltar)
 	katana.carga_envenenada.connect(_al_envenenar)
 	katana.carga_retumba.connect(_al_envenenar)
+	katana.carga_fantasma.connect(_al_envenenar)
 	var capa := CanvasLayer.new()
 	_borde.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_borde.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -91,14 +103,15 @@ func _al_llenar() -> void:
 
 
 func _al_envenenar() -> void:
-	_al_llenar()  # el mismo estallido, ya verde (o color agua, con el tambor)
+	_al_llenar()  # el mismo estallido, ya verde (color agua con el tambor, violeta con las garras)
 	_verde = 1.0
 
 
 func _al_soltar(fuerza: float) -> void:
 	_clavo = katana.golpe == KatanaArana.AGUIJON
-	_barrio = katana.golpe == KatanaArana.CARGADO
-	_verde = 0.0 if _barrio else 1.0
+	var cual := KatanaArana.RAFAGA.find(katana.golpe)
+	_barrio = katana.golpe == KatanaArana.CARGADO or cual >= 0
+	_verde = 0.0 if katana.golpe == KatanaArana.CARGADO else 1.0
 	_desde_corte = 0.0
 	_fuego = 0.0
 	_fuerza = fuerza
@@ -106,12 +119,20 @@ func _al_soltar(fuerza: float) -> void:
 	_alturas.clear()
 	for i in LADOS + 1:
 		_alturas.append(_piso(_lugar * (_en_arco(i / float(LADOS)) * RADIO * 0.9)))
+	if _barrio:
+		for corte: Array in (CORTES[cual] if cual >= 0 else DEL_CARGADO):
+			_lunas.append({"t": 0.0, "lugar": _lugar, "fuerza": fuerza, "lado": corte[0], "cae": corte[1],
+				"radio": RADIO + (KatanaArana.HOCES * 0.8 if cual >= 0 else 0.0), "color": _oro(), "claro": _blanco(),
+				"borde": VIOLETA_HONDO if cual >= 0 else TINTA, "alfa": TRANSLUCIDA if cual >= 0 else 1.0})
 
 
 func _process(delta: float) -> void:
 	_t += delta
 	_desde_llena += delta
 	_desde_corte += delta
+	for luna in _lunas:
+		luna.t += delta
+	_lunas = _lunas.filter(func(l: Dictionary) -> bool: return l.t < MEDIALUNA)
 	var carga := katana.filo.carga if encendida() else 0.0
 	_fuego = carga if carga > _fuego else move_toward(_fuego, carga, 6.0 * delta)
 	if encendida():
@@ -148,8 +169,8 @@ func _process(delta: float) -> void:
 		_dibujar_cola(ojo, _cola, 0.0, 1.0)
 	if _desde_llena < ESTALLIDO:
 		_dibujar_estallido(cam)
-	if _desde_corte < MEDIALUNA and _barrio:
-		_dibujar_medialuna()
+	for luna in _lunas:
+		_dibujar_medialuna(luna)
 	# siempre hay algo: una superficie vacía da error
 	_triangulo(ojo, ojo, ojo, Color(0, 0, 0, 0))
 	_im.surface_end()
@@ -370,11 +391,11 @@ func _pua(desde: Vector3, hacia: Vector3, abajo: Vector3, ojo: Vector3, ancho: f
 
 
 func _oro() -> Color:
-	return DORADO.lerp(AGUA if katana.con_tambor else VERDE, _verde)
+	return DORADO.lerp(AGUA if katana.con_tambor else (VIOLETA if katana.con_garras else VERDE), _verde)
 
 
 func _blanco() -> Color:
-	return BLANCO.lerp(AGUA_CLARA if katana.con_tambor else VERDE_CLARO, _verde)
+	return BLANCO.lerp(AGUA_CLARA if katana.con_tambor else (VIOLETA_CLARO if katana.con_garras else VERDE_CLARO), _verde)
 
 
 # ---- se llenó
@@ -410,26 +431,26 @@ func _en_arco(s: float) -> Vector3:
 
 
 ## Se abre siguiendo a la hoja, crece un poco y se afina hasta desaparecer.
-func _dibujar_medialuna() -> void:
-	var s := _desde_corte / MEDIALUNA
-	var abierta := clampf(_desde_corte / 0.12, 0.0, 1.0)
-	var radio := RADIO * lerpf(0.86, 1.10, 1.0 - pow(1.0 - s, 2.0))
-	var grosor := (0.50 + 1.05 * _fuerza) * (1.0 - s * s)
-	for capa: Array in [[1.0, 0.07, TINTA], [1.0, 0.0, _oro()], [0.55, 0.0, _blanco()]]:
+func _dibujar_medialuna(luna: Dictionary) -> void:
+	var s: float = luna.t / MEDIALUNA
+	var abierta := clampf(luna.t / 0.12, 0.0, 1.0)
+	var radio: float = luna.radio * lerpf(0.86, 1.10, 1.0 - pow(1.0 - s, 2.0))
+	var grosor: float = (0.50 + 1.05 * luna.fuerza) * (1.0 - s * s)
+	for capa: Array in [[1.0, 0.07, luna.borde], [1.0, 0.0, luna.color], [0.55, 0.0, luna.claro]]:
 		var previo_a := Vector3.ZERO
 		var previo_b := Vector3.ZERO
 		for i in LADOS + 1:
 			var u := i / float(LADOS) * abierta
-			var dir := _en_arco(u)
+			var dir := _en_arco(u) * Vector3(luna.lado, 1.0, 1.0)
 			var panza := pow(sin(u / maxf(abierta, 0.01) * PI), 0.8)
 			var afuera: float = radio + capa[1] * (1.0 - s)
 			var adentro: float = radio - (grosor * capa[0] + capa[1] * (1.0 - s)) * panza
-			var alto := Vector3.UP * (1.25 - 0.45 * dir.x)
-			var a := _lugar * (dir * afuera + alto)
+			var alto: Vector3 = Vector3.UP * (1.25 + luna.cae * dir.x)
+			var a: Vector3 = luna.lugar * (dir * afuera + alto)
 			# el borde de adentro va más bajo: mira hacia la cámara, que está atrás y arriba
-			var b := _lugar * (dir * adentro + alto - Vector3.UP * (radio - adentro) * 0.55)
+			var b: Vector3 = luna.lugar * (dir * adentro + alto - Vector3.UP * (radio - adentro) * 0.55)
 			if i > 0:
-				_cuadro(previo_a, previo_b, a, b, Color(capa[2], 1.0 - pow(s, 3.0)))
+				_cuadro(previo_a, previo_b, a, b, Color(capa[2], (1.0 - pow(s, 3.0)) * luna.alfa))
 			previo_a = a
 			previo_b = b
 
