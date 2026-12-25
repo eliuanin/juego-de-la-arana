@@ -38,6 +38,10 @@ const PINTADOS := {
 	"agave": ["agave", "ffffff", 2.0],
 	"barro_adentro": ["", "4c2a25", 0.0],
 	"barro_claro": ["", "e2b586", 0.0],
+	# lo que deja la mantis
+	"trapo": ["", "2b2724", 2.2],
+	"trapo_crema": ["", "efe3c8", 1.4],
+	"tatami": ["", "aca674", 1.6],
 	# el jardín del sapo
 	"corteza_humeda": ["corteza", "b7a596", 2.6],
 	"tabla_vieja": ["tabla", "b9a288", 2.0],

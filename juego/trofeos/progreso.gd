@@ -27,21 +27,33 @@ static func sombrero_puesto() -> bool:
 
 
 static func poner_sombrero(si: bool) -> void:
-	_leer().set_value("puesto", "sombrero", si)
-	if si:
-		_leer().set_value("puesto", "tambor", false)
-	_leer().save(archivo)
+	_poner("sombrero", si)
 
 
-## El tambor del sapo. Ponérselo saca el sombrero, y al revés: se elige uno.
+## El tambor del sapo.
 static func tambor_puesto() -> bool:
 	return vencido("sapo") and _leer().get_value("puesto", "tambor", false)
 
 
 static func poner_tambor(si: bool) -> void:
-	_leer().set_value("puesto", "tambor", si)
+	_poner("tambor", si)
+
+
+## Las garras fantasma de la mantis.
+static func garras_puestas() -> bool:
+	return vencido("mantis") and _leer().get_value("puesto", "garras", false)
+
+
+static func poner_garras(si: bool) -> void:
+	_poner("garras", si)
+
+
+## Se lleva una prenda por vez: ponerse una saca las otras.
+static func _poner(prenda: String, si: bool) -> void:
 	if si:
-		_leer().set_value("puesto", "sombrero", false)
+		for otra: String in ["sombrero", "tambor", "garras"]:
+			_leer().set_value("puesto", otra, false)
+	_leer().set_value("puesto", prenda, si)
 	_leer().save(archivo)
 
 

@@ -11,6 +11,8 @@ signal carga_soltada(fuerza: float)
 signal carga_envenenada
 ## Con el tambor del sapo: lo mismo, y el corte se volvió coletazo.
 signal carga_retumba
+## Con las garras fantasma de la mantis: lo mismo, y el corte se volvió ráfaga, con sus hoces fantasma.
+signal carga_fantasma
 
 ## Cada pose: dónde está la mano, hacia dónde apunta la hoja y hacia dónde mira el filo.
 ## Ejes de la araña: +Z adelante, +X su izquierda.
@@ -63,6 +65,32 @@ const GOLPES := [
 			[Vector3(-0.05, 0.98, 1.04), Vector3(-0.95, 0.18, 0.15), Vector3(0.1, 0.3, 1)],
 			[Vector3(-0.05, 1.05, 1.00), Vector3(-0.95, 0.10, 0.20), Vector3(0.1, 0.3, 1)]],
 	},
+	# la ráfaga de la mantis: cuatro cortes pegados, con las hoces fantasma. Uno sigue al otro solo (ver SEGUIDO).
+	# Los tres primeros son los del combo, más rápidos y largos; el último baja de arriba con las dos hoces juntas
+	{
+		"dano": 18.0, "fuerza": 2.1, "prep": 0.16, "corte": 0.10, "vuelta": 0.45, "impulso": 7.0, "torso": [0.55, -0.45],
+		"poses": [[Vector3(0.30, 1.20, 0.80), Vector3(0.70, 0.75, -0.40), Vector3(0.2, 0.3, 1)],
+			[Vector3(0.05, 1.00, 1.18), Vector3(0.20, 0.25, 1.0), Vector3(-0.7, -0.6, 0.2)],
+			[Vector3(-0.28, 0.80, 0.95), Vector3(-0.95, -0.05, 0.40), Vector3(-0.4, -0.5, -0.7)]],
+	},
+	{
+		"dano": 18.0, "fuerza": 2.1, "prep": 0.10, "corte": 0.10, "vuelta": 0.45, "impulso": 4.5, "torso": [-0.50, 0.45],
+		"poses": [[Vector3(-0.28, 0.88, 0.85), Vector3(-0.95, 0.10, -0.10), Vector3(0, 0, 1)],
+			[Vector3(0.0, 0.92, 1.20), Vector3(0.0, 0.10, 1.0), Vector3(1, 0, 0)],
+			[Vector3(0.28, 1.00, 0.92), Vector3(0.95, 0.20, 0.10), Vector3(0.2, 0, -1)]],
+	},
+	{
+		"dano": 20.0, "fuerza": 2.1, "prep": 0.10, "corte": 0.10, "vuelta": 0.45, "impulso": 4.5, "torso": [0.50, -0.45],
+		"poses": [[Vector3(0.28, 0.74, 0.88), Vector3(0.85, -0.30, 0.25), Vector3(-0.4, 0.4, 0.9)],
+			[Vector3(0.02, 0.95, 1.18), Vector3(0.10, 0.18, 1.0), Vector3(-0.7, 0.7, 0.0)],
+			[Vector3(-0.20, 1.28, 0.92), Vector3(-0.55, 0.85, 0.20), Vector3(-0.5, -0.1, -0.8)]],
+	},
+	{
+		"dano": 34.0, "fuerza": 2.8, "prep": 0.24, "corte": 0.10, "vuelta": 0.60, "impulso": 9.0, "torso": [0.0, 0.0],
+		"poses": [[Vector3(0.0, 1.55, 0.70), Vector3(0.05, 0.75, -0.65), Vector3(0, 0.65, 0.75)],
+			[Vector3(0.0, 1.35, 1.12), Vector3(0.0, 0.65, 0.76), Vector3(0, -0.72, 0.70)],
+			[Vector3(0.0, 0.82, 1.18), Vector3(0.0, -0.12, 1.0), Vector3(0, -1, -0.1)]],
+	},
 ]
 ## El orden del combo en el piso. En el aire sale EN_CAIDA o CLAVADA.
 const COMBO := [0, 1, 4, 2]
@@ -71,6 +99,7 @@ const CLAVADA := 3
 const CARGADO := 5
 const AGUIJON := 6
 const RETUMBO := 7
+const RAFAGA := [8, 9, 10, 11]
 const MANO := Vector3(0.14, 0.66, 1.06)
 const HOJA := Vector3(0.50, 0.86, 0.12)
 const FILO := Vector3(0.86, -0.50, 0.0)
@@ -104,6 +133,11 @@ const COLA_JUNTA := 0.30
 const COLA_ARMADA := 0.80
 const COLA_PEGA := -0.30
 const COLA_REBOTA := 0.55
+## Con las garras fantasma de la mantis: el mismo rato de más, y al soltar salen los cuatro cortes de RAFAGA. Suman 90, como
+## el aguijón con su veneno. Entre uno y otro queda esta pausa, en la que se puede salir con un dash.
+const SEGUIDO := 0.04
+## Cuánto más allá de la hoja cortan las hoces fantasma, en metros. Las dibuja trofeos/garras.gd.
+const HOCES := 1.3
 ## Un toque hecho un poco antes de tiempo igual cuenta.
 const MEMORIA := 0.35
 const ALCANCE_AYUDA := 4.6
@@ -132,6 +166,8 @@ var estamina: EstaminaArana
 var venenosa := false
 ## Lleva el tambor del sapo: el cargado puede terminar en coletazo. Lo pone arana.gd.
 var con_tambor := false
+## Lleva las garras de la mantis: el cargado puede terminar en ráfaga. Lo pone arana.gd.
+var con_garras := false
 var cargando := false      ## junta fuerza para el cargado, hasta que se suelte
 var bloqueada := false     ## mientras defiende o está aturdida, no arranca ningún corte
 var en_aire := false
@@ -153,7 +189,7 @@ var _carga := 0.0          # segundos cargando
 ## Cuánto apunta para arriba (o para abajo) la estocada del aguijón, en radianes.
 var inclinacion := 0.0
 var _inclina_meta := 0.0
-var _veneno := 0.0         # segundos cargando después de llena, con el sombrero
+var _veneno := 0.0         # segundos cargando después de llena, con alguna prenda puesta
 var _pedido := 0.0
 var _desde_mano := MANO
 var _desde_giro := Quaternion.IDENTITY
@@ -203,13 +239,23 @@ func carga() -> float:
 	return clampf(_carga / CARGA_LLENA, 0.0, 1.0)
 
 
-## De 0 a 1: cuánto lleva el cargado lleno para volverse aguijón o coletazo. Sin sombrero ni tambor, siempre 0.
+## De 0 a 1: cuánto lleva el cargado lleno para volverse aguijón, coletazo o ráfaga. Sin ninguna prenda, siempre 0.
 func carga_de_veneno() -> float:
 	return clampf(_veneno / CARGA_VENENO, 0.0, 1.0)
 
 
 func _es_cargado() -> bool:
-	return golpe in [CARGADO, AGUIJON, RETUMBO]
+	return golpe in [CARGADO, AGUIJON, RETUMBO] or golpe in RAFAGA
+
+
+## Segundos desde que arrancó el corte en curso.
+func momento() -> float:
+	return _t
+
+
+## Está en la ráfaga: armada, o en cualquiera de sus cuatro cortes.
+func en_rafaga() -> bool:
+	return golpe in RAFAGA
 
 
 func _al_pegar(zona: ZonaGolpeable, g: Golpe) -> void:
@@ -297,6 +343,9 @@ func _avanzar(delta: float) -> void:
 		g = GOLPES[golpe]
 	elif golpe == CLAVADA and en_aire:  # sigue clavando hasta tocar el piso
 		_t = minf(_t, g.prep + g.corte - 0.001)
+	if golpe in RAFAGA and golpe != RAFAGA[-1] and not en_aire and _t >= g.prep + g.corte + SEGUIDO:
+		_seguir_rafaga()
+		return
 	var cierre: bool = _cayendo or _es_cargado() or golpe == COMBO[-1]
 	var sigue := 0 if cierre else _paso + 1
 	if _pedido > 0.0 and _t >= g.prep + g.corte + (ENLACE_CIERRE if cierre else ENLACE) and _pagar(COMBO[sigue]):
@@ -344,11 +393,13 @@ func _cargar(delta: float) -> void:
 	if antes < CARGA_LLENA and _carga >= CARGA_LLENA:
 		Sonidos.tocar(arana, "cargada")
 		carga_llena.emit()
-	elif apretado and antes >= CARGA_LLENA and golpe == CARGADO and (venenosa or con_tambor):
+	elif apretado and antes >= CARGA_LLENA and golpe == CARGADO and (venenosa or con_tambor or con_garras):
 		_veneno += delta
 		if _veneno >= CARGA_VENENO:
 			if con_tambor:
 				_volverse_coletazo()
+			elif con_garras:
+				_volverse_rafaga()
 			else:
 				_volverse_aguijon()
 	if apretado:
@@ -381,6 +432,24 @@ func _volverse_coletazo() -> void:
 	Sonidos.tocar(arana, "cargada", 0.0, 0.6)
 	Sonidos.tocar(arana, "tambor", -8.0, 1.5)
 	carga_retumba.emit()
+
+
+func _volverse_rafaga() -> void:
+	golpe = RAFAGA[0]
+	_t = 0.0
+	_partir_de_aca()
+	Sonidos.tocar(arana, "cargada", 0.0, 1.3)
+	carga_fantasma.emit()
+
+
+## Terminó un corte de la ráfaga: arranca el que sigue, desde donde quedó la katana. Puede corregir hacia dónde va.
+func _seguir_rafaga() -> void:
+	golpe += 1
+	_t = 0.0
+	_cortando = false
+	filo.terminar()
+	_partir_de_aca()
+	apuntar()
 
 
 ## Cuánto levanta la cola (radianes; negativo, contra el piso). Solo con el tambor.
@@ -433,6 +502,7 @@ func _soltar_carga() -> void:
 	_veneno = 0.0
 	filo.carga = 0.0
 	filo.veneno = false
+	filo.fantasma = false
 
 
 ## Cuánto pega: en el aire según la altura, y el cargado según cuánto se aguantó.
@@ -454,8 +524,10 @@ func torso() -> float:
 	return _torso
 
 
-## Lo que se estira el corte del aguijón: sale con la estocada y llega entero a la mitad.
+## Lo que se estira el corte: las hoces de la ráfaga, siempre; el aguijón sale con la estocada y llega entero a la mitad.
 func _lanza() -> float:
+	if golpe in RAFAGA and _cortando:
+		return HOCES
 	if golpe != AGUIJON or not _cortando:
 		return 0.0
 	var g: Dictionary = GOLPES[AGUIJON]
@@ -516,10 +588,11 @@ func _animar() -> void:
 			if golpe == AGUIJON:
 				nuevo.veneno = VENENO
 				filo.veneno = true
+			filo.fantasma = golpe in RAFAGA
 			if golpe != RETUMBO:
 				filo.empezar(nuevo)
 			if _es_cargado():
-				get_tree().call_group("camara_accion", "sacudir", 0.22 * extra)
+				get_tree().call_group("camara_accion", "sacudir", (0.12 if golpe in RAFAGA and golpe != RAFAGA[-1] else 0.22) * extra)
 				carga_soltada.emit(filo.carga)
 			elif extra > 1.5:
 				var cam := get_tree().get_first_node_in_group("camara_accion")
@@ -549,7 +622,9 @@ func _sonar_corte(extra: float) -> void:
 		return
 	if golpe == AGUIJON:
 		Sonidos.tocar(arana, "veneno_escupe")
-	if _es_cargado() and filo.carga > 0.4:
+	if golpe in RAFAGA and golpe != RAFAGA[-1]:  # cada uno más agudo que el anterior; el último suena entero
+		Sonidos.tocar(arana, "corte_fuerte", 1.0, 1.15 + 0.12 * RAFAGA.find(golpe))
+	elif _es_cargado() and filo.carga > 0.4:
 		Sonidos.tocar(arana, "corte_cargado", lerpf(-6.0, 0.0, filo.carga), lerpf(1.15, 1.0, filo.carga))
 	elif golpe in [CARGADO, EN_CAIDA, CLAVADA]:
 		Sonidos.tocar(arana, "corte_fuerte", 2.0 * maxf(extra - 1.0, 0.0), 1.0 / maxf(sqrt(extra), 1.0))
