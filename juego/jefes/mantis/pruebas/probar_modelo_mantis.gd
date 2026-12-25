@@ -64,8 +64,55 @@ func _probar() -> void:
 	var vuelan: AnimationPlayer = hoces.find_children("*", "AnimationPlayer", true, false)[0]
 	vuelan.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_probar_ataques(AtaquesMantis.FASE2, sk, an, hoces.find_children("*", "Skeleton3D", true, false)[0], vuelan, "hoz4_", ModeloMantis.LARGO_HOZ)
+	mantis.free()
+	hoces.free()
+	for toma: Array in [["de frente", Vector3(0, 0, 2.5), 0.0], ["para atrás", Vector3(0, 0, -2.5), 0.0], ["en ronda", Vector3(3.5, 0, 0), -0.51], ["girando", Vector3.ZERO, 1.8]]:
+		await _probar_caminar(toma[0], toma[1], toma[2])
 	print("FALLAS: %d" % fallas)
 	quit(fallas)
+
+
+## Que los pies apoyados no patinen, que nunca queden menos de dos en el piso y que el pie caiga adelante del cuerpo.
+func _probar_caminar(como: String, rumbo: Vector3, gira: float) -> void:
+	var jefe: Node3D = load("res://jefes/mantis/mantis.tscn").instantiate()
+	jefe.set_physics_process(false)
+	root.add_child(jefe)
+	await process_frame
+	var m: ModeloMantis = jefe.modelo
+	m.set_process(false)
+	var antes: Array[Vector3] = []
+	var patina := 0.0
+	var menos := 4
+	var adelante := 0.0
+	var atras := 0.0
+	var pasos := 0
+	for i in 360:
+		jefe.rotate_y(gira / 60.0)
+		var v := jefe.global_basis * rumbo
+		jefe.position += v / 60.0
+		m.velocidad = v
+		var apoyados := m._pies.map(func(p: ModeloMantis.Pie) -> bool: return p.paso < 0.0)
+		m._process(1.0 / 60.0)
+		if i > 60:
+			var en_piso := 0
+			for k in 4:
+				var p: ModeloMantis.Pie = m._pies[k]
+				if p.paso >= 0.0:
+					pasos += int(apoyados[k])
+					continue
+				en_piso += 1
+				if apoyados[k]:
+					patina = maxf(patina, p.lugar.distance_to(antes[k]))
+				var d := (p.lugar - m.global_transform * p.casa).dot(v.normalized())
+				adelante = maxf(adelante, d)
+				atras = maxf(atras, -d)
+			menos = mini(menos, en_piso)
+		antes.assign(m._pies.map(func(p: ModeloMantis.Pie) -> Vector3: return p.lugar))
+	_comprobar(patina < 0.01, "%s: los pies apoyados no patinan (%.3f por cuadro)" % [como, patina])
+	_comprobar(menos >= 2 and pasos >= 12, "%s: siempre dos en el piso (%d), %d pasos en 5 s" % [como, menos, pasos])
+	if rumbo != Vector3.ZERO:
+		_comprobar(absf(adelante - atras) < 0.3 and adelante > 0.3, "%s: pisa adelante y termina atrás (%.2f y %.2f)" % [como, adelante, atras])
+	jefe.free()
 
 
 ## Que cada ataque de ataques_mantis.gd tenga su animación, que la hoja vaya más rápido justo cuando pega, y que los pies no patinen.

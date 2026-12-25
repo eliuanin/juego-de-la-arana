@@ -12,7 +12,7 @@ const ANIMACIONES := {
 ## Las que siguen un tiempo de la pelea: tienen que durar lo mismo, o el cuerpo va por un lado y el ataque por otro.
 const TIEMPOS := {
 	"salto_carga": Sapo.SALTO_AVISO, "salto_vuelo": Sapo.SALTO_VUELO, "inflar": Sapo.INFLAR_AVISO,
-	"desinflar": Sapo.DESCANSO.inflar, "reverencia": Sapo.ARRANQUE,
+	"desinflar": Sapo.DESCANSO.inflar, "reverencia": Sapo.ARRANQUE, "saludo": Sapo.SALUDO,
 }
 const BUCLES := ["reposo", "girar", "lengua_tira", "mareado", "inflado"]
 ## Una termina donde empieza la otra.

@@ -11,11 +11,14 @@ extends CharacterBody3D
 ## - inflar: infla la panza y los cortes rebotan contra quien pega. Hay que esperar a que se desinfle.
 ## Con menos de media vida se enoja: hace todo más rápido y suma el redoble, cinco golpes de tambor seguidos,
 ## cada uno más rápido que el anterior.
-## Es un jefe de temple, no de furia: al empezar saluda con una reverencia (durante el arranque, que ya
-## existía), la sigue con la mirada sin apurarse, casi no se inmuta con los golpes y, si la vence, se
+## Es un jefe de temple, no de furia: se presenta con un saludo largo, mientras la cámara lo mira a él (entrar);
+## al empezar de nuevo hace solo la reverencia, durante el arranque. La sigue con la mirada sin apurarse, casi no se inmuta con los golpes y, si la vence, se
 ## inclina ante ella. Los movimientos son del modelo (modelo_sapo.gd) y siguen los tiempos de acá, no al revés.
 ## El origen está en el piso, en el centro del sapo, y mira a +Z.
 ## Las zonas que reciben golpes son las de la escena, con las mismas formas que el choque.
+
+## Se presentó: ver terrarios/pelea.gd.
+signal se_presento
 
 ## Los golpes de tambor: hacia dónde sale cada onda (en grados), cuándo pega la mano y cómo son.
 ## "ambar" es el color del agua: celeste el golpe común, ámbar los más fuertes.
@@ -33,6 +36,11 @@ const PARCHE := Vector3(0, 2.4, 5.9)
 
 ## Descanso antes del primer ataque, y después de cada uno. Ahí es cuando se le puede pegar tranquilo.
 const ARRANQUE := 2.0
+## El saludo largo: cuándo apoya las manos en el tambor (ahí suena y sale su nombre), cuánto dura entero, y cuánto
+## espera después para atacar. Mientras se presenta no ataca y los cortes le rebotan.
+const SALUDO_TAMBOR := 6.0
+const SALUDO := 6.8
+const SALUDO_ESPERA := 1.2
 const DESCANSO := {"golpe_tambor": 0.7, "golpe_doble": 1.0, "salto": 1.6, "lengua": 1.0,
 	"inflar": 1.4, "redoble": 1.8, "tragar": 2.6}
 ## El costado izquierdo (+X) es de piedra: un corte de katana ahí hace esta parte del daño. Desde dónde empieza.
@@ -103,6 +111,8 @@ const RUGIDO := 1.1
 ## Si es falso, no arranca ataques solo.
 @export var ataca := true
 
+var presentandose := false
+var _saludo: Tween
 var ataque := ""           ## vacío = descansando
 var azar := RandomNumberGenerator.new()
 var _t := 0.0
@@ -167,6 +177,31 @@ func _saludar() -> void:
 	Sonidos.tocar(self, "sapo_croa", -2.0, 0.85)
 
 
+## La pelea arranca con el saludo, y la cámara lo muestra. corta: al empezar de nuevo, que ya se lo vio.
+func entrar(corta := false) -> void:
+	presentandose = true
+	get_tree().call_group("camara_accion", "presentar", self)
+	_saludo = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	var pasos := _saludo
+	if corta:  # la reverencia ya la empezó _saludar
+		pasos.tween_callback(_listo.bind(0.0)).set_delay(ARRANQUE)
+		pasos.tween_callback(se_presento.emit)
+		return
+	modelo.hacer("saludo")
+	pasos.tween_callback(func() -> void:
+		Sonidos.tocar(self, "sapo_tambor", 0.0, 0.85)
+		get_tree().call_group("camara_accion", "sacudir", 0.12)
+		se_presento.emit()).set_delay(SALUDO_TAMBOR)
+	pasos.tween_callback(_listo.bind(SALUDO_ESPERA)).set_delay(SALUDO - SALUDO_TAMBOR)
+
+
+## Terminó de saludar: la cámara vuelve con la araña y empieza la pelea.
+func _listo(espera: float) -> void:
+	presentandose = false
+	_descanso = espera
+	get_tree().call_group("camara_accion", "presentar", null)
+
+
 func _physics_process(delta: float) -> void:
 	if vida.actual <= 0.0 and not _volando:
 		return
@@ -204,7 +239,7 @@ func _descansar(delta: float) -> void:
 	_descanso -= delta
 	var arana := _rival()
 	modelo.girando = false
-	if not ataca or not arana:
+	if not ataca or not arana or presentandose:
 		return
 	var falta := _girar(delta, arana.global_position)
 	modelo.girando = falta > 0.12
@@ -735,6 +770,9 @@ func _inflar() -> void:
 func _defender(golpe: Golpe) -> Golpe.Resultado:
 	if not golpe.autor is Arana:
 		return Golpe.Resultado.RECIBIDO
+	if presentandose:
+		golpe.suena_desviado = "sapo_rebota"
+		return Golpe.Resultado.DESVIADO
 	if inflado:
 		golpe.suena_desviado = "sapo_rebota"
 		_rebotar.call_deferred(golpe.autor, minf(golpe.dano * REBOTE_PARTE, REBOTE_TOPE))
@@ -870,6 +908,9 @@ func _armar_sombra() -> void:
 ## Vencido no ataca más, no recibe golpes ni atrae los cortes, y sus ondas desaparecen.
 ## Si lo vencen en el aire, primero termina de caer.
 func _vencido() -> void:
+	if presentandose:
+		_saludo.kill()
+		_listo(0.0)
 	_quitar_ondas()
 	lluvia.parar()
 	inflado = false

@@ -29,7 +29,8 @@ Cuándo pega cada ataque lo decide `juego/jefes/sapo/sapo.gd`; las animaciones s
 | `inflar`, `inflado` (bucle), `desinflar` | 0,57 + 1,20 + 1,40 s | traga aire, aguanta redondo, lo larga y queda cansado |
 | `girar` | 0,73 s, en bucle | pasos pesados en el lugar |
 | `furia` | 1,60 s | se levanta con los brazos abiertos y ruge |
-| `reverencia` | 2,00 s | palmas juntas y se inclina |
+| `reverencia` | 2,00 s | palmas juntas y se inclina: al empezar de nuevo, y cuando vence a la araña |
+| `saludo` | 6,80 s | la presentación: se yergue, junta las palmas, se inclina hondo y se queda abajo, y apoya las manos en el tambor (suena a los 6,00 s) |
 | `vencido` | 3,20 s | tambalea, se sienta, junta las manos sobre el tambor y baja la cabeza; queda así |
 
 En los dos golpes los pies no se mueven. La panza que tiembla, los papeles que se atrasan y la muñeca floja no se animan a mano: los calcula `carne()` en `movimientos.py`, en todo lo que no es bucle. Las poses clave se unen sin frenar en cada una (`_curva`). Los gestos chicos (parpadeo, mirarla, acomodarse) los suma `modelo_sapo.gd` encima.
