@@ -80,6 +80,14 @@ const CUBRE_CERCA := 5.0
 const CUBRE_DESDE := 0.12
 const CUBRE_FRENTE := 80.0
 const CUBRE_AGUANTA := 2.0
+## El ataque en caída no le entra nunca (pedido de DrSaper): se corre de un dash al costado, y si puede contesta. A qué
+## distancia lo ve venir, cuánto antes de que llegue se corre (o a qué altura, si viene de un salto bajo), cuán lejos y
+## qué tan rápido.
+const ESQUIVA_CERCA := 6.0
+const ESQUIVA_ANTES := 0.22
+const ESQUIVA_ALTO := 2.0
+const ESQUIVA_LEJOS := 6.0
+const ESQUIVA := 28.0
 ## Cuánto queda descubierta cuando pierde la postura.
 const POSTURA_ROTA := 2.4
 ## Más arriba que esto no la alcanza, y espera a que baje.
@@ -105,6 +113,7 @@ var _ultimo := ""
 var _van := 0               # cuántos lleva sin alejarse
 var _cadena := 0            # cuántos cortes seguidos le van
 var _ultimo_corte := -INF
+var _queda_rota := 0.0      # si esquivó estando sin postura, cuánto le faltaba
 var _reloj := 0.0
 var _cubrio := -INF
 var combate: CombateMantis
@@ -161,6 +170,8 @@ func _physics_process(delta: float) -> void:
 		var rapidez := _rapidez()
 		modelo.rapidez = rapidez
 		_t += delta * rapidez
+		if _le_cae(arana):
+			_esquivar(arana)
 		if estado == "ataque":
 			_atacar(delta * rapidez, arana)
 		else:
@@ -191,6 +202,15 @@ func _comportarse(delta: float, ella: Vector3) -> void:
 	if not se_mueve and estado not in ["saludo", "entrada"]:
 		return
 	match estado:
+		"esquiva":
+			if _ir_a(_meta, ESQUIVA, delta) or _t >= _dura:
+				modelo.inclinada = 0.0
+				if _queda_rota > 0.0:
+					_pasar("rota", _queda_rota)
+				elif ataca and ella.y - global_position.y < ALTURA and not _vencio():
+					_empezar_ataque(_elegir(lejos))
+				else:
+					_rondar()
 		"entrada":
 			if not _entrada.pasar(delta, ella):
 				_entrada.terminar()
@@ -331,6 +351,43 @@ func _romper() -> void:
 	Sonidos.tocar(self, "golpe_caparazon", 4.0, 0.7)
 
 
+# ---- esquivar el ataque en caída
+
+func _le_cae(arana: Arana) -> bool:
+	if not se_mueve or estado in ["entrada", "saludo", "esquiva"] or not arana.katana.cayendo():
+		return false
+	var d := arana.global_position - global_position
+	if Vector2(d.x, d.z).length() > ESQUIVA_CERCA:
+		return false
+	var alto := d.y - modelo.scale.x * ESQUIVA_ALTO
+	return alto < 0.0 or alto < -arana.velocity.y * ESQUIVA_ANTES
+
+
+## Al costado de por donde viene, para el lado que tenga más lugar.
+func _esquivar(arana: Arana) -> void:
+	_queda_rota = _dura - _t if estado == "rota" else 0.0
+	if estado == "ataque":
+		combate.cortar()
+	collision_layer = CAPA
+	_sigue = ""
+	var viene := (global_position - arana.global_position) * Vector3(1, 0, 1)
+	var va := arana.velocity * Vector3(1, 0, 1)
+	viene = va if va.length() > 2.0 else viene
+	viene = viene.normalized() if viene.length() > 0.1 else global_basis.z
+	var mejor := -1.0
+	for giro: float in [PI * 0.4 * _lado, -PI * 0.4 * _lado, PI * 0.75, -PI * 0.75]:
+		var lugar := _adentro(global_position + viene.rotated(Vector3.UP, giro) * ESQUIVA_LEJOS)
+		var libre := minf(lugar.distance_to(global_position), ESQUIVA_LEJOS - 0.5)
+		if libre > mejor:
+			mejor = libre
+			_meta = lugar
+	_lado = -_lado
+	_pasar("esquiva", 0.7)
+	modelo.agazapada = 0.0
+	modelo.inclinada = 0.5
+	Sonidos.tocar(self, "dash", 3.0, 1.1)
+
+
 # ---- cubrirse
 
 ## Le tiran otro corte: si ya le encadenaron varios, casi siempre lo para.
@@ -423,6 +480,10 @@ func _defender(golpe: Golpe) -> Golpe.Resultado:
 	if estado in ["entrada", "cambio"]:
 		return Golpe.Resultado.IGNORADO
 	if golpe.autor is Arana and not golpe.de_lejos:
+		if se_mueve and (golpe.autor as Arana).katana.cayendo():  # nunca le entra
+			if estado not in ["esquiva", "saludo"]:
+				_esquivar.call_deferred(golpe.autor)
+			return Golpe.Resultado.IGNORADO
 		var para := _para(golpe)
 		var d := to_local((golpe.autor as Node3D).global_position)
 		if absf(atan2(d.x, d.z)) < deg_to_rad(CUBRE_FRENTE):
