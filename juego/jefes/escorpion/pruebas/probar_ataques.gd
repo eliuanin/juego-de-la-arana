@@ -371,8 +371,9 @@ func _pelea() -> void:
 		if habia_otro[i]:
 			peor_racha = maxi(peor_racha, racha)
 	print("  en 4 minutos: %s; recibió %d golpes; cortes a él %d; lo más que tardó en volver a atacar %.1f s; la araña estuvo trepada %d s" % [cuenta, golpes.size(), cortes, peor_espera / 120.0, arriba / 120])
+	# el coletazo suelto pide que se le quede atrás, con lugar: lo mira probar_pegada
 	# la embestida solo sale si la araña se va lejos, y esta casi no se despega: la mira probar_patrones
-	_comprobar(cuenta.has_all(["pinzazo", "zurdazo", "aguijonazo", "tenaza", "coletazo", "barrida"]), "usa todos los ataques de cerca")
+	_comprobar(cuenta.has_all(["pinzazo", "zurdazo", "aguijonazo", "tenaza", "vuelta", "barrida"]), "usa todos los ataques de cerca")
 	_comprobar(peor_racha <= 2, "no repite el mismo patrón más de %d seguidas si tiene otro para elegir" % peor_racha)
 	_comprobar(peor_espera < 120 * 20, "no se queda trabado")
 	_comprobar(afuera < 0.5 and arana_afuera < 0.2, "ninguno sale de la arena")

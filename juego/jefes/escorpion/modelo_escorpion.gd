@@ -114,6 +114,7 @@ func _ready() -> void:
 	for nombre: String in EN_BUCLE:
 		animacion.get_animation(nombre).loop_mode = Animation.LOOP_LINEAR
 	_espejar("pinzazo", "zurdazo")
+	_espejar("coletazo", "coletazo_espejo")
 	for malla: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		_vestir(malla)
 	_cuerpo = esqueleto.find_bone("cuerpo")
