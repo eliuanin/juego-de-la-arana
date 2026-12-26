@@ -207,8 +207,8 @@ func _mantis() -> void:
 		await _esperar(0.3)
 		await _entera(e)
 		var lejos := jefe.global_position.distance_to(e.arana.global_position)
-		_ver(absf(lejos - MuerteMantis.FRENTE_A) < 1.5, "fue hasta la araña (quedó a %.1f)" % lejos)
-		_ver(jefe.modelo.agazapada > 1.5 and not jefe.modelo.con_hoces(), "quedó arrodillada y sin hoces")
+		_ver(absf(lejos - MuerteMantis.FRENTE_A) < 1.5, "la araña se le acercó (quedó a %.1f)" % lejos)
+		_ver(jefe.modelo.hunde > 0.8 and jefe.modelo.encima["cadera"].z < -0.4 and not jefe.modelo.con_hoces(), "quedó tirada de costado y sin hoces")
 		e.free()
 
 
