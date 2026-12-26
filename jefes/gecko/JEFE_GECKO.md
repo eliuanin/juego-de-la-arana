@@ -11,7 +11,9 @@ Cuarto jefe, elegido por DrSaper: un gecko soldado que sigue de guardia porque n
 - `fuentes/`: el código que lo genera. `python3 armar_gecko.py CARPETA` rehace todo en medio minuto. Las formas están en `piezas_gecko.py`, los colores en `pintura_gecko.py`. Usa `formas.py` de la mantis.
 - `fuentes/capturar_gecko.gd` y `capturar_fase2_gecko.gd`: las fotos. Leen el `.glb` directo, sin importarlo al juego.
 
-En Blender mira hacia -Y; en Godot, hacia +Z. El origen está en el piso. Está hecho en la medida del juego, con escala 1.
+En Blender mira hacia -Y; en Godot, hacia +Z. El origen está en el piso. Está hecho en la medida del juego, con escala 1. El tronco se alarga al final (`LARGO` en `piezas_gecko.py`).
+
+Pedido por DrSaper: mirada enojada y no triste (el párpado baja del lado del hocico), más distancia entre las patas de adelante y las de atrás, y los dedos de atrás apuntando para adelante.
 
 ## Mallas
 - `cuerpo` (termina en el muñón) y `ojos`, aparte para encenderlos.

@@ -32,12 +32,12 @@ def piel(datos, pos, normal, usado):
     # pecas claras y oscuras
     pon(cu & ~pan & (ruido(pos, .085, 21) > 1.55), CLARO); pon(cu & ~pan & (ruido(pos, .10, 31) > 1.75), CARBON, .85)
     # yemas: laminillas por debajo, que se ven cuando trepa
-    pie = es(Z.PIEL) & (z < .13) & (ax > 1.3); pon(pie, PANZA); pon(pie & (arr < -.4) & (np.sin(np.hypot(ax - 2.2, y - np.where(y < 0, -1.86, 2.12)) * 62) > .1), HUMO)
+    pie = es(Z.PIEL) & (z < .13) & (ax > 1.3); pon(pie, PANZA); pon(pie & (arr < -.4) & (np.sin(np.hypot(ax - 2.2, y - np.where(y < 0, Z.BRAZO[3][1], Z.PATA[3][1])) * 62) > .1), HUMO)
     # cabeza: máscara oscura que sale del ojo para atrás, ojeras, y dos rayas en la frente
     q = np.stack([ax, y, z], -1) - Z.OJOS; r = np.linalg.norm(q, axis=-1); ca = es(Z.PIEL) & (y < -1.5)
     raya = ca & (np.abs(z - 1.42 + .10 * (y + 2.7) + .03 * n1) < .10) & (y > -2.8) & (ax > .3); pon(raya, CARBON)
     pon(ca & (y < -2.9) & (np.abs(ax - .16 - .30 * (y + 3.8)) < .045) & (arr > .3), HUMO)
-    pon(ca & (r < Z.R_OJO + .19 + .03 * n1) & (z < Z.OJOS[2] + .10), hexc('5E4657')); pon(ca & (r < Z.R_OJO + .10) & (z < Z.OJOS[2] + .12), hexc('352632'))
+    pon(ca & (r < Z.R_OJO + .13 + .03 * n1) & (z < Z.OJOS[2] + .10), hexc('5E4657')); pon(ca & (r < Z.R_OJO + .08) & (z < Z.OJOS[2] + .12), hexc('352632'))
     # boca por dentro y muñón
     lb = es(Z.PIEL) & (y < -2.3) & (np.abs(Z._boca(np.stack([ax, y, z], -1))) < .035); pon(lb, HONDO)
     mu = (es(Z.PIEL) & (y > Z.CORTE - .06) & (normal[..., 1] > .6) & (ax < .6)) | (es(Z.COLA) & (y < Z.CORTE + .06) & (normal[..., 1] < -.5)); rr = np.hypot(x, z - .93); pon(mu, CARNE); pon(mu & (np.abs(rr - .22 - .03 * n1) < .035), HONDO); pon(mu & (rr < .085), CLARO)

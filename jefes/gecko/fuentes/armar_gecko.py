@@ -63,10 +63,13 @@ for o in S.objects:
         m = bpy.data.materials[o.name]; o.data.materials.clear(); o.data.materials.append(m)
 for n, o in puestos.items(): o.data.materials.append(material(n, IP))
 
+for o in S.objects:                                                  # el tronco se alarga acá: la pintura ya está hecha
+    v = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get('co', v); o.data.vertices.foreach_set('co', Z.estirar(v.reshape(-1, 3)).astype(np.float32).ravel()); o.data.update()
+
 # ---------- esqueleto ----------
 ad = bpy.data.armatures.new('esqueleto'); arm = bpy.data.objects.new('gecko', ad); S.collection.objects.link(arm); solo(arm); bpy.ops.object.mode_set(mode='EDIT'); PADRE = {}
 for n, a, b, p in Z.huesos():
-    e = ad.edit_bones.new(n); e.head, e.tail = a, b; d = Vector(b) - Vector(a); e.align_roll(Vector((0, 1, 0)) if abs(d.z) > .6 * d.length else Vector((0, 0, 1))); PADRE[n] = p
+    a, b = Z.estirar(a), Z.estirar(b); e = ad.edit_bones.new(n); e.head, e.tail = a, b; d = Vector(b) - Vector(a); e.align_roll(Vector((0, 1, 0)) if abs(d.z) > .6 * d.length else Vector((0, 0, 1))); PADRE[n] = p
     if p: e.parent = ad.edit_bones[p]
 bpy.ops.object.mode_set(mode='OBJECT')
 for o in [o for o in S.objects if o.type == 'MESH']:
