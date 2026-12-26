@@ -105,7 +105,7 @@ a las hoces, y contesta con un tajo.
 
 **El último cruce** (`cruce_mantis.gd`). Con 1 de vida no cae. Aguanta de pie, se aleja, guarda las hoces y se agacha; baja la luz y se
 tapa la música. Espera quieta un rato que cambia cada vez (entre 1 y 3,2 s) y cruza la arena de un solo tajo, con el brillo de
-aviso de siempre. Desviarlo con F termina la pelea y arranca su muerte. Si no, saca 26 y lo repite. Mientras tanto nada más le
+aviso de siempre. Desviarlo con F termina la pelea y arranca su muerte. Si no, saca 20 y lo repite. Mientras tanto nada más le
 hace daño, y si la araña está trepada espera a que baje.
 
 **Sin carteles** (v1.45, pedido de DrSaper: se tiene que entender viendo el juego). Lo rojo se explica en el piso: antes de la medialuna
@@ -132,8 +132,7 @@ y los daños; `efecto_hoz.gd`, las medialunas y las hoces del piso. Los números
 - **Daño** (la araña tiene 100): combo 9, 9, 10, 10, 18. Contesta 22. Desenvaine 24. Tijera 9, 9 y la roja 26. Ráfaga
   8 cuatro veces y 12. Fase 2: contesta 26, combo largo 9, 9, la medialuna baja 14 y 20,
   medialunas 12 cada una y 20 el remate, clavada 16 y 26 las del piso, gancho 10, 12 (la levanta) y 20 en el aire. El
-  último cruce, 40. Eso es lo que dice la tabla: en la fase 2 y en el cruce saca el 65% (`FASE2_DANO`, v1.49, pedido de DrSaper
-  porque mataba al tercer error). Después de un golpe de lleno la araña no
+  último cruce, 20 (hasta la v1.48 eran 40). Después de un golpe de lleno la araña no
   recibe otro por 0,6 s, así que un combo entero no entra completo.
 - **Avisos**: la hoja brilla crema 0,35 s antes de cada golpe que se desvía, y roja 0,62 s antes de los que no.
 - **Elige** por distancia y peso, sin repetir el último. Después de cada ataque descansa: ahí se le pega. En la fase 2 es
