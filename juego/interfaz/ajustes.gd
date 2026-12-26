@@ -1,5 +1,5 @@
 class_name Ajustes
-## Lo que el jugador elige en Opciones: los volúmenes, la cámara (vista y sensibilidad) y los controles. Se guarda en
+## Lo que el jugador elige en Opciones: los volúmenes, la cámara (vista y sensibilidad), los controles y el modo inmortal. Se guarda en
 ## user://ajustes.cfg (en el navegador queda guardado en el navegador) y se carga la primera vez que
 ## alguien lo pide.
 
@@ -10,6 +10,7 @@ const DE_SIEMPRE := {
 	"volumen_general": 1.0, "volumen_musica": 1.0, "volumen_efectos": 1.0,
 	"sensibilidad_mouse": 1.0, "sensibilidad_mando": 1.0,
 	"vista_camara": 0.0,  # 0: la normal; 1: la misma que queda al fijar a un enemigo
+	"inmortal": 0.0,  # para probar el juego: con 1 los golpes se sienten, pero no sacan vida
 }
 
 ## Las acciones que se pueden cambiar en Controles, en el orden en que se muestran. Las de moverse
