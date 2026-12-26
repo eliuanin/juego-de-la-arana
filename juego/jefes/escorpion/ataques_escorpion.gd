@@ -23,7 +23,8 @@ const PATRONES := [
 		"zurda_aguijon": {"pasos": ["zurdazo", "aguijonazo"], "peso": 2.0},
 		"tenaza": {"pasos": ["tenaza"], "peso": 2.0},
 		"embestida_zurda": {"pasos": ["embestida", "zurdazo"], "peso": 3.0},
-		"cola": {"pasos": ["coletazo"], "peso": 6.0}},
+		"cola": {"pasos": ["coletazo", "vuelta"], "peso": 6.0},
+		"giro": {"pasos": ["vuelta"], "peso": 0.0}},
 	{  # los mismos comienzos, con un golpe más: el blanco se desvía, del rojo hay que salir
 		"uno_dos_aguijon": {"pasos": ["pinzazo", "pinzazo", "aguijonazo"], "peso": 2.0},
 		"uno_dos_tenaza": {"pasos": ["pinzazo", "pinzazo", "tenaza"], "peso": 3.0},
@@ -32,7 +33,8 @@ const PATRONES := [
 		"zurda_aguijon": {"pasos": ["zurdazo", "aguijonazo"], "peso": 2.0},  # sin la pinza derecha todavía puede
 		"zurdas_barrida": {"pasos": ["zurdazo", "zurdazo", "barrida"], "peso": 2.0},
 		"embestida_tenaza": {"pasos": ["embestida", "tenaza"], "peso": 3.0},
-		"cola": {"pasos": ["coletazo"], "peso": 6.0}},
+		"cola": {"pasos": ["coletazo", "vuelta"], "peso": 6.0},
+		"giro": {"pasos": ["vuelta"], "peso": 0.0}},
 	{  # ya no tiene aguijón: donde estaba, cierra con los látigos. Son siempre LATIGOS, y al final de cada combo se cansa
 		"uno_dos_latigos": {"pasos": ["pinzazo", "pinzazo", "latigos"], "peso": 3.0, "descansa": 1.2},
 		"uno_dos_tenaza": {"pasos": ["pinzazo", "pinzazo", "tenaza"], "peso": 2.5, "descansa": 1.2},
@@ -61,7 +63,11 @@ const DESCANSO_DESVIADO := 0.35
 const RITMO_VUELTA := 1.7
 ## Si la araña se le pone atrás no espera a terminar el descanso: a este rato ya le contesta con la cola.
 const COLA_ANTES := 0.05
-const COLA_ATRAS := 50.0  # grados desde su frente
+const COLA_ATRAS := 110.0  # grados desde su frente
+## El coletazo que entra la tira lejos: con qué velocidad sale, para afuera y para arriba.
+const COLA_TIRA := Vector2(12.0, 5.0)
+## A la que tiene pegada al costado las pinzas no lo dejan girar para encararla: gira pegando con la cola ("giro").
+const COSTADO := 45.0  # grados desde su frente; más de COLA_ATRAS ya es atrás
 ## Tomar aire: se queda quieto, agachado, sin girar ni atacar. Es el momento de comer una mosca (1,7 s) o de
 ## pegarle. Son dos en toda la pelea: uno en cada cambio de fase, después del rugido.
 const AIRE_DURA := 3.2    # segundos
@@ -121,6 +127,13 @@ const TRABADO_CERCA := ARANA + 4.0 * TAMANO
 const SACUDE_GIRO := 9.0     # radianes por segundo
 ## Desde qué altura de su cuerpo cortan también las armas, para que no le pasen por encima a la que tiene pegada.
 const CUERPO := 0.8
+## Antes de girar con la cola toma envión para el otro lado, hasta tenerla a estos grados: si no, la cola arrancaría ya pasada.
+const ENVION := 120.0
+const ENVION_GIRO := 3.4  # radianes por segundo
+## Por dónde pasa la punta de la cola en "vuelta" (cuadro, x, z en sus ejes, sin contar el giro), para no cruzar el vidrio.
+const VUELTA_COLA: Array[Vector3] = [Vector3(6, 8.1, 3.4), Vector3(15, 4.6, 6.7), Vector3(18, 10.6, -1.0), Vector3(21, 9.2, -6.8), Vector3(24, -0.8, -11.9),
+	Vector3(27, -9.8, -5.5), Vector3(30, -10.5, 0.4), Vector3(33, -8.7, 3.0)]
+const VUELTA_CORRE := 0.9  # cuánto se puede correr mientras avisa, para que entre
 ## Lo que tiene que haber libre alrededor para dar la vuelta con la barrida.
 const VUELTA_LUGAR := 6.5
 ## Cuántas veces seguidas puede repetir el mismo patrón, si tiene otro para elegir.
@@ -138,6 +151,7 @@ const COLOR_NO_DESVIABLE := Color("ff3b2f")
 ## apunta: hacia dónde pone a la araña mientras avisa, en grados desde su frente (180 = la cola). giro: radianes por segundo.
 ## contorno: cuánto ocupa (adelante, atrás, a los costados), para no atravesar paredes.
 ## se_da_vuelta: el lugar que ocupa se mira con él ya girado, que es como pega.
+## encara: gira de una hasta quedar de frente a la araña, y la cola la barre en el camino. Para la izquierda va en espejo.
 ## anima: qué animación usa, si no es la de su nombre. chico: al desviarlo gasta POSTURA_CHICO.
 ## armas: hueso, principio y final de lo que lastima, en ejes del hueso.
 const LISTA := {
@@ -184,6 +198,15 @@ const LISTA := {
 		"distancia": Vector2(0, ARANA + 5.5 * TAMANO), "angulo": Vector2(0, 180),
 		"acercar": 0.0, "avance": 0.0, "contorno": Vector3(3.8, 8.1, 7.4) * TAMANO, "se_da_vuelta": true,  # con la cola encogida (cola_corta)
 		"apunta": 180.0, "giro": 9.0,
+		"armas": [["cola2", Vector3.ZERO, Vector3(0, 0.8, 0)], ["cola3", Vector3.ZERO, Vector3(0, 0.85, 0)], ["cola4", Vector3.ZERO, Vector3(0, 0.9, 0)],
+			["cola5", Vector3.ZERO, Vector3(0, 0.95, 0)], ["aguijon", Vector3.ZERO, Vector3(0, 1.4, 0.33)]]},
+	"vuelta": {  # el segundo coletazo: con el envión se da vuelta y la encara, le pegue o no
+		"anima": "coletazo",
+		"dano": 18.0, "fuerza": 1.5, "desviable": true,
+		"ritmo_aviso": 1.3, "fija": 18, "pega": Vector2(19, 30),
+		"distancia": Vector2(0, ARANA + 5.5 * TAMANO), "angulo": Vector2(COSTADO, 180),
+		"acercar": 0.0, "avance": 0.0, "contorno": Vector3(3.8, 8.1, 7.4) * TAMANO, "encara": true,
+		"apunta": 0.0, "giro": 0.0,
 		"armas": [["cola2", Vector3.ZERO, Vector3(0, 0.8, 0)], ["cola3", Vector3.ZERO, Vector3(0, 0.85, 0)], ["cola4", Vector3.ZERO, Vector3(0, 0.9, 0)],
 			["cola5", Vector3.ZERO, Vector3(0, 0.95, 0)], ["aguijon", Vector3.ZERO, Vector3(0, 1.4, 0.33)]]},
 }

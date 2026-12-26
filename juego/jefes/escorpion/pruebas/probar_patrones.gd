@@ -40,14 +40,19 @@ func _armar(fase: int, nombre: String) -> void:
 	if Ataques.PATRONES[fase - 1][nombre].pasos[0] == "embestida":
 		lejos = 16.0
 		esc._espera_embestida = 0.0
-	var atras: bool = Ataques.PATRONES[fase - 1][nombre].pasos[0] == "coletazo"
+	var primero: String = Ataques.PATRONES[fase - 1][nombre].pasos[0]
+	var atras := primero == "coletazo"
+	var donde := Vector3(0, 0, -lejos if atras else lejos)
+	if primero == "vuelta":
+		donde = Vector3(4.6, 0, 0)
+	var mira := atan2(-donde.x, -donde.z)
 	arana.direccion = Vector2.ZERO
-	arana.colocar(Vector3(0, 0, -lejos if atras else lejos))
-	arana.rotation.y = 0.0 if atras else PI
+	arana.colocar(donde)
+	arana.rotation.y = mira
 	await _pasar(150)
-	arana.colocar(Vector3(0, 0, -lejos if atras else lejos))
+	arana.colocar(donde)
 	# si venía girando de un corte, quedaría de costado: la guardia solo cubre el frente
-	arana.rotation.y = 0.0 if atras else PI
+	arana.rotation.y = mira
 	arana.vida.actual = arana.vida.maxima
 	esc.vida.actual = esc.vida.maxima
 	golpes = 0
@@ -92,9 +97,9 @@ func _probar() -> void:
 	await _armar(1, "cola")
 	esc.ataca = true
 	esc._pausa = Ataques.DESCANSO[0]
-	for i in 90:
-		if hechos.is_empty(): await _pasar(1)
-	_comprobar(hechos == Array(["coletazo"], TYPE_STRING, "", null), "si se le pone atrás, responde con la cola")
+	for i in 300:
+		if hechos.size() < 2: await _pasar(1)
+	_comprobar(hechos == Array(["coletazo", "vuelta"], TYPE_STRING, "", null), "si se le pone atrás, responde con la cola y se da vuelta")
 	while esc.ataque: await _pasar(1)
 	esc.ataca = false
 

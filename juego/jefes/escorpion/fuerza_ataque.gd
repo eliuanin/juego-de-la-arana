@@ -19,6 +19,7 @@ const ATAQUES := {
 	"tenaza": {"color": ROJO, "armas": [0, 1], "tamano": 1.0, "clava": 0.0, "fuerza": 0.0},
 	"coletazo": {"color": VENENO, "armas": [4], "tamano": 1.4, "clava": 0.0, "fuerza": 0.0, "arrastra": true},
 	"barrida": {"color": VENENO, "armas": [4], "tamano": 1.4, "clava": 0.0, "fuerza": 0.0, "arrastra": true},
+	"vuelta": {"color": VENENO, "armas": [4], "tamano": 1.4, "clava": 0.0, "fuerza": 0.0, "arrastra": true},
 }
 const DURA := 0.45          # segundos que dura el estallido del golpe
 const ROMPE := 3.4          # hasta dónde se raja el piso con el golpe más fuerte

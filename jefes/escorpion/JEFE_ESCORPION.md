@@ -79,3 +79,17 @@ Pedido de DrSaper después de ganarle en la v1.27: "muy muy fácil", "me usó si
 - Descansos: 0,75 / 0,55 / 0,45 s, y 1,2 al terminar un combo de la tercera (antes 1,0 / 0,65 / 0,45 y 1,5).
 - Postura: aguanta lo mismo, pero desviarle pinzazo, zurdazo o látigo gasta medio (`POSTURA_CHICO`): con combos más largos quedaría siempre abierto.
 - Crías: aguantan dos golpes, sea cual sea la fuerza (`AGUANTA` en `cria_escorpion.gd`). Con el primero salen despedidas.
+
+## Atrás y al costado (v1.34)
+Pedido de DrSaper: atrás tiraba hasta cuatro coletazos seguidos, y al costado se quedaba trabado.
+- Atrás (`cola`, a más de `COLA_ATRAS` = 110° de su frente): el primer coletazo, si entra, la tira lejos (`COLA_TIRA`). Con el segundo (`vuelta`) gira
+  de una y queda de frente, le pegue o no. Los dos se desvían.
+- Al costado (`giro`, a más de `COSTADO` = 45° y pegada): hace la `vuelta` directamente. Toma envión para el otro
+  lado (`ENVION`) y gira por el lado corto barriéndola; para el otro costado usa la animación en espejo. Antes mira que la cola no cruce el
+  vidrio (`VUELTA_COLA`).
+- Por qué se trababa: el choque de las pinzas daba contra la araña y no lo dejaba girar, y entre 45° y 75° la contaba como si estuviera de frente. El
+  tamaño del choque está bien; el arreglo es que gire atacando, sin mirar a la araña.
+- Sin lugar para la cola (vidrio o una roca), sin aguijón (tercera fase), o si ya usó la cola recién: se sacude con las pinzas
+  (`_empezar_sacudida`) y también queda de frente.
+- No repite la cola hasta hacer otra cosa, ni la usa después de una `barrida`: ahí quedó de espaldas a propósito, para que le peguen.
+- Prueba: `probar_pegada.gd`.

@@ -21,6 +21,7 @@ const ColasLatigo := preload("res://jefes/escorpion/colas_latigo.gd")
 const Cria := preload("res://jefes/escorpion/cria_escorpion.gd")
 const Entrada := preload("res://jefes/escorpion/entrada_escorpion.gd")
 ## Qué suena cuando sale cada golpe (ver sonido/sonidos.gd).
+const DE_COLA := ["coletazo", "barrida", "vuelta"]
 const SUENA := {"pinzazo": "escorpion_pinza", "zurdazo": "escorpion_pinza", "tenaza": "escorpion_tenaza", "aguijonazo": "escorpion_cola", "coletazo": "escorpion_cola"}
 
 const TAMANO := Ataques.TAMANO
@@ -46,7 +47,7 @@ const TENAZA_LLEGA := 6.5
 @export var distancia_seguir := Ataques.ARANA + 4.2 * TAMANO
 @export var ataca := true
 ## Los ataques que usa. Una fase nueva puede cambiar esta lista.
-@export var ataques: Array[String] = ["pinzazo", "zurdazo", "aguijonazo", "tenaza", "coletazo", "barrida", "embestida"]
+@export var ataques: Array[String] = ["pinzazo", "zurdazo", "aguijonazo", "tenaza", "coletazo", "barrida", "vuelta", "embestida"]
 
 ## Contorno del modelo visto de arriba (x, z), en su tamaño original, para no meter pinzas ni cola en el vidrio.
 const CONTORNO: Array[Vector2] = [
@@ -217,6 +218,9 @@ var _t_aire := 0.0            # cuánto le falta quieto
 var _cortes_aire := 0         # cuántos cortes recibió mientras tomaba aire
 var _arriba := false          # la araña está trepada: la espera cerca
 var _pegando := false
+var _giro_total := 0.0        # lo que tiene que girar con "vuelta", y lo que lleva
+var _giro_hecho := 0.0
+var _giro_lado := 1.0
 var _perdido := false         # el golpe dio contra algo que la tapaba
 var _hartos: Array[float] = []  # cuándo le entraron los últimos cortes
 var _se_cubre := false          # está harto: se cubre en cuanto puede
@@ -340,9 +344,11 @@ func _physics_process(delta: float) -> void:
 			elif _pausa <= 0.0 and _quiere_enterrar():
 				_empezar_enterrar()
 			elif _pausa <= 0.0 and _la_tiene_pegada(delta):
-				_empezar_empujon()
-			elif _la_tiene_atras():
-				hacer_patron("cola")
+				if _sacude:
+					_empezar_sacudida()
+				else:
+					_empezar_empujon()
+			elif _contesta_con_la_cola():
 				ritmo = _atacar(delta)
 			elif _pausa <= 0.0 and _elegir():
 				ritmo = _atacar(delta) if ataque else 1.0  # los látigos arrancan solos
@@ -398,7 +404,7 @@ func _physics_process(delta: float) -> void:
 	var vencido := SE_VENCE if estado in [Estado.DESVIADO, Estado.AIRE] else 0.0
 	modelo.position.y = lerpf(modelo.position.y, -vencido, 1.0 - exp(-9.0 * delta))
 	var agacha: bool = estado in [Estado.REPOSO, Estado.SIGUIENDO, Estado.GOLPEADO, Estado.AIRE] and modelo.techo_bajo()
-	modelo.cola_corta = move_toward(modelo.cola_corta, float(ataque == "barrida"), delta * 5.0)
+	modelo.cola_corta = move_toward(modelo.cola_corta, float(ataque in ["barrida", "vuelta"]), delta * 5.0)
 	modelo.cola_baja = move_toward(modelo.cola_baja, 1.0 if agacha else 0.0, delta * (2.5 if agacha else 6.0))
 	modelo.actualizar(delta, ritmo, estado != Estado.MUERTO)
 	_mover_cola_solida()
@@ -482,7 +488,7 @@ func _termino_de_entrar() -> void:
 ## Lleva los choques a donde quedó la cola. Mientras la usa para pegar no choca: ahí manda el golpe, que
 ## se esquiva o se desvía. Un tramo se vuelve sólido recién cuando no tiene a la araña adentro, así no la escupe.
 func _mover_cola_solida() -> void:
-	var golpea: bool = ataque in ["aguijonazo", "coletazo", "barrida"] or estado in [Estado.ENTERRANDO, Estado.ESCUPIENDO, Estado.EMPUJANDO]
+	var golpea: bool = ataque in ["aguijonazo", "coletazo", "barrida", "vuelta"] or estado in [Estado.ENTERRANDO, Estado.ESCUPIENDO, Estado.EMPUJANDO]
 	var acorralada := _acorralada()
 	for i in _cola_solida.size():
 		var choque := _cola_solida[i]
@@ -552,12 +558,18 @@ func _elegir() -> bool:
 	var suma := 0.0
 	for nombre: String in lista:
 		var pasos: Array = lista[nombre].pasos
+		if lista[nombre].peso <= 0.0:  # solo sale de respuesta
+			continue
+		if pasos[0] == "latigos" and _ultimo.begins_with("latigos") and _la_tiene_al_costado():  # con los látigos no se da vuelta
+			continue
 		if not pasos.all(func(p: String) -> bool: return (p in ataques or p == "latigos") and _puede(p)) or not _le_llega(pasos[0]):
 			continue
 		pesos[nombre] = lista[nombre].peso
 		suma += pesos[nombre]
-	# con la cola no insiste ni aunque sea lo único que llega: se da vuelta
-	if (pesos.size() > 1 or _ultimo == "cola") and _repetidos >= Ataques.SEGUIDOS and pesos.has(_ultimo):
+	if pesos.has("cola") and not _puede_con_la_cola():
+		suma -= pesos["cola"]
+		pesos.erase("cola")
+	if pesos.size() > 1 and _repetidos >= Ataques.SEGUIDOS and pesos.has(_ultimo):
 		suma -= pesos[_ultimo]
 		pesos.erase(_ultimo)
 	for i in range(_recientes.size() - 1, -1, -1):  # primero descarta el último, después los de más atrás
@@ -577,18 +589,75 @@ func _elegir() -> bool:
 	return true
 
 
-## La araña se le puso atrás mientras descansaba: la cola la barre enseguida.
-func _la_tiene_atras() -> bool:
-	if _pausa > Ataques.DESCANSO[fase - 1] - Ataques.COLA_ANTES or not Ataques.PATRONES[fase - 1].has("cola"):
+## Si la araña se le puso atrás la barre enseguida, sin terminar el descanso, y con otro coletazo se da vuelta. Si la tiene
+## pegada al costado, gira pegando. Devuelve si empezó.
+func _contesta_con_la_cola() -> bool:
+	if _pausa > Ataques.DESCANSO[fase - 1] - Ataques.COLA_ANTES or not _puede_con_la_cola() or not _hay_a_quien() or _arriba or _tapada():
 		return false
-	if _pasos and _pasos.back() == "barrida" and _paso == _pasos.size() - 1:  # terminó de espaldas: es el momento de pegarle
+	if "coletazo" in ataques and _angulo_a_ella() > Ataques.COLA_ATRAS and _le_llega("coletazo"):
+		hacer_patron("cola")
+		return true
+	if _pausa <= 0.0 and "vuelta" in ataques and _la_tiene_al_costado() and _le_llega("vuelta"):
+		hacer_patron("giro")
+		return true
+	return false
+
+
+## Dos respuestas con la cola seguidas no: después de una, hace otra cosa. Tampoco si acaba de barrer: terminó de espaldas y es
+## el momento de pegarle.
+func _puede_con_la_cola() -> bool:
+	if not Ataques.PATRONES[fase - 1].has("cola") or not _puede("coletazo") or _ultimo in ["cola", "giro"]:
 		return false
-	if _ultimo == "cola" and _repetidos >= Ataques.SEGUIDOS:
-		return false
-	if not _hay_a_quien() or _arriba or _tapada() or not ("coletazo" in ataques and _puede("coletazo")):
-		return false
+	return not (_pasos and _pasos.back() == "barrida" and _es_el_ultimo())
+
+
+func _la_tiene_al_costado() -> bool:
+	return _angulo_a_ella() > Ataques.COSTADO and _lejos_de_ella() < Ataques.TRABADO_CERCA
+
+
+## Cuántos grados tiene a la araña desde su frente, para cualquier lado.
+func _angulo_a_ella() -> float:
+	if not is_instance_valid(objetivo):
+		return 0.0
 	var d := objetivo.global_position - global_position
-	return absf(angle_difference(rotation.y, atan2(d.x, d.z))) > deg_to_rad(Ataques.COLA_ATRAS) and _le_llega("coletazo")
+	return rad_to_deg(absf(angle_difference(rotation.y, atan2(d.x, d.z))))
+
+
+## Hay lugar para girar con la cola sin pasar el vidrio, y ninguna roca lo frena a mitad de camino.
+func _hay_lugar_para_girar() -> bool:
+	var falta := _giro_hacia_ella()
+	var lado := 1.0 if falta >= 0.0 else -1.0
+	var lugar := _lugar_para_girar(lado)
+	if lugar.distance_to(global_position) > Ataques.VUELTA_CORRE:
+		return false
+	for i in 7:
+		if _choca_con_el_escenario(lugar, rotation.y - lado * _envion(falta) + (falta + lado * _envion(falta)) * i / 6.0):
+			return false
+	return true
+
+
+func _giro_hacia_ella() -> float:
+	if not is_instance_valid(objetivo):
+		return 0.0
+	var d := objetivo.global_position - global_position
+	return angle_difference(rotation.y, atan2(d.x, d.z))
+
+
+## Lo que le falta girar para el otro lado antes de soltar la cola, en radianes.
+func _envion(falta: float) -> float:
+	return maxf(deg_to_rad(Ataques.ENVION) - absf(falta), 0.0)
+
+
+## El lugar más cercano donde la cola da toda la vuelta sin pasar el vidrio. lado: 1 gira a su izquierda, -1 en espejo.
+func _lugar_para_girar(lado: float) -> Vector3:
+	var a: Dictionary = Ataques.LISTA.vuelta
+	var falta := _giro_hacia_ella()
+	var desde := rotation.y - lado * _envion(falta)
+	var total := lado * fposmod(lado * falta + _envion(falta), TAU)
+	var puntos: Array[Vector2] = []
+	for c in Ataques.VUELTA_COLA:
+		puntos.append(Vector2(c.y * lado, c.z).rotated(-desde - total * smoothstep(float(a.fija), a.pega.y, c.x)))
+	return _adentro(global_position, 0.0, puntos)
 
 
 ## Desde donde está, ese golpe le puede llegar a la araña. "perdona" son grados de más hacia los costados.
@@ -612,6 +681,8 @@ func _le_llega(nombre: String, perdona := 0.0) -> bool:
 	var falta := rad_to_deg(absf(angle_difference(rotation.y, atan2(d.x, d.z))))
 	if lejos < a.distancia.x or lejos > a.distancia.y or falta < a.angulo.x or falta > a.angulo.y + perdona:
 		return false
+	if a.has("encara"):
+		return _hay_lugar_para_girar()
 	if a.has("se_da_vuelta"):  # mientras gira la cola le pasa por todos lados
 		var r: float = Ataques.VUELTA_LUGAR
 		if _adentro(global_position, 0.0, [Vector2(-r, -r), Vector2(r, r)] as Array[Vector2]).distance_to(global_position) > 0.5:
@@ -660,8 +731,9 @@ func _empezar_golpe(nombre: String) -> void:
 	ataque = nombre
 	cuadro = 0.0
 	estado = Estado.ATACANDO
-	modelo.reproducir(Ataques.anima(nombre), 0.12, true)
-	if Ataques.LISTA[nombre].acercar > 0.0 or Ataques.LISTA[nombre].has("se_da_vuelta"):
+	_giro_lado = 1.0 if _giro_hacia_ella() >= 0.0 else -1.0
+	modelo.reproducir("coletazo_espejo" if nombre == "vuelta" and _giro_lado < 0.0 else Ataques.anima(nombre), 0.12, true)
+	if Ataques.LISTA[nombre].acercar > 0.0 or Ataques.LISTA[nombre].has("se_da_vuelta") or Ataques.LISTA[nombre].has("encara"):
 		$ChoquePinzas.disabled = true  # las pinzas pasan por al lado de la araña
 	if _paso == 0:
 		Sonidos.tocar(self, "escorpion_amenaza")
@@ -689,7 +761,21 @@ func _atacar(delta: float) -> float:
 			vuelta = 0.0
 		paso += global_basis.z * minf(maxf(d.length() - a.acercar, 0.0), a.avance * delta)
 		paso -= global_basis.z * minf(maxf(a.get("aparte", 0.0) - d.length(), 0.0), RECULA * delta)
-	if a.has("se_da_vuelta"):
+	if a.has("encara"):
+		if cuadro < a.fija:
+			var falta := _giro_hacia_ella()
+			_giro_total = _giro_lado * fposmod(_giro_lado * falta, TAU)
+			_giro_hecho = 0.0
+			paso = (_lugar_para_girar(_giro_lado) - global_position).limit_length(1.5 * TAMANO * delta)
+			_darse_vuelta(paso, -_giro_lado * minf(_envion(_giro_total), Ataques.ENVION_GIRO * delta))
+		elif _giro_hecho == 0.0 and _lugar_para_girar(_giro_lado).distance_to(global_position) > 0.3:
+			_empezar_sacudida()  # se le corrió la araña y ya no entra la cola
+			return 1.0
+		else:
+			var va := _giro_total * smoothstep(float(a.fija), a.pega.y, cuadro)
+			_darse_vuelta(Vector3.ZERO, va - _giro_hecho)
+			_giro_hecho = va
+	elif a.has("se_da_vuelta"):
 		_darse_vuelta(paso, vuelta)
 		if cuadro >= a.fija and not _pegando and not _perdido and (absf(_giro_que_falta(a)) > deg_to_rad(60.0) or _lugar_para(a).distance_to(global_position) > 1.0):
 			_descansar()  # algo no lo dejó girar: barrería para otro lado y pasaría el vidrio
@@ -789,6 +875,13 @@ func _seguir_patron() -> void:
 		sigue = "aguijonazo"
 		_pasos = _pasos.duplicate()
 		_pasos[_paso + 1] = sigue
+	if sigue == "vuelta":  # se da vuelta le llegue o no; sin lugar para la cola, con las pinzas
+		if _hay_lugar_para_girar():
+			_paso += 1
+			_empezar_golpe(sigue)
+		else:
+			_empezar_sacudida()
+		return
 	if not _le_llega(sigue, Ataques.SIGUE_ANGULO):
 		_descansar()
 		return
@@ -837,7 +930,7 @@ func _mover_armas() -> void:
 	var s: float = 1.0 - (a.pega.x - cuadro) / (Ataques.DESTELLO * Ataques.CUADROS)
 	var color := Ataques.COLOR_DESVIABLE if a.desviable else Ataques.COLOR_NO_DESVIABLE
 	if a.desviable:
-		_destellos[0].mostrar(_filos[a.armas.size() - 1 if ataque in ["coletazo", "barrida"] else 0]._punta, color, s)
+		_destellos[0].mostrar(_filos[a.armas.size() - 1 if ataque in DE_COLA else 0]._punta, color, s)
 	else:
 		for i in 2:
 			_destellos[i].mostrar(_filos[i]._punta, color, s)
@@ -850,6 +943,13 @@ func _al_tocar(zona: ZonaGolpeable, golpe: Golpe) -> void:
 	Impacto.mostrar(get_parent(), golpe)
 	if _pego and ataque == "tenaza" and estado == Estado.ATACANDO:
 		_empezar_agarre(zona.vida.get_parent() as Arana)
+	if _pego and ataque == "coletazo":
+		var arana := zona.vida.get_parent() as Arana
+		if arana and arana.vida.actual > 0.0:
+			var hacia := (arana.global_position - global_position) * Vector3(1, 0, 1)
+			arana.agarrar()
+			arana.lanzar(hacia.normalized() * Ataques.COLA_TIRA.x + Vector3.UP * Ataques.COLA_TIRA.y, self, false)
+			get_tree().call_group("camara_accion", "sacudir", 0.15)
 
 
 ## Le desviaron el golpe. No lo frena: pierde un poco de postura, y recién cuando se le termina queda descubierto.
@@ -976,10 +1076,10 @@ func _cubrirse(delta: float) -> float:
 			atacar("latigos")
 		else:
 			_descansar(Ataques.DESCANSO_DESVIADO)
-			for nombre: String in ["aguijonazo", "coletazo"]:
-				if _hay_a_quien() and nombre in ataques and _puede(nombre) and _le_llega(nombre):
-					atacar(nombre)
-					break
+			if _hay_a_quien() and "aguijonazo" in ataques and _puede("aguijonazo") and _le_llega("aguijonazo"):
+				atacar("aguijonazo")
+			elif _hay_a_quien() and "coletazo" in ataques and _puede("coletazo") and _le_llega("coletazo"):
+				hacer_patron("cola")
 	return _hasta_cuadro(Ataques.CUBRE_CUADRO, 4.0)
 
 
@@ -1013,9 +1113,12 @@ func _la_tiene_pegada(delta: float) -> bool:
 	var d := objetivo.global_position - global_position
 	var lejos := Vector2(d.x, d.z).length()
 	var falta := rad_to_deg(absf(angle_difference(rotation.y, atan2(d.x, d.z))))
-	if falta < Ataques.EMPUJA_FRENTE:
+	if falta < Ataques.COSTADO:
 		_t_trabado = 0.0
-		return lejos < Ataques.EMPUJA_PEGADA and _espera_empuje <= 0.0
+	if falta < Ataques.EMPUJA_FRENTE and lejos < Ataques.EMPUJA_PEGADA and _espera_empuje <= 0.0:
+		return true
+	if falta < Ataques.COSTADO:
+		return false
 	_t_trabado = _t_trabado + delta if lejos < Ataques.TRABADO_CERCA else 0.0
 	_sacude = _t_trabado >= Ataques.TRABADO
 	return _sacude
@@ -1033,6 +1136,15 @@ func _empezar_empujon() -> void:
 	$ChoquePinzas.disabled = true
 	modelo.reproducir("tenaza", 0.1, true)
 	Sonidos.tocar(self, "escorpion_cruza")
+
+
+## El de darse vuelta: gira de golpe hacia ella, empujando para todos lados. Después ya puede volver a usar la cola.
+func _empezar_sacudida() -> void:
+	_empezar_empujon()
+	_sacude = true
+	_ultimo = "sacudida"
+	_pasos = []
+	_paso = 0
 
 
 func _empezar_embestida() -> void:
@@ -1115,7 +1227,7 @@ func _empujar(delta: float) -> float:
 	if _sacude and is_instance_valid(objetivo):
 		var d := objetivo.global_position - global_position
 		var vuelta := clampf(angle_difference(rotation.y, atan2(d.x, d.z)), -Ataques.SACUDE_GIRO * delta, Ataques.SACUDE_GIRO * delta)
-		var lugar := _adentro(global_position, rotation.y + vuelta)
+		var lugar := _lugar_para(Ataques.LISTA.tenaza, vuelta)  # con las pinzas abiertas ocupa más
 		if not _estorba(lugar, rotation.y + vuelta, SIN_ARANA):  # a ella no la mira: por eso se sacude
 			global_position = lugar
 			rotation.y += vuelta
@@ -1759,7 +1871,7 @@ func _puede(nombre: String) -> bool:
 		return _espera_embestida <= 0.0
 	if nombre in ["pinzazo", "tenaza"] and modelo.pinza_derecha < 0.7:
 		return false
-	if nombre in ["aguijonazo", "coletazo", "barrida"] and fase >= 3:  # ese aguijón ya no está
+	if (nombre == "aguijonazo" or nombre in DE_COLA) and fase >= 3:  # ese aguijón ya no está
 		return false
 	return true
 
