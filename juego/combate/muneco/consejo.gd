@@ -75,7 +75,7 @@ func _escribir(tecla: String) -> void:
 	if tecla == _tecla:
 		return
 	_tecla = tecla
-	_texto.text = "[center]Con [color=#%s]%s[/color] hacés parry, justo antes de que te pegue.\nLos ataques [color=#%s]rojos[/color] no se pueden desviar: esquivalos.[/center]" % [DORADO, tecla, ROJO]
+	_texto.text = "[center]Con [color=#%s]%s[/color] hacés parry, justo antes de que te pegue.\nLos ataques [color=#%s]rojos[/color] no se pueden desviar: esquivalos justo a tiempo y quedan abiertos.[/center]" % [DORADO, tecla, ROJO]
 	_globo.reset_size()
 
 

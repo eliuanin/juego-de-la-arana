@@ -28,6 +28,7 @@ const MEMORIA := 0.15
 var estamina: EstaminaArana
 
 var _t := INF
+var _t_salto := INF       # desde el último salto para arriba
 var _lado := Vector3.ZERO
 var _espera := 0.0
 var _cuantos := 0
@@ -47,6 +48,15 @@ func esquivando() -> bool:
 
 func a_salvo() -> bool:
 	return _t < A_SALVO
+
+
+## Hace cuánto que arrancó el último esquive, y el último salto. INF: no hubo, o lo cortaron.
+func desde_dash() -> float:
+	return _t
+
+
+func desde_salto() -> float:
+	return _t_salto
 
 
 ## Hay un salto para arriba pedido, no un esquive.
@@ -70,12 +80,14 @@ func olvidar() -> void:
 
 func cortar() -> void:
 	_t = INF
+	_t_salto = INF
 	olvidar()
 
 
 func actualizar(delta: float, puede: bool) -> void:
 	var antes := esquivando()
 	_t += delta
+	_t_salto += delta
 	if antes and not esquivando():
 		_espera = ESPERA if _cuantos >= SEGUIDOS else ENTRE
 	_espera -= delta
@@ -86,6 +98,7 @@ func actualizar(delta: float, puede: bool) -> void:
 		return
 	if _pedido_lado == Vector3.ZERO:
 		_pedido = 0.0
+		_t_salto = 0.0
 		salto.emit()
 	elif _espera <= 0.0 and _cuantos < SEGUIDOS and (not estamina or estamina.gastar(EstaminaArana.DASH)):
 		_pedido = 0.0

@@ -1,7 +1,7 @@
 class_name DesvioArana
 extends Node
 ## El desvío: un toque levanta la katana. Si el golpe llega enseguida, lo desvía;
-## si llega un poco después, lo frena a medias. Los números son para ajustar jugando.
+## si llega un poco después, lo frena a medias y gasta estamina (estamina.gd). Los números son para ajustar jugando.
 
 signal desvio(golpe: Golpe)
 
@@ -104,6 +104,8 @@ func _posar(gesto: Dictionary) -> void:
 func _levantar() -> void:
 	lado = -lado if _t < AL_HILO else 1.0
 	_nivel = mini(_nivel + 1, VENTANAS.size() - 1) if _t < SEGUIDO and not _acertado else 0
+	if _nivel > 0 and not arana.estamina.gastar(EstaminaArana.DESVIO_SIN_PARAR):
+		arana.estamina.esperar()  # sin nada también sale, pero no recupera
 	_t = 0.0
 	_pedido = 0.0
 	_acertado = false
@@ -120,7 +122,7 @@ func defender(golpe: Golpe) -> Golpe.Resultado:
 		return Golpe.Resultado.RECIBIDO
 	golpe.punto = arana.katana.medio_de_la_hoja()
 	if _t > ventana():
-		return Golpe.Resultado.GUARDIA
+		return Golpe.Resultado.GUARDIA if arana.estamina.aguantar(golpe.dano) else Golpe.Resultado.RECIBIDO
 	_acertado = true
 	_nivel = 0
 	_barrido = BARRER

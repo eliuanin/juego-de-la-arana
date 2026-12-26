@@ -29,6 +29,17 @@ static func mostrar(en: Node, golpe: Golpe) -> void:
 	en.get_tree().call_group("camara_accion", "sacudir", sacudon)
 
 
+## Esquivó un golpe rojo como había que hacerlo.
+static func esquive(en: Node, punto: Vector3) -> void:
+	var i := Impacto.new()
+	en.add_child(i)
+	i.global_position = punto
+	i._estallar("cargada", 1.0, 1.9, [Color("1b1218"), Color("7fdcff"), Color.WHITE], 0.2)
+	i._chispas(22, Color("bff0ff"), 7.0)
+	i._pausar(0.09)
+	en.get_tree().call_group("camara_accion", "sacudir", 0.12)
+
+
 func _pausar(segundos: float) -> void:
 	_pausas += 1
 	Engine.time_scale = 0.05
