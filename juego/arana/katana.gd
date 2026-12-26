@@ -689,12 +689,18 @@ func apuntar() -> void:
 			arana.mirar_hacia(Vector2(d.x, d.z))
 
 
-## Colgada gira sobre la pared o el techo hacia el que tenga más cerca (o el fijado), y separa la hoja lo que haga falta.
-## Sin nadie, en el techo corta para donde mira la cámara, y en la pared para donde tiene la cabeza.
+## Colgada gira sobre la pared o el techo hacia el fijado, o el que tenga más cerca del lado que aprieta, y separa la hoja lo
+## que haga falta. Sin nadie corta para donde aprieta; sin apretar nada, en el techo para donde mira la cámara, y en la
+## pared para donde ya estaba mirando.
 func _apuntar_colgada() -> void:
 	var fijado: Node3D = arana.fijado if is_instance_valid(arana.fijado) else null
 	var superficie: Transform3D = arana.lugar_colgada()
 	var mejor: float = arana.ALCANCE_COLGADA
+	if fijado:
+		mejor = INF
+	var aprieta := Vector3.ZERO
+	if arana.direccion.length() > 0.3:
+		aprieta = arana.sobre_la_pared(arana.direccion).normalized()
 	var hacia := Vector3.ZERO
 	for zona: Node3D in get_tree().get_nodes_in_group("objetivos"):
 		if arana.is_ancestor_of(zona) or (fijado and not fijado.is_ancestor_of(zona)):
@@ -702,6 +708,8 @@ func _apuntar_colgada() -> void:
 		if zona is ZonaGolpeable and zona.vida and zona.vida.actual <= 0.0:
 			continue
 		var d := _medio_de(zona) - superficie.origin
+		if not fijado and aprieta != Vector3.ZERO and aprieta.dot(d) < 0.0:
+			continue
 		if d.length() < mejor:
 			mejor = d.length()
 			hacia = d
@@ -713,8 +721,12 @@ func _apuntar_colgada() -> void:
 		arana.mirar_colgada(hacia)
 		return
 	var cam := get_viewport().get_camera_3d()
-	if arana.controlada and cam and superficie.basis.y.y < -0.5:
+	if aprieta != Vector3.ZERO:
+		arana.mirar_colgada(aprieta)
+	elif arana.controlada and cam and superficie.basis.y.y < -0.5:
 		arana.mirar_colgada(-cam.global_basis.z)
+	else:
+		arana.mirar_colgada(superficie.basis.z)
 
 
 ## Cargando con el tambor, la araña mira para donde mira la cámara aunque camine de costado: de ahí salen las olas.
