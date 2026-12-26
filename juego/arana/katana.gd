@@ -146,6 +146,9 @@ const ALCANCE_AYUDA := 4.6
 const ALCANCE_AYUDA_AGUIJON := 11.0
 const ABERTURA_AGUIJON := deg_to_rad(55)
 const PESO_CENTRO := 8.0
+## Con el tambor, el cargado sale para donde mira la cámara. Si hay un enemigo a menos de esto del medio de la
+## pantalla, derecho a él: a la distancia de las olas, un pequeño desvío ya las hace pasar de largo.
+const ABERTURA_TAMBOR := deg_to_rad(15)
 const INCLINA := Vector2(-0.40, 0.60)
 const RAPIDEZ_INCLINA := 18.0
 
@@ -316,6 +319,8 @@ func actualizar(delta: float) -> void:
 		_inclina_meta = 0.0
 	elif _sale_la_lanza():
 		apuntar()
+	if golpe == RETUMBO and not cargando and _t < GOLPES[RETUMBO].prep:
+		apuntar()  # soltó recién: hasta que baja la cola sigue la mira
 	inclinacion = lerpf(inclinacion, _inclina_meta, 1.0 - exp(-RAPIDEZ_INCLINA * delta))
 	if golpe >= 0:
 		_avanzar(delta)
@@ -656,6 +661,9 @@ func apuntar() -> void:
 	if golpe == AGUIJON:
 		_apuntar_aguijon()
 		return
+	if con_tambor and (golpe == CARGADO or golpe == RETUMBO) and arana.controlada and not is_instance_valid(arana.fijado):
+		_apuntar_tambor()
+		return
 	var mejor := ALCANCE_AYUDA
 	var fijado: Node3D = arana.fijado if is_instance_valid(arana.fijado) else null
 	if fijado:
@@ -670,6 +678,28 @@ func apuntar() -> void:
 		if d.length() < mejor and (fijado or arana.global_basis.z.angle_to(d) < deg_to_rad(70)):
 			mejor = d.length()
 			arana.mirar_hacia(Vector2(d.x, d.z))
+
+
+## Cargando con el tambor, la araña mira para donde mira la cámara aunque camine de costado: de ahí salen las olas.
+func _apuntar_tambor() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if not cam:
+		return
+	var frente: Vector2 = arana.frente_camara(cam)
+	var hacia := frente
+	var menor := ABERTURA_TAMBOR
+	for zona: Node3D in get_tree().get_nodes_in_group("objetivos"):
+		if arana.is_ancestor_of(zona) or (zona is ZonaGolpeable and zona.vida and zona.vida.actual <= 0.0):
+			continue
+		var d := _medio_de(zona) - arana.global_position
+		var plano := Vector2(d.x, d.z)
+		if plano.length() < 0.8 or plano.length() > OndaTambor.ALCANCE:
+			continue
+		var angulo := absf(frente.angle_to(plano))
+		if angulo < menor:
+			menor = angulo
+			hacia = plano
+	arana.mirar_hacia(hacia)
 
 
 ## Elige al que está más cerca del medio de la pantalla (o de donde mira la araña, si no la maneja el jugador),

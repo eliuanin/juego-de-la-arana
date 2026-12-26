@@ -21,7 +21,7 @@ Hecho en Godot 4.8. Para jugar: en Godot, **Import**, elegir `project.godot` de 
 | Katana: combo de 4 cortes con toques seguidos | Clic izquierdo | X |
 | Ataque cargado | Mantener clic izquierdo y soltar | Mantener X y soltar |
 | Aguijón venenoso, con el sombrero del escorpión puesto | Seguir apretando un poco más después de que se llena, y soltar | Igual, con X |
-| Coletazo con tres olas hacia adelante, con el tambor del sapo atado a la cola | Seguir apretando un poco más después de que se llena, y soltar | Igual, con X |
+| Coletazo con tres olas hacia donde mira la cámara (o al enemigo fijado), aunque camines de costado, con el tambor del sapo atado a la cola | Seguir apretando un poco más después de que se llena, y soltar | Igual, con X |
 | Ráfaga de cuatro cortes, con las garras fantasma de la mantis en la espalda | Seguir apretando un poco más después de que se llena, y soltar | Igual, con X |
 | Ver el terrario de lejos | C | Select |
 | Empezar de nuevo | Ctrl + Shift + R; con la pelea terminada, Enter | con la pelea terminada, A si te venció y Vista si ganaste |

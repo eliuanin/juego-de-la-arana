@@ -1499,11 +1499,17 @@ func _impulsar() -> void:
 func _apuntar_ataque(cam: Camera3D) -> void:
 	if not cam or pegada or is_instance_valid(fijado):
 		return
+	var frente := frente_camara(cam)
+	_giro_ataque = atan2(frente.x, frente.y)
+	_giro_ataque_vence = 0.5
+
+
+## Para dónde mira la cámara, en el plano.
+func frente_camara(cam: Camera3D) -> Vector2:
 	var frente := -cam.global_basis.z
 	if Vector2(frente.x, frente.z).length() < 0.1:
 		frente = cam.global_basis.y  # mirando derecho para abajo: lo de arriba de la pantalla es adelante
-	_giro_ataque = atan2(frente.x, frente.z)
-	_giro_ataque_vence = 0.5
+	return Vector2(frente.x, frente.z).normalized()
 
 
 ## Atacar. Trepada a una pared o al techo, se despega y el golpe sale en caída: cuanto más alto, más fuerte.
