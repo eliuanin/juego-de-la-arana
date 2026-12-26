@@ -1,9 +1,10 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://combate/muneco/muneco.gd" id="1"]
 [ext_resource type="Script" path="res://combate/vida.gd" id="2"]
 [ext_resource type="Script" path="res://combate/zona_golpeable.gd" id="3"]
 [ext_resource type="Script" path="res://combate/muneco/palo.gd" id="4"]
+[ext_resource type="Script" path="res://combate/muneco/consejo.gd" id="5"]
 
 [sub_resource type="CylinderShape3D" id="choque"]
 height = 2.2
@@ -37,3 +38,6 @@ shape = SubResource("zona")
 
 [node name="Palo" type="Node3D" parent="."]
 script = ExtResource("4")
+
+[node name="Consejo" type="CanvasLayer" parent="."]
+script = ExtResource("5")
