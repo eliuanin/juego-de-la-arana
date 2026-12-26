@@ -136,7 +136,7 @@ func _rafaga() -> void:
 	k.apretado = true
 	await _esperar(260)
 	_ver("aguantado un poco más, se arma la ráfaga y las garras crecen a más del doble", k.cargando and k.en_rafaga() and arana.garras.tamano() > GarrasArana.CHICAS * 2.0)
-	_ver("y gasta lo mismo", absf(arana.estamina.actual - 60.0) < 1.0, arana.estamina.actual)
+	_ver("y gasta lo mismo", absf(arana.estamina.actual - 75.0) < 1.0, arana.estamina.actual)
 	k.apretado = false
 	var cuando: Array[float] = []
 	for i in 160:

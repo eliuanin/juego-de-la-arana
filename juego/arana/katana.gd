@@ -18,31 +18,31 @@ signal carga_fantasma
 ## Ejes de la araña: +Z adelante, +X su izquierda.
 const GOLPES := [
 	{ # de arriba a la izquierda hacia abajo a la derecha
-		"dano": 10.0, "estamina": 14.0, "fuerza": 1.0, "prep": 0.15, "corte": 0.11, "vuelta": 0.30, "impulso": 3.5, "torso": [0.35, -0.35],
+		"dano": 10.0, "estamina": 8.0, "fuerza": 1.0, "prep": 0.15, "corte": 0.11, "vuelta": 0.30, "impulso": 3.5, "torso": [0.35, -0.35],
 		"poses": [[Vector3(0.30, 1.15, 0.80), Vector3(0.60, 0.75, -0.30), Vector3(0.2, 0.3, 1)],
 			[Vector3(0.05, 1.00, 1.15), Vector3(0.20, 0.30, 1.0), Vector3(-0.7, -0.6, 0.2)],
 			[Vector3(-0.25, 0.80, 0.95), Vector3(-0.85, -0.05, 0.50), Vector3(-0.4, -0.5, -0.7)]],
 	},
 	{ # vuelve de derecha a izquierda, parejo
-		"dano": 10.0, "estamina": 14.0, "fuerza": 1.0, "prep": 0.13, "corte": 0.11, "vuelta": 0.30, "impulso": 3.5, "torso": [-0.40, 0.35],
+		"dano": 10.0, "estamina": 8.0, "fuerza": 1.0, "prep": 0.13, "corte": 0.11, "vuelta": 0.30, "impulso": 3.5, "torso": [-0.40, 0.35],
 		"poses": [[Vector3(-0.28, 0.90, 0.85), Vector3(-0.95, 0.20, -0.10), Vector3(0, 0, 1)],
 			[Vector3(0.0, 0.90, 1.18), Vector3(0.0, 0.08, 1.0), Vector3(1, 0, 0)],
 			[Vector3(0.28, 0.95, 0.92), Vector3(0.95, 0.15, 0.20), Vector3(0.2, 0, -1)]],
 	},
 	{ # de arriba hacia abajo, pesado: el cierre del combo
-		"dano": 25.0, "estamina": 22.0, "fuerza": 1.7, "prep": 0.27, "corte": 0.10, "vuelta": 0.45, "impulso": 5.0, "torso": [0.0, 0.0],
+		"dano": 25.0, "estamina": 14.0, "fuerza": 1.7, "prep": 0.27, "corte": 0.10, "vuelta": 0.45, "impulso": 5.0, "torso": [0.0, 0.0],
 		"poses": [[Vector3(0.0, 1.55, 0.70), Vector3(0.05, 0.75, -0.65), Vector3(0, 0.65, 0.75)],
 			[Vector3(0.0, 1.35, 1.10), Vector3(0.0, 0.70, 0.72), Vector3(0, -0.72, 0.70)],
 			[Vector3(0.0, 0.85, 1.15), Vector3(0.0, -0.10, 1.0), Vector3(0, -1, -0.1)]],
 	},
 	{ # cayendo sobre alguien: empieza igual que el anterior y termina clavando hacia abajo
-		"dano": 15.0, "estamina": 22.0, "fuerza": 1.7, "prep": 0.27, "corte": 0.10, "vuelta": 0.45, "impulso": 0.0, "torso": [0.0, 0.0],
+		"dano": 15.0, "estamina": 14.0, "fuerza": 1.7, "prep": 0.27, "corte": 0.10, "vuelta": 0.45, "impulso": 0.0, "torso": [0.0, 0.0],
 		"poses": [[Vector3(0.0, 1.55, 0.70), Vector3(0.05, 0.75, -0.65), Vector3(0, 0.65, 0.75)],
 			[Vector3(0.0, 1.10, 1.15), Vector3(0.0, 0.0, 1.0), Vector3(0, -1, 0)],
 			[Vector3(0.0, 0.65, 1.00), Vector3(0.0, -1.0, -0.15), Vector3(0, 0.15, -1)]],
 	},
 	{ # sube en diagonal, de abajo a la izquierda hacia arriba a la derecha: deja la katana lista para el cierre
-		"dano": 12.0, "estamina": 16.0, "fuerza": 1.2, "prep": 0.14, "corte": 0.11, "vuelta": 0.32, "impulso": 4.0, "torso": [0.40, -0.35],
+		"dano": 12.0, "estamina": 10.0, "fuerza": 1.2, "prep": 0.14, "corte": 0.11, "vuelta": 0.32, "impulso": 4.0, "torso": [0.40, -0.35],
 		"poses": [[Vector3(0.28, 0.72, 0.88), Vector3(0.80, -0.35, 0.30), Vector3(-0.4, 0.4, 0.9)],
 			[Vector3(0.02, 0.95, 1.15), Vector3(0.10, 0.20, 1.0), Vector3(-0.7, 0.7, 0.0)],
 			[Vector3(-0.20, 1.28, 0.92), Vector3(-0.50, 0.85, 0.25), Vector3(-0.5, -0.1, -0.8)]],
@@ -112,10 +112,10 @@ const GRACIA := 0.35
 
 ## Mantener apretado: si se suelta antes de CARGA_MINIMA sale el corte común; en CARGA_LLENA pega lo máximo.
 ## Se puede aguantar cargada todo lo que se quiera.
-## Cada corte gasta su "estamina" al arrancar, y si no alcanza no sale. El combo entero gasta 66: con la
-## barra llena sale uno y quedan tres dashes, pero no salen dos seguidos. Cargar gasta además esto por
-## segundo hasta llenarse (40 en total con el corte del que sale); si se acaba, la carga queda por ahí.
-const ESTAMINA_CARGA := 26.0
+## Cada corte gasta su "estamina" al arrancar, y si no alcanza no sale. El combo entero gasta 40: con la
+## barra llena salen dos seguidos y quedan dos dashes, pero no sale un tercero. Cargar gasta además esto por
+## segundo hasta llenarse (25 en total con el corte del que sale); si se acaba, la carga queda por ahí.
+const ESTAMINA_CARGA := 17.0
 const CARGA_MINIMA := 0.35
 const CARGA_LLENA := 1.0
 ## Con la carga mínima, qué parte del daño y de la fuerza del cargado tiene.
