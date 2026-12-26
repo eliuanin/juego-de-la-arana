@@ -20,6 +20,8 @@ var rapidez := 1.0
 ## Hacia dónde mira, en el mundo. INF: donde diga la animación.
 var mirar_a := Vector3.INF
 var farol := FarolGecko.new()
+var temblor := 0.0
+var lengua := LenguaGecko.new()
 
 var _huesos: Skeleton3D
 var _animacion: AnimationPlayer
@@ -48,6 +50,8 @@ func _ready() -> void:
 			_vestir(malla)
 	add_child(farol)
 	farol.armar(_huesos, papel)
+	lengua.modelo = self
+	add_child(lengua)
 
 
 func _vestir(malla: MeshInstance3D) -> void:
@@ -102,6 +106,7 @@ func pasar(delta: float) -> void:
 		elif _animacion.current_animation != "reposo":
 			_animacion.play("reposo", 0.14)
 	_animacion.advance(delta * ritmo)
+	position = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * temblor
 	_mirar(delta)
 	farol.pasar(delta)
 
@@ -119,6 +124,16 @@ func _mirar(delta: float) -> void:
 		var padre := _huesos.get_bone_global_pose(_huesos.get_bone_parent(h[0])).basis.orthonormalized()
 		var giro := Basis(Vector3.UP, _vista.x * h[1]) * Basis(Vector3.RIGHT, _vista.y * h[1])
 		_huesos.set_bone_pose_rotation(h[0], (padre.inverse() * giro * padre).get_rotation_quaternion() * _huesos.get_bone_pose_rotation(h[0]))
+
+
+## Se pasa la lengua por el ojo: "parte" es cuánto va, de 0 a 1.
+func lamer(parte: float) -> void:
+	lengua.lamer(parte)
+
+
+## Un punto pegado a la cabeza, dado como está en el modelo parado y quieto (+Z el hocico), en el mundo.
+func punto_cabeza(p: Vector3) -> Vector3:
+	return _huesos.global_transform * (_huesos.get_bone_global_pose(_cabeza) * (_huesos.get_bone_global_rest(_cabeza).affine_inverse() * p))
 
 
 ## Dónde está un hueso, en el mundo.

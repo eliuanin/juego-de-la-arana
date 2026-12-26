@@ -3,7 +3,12 @@ extends CharacterBody3D
 ## Yamori, el Último Centinela: un gecko que sigue de guardia porque nadie le avisó que la guerra terminó. Camina igual por
 ## el piso, las paredes y el techo, siempre mirando a la que entró, con el farol colgando de la cola.
 ##
-## Por ahora no ataca: la mide, trepa, le pasa por arriba y vuelve a bajar. Si le dan tres cortes seguidos salta a la pared.
+## La pelea es por altura. En el piso hace un ataque o dos y se lame un ojo: es el turno de la araña, y son tres cortes; con
+## el cuarto se va a la pared. De ahí se le tira encima, o sube al techo y le pega con el farol colgado de la soga. Trepado,
+## dos cortes lo despegan, y si le desvían la pesca o el salto se cae.
+## Desviarle golpes lo deja al borde (tiembla), pero la postura se la termina de romper solo la llave: duro en la pared
+## chasquea tres veces, y si una telaraña lo agarra antes del tercero, se cae y queda abierto.
+## Los ataques los lleva combate_gecko.gd.
 ## El origen está en la superficie que pisa; basis.y sale de ella y mira a +Z.
 
 signal se_presento
@@ -12,7 +17,7 @@ const CAPA := 8
 ## A qué distancia da la vuelta, a qué velocidad, y cuánto tiempo.
 const RONDA := 8.5
 const VELOCIDAD := 11.0
-const RONDA_DURA := Vector2(2.4, 4.0)
+const RONDA_DURA := Vector2(0.8, 1.7)
 const GIRO := 8.0
 ## Anda como un gecko: corridas cortas, y entre una y otra se queda duro. Cuánto dura cada cosa, y qué tan de golpe arranca.
 const CORRE := Vector2(0.35, 0.75)
@@ -23,8 +28,8 @@ const DESDE := 0.5
 const HASTA := 0.08
 ## Trepado camina más rápido. Cuánto se queda en la pared y en el techo.
 const TREPADO := 13.0
-const PARED_DURA := Vector2(1.1, 2.0)
-const TECHO_DURA := Vector2(1.4, 2.4)
+const PARED_DURA := PIENSA
+const TECHO_DURA := PIENSA
 ## De un salto a otra superficie: se encoge, sale disparado, y se planta. Qué tan rápido va, cuánto dura como poco, y cuánto
 ## se despega. Para abajo cae cada vez más rápido.
 const ENCOGE := 0.13
@@ -36,9 +41,34 @@ const PLANTA := 0.24
 const GRAVEDAD := 75.0
 ## Lo más cerca de las otras superficies que llega.
 const BORDE := 4.6
-## Estos cortes seguidos lo espantan a la pared.
-const AGUANTA := 3
+## Qué tan rápido pelea. Los tiempos de ataques_gecko.gd son a rapidez 1.
+const RAPIDEZ := 1.15
+## El turno de la araña son estos cortes; con el siguiente se va. Trepado, estos lo despegan.
+const TURNO := 3
+const DESPEGA := 2
 const CADENA_RATO := 1.4
+## Cuánto descansa después de atacar, en el piso y trepado, y cuántos ataques hace en el piso antes de subir.
+const DESCANSO := Vector2(1.25, 0.6)
+const EN_EL_PISO := Vector2i(2, 3)
+## Se le acerca corriendo hasta esta distancia para lo que se hace de cerca, y como mucho este rato.
+const AL_LADO := 6.2
+const ACERCA := 14.0
+const ACERCA_DURA := 1.6
+## En la pared: cuánto se acomoda antes de decidir.
+const PIENSA := Vector2(0.25, 0.6)
+## Si la araña se queda colgada este rato, va a buscarla.
+const LA_BUSCA := 2.6
+## Contestando siempre igual estos ataques, el que sigue pide otra cosa.
+const REPITE := 3
+## Con la postura al borde, qué tan seguido hace la llave cuando está en la pared.
+const LLAVE := 0.8
+## Cuánto queda abierto: si le desvían la pesca o el salto o lo despegan, si la llave lo agarra con postura, y sin postura.
+const ABRE := 1.7
+const POSTURA_ROTA := 3.2
+const TIEMBLA := 0.05
+## Dónde le entra la katana del remate, y cuánto más lejos le llega la araña.
+const LOMO := Vector3(0.0, 1.45, -0.2)
+const ANCHO_REMATE := 2.2
 ## La presentación: chasquea tres veces desde la pared, y baja.
 const CHASQUIDOS := [0.7, 1.15, 1.6]
 const SALUDO := 2.5
@@ -67,9 +97,23 @@ var _chasquidos := 0
 var _paso := 0.0            # la velocidad que lleva
 var _corre := 0.0           # cuánto le queda de esta corrida; negativo, cuánto lleva quieto
 var _quieto := 0.2
+var _sigue := ""            # el ataque que hace cuando la alcance
+var _ultimo := ""
+var _cuantos := 0  # cuántos ataques lleva
+var _cuando := {}  # en cuál hizo cada uno por última vez, para que no se olvide de ninguno
+var _van := 0
+var _hasta := 2
+var _colgada := 0.0         # cuánto lleva la araña trepada
+var _iguales := 0           # cuántos ataques seguidos le contestó igual, y con qué
+var _con := ""
+var _con_llave := false
+var _rematada := false
+var _abre := 0.0
+var combate: CombateGecko
 
 @onready var vida: Vida = $Vida
 @onready var modelo: ModeloGecko = $Modelo
+@onready var postura := Postura.new(vida)
 
 
 func _ready() -> void:
@@ -77,12 +121,14 @@ func _ready() -> void:
 	vida.golpeada.connect(_al_golpear)
 	vida.agotada.connect(_caer)
 	vida.suena = "golpe_carne"
+	combate = CombateGecko.new(self)
+	add_child(combate)
 
 
 ## Está de guardia en la pared del fondo. La ve entrar, chasquea tres veces y baja.
 func entrar(_otra_vez: bool) -> void:
 	var zona := Terrario.INTERIOR
-	_poner(_sobre(Vector3(0, zona.end.y * 0.5, zona.position.z), Vector3.BACK), Vector3.BACK, Vector3.DOWN)
+	_poner(sobre(Vector3(0, zona.end.y * 0.5, zona.position.z), Vector3.BACK), Vector3.BACK, Vector3.DOWN)
 	_chasquidos = 0
 	_pasar("entrada", SALUDO)
 
@@ -92,14 +138,27 @@ func _physics_process(delta: float) -> void:
 	velocity = Vector3.ZERO
 	_reloj += delta
 	if vida.actual > 0.0 and arana:
+		if not arana.telarana.pegada.is_connected(_le_pego_la_tela):
+			arana.telarana.pegada.connect(_le_pego_la_tela)
+		postura.actualizar(delta)
+		_colgada = _colgada + delta if arana.pegada else 0.0
 		_t += delta
-		modelo.mirar_a = arana.global_position + Vector3.UP * 0.9
-		_comportarse(delta, arana.global_position)
-	modelo.velocidad = velocity if estado not in ["encoge", "salto", "planta"] else Vector3.ZERO
+		modelo.rapidez = 1.0
+		modelo.mirar_a = arana.global_position + Vector3.UP * 0.9 if estado not in ["ataque", "tirado", "abierto", "rota"] else Vector3.INF
+		modelo.temblor = TIEMBLA if al_borde() and estado != "rota" else 0.0
+		if estado == "ataque":
+			if not combate.pasar(delta * RAPIDEZ, arana) and estado == "ataque":
+				_termino_ataque()
+		else:
+			_comportarse(delta, arana)
+	else:
+		combate.quieta()
+	modelo.velocidad = velocity if estado in ["ronda", "acerca", "pared", "techo", "descanso"] or combate.nombre == "pendulo" else Vector3.ZERO
 	modelo.pasar(delta)
 
 
-func _comportarse(delta: float, ella: Vector3) -> void:
+func _comportarse(delta: float, arana: Arana) -> void:
+	var ella := arana.global_position
 	match estado:
 		"entrada":
 			if _chasquidos < CHASQUIDOS.size() and _t >= CHASQUIDOS[_chasquidos]:
@@ -120,6 +179,8 @@ func _comportarse(delta: float, ella: Vector3) -> void:
 		"ronda":  # da la vuelta de costado, corrigiendo la distancia de a poco
 			if not se_mueve:
 				_mirarla(delta, ella)
+				if ataca and _sigue and _t >= _dura:
+					atacar(_sigue)
 				return
 			var afuera := (global_position - ella) * Vector3(1, 0, 1)
 			var lejos := afuera.length()
@@ -128,27 +189,297 @@ func _comportarse(delta: float, ella: Vector3) -> void:
 			var rumbo := (afuera.cross(Vector3.UP) * _lado + afuera * clampf((RONDA - lejos) * 0.5, -1.0, 1.0)).normalized()
 			var va := _a_las_corridas(VELOCIDAD, delta)
 			if _corre > 0.0:
-				_mirar_a(global_position + rumbo * 4.0 - afuera * 1.5, delta)
-			_andar(global_basis.z * va, delta)
+				mirar_a(global_position + rumbo * 4.0 - afuera * 1.5, delta)
+			andar(global_basis.z * va, delta)
 			if va > 3.0 and antes.distance_to(global_position) < va * delta * 0.5:
 				_lado = -_lado
 			if _t >= _dura:
-				_trepar()
-		"pared":  # camina hacia su altura buena sin dejar de mirarla
-			var va := _sobre(Vector3(ella.x, Terrario.INTERIOR.end.y * 0.62, ella.z), cara)
-			_ir_a(va, TREPADO, delta, ella)
+				_decidir(arana)
+		"acerca":  # derecho a ella, por la superficie donde están las dos
+			var d := ella - global_position
+			var lejos := d.slide(cara).length()
+			if absf(d.dot(cara)) > 4.0 and not arana.en_aire:
+				_decidir(arana)
+				return
+			mirar_a(ella, delta, GIRO * 1.4)
+			_paso = move_toward(_paso, ACERCA if lejos > AL_LADO else 0.0, ARRANQUE * delta)
+			andar(global_basis.z * _paso, delta)
+			if lejos <= AL_LADO + 0.4 and _de_frente(ella) or _t >= _dura:
+				atacar(_sigue)
+		"descanso":
+			if cara == Vector3.UP and modelo.haciendo() != "encaja":
+				modelo.lamer(_t / _dura)
 			if _t >= _dura:
-				_al_techo()
-		"techo":  # la sigue desde arriba
-			_ir_a(_sobre(ella, cara), TREPADO, delta, ella)
+				modelo.lamer(1.0)
+				modelo.descansar(0.12)
+				_decidir(arana)
+		"pared":  # se acomoda a su altura buena sin dejar de mirarla
+			_ir_a(sobre(Vector3(ella.x, Terrario.INTERIOR.end.y * 0.62, ella.z), cara), TREPADO, delta, ella)
 			if _t >= _dura:
-				_bajar(ella)
+				_decidir(arana)
+		"techo":
+			_ir_a(sobre(ella, cara), TREPADO, delta, ella)
+			if _t >= _dura:
+				_decidir(arana)
+		"tirado":  # se despegó: cae pataleando
+			_caer_de_la_pared()
+		"abierto", "rota":
+			if _t >= _dura:
+				modelo.descansar(0.15)
+				_van = 0
+				if se_mueve and estado == "rota":
+					_trepar()
+				else:
+					_pasar("ronda", 0.3)
+
+
+# ---- elegir
+
+## Terminó lo que estaba haciendo: qué sigue, según dónde está cada una.
+func _decidir(arana: Arana) -> void:
+	var ella := arana.global_position
+	if not ataca or arana.vida.actual <= 0.0:  # la mira desde todos lados
+		if not se_mueve:
+			_pasar("ronda", 1.0)
+		elif cara == Vector3.UP:
+			_trepar()
+		elif cara == Vector3.DOWN:
+			_bajar(ella)
+		else:
+			_al_techo()
+		return
+	if arana.pegada and _colgada > LA_BUSCA and se_mueve:
+		var pared: Vector3 = arana.lugar_colgada().basis.y.round()
+		if pared == cara:
+			_sigue = "ronda"
+			_pasar("acerca", ACERCA_DURA)
+		else:
+			_buscarla(ella, pared)
+		return
+	if cara == Vector3.UP:
+		_decidir_en_el_piso(ella)
+	elif cara == Vector3.DOWN:
+		if _ultimo in ["pendulo", "pesca"] and _van > 0 and (_van > 1 or azar.randf() < 0.5):
+			_bajar(ella)
+		else:
+			_van += 1
+			atacar("pesca" if _ultimo == "pendulo" or _ultimo != "pesca" and azar.randf() < 0.5 else "pendulo")
+	else:
+		_decidir_en_la_pared()
+
+
+## Desde la pared: los chasquidos (la llave, casi siempre si está por romperse), tirársele encima o seguir para el techo.
+func _decidir_en_la_pared() -> void:
+	if al_borde() and azar.randf() < LLAVE:
+		atacar("chasquidos")
+		return
+	var llave := _ganas("chasquidos") * 0.6
+	var salto := _ganas("salto")
+	var toca := azar.randf() * (llave + salto + maxf(_ganas("pendulo"), _ganas("pesca")) * 1.3)
+	if toca < llave:
+		atacar("chasquidos")
+	elif toca < llave + salto:
+		atacar("salto")
+	else:
+		_al_techo()
+
+
+func _decidir_en_el_piso(ella: Vector3) -> void:
+	if se_mueve and (_van >= _hasta or al_borde() and _van > 0):
+		_trepar()
+		return
+	var lejos := (ella - global_position).slide(cara).length()
+	var puede := {}
+	var suma := 0.0
+	for n: String in AtaquesGecko.ELIGE:
+		var e: Dictionary = AtaquesGecko.ELIGE[n]
+		if n == _ultimo or _con == "F" and _iguales >= REPITE and n == "ronda":
+			continue
+		if lejos >= e.desde and (lejos <= e.hasta or e.desde == 0.0):
+			puede[n] = e.peso * _ganas(n)
+			suma += puede[n]
+	if puede.is_empty():
+		puede["barrida"] = 1.0
+		suma = 1.0
+	var toca := azar.randf() * suma
+	var cual: String = puede.keys()[0]
+	for n: String in puede:
+		toca -= puede[n]
+		if toca <= 0.0:
+			cual = n
+			break
+	_van += 1
+	if lejos > AtaquesGecko.ELIGE[cual].hasta or not _de_frente(ella):
+		_sigue = cual
+		_pasar("acerca", ACERCA_DURA if AtaquesGecko.ELIGE[cual].desde == 0.0 else 0.35)
+	else:
+		atacar(cual)
+
+
+## Cuantos más ataques pasaron desde la última vez que hizo este, más le toca.
+func _ganas(cual: String) -> float:
+	return 0.5 + 0.25 * (_cuantos - int(_cuando.get(cual, 0)))
+
+
+func _de_frente(ella: Vector3) -> bool:
+	var d := to_local(ella)
+	return absf(atan2(d.x, d.z)) < 0.5
+
+
+## La viene esquivando siempre antes de tiempo: que el farol tarde.
+func apura_esquive() -> bool:
+	return _con == "otra" and _iguales >= REPITE or azar.randf() < 0.15
+
+
+func atacar(cual: String) -> void:
+	_ultimo = cual
+	_cuantos += 1
+	_cuando[cual] = _cuantos
+	_sigue = ""
+	_paso = 0.0
+	modelo.descansar(0.05)
+	_pasar("ataque", 0.0)
+	combate.empezar(cual)
+
+
+func _termino_ataque() -> void:
+	if combate.contesto:
+		_iguales = _iguales + 1 if combate.contesto == _con else 1
+		_con = combate.contesto
+	var arriba := cara != Vector3.UP
+	combate.cortar()
+	_pasar("descanso", DESCANSO.y if arriba else DESCANSO.x)
+	if arriba:
+		modelo.descansar(0.2)
+	else:
+		modelo.hacer("lame", 0.12)
+
+
+## Una pasada por la superficie donde está ella, a un costado, y de ahí la encara.
+func _buscarla(ella: Vector3, pared: Vector3) -> void:
+	var al_medio := (Terrario.INTERIOR.get_center() - ella).slide(pared)
+	al_medio = al_medio.normalized() if al_medio.length() > 1.0 else (Vector3.UP if absf(pared.y) < 0.5 else Vector3.BACK)
+	_sigue = "ronda"
+	_saltar_a(sobre(ella + al_medio * RONDA, pared), pared, -al_medio, "acerca")
+
+
+# ---- que lo tiren
+
+## Desviado. Lo deja al borde como mucho; en el salto y la pesca, además lo tira.
+func al_ser_desviado(golpe: Golpe) -> void:
+	if golpe.de_lejos or estado != "ataque":
+		return
+	var g := combate.anotar_desvio()
+	if not g:
+		return
+	_gastar(g[4])
+	if combate.nombre in ["pesca", "salto"]:
+		derribar.call_deferred(ABRE)
+
+
+## Contestó bien un golpe rojo: vale como un desvío, y él sigue.
+func contestada(arana: Arana, cuanto: float) -> void:
+	_gastar(cuanto)
+	arana.estamina.sumar(EstaminaArana.DESVIO)
+	arana.esquivo_rojo.emit(self)
+	Impacto.esquive(arana.get_parent(), arana.global_position + Vector3.UP * 1.2)
+
+
+func _gastar(cuanto: float) -> void:
+	if estado == "rota":
+		return
+	var antes := al_borde()
+	postura.gastar(minf(cuanto, maxf(vida.postura() - 1.0 - postura.gastada, 0.0)))
+	if al_borde() and not antes:
+		Sonidos.tocar(self, "madera_cruje", 8.0, 1.3)
+
+
+func al_borde() -> bool:
+	return postura.gastada >= vida.postura() - 1.001
+
+
+## Una telaraña lo agarró. Solo importa mientras chasquea en la pared.
+func _le_pego_la_tela(_punto: Vector3, _normal: Vector3, contra: Node3D) -> void:
+	if contra != self or estado != "ataque" or combate.nombre != "chasquidos" or combate.t >= AtaquesGecko.CHASQUIDOS_SALE:
+		return
+	(get_tree().get_first_node_in_group("aranas") as Arana).telarana.soltar()
+	Sonidos.tocar(self, "tela_pega", 6.0, 0.7)
+	_con_llave = true
+	derribar(ABRE)
+
+
+## Se despega y cae. Con la llave, y si estaba al borde, pierde la postura.
+func derribar(abre: float) -> void:
+	if vida.actual <= 0.0 or estado in ["tirado", "rota"]:
+		return
+	combate.cortar()
+	_abre = abre
+	_van = 0
+	if cara == Vector3.UP and global_position.y < 0.5:
+		_quedar_abierto()
+		return
+	_sale = global_transform
+	var adentro := Terrario.INTERIOR.get_center() - global_position
+	var p := sobre(global_position + cara * 3.0 + (adentro * Vector3(1, 0, 1)).limit_length(1.0), Vector3.UP)
+	_llega = parado(p, Vector3.UP, global_basis.z * Vector3(1, 0, 1) if absf(global_basis.z.y) < 0.7 else cara)
+	modelo.hacer("aire", 0.05)
+	Sonidos.tocar(self, "escorpion_chillido", -7.0, 1.6)
+	_pasar("tirado", maxf(sqrt(2.0 * _sale.origin.y / GRAVEDAD), 0.15))
+
+
+func _caer_de_la_pared() -> void:
+	var s := clampf(_t / _dura, 0.0, 1.0)
+	global_position = _sale.origin.lerp(_llega.origin, s) * Vector3(1, 0, 1) + Vector3.UP * _sale.origin.y * (1.0 - s * s)
+	global_basis = Basis(_sale.basis.get_rotation_quaternion().slerp(_llega.basis.get_rotation_quaternion(), smoothstep(0.0, 0.9, s)))
+	if s >= 1.0:
+		cara = Vector3.UP
+		global_transform = _llega
+		PisoRoto.golpear(get_parent(), global_position, 2.8)
+		Sonidos.tocar(self, "sapo_cae", 0.0, 1.3)
+		get_tree().call_group("camara_accion", "sacudir", 0.22)
+		(get_tree().get_first_node_in_group("aranas") as Arana).salir_de_adentro(self)
+		_quedar_abierto()
+
+
+func _quedar_abierto() -> void:
+	var rota := _con_llave and al_borde()
+	_con_llave = false
+	_cadena = 0
+	_rematada = not rota
+	if rota:
+		postura.reponer()
+		Sonidos.tocar(self, "golpe_caparazon", 4.0, 0.7)
+	modelo.hacer("mareado", 0.08)
+	_pasar("rota" if rota else "abierto", POSTURA_ROTA if rota else _abre)
+
+
+## Lo que pide el remate de la araña (arana/remate.gd).
+func se_remata() -> bool:
+	return estado == "rota" and not _rematada and vida.actual > 1.0
+
+
+func lomo() -> Vector3:
+	return to_global(LOMO)
+
+
+func ancho_remate() -> float:
+	return ANCHO_REMATE
+
+
+func salida_remate() -> float:
+	return PI * 0.5  # para el costado: atrás está la cola
+
+
+func dejarse_rematar() -> void:
+	_rematada = true
+	_t = 0.0
+	_dura = RemateArana.TOTAL + 0.2
 
 
 # ---- moverse por cualquier superficie
 
 ## El punto más cercano donde entra parado en esa superficie.
-func _sobre(p: Vector3, normal: Vector3) -> Vector3:
+func sobre(p: Vector3, normal: Vector3) -> Vector3:
 	var zona := Terrario.INTERIOR
 	var q := p.clamp(zona.position + Vector3.ONE * BORDE, zona.end - Vector3.ONE * BORDE)
 	for i in 3:
@@ -159,11 +490,11 @@ func _sobre(p: Vector3, normal: Vector3) -> Vector3:
 
 func _poner(p: Vector3, normal: Vector3, frente: Vector3) -> void:
 	cara = normal
-	global_transform = _parado(p, normal, frente)
+	global_transform = parado(p, normal, frente)
 	modelo.farol.plantar()
 
 
-func _parado(p: Vector3, normal: Vector3, frente: Vector3) -> Transform3D:
+func parado(p: Vector3, normal: Vector3, frente: Vector3) -> Transform3D:
 	var z := frente.slide(normal)
 	if z.length() < 0.05:
 		z = (Vector3.UP if absf(normal.y) < 0.5 else Vector3.BACK).slide(normal)
@@ -171,9 +502,9 @@ func _parado(p: Vector3, normal: Vector3, frente: Vector3) -> Transform3D:
 	return Transform3D(Basis(normal.cross(z), normal, z), p)
 
 
-func _andar(rumbo: Vector3, delta: float) -> void:
+func andar(rumbo: Vector3, delta: float) -> void:
 	var antes := global_position
-	global_position = _sobre(antes + rumbo.slide(cara) * delta, cara)
+	global_position = sobre(antes + rumbo.slide(cara) * delta, cara)
 	velocity = (global_position - antes) / delta
 
 
@@ -195,12 +526,12 @@ func _ir_a(meta: Vector3, rapidez: float, delta: float, ella: Vector3) -> bool:
 		_paso = 0.0
 		_mirarla(delta, ella)
 		return true
-	_mirar_a(meta, delta)
-	_andar(global_basis.z * _a_las_corridas(rapidez, delta) * clampf(falta.normalized().dot(global_basis.z), 0.15, 1.0) * minf(lejos / 1.5, 1.0), delta)
+	mirar_a(meta, delta)
+	andar(global_basis.z * _a_las_corridas(rapidez, delta) * clampf(falta.normalized().dot(global_basis.z), 0.15, 1.0) * minf(lejos / 1.5, 1.0), delta)
 	return false
 
 
-func _mirar_a(punto: Vector3, delta: float, rapidez := GIRO) -> void:
+func mirar_a(punto: Vector3, delta: float, rapidez := GIRO) -> void:
 	var d := to_local(punto)
 	if Vector2(d.x, d.z).length() > 0.05:
 		rotate(cara, clampf(atan2(d.x, d.z), -rapidez * delta, rapidez * delta))
@@ -217,13 +548,19 @@ func _mirarla(delta: float, ella: Vector3) -> void:
 	elif absf(falta) < HASTA:
 		_girando = false
 	if _girando:
-		_mirar_a(ella, delta)
+		mirar_a(ella, delta)
+
+
+## Colgado del techo acompaña ese punto, sin dejar de mirar para el mismo lado.
+func seguir_en_el_techo(meta: Vector3, delta: float) -> void:
+	var falta := (sobre(meta, cara) - global_position).slide(cara)
+	andar(falta.limit_length(1.0) * TREPADO * 0.6, delta)
 
 
 ## Salta hasta ese punto de otra superficie, y cae mirando para ese lado.
 func _saltar_a(p: Vector3, normal: Vector3, frente: Vector3, luego: String) -> void:
 	_cara_nueva = normal
-	_llega = _parado(p, normal, frente)
+	_llega = parado(p, normal, frente)
 	_luego = luego
 	_paso = 0.0
 	_pasar("encoge", ENCOGE)
@@ -257,24 +594,26 @@ func _volar() -> void:
 
 
 func _cuanto(cual: String) -> float:
-	var entre: Vector2 = {"ronda": RONDA_DURA, "pared": PARED_DURA, "techo": TECHO_DURA}[cual]
+	var entre: Vector2 = {"ronda": RONDA_DURA, "pared": PARED_DURA, "techo": TECHO_DURA, "acerca": Vector2.ONE * ACERCA_DURA}[cual]
 	return azar.randf_range(entre.x, entre.y)
 
 
 ## A la pared que tenga más cerca.
 func _trepar() -> void:
+	_van = 0
 	var mejor := Vector3.RIGHT
 	var menos := INF
 	for n: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
-		var lejos := _sobre(global_position, n).distance_to(global_position)
+		var lejos := sobre(global_position, n).distance_to(global_position)
 		if lejos < menos:
 			menos = lejos
 			mejor = n
-	_saltar_a(_sobre(global_position + Vector3.UP * 7.0, mejor), mejor, Vector3.UP, "pared")
+	_saltar_a(sobre(global_position + Vector3.UP * 7.0, mejor), mejor, Vector3.UP, "pared")
 
 
 func _al_techo() -> void:
-	_saltar_a(_sobre(global_position + cara * 7.0, Vector3.DOWN), Vector3.DOWN, cara, "techo")
+	_van = 0
+	_saltar_a(sobre(global_position + cara * 7.0, Vector3.DOWN), Vector3.DOWN, cara, "techo")
 
 
 ## Cae parado cerca de ella, del lado del medio de la arena.
@@ -282,10 +621,12 @@ func _bajar(ella: Vector3) -> void:
 	var afuera := (global_position - ella) * Vector3(1, 0, 1)
 	if afuera.length() < 1.0:
 		afuera = -ella * Vector3(1, 0, 1) if (ella * Vector3(1, 0, 1)).length() > 1.0 else Vector3.BACK
-	var lugar := _sobre(ella + afuera.normalized() * RONDA, Vector3.UP)
+	var lugar := sobre(ella + afuera.normalized() * RONDA, Vector3.UP)
 	if Vector2(lugar.x - ella.x, lugar.z - ella.z).length() < RONDA * 0.7:
-		lugar = _sobre(ella - afuera.normalized() * RONDA, Vector3.UP)
+		lugar = sobre(ella - afuera.normalized() * RONDA, Vector3.UP)
 	_lado = 1.0 if azar.randf() < 0.5 else -1.0
+	_van = 0
+	_hasta = azar.randi_range(EN_EL_PISO.x, EN_EL_PISO.y)
 	_saltar_a(lugar, Vector3.UP, ella - lugar, "ronda")
 
 
@@ -296,36 +637,39 @@ func _defender(_golpe: Golpe) -> Golpe.Resultado:
 
 
 func _al_golpear(golpe: Golpe) -> void:
-	Impacto.mostrar(get_parent(), golpe)
-	if vida.actual <= 0.0:
+	if vida.actual <= 0.0 or estado == "rota" or golpe.de_lejos:
 		return
 	_cadena = _cadena + 1 if _reloj - _ultimo_corte < CADENA_RATO else 1
 	_ultimo_corte = _reloj
-	if estado in ["encoge", "salto", "planta"]:
+	if cara != Vector3.UP and estado not in ["tirado", "salto"] and _cadena >= DESPEGA and se_mueve:
+		_cadena = 0
+		derribar.call_deferred(ABRE)
 		return
+	if estado in ["encoge", "salto", "planta", "ataque", "tirado", "abierto"]:
+		return
+	modelo.lamer(1.0)
 	modelo.hacer("encaja", 0.04)
 	create_tween().tween_callback(func() -> void:
 		if modelo.haciendo() == "encaja":
-			modelo.descansar(0.15)).set_delay(0.4)
-	if _cadena >= AGUANTA and se_mueve and golpe.autor is Node3D:
+			modelo.descansar(0.15)).set_delay(0.35)
+	if _cadena > TURNO and se_mueve and golpe.autor is Arana:
 		_cadena = 0
-		var ella := (golpe.autor as Node3D).global_position
-		if cara == Vector3.UP:
-			_trepar.call_deferred()
-		else:
-			_bajar.call_deferred(ella)
+		_trepar.call_deferred()
 
 
 func _caer() -> void:
 	modelo.mirar_a = Vector3.INF
 	modelo.rapidez = 1.0
+	modelo.temblor = 0.0
+	modelo.lamer(1.0)
+	combate.cortar()
 	modelo.farol.prendido = false
 	if cara != Vector3.UP or estado == "salto":  # se despega y cae
-		var p := _sobre(global_position, Vector3.UP)
+		var p := sobre(global_position, Vector3.UP)
 		var dura := maxf(sqrt(2.0 * (global_position.y - p.y) / GRAVEDAD), 0.12)
 		var va := create_tween().set_parallel()
 		va.tween_property(self, "global_position", p, dura).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		va.tween_property(self, "quaternion", _parado(p, Vector3.UP, global_basis.z + global_basis.y).basis.get_rotation_quaternion(), dura * 0.85)
+		va.tween_property(self, "quaternion", parado(p, Vector3.UP, global_basis.z + global_basis.y).basis.get_rotation_quaternion(), dura * 0.85)
 		cara = Vector3.UP
 		modelo.hacer("aire", 0.05)
 		va.chain().tween_callback(_desplomarse)
