@@ -56,6 +56,7 @@ func _de_espaldas() -> void:
 		await _armar(4.3, c[1])
 		hizo.clear()
 		esc._ultimo = ""
+		esc._toco_giro = false
 		esc._pausa = 0.0
 		esc.ataca = true
 		var lejos := 0.0
@@ -63,9 +64,9 @@ func _de_espaldas() -> void:
 			await _pasar(1)
 			if esc.ataque == "vuelta" and hizo.size() == 2:
 				lejos = maxf(lejos, Vector2(arana.global_position.x - esc.global_position.x, arana.global_position.z - esc.global_position.z).length())
-			if hizo.size() == c[2].size() and esc.ataque == "":
+			if hizo.size() == c[2].size() and esc.ataque == "" or hizo.size() > c[2].size():  # después del giro sigue con la llave
 				break
-		_comprobar(hizo == Array(c[2], TYPE_STRING, "", null) and esc._angulo_a_ella() < 25.0, "%s hace %s y queda de frente (a %d grados)" % [c[0], hizo, esc._angulo_a_ella()])
+		_comprobar(hizo.slice(0, c[2].size()) == Array(c[2], TYPE_STRING, "", null) and esc._angulo_a_ella() < 25.0, "%s hace %s y queda de frente (a %d grados)" % [c[0], hizo, esc._angulo_a_ella()])
 		if c[2].size() == 2:
 			_comprobar(lejos > 7.0, "el primer coletazo la tira lejos (%.1f)" % lejos)
 		else:

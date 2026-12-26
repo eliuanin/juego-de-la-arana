@@ -6,7 +6,8 @@ class_name Respuesta
 ## El jefe pregunta cuando pega, y si acertó llama a premiar(). Tiene que tener al_ser_esquivado(), que devuelve si le hizo efecto.
 
 ## ADELANTE: un dash hacia él, por entre las pinzas. SALTAR: por arriba de la hoja. SALIR: un dash para irse de lo que cae o brota.
-enum Cual { ADELANTE, SALTAR, SALIR }
+## COSTADO: un dash para el costado, del que cae derecho.
+enum Cual { ADELANTE, SALTAR, SALIR, COSTADO }
 
 ## Hasta cuánto antes del golpe vale el dash, y el salto, en segundos.
 const DASH_ANTES := 0.32
@@ -26,6 +27,8 @@ static func acierta(arana: Arana, cual: Cual, hacia_el_jefe: Vector3, lejos: flo
 			return arana.salto.desde_dash() < DASH_ANTES and arana.salto.lado().dot((hacia_el_jefe * Vector3(1, 0, 1)).normalized()) > 0.5
 		Cual.SALTAR:
 			return arana.en_aire and arana.salto.desde_salto() < SALTO_ANTES
+		Cual.COSTADO:
+			return arana.salto.desde_dash() < DASH_ANTES and absf(arana.salto.lado().dot((hacia_el_jefe * Vector3(1, 0, 1)).normalized())) < 0.75
 	return lejos > borde and arana.salto.desde_dash() < DASH_ANTES
 
 

@@ -16,6 +16,8 @@ const ATAQUES := {
 	"aguijonazo": {"color": VENENO, "armas": [0], "tamano": 1.5, "clava": 30.0, "fuerza": 1.0},
 	"pinzazo": {"color": CREMA, "armas": [2], "tamano": 1.1, "clava": 25.0, "fuerza": 0.6},
 	"zurdazo": {"color": CREMA, "armas": [2], "tamano": 1.0, "clava": 25.0, "fuerza": 0.5},
+	"codazo_L": {"color": CREMA, "armas": [2], "tamano": 1.0, "clava": 25.0, "fuerza": 0.5},
+	"codazo_R": {"color": CREMA, "armas": [2], "tamano": 1.1, "clava": 25.0, "fuerza": 0.6},
 	"tenaza": {"color": ROJO, "armas": [0, 1], "tamano": 1.0, "clava": 0.0, "fuerza": 0.0},
 	"coletazo": {"color": VENENO, "armas": [4], "tamano": 1.4, "clava": 0.0, "fuerza": 0.0, "arrastra": true},
 	"barrida": {"color": VENENO, "armas": [4], "tamano": 1.4, "clava": 0.0, "fuerza": 0.0, "arrastra": true},

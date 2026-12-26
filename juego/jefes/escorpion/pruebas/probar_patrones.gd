@@ -1,7 +1,7 @@
 extends SceneTree
 ## Los patrones del escorpión: siempre los mismos golpes en el mismo orden, y se desvían enteros
 ## sin que eso lo frene.
-## Y la postura: aguanta cuatro desvíos (los golpes chicos cuentan medio) y queda descubierto.
+## Y la postura: los desvíos lo dejan al borde (los golpes chicos cuentan medio), y la llave lo descubre (probar_llaves.gd).
 ## godot --headless --path juego --fixed-fps 120 --script res://jefes/escorpion/pruebas/probar_patrones.gd
 
 const Ataques := preload("res://jefes/escorpion/ataques_escorpion.gd")
@@ -43,8 +43,10 @@ func _armar(fase: int, nombre: String) -> void:
 	var primero: String = Ataques.PATRONES[fase - 1][nombre].pasos[0]
 	var atras := primero == "coletazo"
 	var donde := Vector3(0, 0, -lejos if atras else lejos)
-	if primero == "vuelta":
+	if primero == "vuelta" or primero == "codazo_L":
 		donde = Vector3(4.6, 0, 0)
+	elif primero == "codazo_R":
+		donde = Vector3(-4.6, 0, 0)
 	var mira := atan2(-donde.x, -donde.z)
 	arana.direccion = Vector2.ZERO
 	arana.colocar(donde)
@@ -153,7 +155,11 @@ func _un_patron(fase: int, nombre: String) -> void:
 	var freno := false
 	var t := 0
 	var latigos := Ataques.LATIGOS * pasos.count("latigos")
+	var rasantes := pasos.count("latigos")  # el último de cada tanda va al ras y no se desvía
 	while (esc.estado in [esc.Estado.ATACANDO, esc.Estado.LATIGANDO, esc.Estado.EMPUJANDO]) and t < 1200:
+		esc._solo_f = 0
+		esc._t_pinza = -1.0
+		esc.modelo.pinza_derecha = maxf(esc.modelo.pinza_derecha, 1.0)
 		esc.postura.reponer()  # acá se miran los golpes; perderla se prueba aparte
 		if esc.estado == esc.Estado.LATIGANDO:
 			# el latigazo tarda 0,16 s en bajar; se desvía cuando está por llegar
@@ -178,7 +184,7 @@ func _un_patron(fase: int, nombre: String) -> void:
 				cuando.append(snappedf(t / 120.0, 0.01))
 			continue
 		var a: Dictionary = Ataques.LISTA[esc.ataque]
-		if hechos.size() - 1 != pedido and esc.cuadro >= a.pega.x - ANTES * Ataques.CUADROS:
+		if hechos.size() - 1 != pedido and esc.cuadro >= a.pega.x + (2.0 if esc.ataque == "barrida" else 0.0) - ANTES * Ataques.CUADROS:  # la cola llega más tarde
 			pedido = hechos.size() - 1
 			arana.desvio.pedir()
 		var n := desvios
@@ -190,7 +196,8 @@ func _un_patron(fase: int, nombre: String) -> void:
 	var con_nombre := pasos.filter(func(p: String) -> bool: return p != "latigos")
 	_comprobar(hechos == Array(pasos, TYPE_STRING, "", null) and dados == latigos, "fase %d, %s: hace %s" % [fase, nombre, hechos])
 	var rojos := con_nombre.filter(func(p: String) -> bool: return Ataques.LISTA.has(p) and not Ataques.LISTA[p].desviable).size()
-	var desviables := con_nombre.size() - rojos + latigos
+	var desviables := con_nombre.size() - rojos + latigos - rasantes
+	rojos += rasantes
 	_comprobar(desvios == desviables and golpes == rojos, "  desvía %d de %d, a los %s s" % [desvios, desviables, cuando])
 	if desvios != desviables:
 		print("  dato: golpes %d, araña en %s mirando a %.2f, jefe a %.2f, pedido %d" % [golpes, arana.global_position, arana.rotation.y, esc.rotation.y, pedido])
@@ -200,7 +207,8 @@ func _un_patron(fase: int, nombre: String) -> void:
 	esc.ataca = false
 
 
-## Dos combos enteros desviados le sacan la postura: los dos primeros golpes cuentan medio, y el último uno. Si lo dejan en paz la recupera.
+## Dos combos enteros desviados lo dejan al borde, sin romperla: los dos primeros golpes cuentan medio, y el último uno. Si lo dejan en
+## paz la recupera.
 func _perder_postura() -> void:
 	await _armar(1, "uno_dos_aguijon")
 	esc._pausa = 99.0
@@ -215,7 +223,9 @@ func _perder_postura() -> void:
 				arana.desvio.pedir()
 			await _pasar(1)
 		arana.rotation.y = PI
-	_comprobar(desvios == 6 and esc.estado == esc.Estado.DESVIADO, "al desvío número %d pierde la postura" % desvios)
+	_comprobar(desvios == 6 and esc.al_borde() and esc.estado != esc.Estado.DESVIADO, "con %d desvíos queda al borde, pero de pie" % desvios)
+	esc._perder_postura()
+	esc.postura.reponer()
 	var pasados := 0
 	while esc.estado == esc.Estado.DESVIADO:
 		var d := esc.global_position - arana.global_position
@@ -244,7 +254,7 @@ func _perder_postura() -> void:
 	_comprobar(esc.postura.gastada == 0, "desviar el veneno no le gasta la postura")
 	for i in roundi(esc.vida.postura() / Ataques.POSTURA_CHICO):
 		esc.al_ser_desviado(Golpe.new(16.0, 1.0, esc))
-	_comprobar(esc.estado == esc.Estado.DESVIADO, "los látigos también le gastan la postura")
+	_comprobar(esc.al_borde(), "los látigos también le gastan la postura")
 
 
 ## La roja no se frena con nada: ni con F, ni con una cría en el medio, ni porque una cría la acabe de morder.
@@ -288,6 +298,11 @@ func _suelto(fase: int) -> void:
 		actual[0] = Ataques.PATRONES[fase - 1][n].pasos.duplicate()
 	var pego := func(n: String) -> void:
 		var tocaba: String = "" if actual[0].is_empty() else actual[0].pop_front()
+		if n in ["codazo_L", "codazo_R", "vuelta"] and tocaba != n:  # se le fue al costado: el combo se dobla y termina ahí
+			actual[0] = []
+			return
+		if n == "tenaza" and tocaba != "" and fase == 1:  # solo le contestaban con F
+			return
 		mal[0] += int(tocaba != n and not (tocaba == "barrida" and n == "aguijonazo"))  # sin lugar para la cola cierra con el aguijón
 	esc.empezo_patron.connect(empezo)
 	esc.ataco.connect(pego)

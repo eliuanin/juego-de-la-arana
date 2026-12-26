@@ -117,12 +117,14 @@ func _tenaza() -> void:
 	_acomodar(6.0)
 	await _esperar(0.3)
 	jefe.postura.gastada = jefe.vida.postura() - 1.0
+	jefe.fase = 2  # ahí la tenaza es la llave: la única que se la termina de romper
 	jefe.atacar("tenaza")
 	while jefe.ataque == "tenaza" and jefe.cuadro < 17.5:
 		await physics_frame
 	arana.salto.pedir(_hacia())
 	await _esperar(0.45)
 	_ver("si era lo último que le quedaba, pierde la postura entera y hay remate", jefe.se_remata())
+	jefe.fase = 1
 
 
 func _enterrada() -> void:
