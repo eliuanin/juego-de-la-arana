@@ -46,7 +46,7 @@ func _ready() -> void:
 	_choques()
 	_armar_llaga()
 	_sonido = Sonidos.repetido(self, "estomago")
-	var alta := _luz(Vector3(-2.5, 6.0, -3.0), Color(1.0, 0.86, 0.80), 1.5, 30.0)
+	var alta := _luz(Vector3(-2.5, 6.0, -3.0), Color(1.0, 0.86, 0.80), 0.68, 30.0)
 	alta.omni_attenuation = 0.2   # la pintura de la araña corta la luz por la mitad: así le llega en toda la panza
 	alta.shadow_enabled = true  # la sombra de la araña la apoya en el piso
 	_luz(Vector3(0, 1.1, 0), Color(0.62, 0.95, 0.22), 0.7, 9.0)

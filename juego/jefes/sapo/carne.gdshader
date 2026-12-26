@@ -36,15 +36,12 @@ void fragment() {
 	c = mix(c, vec3(0.36, 0.07, 0.24), (1.0 - smoothstep(0.012, 0.030, v)) * 0.6 * smoothstep(0.3, 0.5, lomo));
 	// el surco, con la tinta del juego
 	c = mix(c, vec3(0.045, 0.014, 0.032), 1.0 - smoothstep(0.07, 0.17, lomo));
-	// el garguero, arriba, queda negro
-	float r = length(lugar.xz);
-	c = mix(c, vec3(0.030, 0.008, 0.022), (1.0 - smoothstep(0.7, 1.5, r)) * step(4.0, lugar.y));
 	// alrededor de la llaga está inflamada
 	float cerca = 1.0 - smoothstep(1.3, 3.6, length(lugar - llaga) + (ruido(lugar * 1.4) - 0.5) * 1.6);
 	c = mix(c, inflamada, cerca * 0.8);
 	ALBEDO = c;
 	float canto = 1.0 - max(dot(NORMAL, VIEW), 0.0);
-	EMISSION = c * (0.20 + 0.16 * smoothstep(0.5, 0.9, canto)) + inflamada * cerca * 0.10 * (0.5 + 0.5 * sin(TIME * 4.5));
+	EMISSION = c * (0.09 + 0.10 * smoothstep(0.5, 0.9, canto)) + inflamada * cerca * 0.10 * (0.5 + 0.5 * sin(TIME * 4.5));
 }
 
 void light() {

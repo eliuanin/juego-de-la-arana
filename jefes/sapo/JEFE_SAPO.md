@@ -85,8 +85,8 @@ Rehecha en la v1.41, porque DrSaper la veía "muy 2d": antes era color plano con
 ## La lengua y la panza por dentro
 Rehechas en la v1.43, con la misma regla que el agua: volumen, luz y reflejos en vez de dibujo plano. Es solo dibujo: daños, tiempos y la distancia a la llaga son los de antes.
 - **Lengua:** la forma y el recorrido no cambian. `lengua.gdshader` le da relieve (`relieve`: pliegues, canal del medio y botones que sobresalen), luz en escalones y el brillo de la baba. La usa también la que cuelga en la casa.
-- **Panza** (`estomago_sapo.gd`): la carne es una sola malla que `panza.gdshaderinc` llena de pliegues, del agujero del techo hasta el ácido, y una onda los empuja como al tragar. `carne.gdshader` la pinta, `acido.gdshader` es el charco y `llaga.gdshader` la ampolla, que con cada corte abre un tajo (`herida`).
-- La luz es propia: al entrar se apaga el sol y al salir vuelve.
+- **Panza** (`estomago_sapo.gd`): la carne es una sola malla que `panza.gdshaderinc` llena de pliegues, cruzan el techo ondulando y por las paredes bajan hasta el ácido (sin agujero ni pliegues que se junten en un punto: a DrSaper le pareció un ano), y una onda los empuja como al tragar. `carne.gdshader` la pinta, `acido.gdshader` es el charco y `llaga.gdshader` la ampolla, que con cada corte abre un tajo (`herida`).
+- La luz es propia y baja, a pedido de DrSaper: al entrar se apaga el sol y al salir vuelve.
 - **La cámara no sale de la panza** (`_camara_adentro`, que le pasa a `CamaraArana.encierro`): DrSaper pidió que no se vea lo de afuera al moverla. Para que tenga lugar, la panza es más ancha para atrás (`RADIO`, `APARECE`). Si los pliegues salen más de 1,2, subir también `AIRE_CAMARA`.
 - Fotos y video: `pruebas/capturar_lengua_estomago.gd`. Prueba: `probar_ataques_sapo.gd -- tragar`.
 
