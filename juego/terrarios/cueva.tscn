@@ -81,6 +81,12 @@ estatua = ExtResource("escorpion")
 jefe = "escorpion"
 rota = ExtResource("escorpion_rota")
 
+[node name="Gecko" type="Node3D" parent="Terrario/Portales"]
+script = ExtResource("portal")
+destino = "res://terrarios/pelea_gecko.tscn"
+texto = "Gecko"
+color = Color(1, 0.62, 0.2, 1)
+
 [node name="Ambiente" type="WorldEnvironment" parent="Terrario"]
 environment = SubResource("penumbra")
 

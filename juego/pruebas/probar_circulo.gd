@@ -64,17 +64,18 @@ func _probar() -> void:
 	await _a_la_cueva()
 
 	var portales := current_scene.get_node("Terrario/Portales").get_children()
-	_ver("hay un portal por jefe, cada uno con su estatua", portales.size() == 3 and portales.all(func(p: PortalJefe) -> bool: return p.figura != null))
+	_ver("hay un portal por jefe, y el gecko todavía sin estatua", portales.size() == 4 and portales.all(func(p: PortalJefe) -> bool: return (p.estatua == null) == (p.name == &"Gecko")))
 	for i in portales.size():
 		for j in i:
-			_ver("%s y %s no se tocan" % [portales[j].name, portales[i].name], (portales[i].figura as Node3D).global_position.distance_to(portales[j].figura.global_position) > 7.5)
+			if portales[i].estatua and portales[j].estatua:
+				_ver("%s y %s no se tocan" % [portales[j].name, portales[i].name], (portales[i].figura as Node3D).global_position.distance_to(portales[j].figura.global_position) > 7.5)
 	var c: Vector3 = (portales[0] as Node3D).global_position
 	await _ir(c + Vector3(3.2, 0, 1.0))
 	await _ir(c + Vector3(0.5, 0, 3.2), 8.0, true)
 	await _esperar(0.4)
 	_ver("al pasar por el borde no entra", current_scene.name == "Cueva", current_scene.name)
 
-	var tamanos := {"Sapo": Vector3(96, 16, 64), "Mantis": Vector3(48, 15, 38), "Escorpion": Vector3(52, 18, 42)}
+	var tamanos := {"Gecko": Vector3(48, 15, 38), "Sapo": Vector3(96, 16, 64), "Mantis": Vector3(48, 15, 38), "Escorpion": Vector3(52, 18, 42)}
 	for jefe: String in tamanos:
 		if current_scene.name == "Casa":
 			await _a_la_cueva()

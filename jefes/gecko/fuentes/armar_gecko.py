@@ -96,18 +96,18 @@ def pose(t):
     for l in 'LR': q['hombrera_' + l] = eul(0, .03 * s(3 * w - .6) * (1 if l == 'L' else -1), 0)
     return q
 B = ad.bones; CAB = {b.name: b.head_local.copy() for b in B}
-def clavar(q, baja):
+def clavar(q, baja, pies={}):
     """acomoda las patas para que las manos y los pies queden donde estaban"""
     G = {None: (Quaternion(), Vector())}
     def lugar(n, p): Q, T = G[n]; return Q @ p + T
     for b in B:
         n = b.name; p = PADRE[n]; Q, T = G[p]; k = q.get(n, Quaternion()); Q2 = Q @ k; T2 = Q @ CAB[n] + T - Q2 @ CAB[n] + (baja if n == 'cadera' else Vector()); G[n] = (Q2, T2)
         if n.split('_')[0] in ('brazo', 'muslo'):
-            l = n[-1]; m, h = (f'antebrazo_{l}', f'mano_{l}') if n[0] == 'b' else (f'canilla_{l}', f'pie_{l}'); a, e, f = CAB[n], CAB[m], CAB[h]; A = lugar(p, a); la, lb = (e - a).length, (f - e).length; d = f - A; D = min(d.length, (la + lb) * .999); u = d.normalized()
-            x = (la * la + D * D - lb * lb) / (2 * la * D); pol = e - A; pol = (pol - pol.dot(u) * u).normalized(); K = A + u * la * x + pol * la * math.sqrt(max(0, 1 - x * x)); q1 = (e - a).rotation_difference(K - A); q2 = (f - e).rotation_difference(f - K)
+            l = n[-1]; m, h = (f'antebrazo_{l}', f'mano_{l}') if n[0] == 'b' else (f'canilla_{l}', f'pie_{l}'); a, e, f = CAB[n], CAB[m], CAB[h]; A = lugar(p, a); la, lb = (e - a).length, (f - e).length; f = f + pies.get(h, Vector()); d = f - A; D = min(d.length, (la + lb) * .999); u = d.normalized()
+            x = (la * la + D * D - lb * lb) / (2 * la * D); pol = e - A; pol = (pol - pol.dot(u) * u).normalized(); K = A + u * la * x + pol * la * math.sqrt(max(0, 1 - x * x)); q1 = (e - a).rotation_difference(K - A); q2 = (CAB[h] - e).rotation_difference(f - K)
             q[n], q[m], q[h] = Q.inverted() @ q1, q1.inverted() @ q2, q2.inverted(); G[n] = (q1, A - q1 @ a)
-def clave(t, q, baja):
-    clavar(q, baja); pb = arm.pose.bones['cadera']; pb.location = B['cadera'].matrix_local.to_quaternion().inverted() @ baja; pb.keyframe_insert('location', frame=t, group='cadera')
+def clave(t, q, baja, pies={}):
+    clavar(q, baja, pies); pb = arm.pose.bones['cadera']; pb.location = B['cadera'].matrix_local.to_quaternion().inverted() @ baja; pb.keyframe_insert('location', frame=t, group='cadera')
     for n, k in q.items(): R = B[n].matrix_local.to_quaternion(); pb = arm.pose.bones[n]; pb.rotation_quaternion = R.inverted() @ k @ R; pb.keyframe_insert('rotation_quaternion', frame=t, group=n)
 for t in range(0, N + 1, 3): clave(t, pose(t), Vector((0, 0, -.03 + .02 * math.sin(6 * math.pi * t / N))))
 
@@ -118,7 +118,15 @@ def quieta(nombre, q, baja):
 quieta('acecho', {'cadera': eul(.04, 0, .20), 'lomo': eul(-.02, 0, -.22), 'pecho': eul(.02, 0, -.24), 'cuello': eul(-.42, 0, .12), 'cabeza': eul(-.50, .08, .16), 'mandibula': eul(.42), 'cola0': eul(.10, 0, .10)}, Vector((0, .15, -.22)))
 su, ac_ = {'cadera': eul(), 'cola0': eul()}, Quaternion()
 for i, (x, z) in enumerate([(-.02, .5), (.15, -.5), (.75, -.4), (.70, .1), (.35, .2), (.35, .1), (.45, .1)]): su[f'cola{i + 1}'] = eul(x, 0, z); ac_ = ac_ @ su[f'cola{i + 1}']
-su['soga'] = ac_.inverted() @ eul(.14, .10, 0); quieta('cola_suelta', su, Vector()); arm.animation_data.action = ac
+su['soga'] = ac_.inverted() @ eul(.14, .10, 0); quieta('cola_suelta', su, Vector())
+
+# ---------- los movimientos del juego ----------
+def accion(nombre, n, como, cada=2):
+    """como(t) devuelve la pose, cuánto se mueve la cadera y cuánto se corre cada mano o pie de su lugar"""
+    a = bpy.data.actions.new(nombre); a.use_fake_user = True; arm.animation_data.action = a
+    for t in sorted({*range(0, n, cada), n}): clave(t, *como(t))
+import types, movimientos_gecko
+movimientos_gecko.armar(types.SimpleNamespace(eul=eul, accion=accion)); arm.animation_data.action = ac
 S.frame_start, S.frame_end = 0, N; S.frame_set(0)
 
 tri = 0
