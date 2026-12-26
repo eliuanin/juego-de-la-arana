@@ -99,6 +99,9 @@ const ESQUIVA_LEJOS := 6.0
 const ESQUIVA := 28.0
 ## Cuánto queda descubierta cuando pierde la postura.
 const POSTURA_ROTA := 2.4
+## Dónde le entra la katana del remate (con el tamaño de la fase 1), y cuánto más lejos le llega la araña.
+const LOMO := Vector3(0.0, 1.3, -0.35)
+const ANCHO_REMATE := 1.0
 ## Más arriba que esto no la alcanza, y espera a que baje.
 const ALTURA := 2.6
 
@@ -123,6 +126,7 @@ var _van := 0               # cuántos lleva sin alejarse
 var _cadena := 0            # cuántos cortes seguidos le van
 var _ultimo_corte := -INF
 var _queda_rota := 0.0      # si esquivó estando sin postura, cuánto le faltaba
+var _rematada := false          # ya le clavaron la katana en este descuido
 var _reloj := 0.0
 var _cubrio := -INF
 var combate: CombateMantis
@@ -358,16 +362,40 @@ func _romper() -> void:
 	postura.reponer()
 	collision_layer = CAPA
 	_cadena = 0
+	_rematada = false
 	_pasar("rota", POSTURA_ROTA)
 	modelo.encajar(1.5)
 	create_tween().tween_property(modelo, "vencido", 0.85, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	Sonidos.tocar(self, "golpe_caparazon", 4.0, 0.7)
 
 
+## Lo que pide el remate de la araña (arana/remate.gd). Le entra en la espalda, donde nace el abdomen.
+func se_remata() -> bool:
+	return estado == "rota" and not _rematada and vida.actual > 1.0
+
+
+func lomo() -> Vector3:
+	return to_global(LOMO * modelo.scale.x)
+
+
+func ancho_remate() -> float:
+	return ANCHO_REMATE
+
+
+func salida_remate() -> float:
+	return PI  # para atrás
+
+
+func dejarse_rematar() -> void:
+	_rematada = true
+	_t = 0.0
+	_dura = RemateArana.DURA + RemateArana.REPONE
+
+
 # ---- esquivar el ataque en caída
 
 func _le_cae(arana: Arana) -> bool:
-	if not se_mueve or estado in ["entrada", "saludo", "esquiva"] or not arana.katana.cayendo():
+	if not se_mueve or estado in ["entrada", "saludo", "esquiva"] or arana.agarrada or not arana.katana.cayendo():
 		return false
 	var d := arana.global_position - global_position
 	if Vector2(d.x, d.z).length() > ESQUIVA_CERCA:

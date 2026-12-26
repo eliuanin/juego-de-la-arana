@@ -41,7 +41,7 @@ func _armar(fase: int) -> void:
 	arana.vida.desviado.connect(func(g: Golpe) -> void: desviados.append(g))
 	if fase == 2:
 		mantis.fase = 2
-		mantis.vida.actual = 190.0
+		mantis.vida.actual = 220.0
 		mantis.modelo.en_fase2()
 		mantis.agrandar_choques()
 	await physics_frame

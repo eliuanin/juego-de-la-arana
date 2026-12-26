@@ -12,8 +12,8 @@ const DANO_EN_GUARDIA := 0.30
 ## El veneno entra de a poco en este tiempo. No mata: como mucho deja en 1. Curarse lo saca.
 const VENENO_DURA := 6.0
 const VENENO_MINIMO := 1.0
-## La postura de los jefes sale de su vida máxima: por cada tanto de vida aguantan un desvío. El escorpión, 540: cuatro.
-const VIDA_POR_DESVIO := 135.0
+## La postura de los jefes sale de su vida máxima: por cada tanto de vida aguantan un desvío. El escorpión, 620: cuatro.
+const VIDA_POR_DESVIO := 155.0
 
 @export var maxima := 100.0
 ## Recibe golpes pero no pierde vida (el muñeco).
@@ -50,7 +50,7 @@ func recibir(golpe: Golpe) -> void:
 	if actual <= 0.0:
 		return
 	golpe.suena = suena
-	if defensa.is_valid():
+	if defensa.is_valid() and not golpe.clava:
 		golpe.resultado = defensa.call(golpe)
 	match golpe.resultado:
 		Golpe.Resultado.IGNORADO:
@@ -63,7 +63,7 @@ func recibir(golpe: Golpe) -> void:
 		Golpe.Resultado.GUARDIA:
 			golpe.dano *= DANO_EN_GUARDIA
 	if not inmortal:
-		actual = maxf(actual - golpe.dano, 0.0)
+		actual = maxf(actual - golpe.dano, minf(actual, 1.0) if golpe.clava else 0.0)
 	if golpe.veneno > 0.0 and actual > 0.0:
 		var entra := golpe.veneno * (DANO_EN_GUARDIA if golpe.resultado == Golpe.Resultado.GUARDIA else 1.0)
 		veneno = maxf(veneno, entra)

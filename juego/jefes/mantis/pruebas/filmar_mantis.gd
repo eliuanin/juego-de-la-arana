@@ -26,7 +26,7 @@ func _filmar(datos: PackedStringArray) -> void:
 			await process_frame
 		arana.colocar(mantis.position + Vector3(0.9, 0, 3.2))
 		arana.rotation.y = PI
-		mantis.vida.actual = 205.0
+		mantis.vida.actual = 235.0
 		mantis.vida.recibir(Golpe.new(10.0))
 	if "costado" in datos:
 		var cam := Camera3D.new()

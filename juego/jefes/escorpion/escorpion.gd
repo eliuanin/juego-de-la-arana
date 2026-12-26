@@ -23,6 +23,9 @@ const TAMANO := Ataques.TAMANO
 const AGARRE_BAJO := 0.9
 
 enum Estado { REPOSO, SIGUIENDO, GOLPEADO, ATACANDO, DESVIADO, MUERTO, ENTERRANDO, ESCUPIENDO, LATIGANDO, AMENAZANDO, AIRE, CUBIERTO, AGARRANDO, ENTRANDO, EMPUJANDO }
+## Dónde le entra la katana del remate, y cuánto más lejos le llega la araña por lo grande que es.
+const LOMO := Vector3(0.0, 1.35, 0.1)
+const ANCHO_REMATE := 2.0
 
 @export var objetivo: Node3D
 @export var velocidad := 3.4
@@ -197,6 +200,7 @@ var _t_cubierto := 0.0          # cuánto le queda cubierto
 var _t_agarre := 0.0
 var _levanta := 0.0             # de 0 a 1: los gestos de levantar a la araña y de cruzar las pinzas
 var _cruza := 0.0
+var _rematado := false           # ya le clavaron la katana en este descuido
 var _agarrada: Arana            # a quién tiene en las pinzas
 var _agarrada_de := Vector3.ZERO
 var _t_empuje := 0.0
@@ -740,6 +744,7 @@ func al_ser_desviado(golpe: Golpe) -> void:
 	if not postura.gastar():
 		return
 	_t_desviado = 0.0
+	_rematado = false
 	_terminar_filos()
 	if colas:
 		colas.soltar_todo()
@@ -758,6 +763,28 @@ func _tambalear(delta: float) -> float:
 	if _t_desviado < REBOTE:
 		return 1.0
 	return (_largo("golpe_recibido") - REBOTE) / (Ataques.POSTURA_ROTA - REBOTE)
+
+
+## Lo que pide el remate de la araña (arana/remate.gd). Le entra en el lomo, adelante de la cola.
+func se_remata() -> bool:
+	return estado == Estado.DESVIADO and not _rematado and vida.actual > 1.0
+
+
+func lomo() -> Vector3:
+	return to_global(LOMO + modelo.position * Vector3.UP)
+
+
+func ancho_remate() -> float:
+	return ANCHO_REMATE
+
+
+func salida_remate() -> float:
+	return PI * 0.55  # para el costado: atrás está la cola
+
+
+func dejarse_rematar() -> void:
+	_rematado = true
+	_t_desviado = Ataques.POSTURA_ROTA - RemateArana.DURA - RemateArana.REPONE
 
 
 ## Después de atacar recula hasta que las pinzas no quedan encima de la araña.
@@ -1141,6 +1168,9 @@ func _al_golpear(golpe: Golpe) -> void:
 			_t_aire = 0.0
 		return
 	if estado == Estado.ENTERRANDO:  # con la cola clavada no se encoge: es el momento de pegarle
+		return
+	if golpe.clava:
+		Sonidos.tocar(self, "escorpion_chillido", 1.0, 0.95)
 		return
 	# mientras ataca o está tambaleando, los cortes no lo interrumpen
 	if estado in [Estado.ATACANDO, Estado.DESVIADO, Estado.ESCUPIENDO, Estado.LATIGANDO, Estado.EMPUJANDO] or _sin_reaccion > 0.0:

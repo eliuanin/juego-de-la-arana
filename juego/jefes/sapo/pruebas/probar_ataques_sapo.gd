@@ -380,7 +380,7 @@ func _parte_postura() -> void:
 
 
 func _parte_furia() -> void:
-	sapo.vida.actual = 401.0
+	sapo.vida.actual = 461.0
 	sapo.vida.recibir(Golpe.new(5.0, 1.0, null))
 	_ver("a media vida se enoja", sapo.enojado)
 	for lugar: Vector3 in [Vector3(0, 0, -10), Vector3(7, 0, -7)]:
@@ -474,7 +474,7 @@ func _parte_combos() -> void:
 	# quieta donde la dejan los golpes: a cada distancia, siempre alguno de los combos de la lista
 	for furia: bool in [false, true]:
 		if furia:
-			sapo.vida.actual = 401.0
+			sapo.vida.actual = 461.0
 			sapo.vida.recibir(Golpe.new(5.0, 1.0, null))
 			await _esperar(3.0)
 		var lista: Dictionary = Sapo.COMBOS_FURIA if furia else Sapo.COMBOS

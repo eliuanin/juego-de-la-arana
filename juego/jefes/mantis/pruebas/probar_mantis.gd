@@ -84,10 +84,10 @@ func _probar_cambio(arana: Arana, mantis: Mantis) -> void:
 	var sol: DirectionalLight3D = _sol_de(mantis)
 	var luz := sol.light_energy
 	arana.colocar(mantis.position + Vector3(0, 0, 3.0))
-	mantis.vida.actual = 201.0
+	mantis.vida.actual = 231.0
 	mantis.vida.recibir(Golpe.new(999.0))
 	_ver("de la fase 1 no se la mata de un golpe", mantis.vida.actual == 1.0, mantis.vida.actual)
-	mantis.vida.actual = 191.0
+	mantis.vida.actual = 221.0
 	var veneno := Golpe.new(0.0)
 	veneno.veneno = 30.0
 	mantis.vida.recibir(veneno)
@@ -106,7 +106,7 @@ func _probar_cambio(arana: Arana, mantis: Mantis) -> void:
 		if mantis._cambio.t > 1.5 and mantis._cambio.t < 2.0:  # vuelve a meterse encima
 			arana.colocar(mantis.position + Vector3(0, 0, 2.6))
 		oscuro = minf(oscuro, sol.light_energy)
-	_ver("mientras cambia no le baja la vida, ni con golpes ni con veneno", mantis.vida.actual == vida_al_empezar and vida_al_empezar > 190.0, mantis.vida.actual)
+	_ver("mientras cambia no le baja la vida, ni con golpes ni con veneno", mantis.vida.actual == vida_al_empezar and vida_al_empezar > 220.0, mantis.vida.actual)
 	_ver("empuja a la araña", lejos > 6.0, lejos)
 	await _esperar(0.6)
 	_ver("si vuelve, la corre de nuevo", mantis.position.distance_to(arana.global_position) > 6.0, mantis.position.distance_to(arana.global_position))

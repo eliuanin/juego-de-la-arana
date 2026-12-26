@@ -27,7 +27,7 @@ shape = SubResource("pinzas")
 
 [node name="Vida" type="Node" parent="."]
 script = ExtResource("4")
-maxima = 540.0
+maxima = 620.0
 
 [node name="Pecho" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.95, 0)
