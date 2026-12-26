@@ -142,6 +142,10 @@ const DE_FRENTE := 0.8
 ## A qué altura del piso agarra la pared al empezar a trepar, y a qué altura la suelta al bajar.
 const AGARRA := 1.6
 const SUELTA := 1.2
+## Colgada pelea como en el piso, sin soltarse (pedido de DrSaper): corta, desvía y hace el dash por la superficie. Para eso
+## gira hacia el enemigo que tenga a esta distancia, y se queda así este rato.
+const ALCANCE_COLGADA := 7.0
+const MIRA_COLGADA := 0.35
 ## El corte cayendo pega más cuanto más alto venía: a partir de esta altura sobre el piso empieza a
 ## sumar (un salto común no llega), cada metro más suma esto, y como mucho multiplica por TOPE_CAIDA
 ## (desde los 7,6 metros).
@@ -188,6 +192,8 @@ var _sigue_dir := Vector3.ZERO      # al pasar de una superficie a otra, hacia d
 var _sigue_entrada := Vector2.ZERO  # ... mientras se apriete esta misma dirección
 ## En la pared, con la cabeza para abajo: entró bajando desde el techo. Ahí adelante es bajar.
 var _cabeza_abajo := false
+var _frente_colgada := Vector3.ZERO  # peleando colgada, para dónde mira sobre la superficie
+var _mirando_colgada := 0.0          # cuánto le queda mirando para ahí
 
 @onready var patas: PatasArana = $Patas
 @onready var katana: KatanaArana = $Katana
@@ -274,26 +280,28 @@ func _physics_process(delta: float) -> void:
 	_aturdida -= delta
 	_borde -= delta
 	if pegada and not aturdida():
-		_trepar(delta, d)
+		_moverse_colgada(delta, d)
 	elif trepa_caminando and not en_aire and not aturdida() and not salto.esquivando() and not katana.atacando() and not moscas.comiendo():
 		_probar_trepar(delta, d)
 	else:
 		_empuje = 0.0
 	estamina.actualizar(delta)
 	seda.actualizar(delta)
-	salto.actualizar(delta, not aturdida() and (not en_aire or ((_borde > 0.0 or _enganchada) and salto.quiere_saltar()) or _puede_dash_aire()) and not katana.en_corte() and not moscas.comiendo())
+	salto.actualizar(delta, not aturdida() and (not en_aire or ((_borde > 0.0 or _enganchada) and salto.quiere_saltar()) or _puede_dash_aire() or pegada and salto.quiere_esquivar()) and not katana.en_corte() and not moscas.comiendo())
 	var esquivando := salto.esquivando()
 	if _en_dash_aire and not esquivando:
 		_terminar_dash_aire()
-	desvio.actualizar(delta, not aturdida() and not en_aire and not esquivando and not moscas.comiendo())
+	desvio.actualizar(delta, not aturdida() and (not en_aire or pegada) and not esquivando and not moscas.comiendo())
 	moscas.actualizar(delta, not aturdida() and (not en_aire or pegada) and not esquivando and not katana.atacando() and not desvio.ocupado())
 	var comiendo := moscas.comiendo()
-	katana.bloqueada = desvio.ocupado() or aturdida() or esquivando or pegada or comiendo
-	katana.en_aire = en_aire
-	_cima = maxf(_cima, global_position.y) if en_aire and not pegada else global_position.y
+	katana.bloqueada = desvio.ocupado() or aturdida() or esquivando or comiendo
+	var cae := en_aire and not pegada
+	katana.colgada = pegada
+	katana.en_aire = cae
+	_cima = maxf(_cima, global_position.y) if cae else global_position.y
 	katana.fuerza_caida = fuerza_de_caida()
-	katana.hacia_abajo = en_aire and katana.atacando() and _alguien_abajo()
-	katana.esperar = en_aire and not katana.hacia_abajo and not _llega_el_corte()
+	katana.hacia_abajo = cae and katana.atacando() and _alguien_abajo()
+	katana.esperar = cae and not katana.hacia_abajo and not _llega_el_corte()
 	katana.actualizar(delta)
 	if katana.atacando():
 		if not en_aire:
@@ -717,6 +725,8 @@ func _al_golpear(golpe: Golpe) -> void:
 	if golpe.autor is Node3D:
 		empuje = global_position - (golpe.autor as Node3D).global_position
 	empuje.y = 0.0
+	if frenado and pegada:  # con la katana levantada aguanta colgada
+		return
 	soltarse()
 	velocity += empuje.normalized() * (3.0 if frenado else 6.0) * golpe.fuerza
 	if frenado:
@@ -911,7 +921,7 @@ func _esquivar() -> void:
 	katana.cancelar()
 	desvio.bajar()
 	katana.apuntar()
-	if en_aire:
+	if en_aire and not pegada:
 		_dash_aire = false
 		_en_dash_aire = true
 		_antes_del_dash = Vector3(velocity.x, 0, velocity.z)
@@ -1102,13 +1112,49 @@ func _probar_trepar(delta: float, d: Vector2) -> void:
 	global_position = _lugar_pegada()
 
 
+## Colgada: camina (más despacio si corta o tiene la katana levantada), o se desliza con el dash. Mientras pelea mira al
+## enemigo; después, en la pared vuelve a quedar con la cabeza para donde trepaba.
+func _moverse_colgada(delta: float, d: Vector2) -> void:
+	if salto.esquivando():
+		var v := salto.velocidad()
+		_trepar(delta, Vector2(v.x, v.z).normalized(), v.length())
+	elif katana.atacando():
+		_trepar(delta, d * 0.2)
+	else:
+		_trepar(delta, d * (PASO_EN_GUARDIA if desvio.activo() else 1.0))
+	if not pegada or _mirando_colgada <= 0.0:
+		return
+	if not katana.atacando() and not desvio.activo():
+		_mirando_colgada -= delta
+	if _mirando_colgada > 0.0:
+		_armar_pared(_frente_colgada)
+	elif _normal_pared.y > -0.5:
+		_armar_pared(_cabeza())
+
+
+## Gira sobre la superficie hacia ese lado (en el mundo).
+func mirar_colgada(hacia: Vector3) -> void:
+	if not pegada:
+		return
+	var frente := hacia - _normal_pared * _normal_pared.dot(hacia)
+	if frente.length() < 0.3:  # lo tiene justo enfrente de la panza: no hay para dónde girar
+		frente = _pared.basis.z
+	_frente_colgada = frente.normalized()
+	_mirando_colgada = MIRA_COLGADA
+	_armar_pared(_frente_colgada)
+	patas.apurar_giro()
+	if Vector2(hacia.x, hacia.z).length() > 0.3:  # así, al soltarse, ya cae mirando para ahí
+		mirar_hacia(Vector2(hacia.x, hacia.z))
+
+
 ## Pegada: camina por la superficie. Pasa de la pared al techo y del techo a la pared, da la vuelta a
 ## las esquinas de lo que trepa (un saliente, una roca) y arriba se para encima; al llegar abajo baja al
 ## piso, y si se acaba el techo se cae.
 ## Al pasar de una superficie a otra sigue para el mismo lado mientras no se cambie la dirección
 ## apretada: así subiendo por la pared llega al techo y sigue por el techo, en vez de volver.
-func _trepar(delta: float, d: Vector2) -> void:
-	_corriendo = _corre(delta, d)
+## "rapidez": en vez de caminar o correr, va a esta velocidad (el dash).
+func _trepar(delta: float, d: Vector2, rapidez := 0.0) -> void:
+	_corriendo = rapidez <= 0.0 and _corre(delta, d)
 	var d3 := Vector3(d.x, 0, d.y)
 	if d3.length() < 0.1:
 		_sigue_entrada = Vector2.ZERO
@@ -1128,7 +1174,10 @@ func _trepar(delta: float, d: Vector2) -> void:
 			mov = costado * d3.dot(costado) + _cabeza() * d3.dot(-plano)
 	if mov.length() < 0.05:
 		return
-	mov = mov.limit_length(1.0) * (velocidad_correr if _corriendo else velocidad) * TREPAR * (MOJADA if mojada else 1.0) * (PASO_COMIENDO if moscas.comiendo() else 1.0) * delta
+	if rapidez > 0.0:
+		mov = mov.normalized() * rapidez * delta
+	else:
+		mov = mov.limit_length(1.0) * (velocidad_correr if _corriendo else velocidad) * TREPAR * (MOJADA if mojada else 1.0) * (PASO_COMIENDO if moscas.comiendo() else 1.0) * delta
 	var hacia := mov.normalized()
 	# adelante hay otra superficie (de la pared al techo, del techo a la pared): pasa a esa
 	# con lugar para que el cuerpo no se meta en ella antes de pasar
@@ -1194,6 +1243,11 @@ func lugar_trepada() -> Vector3:
 	return _punto_pared
 
 
+## La superficie donde está agarrada: Y sale de ella, Z es para donde mira.
+func lugar_colgada() -> Transform3D:
+	return _pared
+
+
 func _cabeza() -> Vector3:
 	return Vector3.DOWN if _cabeza_abajo else Vector3.UP
 
@@ -1218,6 +1272,7 @@ func _pasar_a(punto: Vector3, normal: Vector3, sigue: Vector3, d: Vector2) -> vo
 
 func _pegarse() -> void:
 	pegada = true
+	_mirando_colgada = 0.0
 	velocity = Vector3.ZERO
 	katana.cancelar()
 	desvio.bajar()
@@ -1495,7 +1550,7 @@ func _impulsar() -> void:
 ## Cada ataque sale para donde mira la cámara, pero solo de costado: la araña gira de golpe hacia ese
 ## lado y pega derecho para adelante, nunca para arriba ni para abajo. Así, pegando, se puede revolear
 ## la cámara y el próximo golpe sale al instante para el nuevo lado. Si está en medio de un corte, gira
-## apenas termina. Con un enemigo fijado pega hacia él, y pegada a la pared sale la caída de siempre.
+## apenas termina. Con un enemigo fijado pega hacia él. Colgada apunta la katana (_apuntar_colgada).
 func _apuntar_ataque(cam: Camera3D) -> void:
 	if not cam or pegada or is_instance_valid(fijado):
 		return
@@ -1512,16 +1567,14 @@ func frente_camara(cam: Camera3D) -> Vector2:
 	return Vector2(frente.x, frente.z).normalized()
 
 
-## Atacar. Trepada a una pared o al techo, se despega y el golpe sale en caída: cuanto más alto, más fuerte.
-## Sin estamina para ese golpe se queda pegada. Con un jefe descubierto a tiro, sale el remate, que no gasta.
+## Atacar. Trepada a una pared o al techo corta sin soltarse; para caer pegando hay que soltarse primero (Espacio) y atacar
+## en el aire: cuanto más alto, más fuerte. Con un jefe descubierto a tiro, sale el remate, que no gasta.
 func pedir_ataque() -> void:
 	if not moscas.comiendo() and remate.probar():
 		_giro_ataque = INF
 		return
-	if pegada:
-		if moscas.comiendo() or not estamina.alcanza(KatanaArana.GOLPES[KatanaArana.EN_CAIDA].estamina):
-			return
-		soltarse()
+	if pegada and moscas.comiendo():
+		return
 	katana.atacar()
 
 
@@ -1550,7 +1603,7 @@ func _leer_controles() -> void:
 
 
 ## El botón del dash, como en los Souls: al soltarlo rápido hace el dash; mantenido corre (devuelve
-## true mientras corre). Pegada a una pared o al techo el toque no hace nada, pero mantenido corre igual.
+## true mientras corre). Pegada a una pared o al techo se desliza por la superficie.
 ## En el aire no se puede correr, así que ahí el dash sale apenas se aprieta, aunque se lo mantenga.
 func _boton_dash(e: Vector2, cam: Camera3D) -> bool:
 	if Input.is_action_just_pressed("dash"):
@@ -1565,7 +1618,7 @@ func _boton_dash(e: Vector2, cam: Camera3D) -> bool:
 		_dash_lleva += get_physics_process_delta_time()
 		return lleva >= TOQUE_DASH
 	_dash_lleva = -1.0
-	if lleva < TOQUE_DASH and not pegada and not _dash_ya:
+	if lleva < TOQUE_DASH and not _dash_ya:
 		salto.pedir(_lado_del_dash(e, cam))
 	return false
 

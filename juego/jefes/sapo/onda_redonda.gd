@@ -3,7 +3,7 @@ extends Node3D
 ## La onda fuerte que sale de abajo del sapo cuando cae de un salto. Se abre por el piso y trepa las
 ## paredes y el techo.
 ## Le pega a la araña si la agarra apoyada en algo, sea el piso, un saliente o una pared.
-## En el aire no la toca: se salta, se esquiva con el dash o se desvía. Pegada a la pared, hay que soltarse.
+## En el aire no la toca: se salta, se esquiva con el dash o se desvía. Pegada a la pared la alcanza igual: se desvía, se esquiva con el dash o hay que soltarse.
 ## Lo que se le cruza la corta: atrás de una piedra, un farol o un tronco no llega, y en el piso y las paredes
 ## queda la sombra de esa cosa, como si el sapo fuera una lámpara. Ahí la araña está a cubierto.
 
