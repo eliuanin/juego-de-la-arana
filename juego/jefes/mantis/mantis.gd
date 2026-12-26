@@ -62,8 +62,13 @@ const ATAQUES := [
 		"combo_largo": {"peso": 4.0, "desde": 0.0, "hasta": 6.6},
 		"gancho": {"peso": 3.0, "desde": 0.0, "hasta": 6.6},
 		"medialunas": {"peso": 3.0, "desde": 4.5, "hasta": 14.0},
-		"clavada": {"peso": 2.5, "desde": 0.0, "hasta": 14.0}},
+		"clavada": {"peso": 2.5, "desde": 0.0, "hasta": 14.0},
+		"empujon": {"peso": 6.0, "desde": 0.0, "hasta": PEGADA},
+		"salto": {"peso": 4.0, "desde": 0.0, "hasta": PEGADA}},
 ]
+## A menos de esto la tiene pegada: en la fase 2 la empuja o salta para atrás (si tiene lugar para SALTA).
+const PEGADA := 3.2
+const SALTA := 4.0
 ## Cuánto queda quieta después de atacar, por fase: es el momento de pegarle. En la fase 2 es más
 ## agresiva (pedido de DrSaper): descansa menos, ataca tres veces antes de alejarse y arranca atacando.
 const DESCANSO := [1.0, 0.55]
@@ -240,7 +245,7 @@ func _comportarse(delta: float, ella: Vector3) -> void:
 		"acecho":
 			if _t >= _dura and _sigue and _a_tiro(_sigue, lejos):
 				modelo.agazapada = 0.0
-				_empezar_ataque(_sigue)
+				_empezar_ataque(_elegir(lejos) if fase == 2 and lejos < PEGADA else _sigue)
 			elif _t >= _dura:
 				_meta = _al_lado(ella, afuera)
 				_pasar("lanzada", 0.6)
@@ -292,7 +297,7 @@ func _elegir(lejos := -1.0) -> String:
 	if not ataca:
 		return ""
 	var lista: Dictionary = ATAQUES[fase - 1]
-	var puede := lista.keys().filter(func(n: String) -> bool: return n != _ultimo and (lejos < 0.0 or _a_tiro(n, lejos)))
+	var puede := lista.keys().filter(func(n: String) -> bool: return n != _ultimo and (_a_tiro(n, lejos) if lejos >= 0.0 else lista[n].hasta > PEGADA))
 	var suma := 0.0
 	for n: String in puede:
 		suma += lista[n].peso
@@ -306,7 +311,11 @@ func _elegir(lejos := -1.0) -> String:
 
 func _a_tiro(nombre: String, lejos: float) -> bool:
 	var a: Dictionary = ATAQUES[fase - 1][nombre]
-	return lejos >= a.desde and lejos <= a.hasta
+	return lejos >= a.desde and lejos <= a.hasta and (nombre != "salto" or _tiene_lugar_atras())
+
+
+func _tiene_lugar_atras() -> bool:
+	return _adentro(global_position - global_basis.z * SALTA).distance_to(global_position) > SALTA * 0.8
 
 
 func _empezar_ataque(nombre: String) -> void:

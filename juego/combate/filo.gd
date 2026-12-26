@@ -23,6 +23,9 @@ var fantasma := false
 var no_toca := &""
 ## Cuánto más abajo de la hoja también corta: para el que pega desde más arriba que la araña.
 var grueso := 0.0
+## Desde dónde corta también lo que queda entre el que pega y la hoja: para hojas largas, que si no le pasan por atrás a
+## la que está pegada. Sin poner, corta solo la hoja.
+var cuerpo := Vector3.INF
 
 var _golpe: Golpe
 var _tocados: Array[Vida] = []
@@ -76,6 +79,10 @@ func mover(abajo: Vector3, arriba: Vector3) -> void:
 
 func _barrer(abajo: Vector3, arriba: Vector3) -> void:
 	var corte := arriba - _punta
+	if cuerpo.is_finite():
+		for i in MUESTRAS * 2:  # en abanico, así tampoco se saltea a la que está en el medio
+			_buscar(cuerpo, _punta.lerp(arriba, float(i + 1) / (MUESTRAS * 2)), corte)
+		_buscar(cuerpo, abajo, corte)
 	for baja: Vector3 in ([Vector3.ZERO] if grueso == 0.0 else [Vector3.ZERO, Vector3.DOWN * grueso * 0.5, Vector3.DOWN * grueso]):
 		_buscar(abajo + baja, arriba + baja, corte)
 		for i in MUESTRAS:

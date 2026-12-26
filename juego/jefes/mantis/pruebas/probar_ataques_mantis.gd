@@ -1,9 +1,9 @@
 extends SceneTree
 ## Los ataques de la mantis: cada uno le pega a una araña quieta, se desvían los que se pueden, la roja no, se esquivan,
 ## ella desvía y contesta, pierde la postura, y una pelea entera no se traba.
-## godot --headless --path juego --fixed-fps 120 --script res://jefes/mantis/pruebas/probar_ataques_mantis.gd -- [golpes|desvio|varia|cubre|caida|pelea]
+## godot --headless --path juego --fixed-fps 120 --script res://jefes/mantis/pruebas/probar_ataques_mantis.gd -- [golpes|desvio|varia|cubre|caida|pegada|pelea]
 
-const LEJOS := {"combo": 3.6, "tijera": 3.6, "rafaga": 6.0, "desenvaine": 7.0, "contesta": 3.0, "combo_largo": 4.5, "gancho": 4.5, "medialunas": 8.0, "clavada": 6.0, "contesta_2": 3.6, "arrebato": 3.0, "arrebato_2": 4.0}
+const LEJOS := {"combo": 3.6, "tijera": 3.6, "rafaga": 6.0, "desenvaine": 7.0, "contesta": 3.0, "combo_largo": 4.5, "gancho": 4.5, "medialunas": 8.0, "clavada": 6.0, "contesta_2": 3.6, "arrebato": 3.0, "arrebato_2": 4.0, "empujon": 2.4, "salto": 2.4}
 
 var fallas := 0
 var arana: Arana
@@ -72,7 +72,7 @@ func _hacer(nombre: String, cada := Callable()) -> void:
 
 
 func _probar(que: PackedStringArray) -> void:
-	for parte: String in (que if que else PackedStringArray(["golpes", "desvio", "varia", "cubre", "caida", "pelea"])):
+	for parte: String in (que if que else PackedStringArray(["golpes", "desvio", "varia", "cubre", "caida", "pegada", "pelea"])):
 		await call("_probar_" + parte)
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
 	quit(mini(fallas, 1))
@@ -120,8 +120,8 @@ func _probar_desvio() -> void:
 			var a := AtaquesMantis.datos(nombre)
 			if a.has("roja"):
 				_ver("%s: la roja entra igual" % nombre, llegan.any(func(g: Golpe) -> bool: return not g.desviable), [llegan.size(), desviados.size()])
-			elif nombre == "medialunas":
-				_ver("medialunas: se puede desviar", desviados.size() >= 1, [llegan.size(), desviados.size()])
+			elif nombre in ["medialunas", "salto"]:
+				_ver("%s: se puede desviar" % nombre, desviados.size() >= 1, [llegan.size(), desviados.size()])
 			else:
 				_ver("%s: se desvía entero" % nombre, desviados.size() >= a.golpes.size() - 1 and llegan.size() <= 1, "%d desviados de %d, entraron %d" % [desviados.size(), a.golpes.size(), llegan.size()])
 	await _armar(1)
@@ -236,6 +236,49 @@ func _probar_cadena(fase: int) -> void:
 	_ver("fase %d: el cargado no lo para" % fase, cargado.resultado == Golpe.Resultado.RECIBIDO)
 
 
+## Pegada a ella no se salva: cada ataque de la fase 2 le pega desde encima, en el medio y con la mantis contra la pared.
+func _probar_pegada() -> void:
+	await _armar(2)
+	for nombre: String in _de_la_fase(2):
+		for lejos: float in [1.7, 2.6]:
+			for contra_la_pared: bool in [false, true]:
+				llegan.clear()
+				arana.vida.actual = arana.vida.maxima
+				mantis.position = Vector3(0, 0, -4)
+				if contra_la_pared:
+					mantis.position.z = Terrario.INTERIOR.grow(-Mantis.BORDE).position.z
+				mantis.rotation = Vector3.ZERO
+				mantis.modelo.plantar()
+				arana.colocar(mantis.position + Vector3(0, 0, lejos))
+				arana.rotation.y = PI
+				await physics_frame
+				mantis._empezar_ataque(nombre)
+				var hasta := 0.0
+				while mantis.estado == "ataque":
+					var d := (arana.global_position - mantis.global_position) * Vector3(1, 0, 1)
+					hasta = maxf(hasta, d.length())
+					if d.length() > lejos and nombre not in ["empujon", "salto"] and arana.global_position.y < 0.3:
+						arana.global_position -= d.normalized() * minf(d.length() - lejos, 9.0 / 120.0)  # la sigue de cerca
+					await physics_frame
+				_ver("%s: le pega a la que está a %.1f%s" % [nombre, lejos, ", contra la pared" if contra_la_pared else ""], llegan.size() >= 1, llegan.map(func(g: Golpe) -> float: return g.dano))
+				if nombre in ["empujon", "salto"] and not contra_la_pared:
+					_ver("%s: queda con lugar" % nombre, hasta > 4.5, hasta)
+				for i in 60:
+					await physics_frame
+	mantis.position = Vector3(0, 0, -4)
+	mantis.rotation = Vector3.ZERO
+	mantis.ataca = true
+	var veces := {}
+	for i in 200:
+		mantis._ultimo = ""
+		var n := mantis._elegir(2.0)
+		veces[n] = veces.get(n, 0) + 1
+	_ver("pegada, elige seguido el empujón y el salto", veces.get("empujon", 0) + veces.get("salto", 0) > 80, veces)
+	mantis.position.z = Terrario.INTERIOR.grow(-Mantis.BORDE).position.z
+	_ver("contra la pared no salta", range(100).all(func(_i: int) -> bool: return mantis._elegir(2.0) != "salto"))
+	_ver("de lejos no hace ninguno de los dos", range(100).all(func(_i: int) -> bool: return mantis._elegir(5.0) not in ["empujon", "salto"] and mantis._elegir() not in ["empujon", "salto"]))
+
+
 ## El ataque en caída no le entra nunca: ni en un salto común, ni de alto, ni atacando, ni sin postura, ni en un rincón.
 func _probar_caida() -> void:
 	for fase: int in [1, 2]:
@@ -298,7 +341,8 @@ func _probar_pelea() -> void:
 		mas_quieta = maxf(mas_quieta, quieta)
 		if i == 120 * 50:
 			mantis.vida.recibir(Golpe.new(230.0))
-	_ver("usa los cuatro ataques de cada fase", usados.has_all(Mantis.ATAQUES[0].keys() + Mantis.ATAQUES[1].keys()), usados.keys())
+	var de_siempre := (Mantis.ATAQUES[0].keys() + Mantis.ATAQUES[1].keys()).filter(func(n: String) -> bool: return n not in ["empujon", "salto"])  # estos dos, solo pegada
+	_ver("usa los cuatro ataques de cada fase", usados.has_all(de_siempre), usados.keys())
 	_ver("no se queda trabada", mas_quieta < 9.0, mas_quieta)
 	_ver("le pega a la que solo camina", llegan.size() > 10, llegan.size())
 	arana.vida.inmortal = false

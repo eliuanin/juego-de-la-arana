@@ -6,7 +6,8 @@ class_name AtaquesMantis
 ## golpes: cuándo pega, con qué hoja (L, R o las dos) y cuánto daño hace;
 ## si la hoja cae de costado, al final va cuánto se perfila para que le caiga encima (en radianes). avances: desde cuándo, hasta cuándo y cuánto se adelanta.
 ## roja: no se puede desviar. sigue: la que viene pegada atrás. suelta: qué sale de las hoces y cuándo (efecto_hoz.gd).
-## levanta: el golpe que tira a la araña para arriba.
+## levanta: el golpe que tira a la araña para arriba. empuja: el que la tira para atrás, y con qué cadenas puede seguir
+## (ataque y desde qué momento). anima: la animación, si no se llama igual.
 ## Desde este daño un golpe es fuerte: desviarlo le gasta un punto entero de postura (combate/postura.gd). Los otros,
 ## como vienen de a muchos, le gastan solo esto.
 const DESDE_FUERTE := 16.0
@@ -63,6 +64,20 @@ const FASE2 := {
 		"golpes": [[0.57, "L", 10.0], [1.33, "R", 12.0, -0.3], [2.00, "LR", 20.0]],
 		"avances": [[0.42, 0.58, 0.8], [1.15, 1.35, 1.6], [1.80, 2.00, 1.3]],
 		"levanta": 1.33,
+	},
+	# Los dos que hace solo con la araña pegada. El empujón le hace lugar y sigue con otra cadena; el salto se aleja
+	# mientras prepara las medialunas.
+	"empujon": {
+		"golpes": [[0.67, "LR", 8.0]],
+		"avances": [],
+		"empuja": 0.67,
+		"sigue": [[0.95, "combo_largo", 0.1], [0.95, "gancho", 0.1], [0.95, "combo_largo", 1.22]],
+	},
+	"salto": {
+		"anima": "medialunas",
+		"golpes": [[0.77, "L", 10.0], [1.27, "R", 10.0], [2.17, "LR", 20.0]],
+		"avances": [[0.05, 0.50, -5.5], [1.85, 2.17, 7.0]],
+		"suelta": [[0.77, "medialuna", 12.0], [1.27, "medialuna", 12.0]],
 	},
 }
 

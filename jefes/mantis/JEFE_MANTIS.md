@@ -97,13 +97,18 @@ y los daños; `efecto_hoz.gd`, las medialunas y las hoces del piso. Los números
 - **Esquiva el ataque en caída** siempre (pedido de DrSaper): cuando la araña le cae atacando a menos de 6, se corre de un
   dash y ataca. Vale en cualquier momento, también atacando o sin postura (después sigue descubierta lo que le faltaba).
   Si igual la hoja la alcanza, no le hace nada. Cuenta cualquier corte empezado en el aire.
+- **Pegada a ella** en la fase 2 (pedido de DrSaper: antes las hoces pasaban por detrás de la que estaba a menos de 2,5 y no
+  le hacían nada). Tres cosas: las hoces cortan también lo que queda entre su cuerpo y la hoja (`Filo.cuerpo`); a menos de
+  `PEGADA` suele hacer el `empujon` (8 de daño, se desvía; si entra la tira para atrás y sigue con otra cadena); o el
+  `salto`, que se aleja 5,5 mientras prepara las medialunas (contra la pared no lo hace). El empujón no depende de por
+  dónde pasen las hojas: alcanza a la que esté a menos de `EMPUJA_CERCA` y de frente.
 - **Fintas** (`FINTAS`): el 40% de los ataques (55% en la fase 2) frena un golpe con las hojas arriba, brilla un instante,
   espera entre 0,35 y 0,65 s y recién pega, con su aviso de siempre. Mientras amaga la sigue girando.
 - **Finales** (`FINALES`): el 45% de las cadenas (55% en la fase 2) sigue con otra a mitad de camino.
 - **Postura**: aguanta 3. Desviarle un golpe fuerte gasta 1, uno de los chicos 0,3. Al perderla queda 2,4 s descubierta.
 - **Honor**: si le desvían el remate inclina la cabeza; si vence a la araña, la despide con una reverencia.
 
-Pruebas: `probar_ataques_mantis.gd -- golpes|desvio|varia|cubre|caida|pelea` (se pueden correr a la vez) y `probar_mantis.gd`.
+Pruebas: `probar_ataques_mantis.gd -- golpes|desvio|varia|cubre|caida|pegada|pelea` (se pueden correr a la vez) y `probar_mantis.gd`.
 Video: `filmar_pelea_mantis.gd`.
 
 ## Cómo camina (v1.02)
