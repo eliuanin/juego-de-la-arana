@@ -26,6 +26,8 @@ enum Estado { REPOSO, SIGUIENDO, GOLPEADO, ATACANDO, DESVIADO, MUERTO, ENTERRAND
 ## Dónde le entra la katana del remate, y cuánto más lejos le llega la araña por lo grande que es.
 const LOMO := Vector3(0.0, 1.35, 0.1)
 const ANCHO_REMATE := 2.0
+## Hasta qué distancia de su centro alcanza la tenaza, para saber si el dash la pasó de verdad.
+const TENAZA_LLEGA := 6.5
 
 @export var objetivo: Node3D
 @export var velocidad := 3.4
@@ -130,6 +132,8 @@ const ENTERRAR_ARRIBA := 0.35
 const ENTERRAR_TRABADO := 1.1
 const ENTERRAR_VUELVE := 0.35
 const ENTERRAR_DANO := 24.0
+## Si se la esquivan a último momento, este rato más que lo de siempre: la araña está lejos y tiene que llegar.
+const ENTERRAR_ABRE := 0.6
 const ENTERRAR_RADIO := 1.8
 const ENTERRAR_ALTO := 3.2 * TAMANO
 var fase := 1
@@ -638,6 +642,11 @@ func _atacar(delta: float) -> float:
 		Sonidos.tocar(self, SUENA.get(ataque, "escorpion_cola"))
 	elif not pega and cuadro >= a.pega.y:
 		_terminar_filos()
+	if _pegando and ataque == "tenaza" and pega and objetivo is Arana:  # se pasa con un dash para adelante
+		var d := global_position - objetivo.global_position
+		if Respuesta.acierta(objetivo, Respuesta.Cual.ADELANTE, d, Vector2(d.x, d.z).length(), TENAZA_LLEGA):
+			Respuesta.premiar(objetivo, self)
+			return 1.0
 	if cuadro >= _largo(ataque) * Ataques.CUADROS:
 		_seguir_patron()
 	return ritmo
@@ -741,8 +750,26 @@ func _al_tocar(zona: ZonaGolpeable, golpe: Golpe) -> void:
 func al_ser_desviado(golpe: Golpe) -> void:
 	if golpe.de_lejos or not estado in [Estado.ATACANDO, Estado.LATIGANDO, Estado.EMPUJANDO]:
 		return
-	if not postura.gastar():
-		return
+	if postura.gastar():
+		_perder_postura()
+
+
+## Le esquivaron la tenaza o la cola enterrada a último momento: cuenta como un desvío, y queda abierto un rato.
+func al_ser_esquivado() -> bool:
+	if not estado in [Estado.ATACANDO, Estado.ENTERRANDO]:
+		return false
+	var lejos := estado == Estado.ENTERRANDO
+	var rota := postura.gastar()
+	_perder_postura()
+	if not rota:
+		_rematado = true
+		_t_desviado = Ataques.POSTURA_ROTA - Respuesta.ABRE - (ENTERRAR_ABRE if lejos else 0.0)
+	return true
+
+
+func _perder_postura() -> void:
+	_terminar_enterrar()
+	_soltar_ataque()
 	_t_desviado = 0.0
 	_rematado = false
 	_terminar_filos()
@@ -1325,6 +1352,10 @@ func _pinchar() -> void:
 	if _pego_enterrado or not is_instance_valid(objetivo):
 		return
 	var d := objetivo.global_position - _donde_sale
+	if objetivo is Arana and d.y < 1.5 and Respuesta.acierta(objetivo, Respuesta.Cual.SALIR, d, Vector2(d.x, d.z).length(), ENTERRAR_RADIO):
+		_pego_enterrado = true
+		Respuesta.premiar(objetivo, self)
+		return
 	if Vector2(d.x, d.z).length() > ENTERRAR_RADIO or d.y > 1.5 or objetivo.get("pegada"):
 		return
 	var v := objetivo.get("vida") as Vida

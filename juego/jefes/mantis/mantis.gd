@@ -357,16 +357,29 @@ func al_ser_desviado(golpe: Golpe) -> void:
 		_romper()
 
 
-func _romper() -> void:
+func _romper(entera := true) -> void:
 	combate.cortar()
-	postura.reponer()
+	if entera:
+		postura.reponer()
 	collision_layer = CAPA
 	_cadena = 0
 	_rematada = false
 	_pasar("rota", POSTURA_ROTA)
 	modelo.encajar(1.5)
-	create_tween().tween_property(modelo, "vencido", 0.85, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	create_tween().tween_property(modelo, "vencido", 0.85 if entera else 0.5, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	Sonidos.tocar(self, "golpe_caparazon", 4.0, 0.7)
+
+
+## Le saltaron la tijera, o se le fueron de la clavada a último momento: cuenta como un desvío, y queda abierta un rato.
+func al_ser_esquivado() -> bool:
+	if estado in ["entrada", "saludo", "cambio", "esquiva", "rota", "despide"]:
+		return false
+	var rota := postura.gastar()
+	_romper(rota)
+	if not rota:
+		_rematada = true
+		_dura = Respuesta.ABRE
+	return true
 
 
 ## Lo que pide el remate de la araña (arana/remate.gd). Le entra en la espalda, donde nace el abdomen.
