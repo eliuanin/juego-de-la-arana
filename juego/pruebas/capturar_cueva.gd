@@ -49,8 +49,18 @@ func _capturar(destino: String) -> void:
 	for i in 60:
 		await process_frame
 	await _foto(destino, "2_adentro")
+	arana.colocar(casa.get_node("Madriguera").to_global(Vector3(0.5, 0, -5.4)))
+	var d: Vector3 = casa.get_node("Madriguera").global_position - arana.global_position
+	arana.direccion = Vector2(d.x, d.z).normalized()
+	for i in 90:
+		await physics_frame
+	arana.direccion = Vector2.ZERO
+	for i in 60:
+		await process_frame
+	await _foto(destino, "2_trepada")
+	arana.soltarse()
 	arana.colocar(Vector3(-4.5, 0, 3.5))
-	await _vistas(casa, destino, [["3_madriguera", Vector3(-1.5, 4.2, -2.5), Vector3(-9, 2.4, 10), 50.0], ["4_entero", Vector3(-22, 22, 44), Vector3(0, 1, -1), 50.0]])
+	await _vistas(casa, destino, [["3_madriguera", Vector3(-1.5, 4.2, -2.5), Vector3(-9, 2.4, 10), 50.0], ["3_atras", Vector3(-17, 4.5, 15.5), Vector3(-9, 2.2, 10.2), 60.0], ["4_entero", Vector3(-22, 22, 44), Vector3(0, 1, -1), 50.0]])
 	casa.free()
 	var cueva := await _abrir("cueva")
 	await _foto(destino, "5_sala")

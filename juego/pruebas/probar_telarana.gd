@@ -188,7 +188,7 @@ func _enganches(arana: Arana, casa: Node3D) -> void:
 			arana.soltarse()
 	arana.direccion = Vector2.ZERO
 	arana.soltarse()
-	await _esperar(200)
+	await _esperar(500)  # la última telaraña puede estar en camino: engancha y vuela una vez más
 	_comprobar(trabada == 0 and not arana.en_aire, "60 enganches al azar sin quedar trabada en el aire")
 	var antes := arana.global_position
 	arana.direccion = -Vector2(antes.x, antes.z).normalized()
