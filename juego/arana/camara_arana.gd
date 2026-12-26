@@ -88,6 +88,9 @@ const TOMA_VUELVE := 1.3
 const CADA_GRANDE := 0.5
 ## La vista libre sube la mirada como si el enemigo fijado estuviera a esta distancia.
 const LEJOS_DE_PELEA := 12.0
+## Con la araña vencida: hasta dónde se acerca, y entre qué alturas la mira.
+const CAIDA_DISTANCIA := 6.0
+const CAIDA_ALTURA := Vector2(24.0, 40.0)
 
 var siguiendo := true
 ## A quién mira. null = cámara libre.
@@ -227,6 +230,15 @@ func soltar() -> void:
 	_avisar()
 
 
+## La araña quedó sin vida: suelta al enemigo y se le acerca, sin dejar de ver a quien la venció.
+func despedir() -> void:
+	if fijado:
+		soltar()
+	if siguiendo:
+		distancia = minf(distancia, CAIDA_DISTANCIA)
+		altura = clampf(altura, CAIDA_ALTURA.x, CAIDA_ALTURA.y)
+
+
 func _avisar() -> void:
 	objetivo.set("fijado", fijado)
 	if terrario:
@@ -317,7 +329,7 @@ func _process(delta: float) -> void:
 			giro -= palanca.x * PALANCA.x * Ajustes.valor("sensibilidad_mando") * delta
 		altura = clampf(altura + palanca.y * PALANCA.y * Ajustes.valor("sensibilidad_mando") * delta, ALTURA_MIN, ALTURA_MAX)
 		_al_instante()
-	_mira.visible = siguiendo and not _presentado
+	_mira.visible = siguiendo and not _presentado and not _vencida()
 	_falta_mira -= delta
 	if _falta_mira <= 0.0:
 		_falta_mira = CADA_MIRA
@@ -349,7 +361,7 @@ func _process(delta: float) -> void:
 
 ## Sin fijar, lleva la mirada para adelante y la aleja como si hubiera un enemigo fijado enfrente, según "vista_camara".
 func _pasar_vista_libre(delta: float) -> void:
-	var cuanto := Ajustes.valor("vista_camara") if siguiendo and not fijado else 0.0
+	var cuanto := Ajustes.valor("vista_camara") if siguiendo and not fijado and not _vencida() else 0.0
 	_falta_grande -= delta
 	if cuanto > 0.0 and _falta_grande <= 0.0:
 		_falta_grande = CADA_GRANDE
@@ -357,6 +369,11 @@ func _pasar_vista_libre(delta: float) -> void:
 	var suave := 1.0 - exp(-9.0 * delta)
 	_adelanto_libre = lerpf(_adelanto_libre, _lugar_adelante(ADELANTO_MAX * cuanto), suave)
 	_grande_libre = lerpf(_grande_libre, _mas_grande * cuanto, suave)
+
+
+func _vencida() -> bool:
+	var suya := objetivo.get_node_or_null("Vida") as Vida
+	return suya and suya.actual <= 0.0
 
 
 ## Lo más que se puede adelantar la mirada, hasta "cuanto", sin pasar del otro lado de una pared del terrario.

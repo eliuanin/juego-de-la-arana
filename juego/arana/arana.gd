@@ -200,6 +200,8 @@ var _cabeza_abajo := false
 @onready var moscas: MoscasArana = $Moscas
 ## El golpe fuerte contra un jefe que perdió la postura.
 var remate := RemateArana.new()
+## Lo que hace al quedarse sin vida.
+var muerte := MuerteArana.new()
 
 var _mira := Vector2.ZERO      # hacia dónde sale el golpe o la telaraña
 var _mirando := 0.0            # cuánto falta para volver a mirar hacia donde camina
@@ -220,6 +222,8 @@ var _choque_aire := ConvexPolygonShape3D.new()
 func _ready() -> void:
 	add_to_group("aranas")
 	add_child(remate)
+	muerte.arana = self
+	add_child(muerte)
 	_armar_choque_aire()
 	katana.cortando.connect(_impulsar)
 	katana.filo.impacto.connect(func(_z: ZonaGolpeable, _g: Golpe) -> void: _ayuda_lista = true)
@@ -251,6 +255,11 @@ func _physics_process(delta: float) -> void:
 		if agarrada:
 			_estar_agarrada(delta)
 			return
+	if vida.actual <= 0.0:
+		_estar_muerta(delta)
+		return
+	if muerte.activa:  # le devolvieron la vida
+		muerte.revivir()
 	remate.esperar(delta)
 	if agarrada:
 		return
@@ -734,6 +743,39 @@ func _reiniciar_vuelo() -> void:
 	_envion = false
 	_dash_aire = true
 	_en_dash_aire = false
+
+
+## Sin vida: no responde más. Sigue con el envión del golpe, cae si estaba en el aire, y lo demás lo hace muerte.gd.
+func _estar_muerta(delta: float) -> void:
+	if not muerte.activa:
+		soltarse()
+		_dejar_de_atravesar()
+		telarana.cortar()
+		moscas.cortar()
+		salto.cortar()
+		desvio.bajar()
+		katana.cancelar()
+		_reiniciar_vuelo()
+		direccion = Vector2.ZERO
+		_corriendo = false
+		muerte.empezar()
+	if en_aire:
+		var plano := Vector3(velocity.x, 0, velocity.z).move_toward(Vector3.ZERO, 5.0 * delta)
+		velocity = Vector3(plano.x, velocity.y - GRAVEDAD * delta, plano.z)
+	else:
+		velocity = Vector3(velocity.x, 0, velocity.z).move_toward(Vector3.ZERO, FRENADO_EMPUJE * delta)
+	_moverse(delta)
+	if not _no_quedar_atrapada(delta):
+		if en_aire:
+			_revisar_llegada(delta, patas.altura_del_suelo())
+		elif position.y - patas.suelo_debajo() > ESCALON:
+			en_aire = true
+			_hueco = Vector3(velocity.x, 0, velocity.z).normalized()
+		else:
+			position.y = lerpf(position.y, patas.altura_del_suelo(), 1.0 - exp(-12.0 * delta))
+	katana.bloqueada = true
+	katana.actualizar(delta)  # para que se apague lo que estaba cargando
+	muerte.actualizar(delta)
 
 
 # ---- que la agarren

@@ -19,6 +19,9 @@ extends Node3D
 
 ## Con el cartel recién puesto todavía no empieza de nuevo: la que venía apretando botones no lo ve. En segundos.
 const ESPERA_OTRA := 1.0
+## Si la vencieron, cuánto tarda en verse el cartel, y a qué altura va.
+const ESPERA_CARTEL := 1.4
+const CARTEL_ARRIBA := 110.0
 
 var cartel := Label.new()
 var _termino := INF
@@ -117,7 +120,11 @@ func _terminar(mensaje: String) -> void:
 	cartel.show()
 	# después de que se oiga cómo cae el vencido
 	create_tween().tween_callback(Sonidos.tocar.bind(self, "derrota" if arana.vida.actual <= 0.0 else "victoria")).set_delay(1.2)
-	if arana.vida.actual <= 0.0:  # vencida: no responde más
+	if vencida:  # primero se la ve caer; el cartel va arriba, para no taparla. Empezar de nuevo se puede igual
+		cartel.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		cartel.offset_top = CARTEL_ARRIBA
+		cartel.modulate.a = 0.0
+		cartel.create_tween().tween_property(cartel, "modulate:a", 1.0, 0.6).set_delay(ESPERA_CARTEL)
 		arana.controlada = false
 		arana.direccion = Vector2.ZERO
 
