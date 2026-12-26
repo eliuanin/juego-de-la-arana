@@ -6,14 +6,15 @@ extends Node
 signal salto
 signal esquive
 
-## Velocidad con la que despega y gravedad mientras dura el salto. Sube 1,8.
+## Velocidad con la que despega y gravedad mientras dura el salto. Sube 2,4.
 ## Subiendo las dos cosas, el salto llega igual de alto pero es más rápido.
-const IMPULSO := 11.5
+const IMPULSO := 13.2
 const GRAVEDAD := 36.0
 ## Cuánto más rápido avanza en el aire que caminando.
 const AVANCE := 1.25
-const DISTANCIA := 2.2
-const DURACION := 0.19
+## Un dash solo alcanza para salir de lo que brota del piso (la cola enterrada, las hoces de la mantis).
+const DISTANCIA := 3.0
+const DURACION := 0.22
 const ALTURA := 0.24
 ## Al arrancar el esquive los golpes no la tocan, salvo los que no se pueden desviar.
 const A_SALVO := 0.12

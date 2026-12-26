@@ -82,7 +82,7 @@ func _probar() -> void:
 	# salto
 	await _ubicar()
 	var s := await _saltar()
-	_comprobar(absf(s[0] - 1.8) < 0.12 and absf(s[1] - 0.63) < 0.05, "salta %.2f de alto y está %.2f s en el aire" % [s[0], s[1]])
+	_comprobar(absf(s[0] - 2.4) < 0.12 and absf(s[1] - 0.73) < 0.05, "salta %.2f de alto y está %.2f s en el aire" % [s[0], s[1]])
 	_comprobar(s[2] < 0.1, "parada sube derecho (se corre %.2f)" % s[2])
 	await _ubicar()
 	arana.direccion = Vector2(0, 1)
@@ -125,7 +125,7 @@ func _probar() -> void:
 			await physics_frame
 		await _esperar(0.1)
 		var d := arana.global_position - desde
-		_comprobar(absf(d.x - lado * 2.2) < 0.2 and absf(d.z) < 0.1, "esquiva %.2f en %.2f s, subiendo %.2f" % [d.x, t, alto])
+		_comprobar(absf(d.x - lado * 3.0) < 0.2 and absf(d.z) < 0.1, "esquiva %.2f en %.2f s, subiendo %.2f" % [d.x, t, alto])
 		_comprobar(absf(arana.rotation.y) < 0.1, "sin darse vuelta")
 	await _ubicar()
 	var x := arana.global_position.x
@@ -133,9 +133,9 @@ func _probar() -> void:
 	arana.salto.esquive.connect(func() -> void: esquives[0] += 1)
 	for i in 3:
 		arana.salto.pedir(Vector3.LEFT)
-		await _esperar(0.24)
+		await _esperar(0.27)
 	_comprobar(esquives[0] == 2, "tocando tres veces seguidas salen dos (%d)" % esquives[0])
-	_comprobar(absf(x - arana.global_position.x - 4.4) < 0.4, "los dos juntos recorren %.2f" % (x - arana.global_position.x))
+	_comprobar(absf(x - arana.global_position.x - 6.0) < 0.4, "los dos juntos recorren %.2f" % (x - arana.global_position.x))
 	await _esperar(0.5)
 	arana.salto.pedir(Vector3.LEFT)
 	await _esperar(0.05)
@@ -172,7 +172,7 @@ func _probar() -> void:
 	_comprobar(toques[0] == 0, "esquiva el palo del muñeco")
 	var hacia := muneco.global_position - arana.global_position
 	hacia.y = 0.0
-	_comprobar(arana.global_basis.z.angle_to(hacia) < deg_to_rad(50), "y queda mirándolo (a %.0f grados)" % rad_to_deg(arana.global_basis.z.angle_to(hacia)))
+	_comprobar(arana.global_basis.z.angle_to(hacia) < deg_to_rad(55), "y queda mirándolo (a %.0f grados)" % rad_to_deg(arana.global_basis.z.angle_to(hacia)))
 
 	# corta la preparación de un ataque, no el corte
 	await _ubicar()

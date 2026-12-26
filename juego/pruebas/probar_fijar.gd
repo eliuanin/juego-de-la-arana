@@ -128,7 +128,7 @@ func _probar() -> void:
 		_tecla(tecla, false)
 		await _esperar(0.35)
 		var d := (arana.global_position - desde).dot(der) * (1 if tecla == KEY_D else -1)
-		_comprobar(absf(d - 2.2) < 0.35, "el dash con %s va para ese lado y recorre lo mismo (%.2f)" % [OS.get_keycode_string(tecla), d])
+		_comprobar(absf(d - SaltoArana.DISTANCIA) < 0.35, "el dash con %s va para ese lado y recorre lo mismo (%.2f)" % [OS.get_keycode_string(tecla), d])
 
 	# corriendo mira hacia donde corre; al atacar o desviar se da vuelta
 	for que: String in ["atacar", "desviar"]:
