@@ -28,7 +28,7 @@ DOBLE2 = baja((4, 54), (-14, -32))
 AFUERA = cruza((78, 28), (105, 4))
 CRUZA = cruza((32, 12), (-15, -14))
 CRUZA2 = cruza((12, 12), (-68, -10))
-GUARDIA = baja((25, 62), (-42, -34))
+GUARDIA = baja((26, 6), (-84, 40))                       # en X delante de la cara
 GANCHO0 = (95, 6, 140, -12, 60, 10)
 GANCHO1 = sube((25, 8), (5, -6))
 GANCHO2 = sube((0, 68), (-4, 78))
@@ -64,11 +64,11 @@ def largo():
           (126, 's', p(CRUZA2, CRUZA2, cad=(0, -.9, -.6), cad_r=(.18, 0, 0), pecho=(.38, 0, 0), cab=(.1, 0, 0))), (146, 's', p())]
     return 146, K
 ATAQUES['combo_largo'] = largo()
-# 9. dos tajos al aire que sueltan una medialuna cada uno, y ella se tira atrás de la segunda
-ATAQUES['medialunas'] = (106, [(0, 's', p()), (14, 's', lado('L', cruza((82, 34), (120, 8)), FLOTA, cad=(.1, .5, -.2), cad_r=(-.05, 0, .2), pecho=(-.14, 0, .6), cab=(.1, 0, 0))), (18, 's', lado('L', cruza((82, 34), (126, 8)), FLOTA, cad=(.1, .55, -.22), cad_r=(-.05, 0, .22), pecho=(-.15, 0, .65), cab=(.1, 0, 0))),
-    (23, 'a', lado('L', CRUZA, AFUERA, cad=(0, -.3, -.2), cad_r=(.08, 0, -.14), pecho=(.14, 0, -.45), cab=(.08, 0, 0))), (27, 'f', lado('L', CRUZA2, AFUERA, cad=(0, -.35, -.22), cad_r=(.08, 0, -.18), pecho=(.16, 0, -.62), cab=(.08, 0, 0))), (33, 's', lado('R', cruza((82, 34), (124, 8)), CRUZA2, cad=(.1, .3, -.2), cad_r=(0, 0, .2), pecho=(-.05, 0, .66), cab=(.1, 0, 0))),
-    (38, 'a', lado('R', CRUZA, FLOTA, cad=(0, -.3, -.2), cad_r=(.08, 0, -.14), pecho=(.14, 0, -.45), cab=(.08, 0, 0))), (42, 'f', lado('R', CRUZA2, FLOTA, cad=(0, -.35, -.25), cad_r=(.08, 0, -.18), pecho=(.16, 0, -.62), cab=(.08, 0, 0))),
-    (54, 's', p(ATRAS, ATRAS, cad=(0, .5, -.6), cad_r=(.02, 0, 0), pecho=(-.1, 0, 0), cab=(.12, 0, 0))), (59, 's', p(ATRAS, ATRAS, cad=(0, -.6, -.4), cad_r=(.12, 0, 0), pecho=(-.12, 0, 0), cab=(.05, 0, 0))), (65, 'a', p(DOBLE, DOBLE, cad=(0, -1., -.6), cad_r=(.2, 0, 0), pecho=(.44, 0, 0), cab=(.02, 0, 0))), (69, 'f', p(DOBLE2, DOBLE2, cad=(0, -1.05, -.7), cad_r=(.22, 0, 0), pecho=(.50, 0, 0), cab=(.02, 0, 0))), (84, 's', p(DOBLE2, DOBLE2, cad=(0, -.95, -.65), cad_r=(.2, 0, 0), pecho=(.46, 0, 0), cab=(.05, 0, 0))), (106, 's', p())])
+# 9. dos tajos al aire que sueltan una medialuna cada uno, la segunda agachada y al ras del piso, y ella se tira atrás de la segunda
+ATAQUES['medialunas'] = (126, [(0, 's', p()), (14, 's', lado('L', cruza((82, 34), (120, 8)), FLOTA, cad=(.1, .5, -.2), cad_r=(-.05, 0, .2), pecho=(-.14, 0, .6), cab=(.1, 0, 0))), (18, 's', lado('L', cruza((82, 34), (126, 8)), FLOTA, cad=(.1, .55, -.22), cad_r=(-.05, 0, .22), pecho=(-.15, 0, .65), cab=(.1, 0, 0))),
+    (23, 'a', lado('L', CRUZA, AFUERA, cad=(0, -.3, -.2), cad_r=(.08, 0, -.14), pecho=(.14, 0, -.45), cab=(.08, 0, 0))), (27, 'f', lado('L', CRUZA2, AFUERA, cad=(0, -.35, -.22), cad_r=(.08, 0, -.18), pecho=(.16, 0, -.62), cab=(.08, 0, 0))), (33, 's', lado('R', cruza((92, -12), (134, -20)), CRUZA2, cad=(.1, .3, -.85), cad_r=(.06, 0, .22), pecho=(.12, 0, .70), cab=(.02, 0, 0))),
+    (38, 'a', lado('R', cruza((40, -16), (4, -24)), FLOTA, cad=(0, -.3, -.95), cad_r=(.1, 0, -.1), pecho=(.2, 0, -.25), cab=(.02, 0, 0))), (42, 'f', lado('R', cruza((14, -16), (-58, -22)), FLOTA, cad=(0, -.35, -.9), cad_r=(.1, 0, -.18), pecho=(.2, 0, -.62), cab=(.02, 0, 0))),
+    (74, 's', p(ATRAS, ATRAS, cad=(0, .5, -.6), cad_r=(.02, 0, 0), pecho=(-.1, 0, 0), cab=(.12, 0, 0))), (79, 's', p(ATRAS, ATRAS, cad=(0, -.6, -.4), cad_r=(.12, 0, 0), pecho=(-.12, 0, 0), cab=(.05, 0, 0))), (85, 'a', p(DOBLE, DOBLE, cad=(0, -1., -.6), cad_r=(.2, 0, 0), pecho=(.44, 0, 0), cab=(.02, 0, 0))), (89, 'f', p(DOBLE2, DOBLE2, cad=(0, -1.05, -.7), cad_r=(.22, 0, 0), pecho=(.50, 0, 0), cab=(.02, 0, 0))), (104, 's', p(DOBLE2, DOBLE2, cad=(0, -.95, -.65), cad_r=(.2, 0, 0), pecho=(.46, 0, 0), cab=(.05, 0, 0))), (126, 's', p())])
 # 10. la roja: se estira con las dos arriba, las clava, y salen del piso donde está la araña. Tarda en arrancarlas
 ATAQUES['clavada'] = (112, [(0, 's', p()), (14, 's', p(CIELO, CIELO, cad=(0, .45, .35), cad_r=(-.12, 0, 0), pecho=(-.34, 0, 0), cab=(.2, 0, 0))), (30, 's', p(baja((-30, 104), (6, 84)), baja((-30, 104), (6, 84)), cad=(0, .55, .42), cad_r=(-.13, 0, 0), pecho=(-.38, 0, 0), cab=(.24, 0, 0))),
     (35, 'a', p(CLAVA, CLAVA, cad=(0, -.7, -.85), cad_r=(.24, 0, 0), pecho=(.46, 0, 0), cab=(.12, 0, 0))), (39, 'r', p(CLAVA, CLAVA, cad=(0, -.68, -.80), cad_r=(.23, 0, 0), pecho=(.44, 0, 0), cab=(.12, 0, 0))), (70, 's', p(CLAVA, CLAVA, cad=(0, -.66, -.86), cad_r=(.24, 0, 0), pecho=(.46, 0, 0), cab=(.02, 0, 0))),
@@ -89,6 +89,23 @@ ATAQUES['pose_medialunas'] = pose(p(ABANICO, ABANICO, cad=(0, .3, .1), cad_r=(0,
 CERRADA, ABRE = cruza((40, 40), (-60, 20)), cruza((62, 6), (62, 0))
 ATAQUES['empujon'] = (44, [(0, 's', p()), (10, 's', p(CERRADA, CERRADA, cad=(0, .55, -.45), cad_r=(-.05, 0, 0), pecho=(-.24, 0, 0), cab=(.16, 0, 0))), (15, 's', p(CERRADA, CERRADA, cad=(0, .62, -.52), cad_r=(-.06, 0, 0), pecho=(-.28, 0, 0), cab=(.18, 0, 0))),
     (20, 'a', p(ABRE, ABRE, cad=(0, -.95, -.35), cad_r=(.12, 0, 0), pecho=(.30, 0, 0), cab=(-.05, 0, 0))), (24, 'f', p(AFUERA, AFUERA, cad=(0, -1., -.38), cad_r=(.12, 0, 0), pecho=(.32, 0, 0), cab=(-.05, 0, 0))), (44, 's', p())])
+
+# 13. el combo de dos respuestas: dos cortes, se agacha y barre el piso con una (la medialuna baja, que se salta), y remata con las dos
+BARRE0, BARRE1, BARRE2 = cruza((92, -12), (134, -20)), cruza((40, -16), (4, -24)), cruza((14, -16), (-58, -22))
+def segada():
+    K = [(0, 's', p()), (10, 's', lado('R', ALTA, FLOTA, cad=(.1, .35, .05), cad_r=(-.06, 0, .12), pecho=(-.16, .06, .4), cab=(.08, 0, .1)))]
+    K += tajo('R', 17, AFUERA) + cruzado('L', 27)[1:]
+    return 144, K + [(43, 's', lado('R', BARRE0, FLOTA, cad=(.15, .35, -.95), cad_r=(.08, .05, .28), pecho=(.16, .10, .75), cab=(.02, 0, 0))), (53, 's', lado('R', BARRE0, FLOTA, cad=(.15, .42, -1.08), cad_r=(.09, .06, .32), pecho=(.18, .12, .82), cab=(.02, 0, 0))),
+        (58, 'a', lado('R', BARRE1, FLOTA, cad=(0, -.35, -1.05), cad_r=(.12, 0, -.05), pecho=(.22, 0, -.20), cab=(.02, 0, 0))), (62, 'f', lado('R', BARRE2, FLOTA, cad=(0, -.42, -1.0), cad_r=(.12, 0, -.2), pecho=(.22, 0, -.65), cab=(.02, 0, 0))),
+        (88, 's', p(ATRAS, ATRAS, cad=(0, .5, .3), cad_r=(-.1, 0, 0), pecho=(-.34, 0, 0), cab=(.1, 0, 0))), (101, 's', p(ATRAS, ATRAS, cad=(0, .6, .36), cad_r=(-.11, 0, 0), pecho=(-.38, 0, 0), cab=(.12, 0, 0))),
+        (106, 'a', p(DOBLE, DOBLE, cad=(0, -.9, -.55), cad_r=(.2, 0, 0), pecho=(.42, 0, 0), cab=(.05, 0, 0))), (109, 'f', p(DOBLE2, DOBLE2, cad=(0, -.95, -.65), cad_r=(.2, 0, 0), pecho=(.46, 0, 0), cab=(.05, 0, 0))), (122, 's', p(DOBLE2, DOBLE2, cad=(0, -.85, -.6), cad_r=(.2, 0, 0), pecho=(.44, 0, 0), cab=(.05, 0, 0))), (144, 's', p())]
+ATAQUES['segada'] = segada()
+# 14. el último cruce: guarda las dos hoces al costado del cuerpo, agachada, y no se mueve (el juego la frena ahí lo que quiera);
+#     después un solo tajo que cruza la arena
+VAINA = cruza((140, -26), (172, -44))
+ATAQUES['cruce'] = (104, [(0, 's', p()), (16, 's', p(VAINA, VAINA, cad=(0, .45, -1.0), cad_r=(.12, 0, .16), pecho=(.42, 0, .30), cab=(.10, 0, 0))), (40, 's', p(VAINA, VAINA, cad=(0, .52, -1.08), cad_r=(.12, 0, .2), pecho=(.45, 0, .36), cab=(.12, 0, 0))),
+    (43, 'a', p(FLOTA, AFUERA, cad=(0, -.7, -.85), cad_r=(.18, 0, .1), pecho=(.36, 0, .35), cab=(0, 0, 0))), (46, 'a', p(ATRAS, CRUZA, cad=(0, -1.0, -.8), cad_r=(.18, 0, -.2), pecho=(.34, 0, -.40), cab=(0, 0, 0))), (49, 'f', p(ATRAS, CRUZA2, cad=(0, -1.0, -.82), cad_r=(.16, 0, -.3), pecho=(.30, 0, -.75), cab=(.1, 0, 0))),
+    (70, 's', p(ATRAS, CRUZA2, cad=(0, -.9, -.8), cad_r=(.14, 0, -.28), pecho=(.28, 0, -.70), cab=(.2, 0, 0))), (104, 's', p())])
 
 
 # ---------- las hoces ----------

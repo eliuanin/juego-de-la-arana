@@ -3,7 +3,7 @@ extends SceneTree
 ## ella desvía y contesta, pierde la postura, y una pelea entera no se traba.
 ## godot --headless --path juego --fixed-fps 120 --script res://jefes/mantis/pruebas/probar_ataques_mantis.gd -- [golpes|desvio|varia|cubre|caida|pegada|lejos|pelea]
 
-const LEJOS := {"combo": 3.6, "tijera": 3.6, "rafaga": 6.0, "desenvaine": 7.0, "contesta": 3.0, "combo_largo": 4.5, "gancho": 4.5, "medialunas": 8.0, "clavada": 6.0, "contesta_2": 3.6, "arrebato": 3.0, "arrebato_2": 4.0, "empujon": 2.4, "salto": 2.4}
+const LEJOS := {"combo": 3.6, "tijera": 3.6, "rafaga": 6.0, "desenvaine": 7.0, "contesta": 3.0, "contragolpe": 3.0, "combo_largo": 4.5, "gancho": 4.5, "medialunas": 8.0, "clavada": 6.0, "contesta_2": 3.6, "arrebato": 3.0, "arrebato_2": 4.0, "empujon": 2.4, "salto": 2.4}
 
 var fallas := 0
 var arana: Arana
@@ -79,7 +79,7 @@ func _probar(que: PackedStringArray) -> void:
 
 
 func _de_la_fase(fase: int) -> Array:
-	return (Mantis.ATAQUES[fase - 1].keys() as Array) + (["contesta", "arrebato"] if fase == 1 else ["contesta_2", "arrebato_2"])
+	return (Mantis.ATAQUES[fase - 1].keys() as Array) + (["contesta", "arrebato", "contragolpe"] if fase == 1 else ["contesta_2", "arrebato_2"])
 
 
 func _probar_golpes() -> void:
@@ -115,6 +115,16 @@ func _desviar() -> void:
 		_antes = c.t
 
 
+## Cuántos de los que se desvían le entraron. Después de uno rojo no cuentan: queda en el aire o aturdida.
+func _malos() -> int:
+	var cuantos := 0
+	for g in llegan:
+		if not g.desviable:
+			break
+		cuantos += 1
+	return cuantos
+
+
 func _probar_desvio() -> void:
 	for fase: int in [1, 2]:
 		await _armar(fase)
@@ -129,8 +139,8 @@ func _probar_desvio() -> void:
 			else:
 				_ver("%s: se desvía entero" % nombre, desviados.size() >= a.golpes.size() - 1 and llegan.size() <= 1, "%d desviados de %d, entraron %d" % [desviados.size(), a.golpes.size(), llegan.size()])
 	await _armar(1)
-	mantis.postura.gastada = 2.9
-	await _hacer("combo", _desviar)
+	mantis.postura.gastada = 2.0
+	await _hacer("contragolpe", _desviar)
 	_ver("sin postura queda descubierta", mantis.estado == "rota", mantis.estado)
 	var tenia := mantis.vida.actual
 	mantis.vida.recibir(Golpe.new(12.0, 1.0, arana))
@@ -166,7 +176,7 @@ func _probar_varia() -> void:
 				await _hacer(nombre, func() -> void:
 					dura[con] += 1.0 / 120.0
 					_desviar())
-			var malos := llegan.filter(func(g: Golpe) -> bool: return g.desviable).size()
+			var malos := _malos()
 			_ver("%s con finta: tarda más y se desvía igual" % nombre, absf(dura[1] - dura[0] - CombateMantis.AMAGA) < 0.12 and malos <= (2 if nombre == "medialunas" else 0), "%.2f s más, entraron %d" % [dura[1] - dura[0], malos])
 			mantis.combate.fintas = [0.0, 0.0]
 			mantis.combate.finales = [1.0, 1.0]
@@ -177,7 +187,7 @@ func _probar_varia() -> void:
 					if mantis.combate.nombre != nombre and mantis.combate.nombre:
 						vistos[mantis.combate.nombre] = true
 					_desviar())
-				malos = llegan.filter(func(g: Golpe) -> bool: return g.desviable).size()
+				malos = _malos()
 				if malos > (2 if nombre == "medialunas" else 0):
 					_ver("%s con otro final %s: se desvía" % [nombre, vistos.keys()], false, llegan.map(func(g: Golpe) -> float: return g.dano))
 			if AtaquesMantis.FINALES.has(nombre):
@@ -218,7 +228,7 @@ func _probar_cubre() -> void:
 		_ver("fase %d: el cargado le rompe la guardia" % fase, mantis.estado == "rota", mantis.estado)
 
 
-## Encadenarle cortes: los tres primeros entran y el cuarto casi siempre lo para; de a dos con una pausa, entran todos.
+## Encadenarle cortes: los tres primeros entran y el cuarto lo para siempre; de a dos con una pausa, entran todos.
 func _probar_cadena(fase: int) -> void:
 	var paro := 0
 	var antes := 0
@@ -233,7 +243,7 @@ func _probar_cadena(fase: int) -> void:
 				antes += int(i < 3)
 		await physics_frame
 		await physics_frame
-	_ver("fase %d: para el cuarto corte casi siempre, y ninguno antes" % fase, paro >= 25 and paro < 40 and antes == 0, "%d de 40" % paro)
+	_ver("fase %d: para siempre el cuarto corte, y ninguno antes" % fase, paro == 40 and antes == 0, "%d de 40" % paro)
 	mantis._pasar("descanso", 99.0)
 	mantis._ultimo_corte = -INF
 	var entraron := 0
@@ -367,7 +377,7 @@ func _probar_pelea() -> void:
 	for i in 120 * 12:
 		await physics_frame
 	_ver("si la vence, la despide con una reverencia", mantis.estado == "despide", mantis.estado)
-	mantis.vida.recibir(Golpe.new(999.0))
+	mantis.vencer()
 	for i in 120 * 2:
 		await physics_frame
 	_ver("vencida, deja todo en su lugar", not mantis.modelo._hoces.visible and mantis.collision_layer == Mantis.CAPA)

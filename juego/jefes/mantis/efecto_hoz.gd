@@ -9,6 +9,9 @@ const ROJO := Color(1.0, 0.16, 0.12)
 const VUELA := 26.0
 const VIVE := 1.3
 const ALTO := 1.0
+## La baja va más al ras, y es colorada: no se desvía.
+const ALTO_BAJA := 0.45
+const BAJA := {"hondo": Color(0.36, 0.02, 0.05), "medio": Color(1.0, 0.16, 0.12), "claro": Color(1.0, 0.72, 0.58)}
 ## Las del piso: cuánto antes se marca el lugar, cuánto quedan afuera y qué tan ancha es la marca.
 const AVISA := 0.65
 const QUEDAN := 0.45
@@ -22,17 +25,24 @@ const BROTE := Vector2(0.4, 1.4)
 var _direccion := Vector3.ZERO
 var _golpe: Golpe
 var _arana: Arana
+var _baja := false
+var _alto := 0.0
+var _saltada := false
 
 
 ## Sale desde "desde" hacia "hacia" (en el piso).
-static func medialuna(en: Node, desde: Vector3, hacia: Vector3) -> EfectoHoz:
+static func medialuna(en: Node, desde: Vector3, hacia: Vector3, baja := false) -> EfectoHoz:
 	var e := EfectoHoz.new()
+	e._baja = baja
+	e._alto = ALTO_BAJA if baja else ALTO
 	en.add_child(e)
 	e._direccion = ((hacia - desde) * Vector3(1, 0, 1)).normalized()
-	e.global_position = Vector3(desde.x, hacia.y + ALTO, desde.z)
+	e.global_position = Vector3(desde.x, hacia.y + e._alto, desde.z)
 	e.rotation.y = atan2(e._direccion.x, e._direccion.z)
 	var luna := e._pieza("medialuna")
-	luna.rotation.z = 0.22
+	luna.rotation.z = 0.0 if baja else 0.22
+	if baja:
+		e._enrojecer(luna)
 	luna.scale = Vector3.ONE * 0.3
 	var t := e.create_tween()
 	t.tween_property(luna, "scale", Vector3.ONE * 1.2, 0.12)
@@ -67,7 +77,12 @@ func _physics_process(delta: float) -> void:
 	if _direccion == Vector3.ZERO or not _golpe or not is_instance_valid(_arana):
 		return
 	var d := to_local(_arana.global_position)
-	if absf(d.x) < LUNA.x and absf(d.z) < LUNA.y and d.y + ALTO < LUNA.z:
+	if absf(d.x) > LUNA.x or absf(d.z) > LUNA.y:
+		return
+	if _baja and not _saltada and _golpe.autor is Mantis and _arana.en_aire and Respuesta.acierta(_arana, Respuesta.Cual.SALTAR, -d, 0.0, LUNA.y):
+		_saltada = true
+		(_golpe.autor as Mantis).contestada(_arana)
+	if d.y + _alto < LUNA.z and not _saltada:
 		_pegar()
 		if _golpe.resultado != Golpe.Resultado.IGNORADO:
 			queue_free()
@@ -78,6 +93,23 @@ func _pegar() -> void:
 	_golpe.resultado = Golpe.Resultado.RECIBIDO
 	_arana.vida.recibir(_golpe)
 	Impacto.mostrar(get_parent(), _golpe)
+
+
+## La medialuna baja: el mismo fuego, en rojo, con una luz que barre el piso.
+func _enrojecer(luna: Node3D) -> void:
+	for malla: MeshInstance3D in luna.find_children("*", "MeshInstance3D", true, false):
+		var m := malla.material_override as ShaderMaterial
+		if m and m.shader == ModeloMantis.FANTASMA:
+			for tono: String in BAJA:
+				m.set_shader_parameter(tono, BAJA[tono])
+		elif m:
+			m.set_shader_parameter("color", BAJA.medio)
+	var luz := OmniLight3D.new()
+	luz.light_color = ROJO
+	luz.light_energy = 2.5
+	luz.omni_range = 6.0
+	luz.position.y = 0.6
+	add_child(luz)
 
 
 func _pieza(nombre: String) -> Node3D:

@@ -3,8 +3,14 @@ extends CharacterBody3D
 ## La mantis ninja: asesina callada, con honor. Se presenta desde la neblina (entrada_mantis.gd) y la espera en guardia.
 ## Después la mide caminando en círculo, se queda quieta, y de golpe ataca. Si le encadenan cortes los para y
 ## contesta con un arrebato, y a veces espera cubierta. Amaga golpes y cambia el final de sus cadenas. Un buen desvío se lo reconoce
-## con la cabeza, y si le desvían demasiado pierde la postura y queda descubierta.
-## No ruge ni se inmuta. A media vida pasa a la fase 2 (cambio_mantis.gd): se le caen los brazos y le salen las hoces.
+## con la cabeza. No ruge ni se inmuta.
+##
+## La pelea es por turnos. Ella hace su combo y descansa: es el turno de la araña, y son tres cortes. El cuarto lo para siempre.
+## Desviarle golpes la deja al borde (tiembla), pero la postura se la termina de romper solo la llave de cada fase:
+##   fase 1   el contragolpe: si le pegaron tres y pararon, tira un solo tajo. Se desvía.
+##   fase 2   la clavada: hay que dejar la marca del piso a último momento. Las hoces le quedan enterradas.
+## A media vida pasa a la fase 2 (cambio_mantis.gd): se le caen los brazos y le salen las hoces. Ahí cada combo pide dos
+## respuestas, y cada tanto cruza las hoces y roba el turno. Con un hilo de vida no cae: el último cruce (cruce_mantis.gd).
 ## Cada ataque lo lleva combate_mantis.gd. El origen está en el piso y mira a +Z.
 
 const EntradaMantis := preload("res://jefes/mantis/entrada_mantis.gd")
@@ -73,15 +79,33 @@ const ATAQUES := [
 ## A menos de esto la tiene pegada: en la fase 2 la empuja o salta para atrás (si tiene lugar para SALTA).
 const PEGADA := 3.2
 const SALTA := 4.0
-## Cuánto queda quieta después de atacar, por fase: es el momento de pegarle. En la fase 2 es más
+## Cuánto queda quieta después de atacar, por fase: es el turno de la araña. En la fase 2 es más
 ## agresiva (pedido de DrSaper): descansa menos, ataca tres veces antes de alejarse y arranca atacando.
-const DESCANSO := [1.0, 0.55]
+const DESCANSO := [1.5, 1.3]
 const SEGUIDOS := [1, 3]
-## Encadenarle cortes: con qué probabilidad para el 4.º y los que siguen, si entre uno y otro pasa menos que este rato.
-## Contesta con un arrebato. No para el cargado, ni por atrás, ni sin postura, ni justo cuando está pegando.
-const PARA := {4: 0.8, 5: 0.95}
+## El turno de la araña son estos cortes, si entre uno y otro pasa menos que CADENA_RATO. Mientras los da la deja terminar: no
+## ataca si el último fue hace menos de ESPERA_CORTE. Los que siguen los para siempre y contesta con un arrebato; si justo
+## está pegando, le rebotan y ella sigue con lo suyo. La cuenta vuelve a cero cuando la araña deja de cortar un rato. No para
+## el cargado, ni por atrás, ni sin postura.
+const TURNO := 3
 const CADENA_RATO := 1.3
-## Después de un descanso, con la araña cerca, a veces cruza las hojas y espera el corte: como mucho cada tantos segundos.
+const ESPERA_CORTE := 0.55
+## La llave de la fase 1: si después del tercero la araña para este rato, tira el contragolpe. Hasta qué distancia.
+const RESPONDE := 0.5
+## Desviarlo sin que esté al borde la abre este rato: alcanza para tres cortes.
+const ABRE_CONTRA := 1.1
+const RESPONDE_CERCA := 7.0
+const RESPONDE_EN := ["descanso", "ronda", "acecho", "encima", "vuelve"]
+## La fase 2: cada cuántos ataques le roba el turno, entre estos dos, y cuánto más seguido hace la clavada si está al borde.
+const ROBA := Vector2i(3, 4)
+const LLAVE_PESA := 2.5
+## Con las hoces enterradas forcejea clavada en este momento de la animación, y las arranca cuando le falta esto para reponerse.
+const ENTERRADA := 1.5
+const ARRANCA := 1.3
+const ARRANCA_EN := 2.2
+## Al borde de perder la postura, cuánto tiembla.
+const TIEMBLA := 0.7
+## En la fase 1, después de un descanso y con la araña cerca, a veces cruza las hojas y espera el corte: como mucho cada tantos segundos.
 const CUBRE_AZAR := 0.35
 const CUBRE_CADA := 4.0
 const CUBRE_CERCA := 5.0
@@ -127,6 +151,15 @@ var _cadena := 0            # cuántos cortes seguidos le van
 var _ultimo_corte := -INF
 var _queda_rota := 0.0      # si esquivó estando sin postura, cuánto le faltaba
 var _rematada := false          # ya le clavaron la katana en este descuido
+var _clavandola := false        # se la están clavando
+var _enterrada := false         # las hoces le quedaron en el piso, y si ya las arrancó
+var _arranco := false
+var _con_llave := false         # lo que le acaban de contestar es la llave
+var _turnos := 0                # cuántos ataques lleva sin robar el turno, y en cuál lo roba
+var _roba_en := ROBA.x
+var _cruce: CruceMantis
+var _vencida := false           # le desviaron el último tajo
+var consejo := Consejo.new()
 var _reloj := 0.0
 var _cubrio := -INF
 var combate: CombateMantis
@@ -149,6 +182,7 @@ func _ready() -> void:
 	zonas.assign($Zonas.get_children())
 	combate = CombateMantis.new(self)
 	add_child(combate)
+	add_child(consejo)
 
 
 ## La pelea arranca con la presentación.
@@ -181,6 +215,10 @@ func _physics_process(delta: float) -> void:
 	modelo.mirar_a = arana.global_position
 	if fase == 1 and estado != "entrada" and vida.actual <= vida.maxima * FASE2_DESDE:
 		_transformarse()
+	elif fase == 2 and estado != "cambio" and vida.actual <= 1.0 and not _cruce and not _vencio() and not (estado == "rota" and _clavandola):
+		_no_cae()
+	if estado != "cambio":
+		modelo.temblor = TIEMBLA if al_borde() and estado != "rota" and not _cruce else 0.0
 	if estado == "cambio":
 		vida.veneno = 0.0  # tampoco le baja el que ya tenía
 		if not _cambio.pasar(delta, arana):
@@ -206,7 +244,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _rapidez() -> float:
-	if estado in ["entrada", "saludo", "espera", "rota", "despide"] or estado == "ataque" and combate.nombre.begins_with("guardia"):
+	if estado in ["entrada", "saludo", "espera", "rota", "despide", "aguanta"] or estado == "ataque" and combate.nombre.begins_with("guardia"):
 		return 1.0
 	return RAPIDEZ * (combate.freno() if estado == "ataque" else 1.0)
 
@@ -218,17 +256,36 @@ func _comportarse(delta: float, ella: Vector3) -> void:
 	if estado not in ["saludo", "rota"]:
 		_mirarla(delta, ella)
 	if estado == "rota":
+		if _enterrada:
+			_forcejear()
 		if _t >= _dura:
 			modelo.vencido = 0.0
+			_enterrada = false
 			_alejarse(ella, afuera)
 		return
 	if not se_mueve and estado not in ["saludo", "entrada"]:
 		return
+	if _le_toca_responder(lejos):
+		consejo.decir("contragolpe", "SU CONTRAGOLPE: DESVIALO CON F")
+		_empezar_ataque("contragolpe")
+		return
 	match estado:
+		"aguanta":
+			if _t >= _dura:
+				create_tween().tween_property(modelo, "vencido", 0.0, 0.3)
+				_al_cruce(ella, afuera)
+		"retira":
+			if _ir_a(_meta, VUELVE, delta) or _t >= _dura:
+				modelo.inclinada = 0.0
+				consejo.decir("cruce", "UN SOLO TAJO: DESVIALO CON F", 2.6)
+				_empezar_ataque("cruce")
+				combate.espera = _cruce.espera()
 		"esquiva":
 			if _ir_a(_meta, ESQUIVA, delta) or _t >= _dura:
 				modelo.inclinada = 0.0
-				if _queda_rota > 0.0:
+				if _cruce and not _vencio():
+					_al_cruce(ella, afuera)
+				elif _queda_rota > 0.0:
 					_pasar("rota", _queda_rota)
 				elif ataca and ella.y - global_position.y < ALTURA and not _vencio():
 					_empezar_ataque(_elegir(lejos))
@@ -281,10 +338,10 @@ func _comportarse(delta: float, ella: Vector3) -> void:
 			if _t >= _dura:
 				_alejarse(ella, afuera)
 		"descanso":
-			if _t >= _dura:
-				if ataca and lejos < CUBRE_CERCA and _reloj - _cubrio > CUBRE_CADA and not _vencio() and azar.randf() < CUBRE_AZAR:
+			if _t >= _dura and not _en_su_turno():
+				if ataca and fase == 1 and lejos < CUBRE_CERCA and _reloj - _cubrio > CUBRE_CADA and not _vencio() and azar.randf() < CUBRE_AZAR:
 					_cubrio = _reloj
-					_empezar_ataque("guardia" if fase == 1 else "guardia_2")
+					_empezar_ataque("guardia")
 				elif _van < SEGUIDOS[fase - 1] and lejos < RONDA_LEJOS and ella.y - global_position.y < ALTURA and not _vencio():
 					_empezar_ataque(_elegir(lejos))
 				else:
@@ -316,12 +373,13 @@ func _elegir(lejos := -1.0) -> String:
 		return ""
 	var lista: Dictionary = ATAQUES[fase - 1]
 	var puede := lista.keys().filter(func(n: String) -> bool: return n != _ultimo and (_a_tiro(n, lejos) if lejos >= 0.0 else lista[n].hasta > PEGADA))
+	var peso := func(n: String) -> float: return lista[n].peso * (LLAVE_PESA if n == "clavada" and al_borde() else 1.0)
 	var suma := 0.0
 	for n: String in puede:
-		suma += lista[n].peso
+		suma += peso.call(n)
 	var toca := azar.randf() * suma
 	for n: String in puede:
-		toca -= lista[n].peso
+		toca -= peso.call(n)
 		if toca <= 0.0:
 			return n
 	return lista.keys()[0]
@@ -355,20 +413,93 @@ func _atacar(delta: float, arana: Arana) -> void:
 		return
 	if combate.remate_desviado:
 		modelo.reverencia(0.35, 0.8)  # buen desvío
+	var ella := arana.global_position
+	var de_ella := (global_position - ella) * Vector3(1, 0, 1)
+	if combate.nombre == "cruce" and not _vencio():
+		_al_cruce(ella, de_ella.normalized())
+		return
+	if combate.nombre == "contragolpe":
+		_cadena = 0
+	if combate.nombre == "guardia_2" and ataca and not _vencio() and de_ella.length() < RONDA_LEJOS:
+		_empezar_ataque(_elegir(de_ella.length()))
+		return
+	if fase == 2 and ATAQUES[1].has(combate.nombre):
+		_turnos += 1
+		if _turnos >= _roba_en and ataca and not _vencio() and de_ella.length() < RONDA_LEJOS:
+			_robar_turno()
+			return
 	_pasar("descanso", 0.15 if combate.nombre.begins_with("guardia") else DESCANSO[fase - 1])
 
 
-## Le desviaron un golpe: lo sigue, pero le gasta la postura. Cuando se le termina queda descubierta.
+# ---- los turnos
+
+## La araña le está dando sus cortes: no la interrumpe hasta que termine.
+func _en_su_turno() -> bool:
+	return _cadena > 0 and _cadena <= TURNO and _reloj - _ultimo_corte < ESPERA_CORTE
+
+
+## Le dieron los tres y pararon: ahora contesta ella.
+func _le_toca_responder(lejos: float) -> bool:
+	if fase != 1 or not ataca or _cadena != TURNO or estado not in RESPONDE_EN or lejos > RESPONDE_CERCA or _vencio():
+		return false
+	var hace := _reloj - _ultimo_corte
+	return hace > RESPONDE and hace < CADENA_RATO
+
+
+## Cruza las hoces y se queda con el turno. Pegarle ahí es darle contra las hoces.
+func _robar_turno() -> void:
+	_turnos = 0
+	_roba_en = azar.randi_range(ROBA.x, ROBA.y)
+	consejo.decir("roba", "CRUZA LAS HOCES: SIGUE ATACANDO ELLA")
+	Sonidos.tocar(self, "guardia", 6.0, 0.7)
+	_empezar_ataque("guardia_2")
+
+
+## Le desviaron un golpe: lo sigue, y a lo sumo la deja al borde. Menos el contragolpe, que es la llave, y el del último
+## cruce, que termina la pelea.
 func al_ser_desviado(golpe: Golpe) -> void:
 	if golpe.de_lejos or estado != "ataque":
 		return
 	var cuanto := combate.anotar_desvio()
-	if cuanto > 0.0 and postura.gastar(cuanto):
-		_romper()
+	if cuanto <= 0.0:
+		return
+	if combate.nombre == "cruce":
+		vencer.call_deferred()
+	elif combate.nombre == "contragolpe":
+		_con_llave = true
+		al_ser_esquivado()
+	else:
+		_gastar_sin_romper(cuanto)
+
+
+## Contestó como pedía un golpe rojo que no es la llave (saltó la medialuna baja, un dash al costado del gancho): vale lo
+## mismo que un desvío, y la cadena sigue.
+func contestada(arana: Arana) -> void:
+	_gastar_sin_romper(AtaquesMantis.POSTURA_FUERTE)
+	arana.estamina.sumar(EstaminaArana.DESVIO)
+	arana.esquivo_rojo.emit(self)
+	Impacto.esquive(arana.get_parent(), arana.global_position + Vector3.UP * 1.2)
+
+
+## Lo que no es la llave la deja al borde, y ahí se queda.
+func _gastar_sin_romper(cuanto: float) -> void:
+	if estado == "rota" or _cruce:
+		return
+	var antes := al_borde()
+	postura.gastar(minf(cuanto, maxf(vida.postura() - 1.0 - postura.gastada, 0.0)))
+	if al_borde() and not antes:
+		Sonidos.tocar(self, "madera_cruje", 8.0, 1.3)
+
+
+## La próxima llave bien contestada le rompe la postura.
+func al_borde() -> bool:
+	return postura.gastada >= vida.postura() - 1.001
 
 
 func _romper(entera := true) -> void:
 	combate.cortar()
+	_enterrada = false
+	_clavandola = false
 	if entera:
 		postura.reponer()
 	collision_layer = CAPA
@@ -380,16 +511,88 @@ func _romper(entera := true) -> void:
 	Sonidos.tocar(self, "golpe_caparazon", 4.0, 0.7)
 
 
-## Le saltaron la tijera, o se le fueron de la clavada a último momento: cuenta como un desvío, y queda abierta un rato.
+## Le desviaron el contragolpe, le saltaron la tijera o se le fueron de la clavada a último momento: queda abierta un rato.
+## Con la llave, si estaba al borde, pierde la postura entera y se le puede clavar la katana.
 func al_ser_esquivado() -> bool:
-	if estado in ["entrada", "saludo", "cambio", "esquiva", "rota", "despide"]:
+	var llave := _con_llave or fase == 2  # lo que se esquiva así en la fase 2 es la clavada
+	_con_llave = false
+	if _cruce or estado in ["entrada", "saludo", "cambio", "esquiva", "rota", "despide"]:
 		return false
-	var rota := postura.gastar()
+	var rota := llave and al_borde()
+	var contra := estado == "ataque" and combate.nombre == "contragolpe"
+	if not rota:
+		_gastar_sin_romper(AtaquesMantis.POSTURA_FUERTE if contra else 1.0)
+	var clavadas := estado == "ataque" and combate.nombre == "clavada"
 	_romper(rota)
+	if clavadas:
+		_enterrada = true
+		modelo.vencido = 0.0
+		_arranco = false
+		modelo.atacar("clavada", 0.1, ENTERRADA)
 	if not rota:
 		_rematada = true
-		_dura = Respuesta.ABRE
+		_dura = ABRE_CONTRA if contra else Respuesta.ABRE
 	return true
+
+
+## Tira de las hoces y no salen; al final las arranca.
+func _forcejear() -> void:
+	modelo.vencido = 0.0
+	if _dura - _t > ARRANCA:
+		var tironea := maxf(sin(_t * 9.0), 0.0)
+		modelo.ajustar(ENTERRADA + 0.12 * tironea)
+		modelo.temblor = tironea
+	elif not _arranco:
+		_arranco = true
+		modelo.temblor = 0.0
+		modelo.ajustar(ARRANCA_EN)
+		Sonidos.tocar(self, "corte_fuerte", 2.0, 0.7)
+
+
+# ---- el último cruce
+
+## Con un hilo de vida no cae: aguanta de pie, y se va a guardar las hoces.
+func _no_cae() -> void:
+	combate.cortar()
+	collision_layer = CAPA
+	vida.veneno = 0.0
+	postura.reponer()
+	_sigue = ""
+	_enterrada = false
+	_cadena = 0
+	modelo.agazapada = 0.0
+	modelo.inclinada = 0.0
+	modelo.encajar(1.5)
+	create_tween().tween_property(modelo, "vencido", 0.95, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	Sonidos.tocar(self, "golpe_caparazon", 4.0, 0.6)
+	_cruce = CruceMantis.new()
+	add_child(_cruce)
+	_cruce.empezar(self)
+	consejo.callar()
+	_pasar("aguanta", CruceMantis.AGUANTA)
+
+
+## Se va a su distancia, para el lado que tenga lugar.
+func _al_cruce(ella: Vector3, afuera: Vector3) -> void:
+	var mejor := -1.0
+	for giro: float in [0.0, 0.8, -0.8, 1.6, -1.6, PI]:
+		var lugar := _adentro(ella + afuera.rotated(Vector3.UP, giro) * CruceMantis.LEJOS)
+		var lejos := Vector2(lugar.x - ella.x, lugar.z - ella.z).length()
+		if lejos > mejor + 0.5:
+			mejor = lejos
+			_meta = lugar
+	_pasar("retira", 1.6)
+	modelo.inclinada = -0.6
+	Sonidos.tocar(self, "dash", -4.0, 0.9)
+
+
+## Le desviaron el último tajo: ahora sí cae.
+func vencer() -> void:
+	if vida.actual <= 0.0:
+		return
+	_vencida = true
+	get_tree().call_group("camara_accion", "sacudir", 0.3)
+	vida.recibir(Golpe.new(vida.maxima * 2.0, 2.0, get_tree().get_first_node_in_group("aranas")))
 
 
 ## Lo que pide el remate de la araña (arana/remate.gd). Le entra en la espalda, donde nace el abdomen.
@@ -411,6 +614,8 @@ func salida_remate() -> float:
 
 func dejarse_rematar() -> void:
 	_rematada = true
+	_clavandola = true
+	_arranco = false
 	_t = 0.0
 	_dura = RemateArana.TOTAL
 
@@ -430,6 +635,7 @@ func _le_cae(arana: Arana) -> bool:
 ## Al costado de por donde viene, para el lado que tenga más lugar.
 func _esquivar(arana: Arana) -> void:
 	_queda_rota = _dura - _t if estado == "rota" else 0.0
+	_enterrada = false
 	if estado == "ataque":
 		combate.cortar()
 	collision_layer = CAPA
@@ -454,15 +660,19 @@ func _esquivar(arana: Arana) -> void:
 
 # ---- cubrirse
 
-## Le tiran otro corte: si ya le encadenaron varios, casi siempre lo para.
+## Le tiran otro corte: si ya le dieron los tres del turno, lo para.
 func _para(golpe: Golpe) -> bool:
+	if estado == "rota":  # abierta le entran todos, y no cuentan
+		_cadena = 0
+		return false
 	_cadena = _cadena + 1 if _reloj - _ultimo_corte < CADENA_RATO else 1
 	_ultimo_corte = _reloj
-	if not ataca or estado == "rota" or golpe.fuerza >= CUBRE_AGUANTA or _cadena < PARA.keys().min():
-		return false
-	if estado == "ataque" and (combate.pegando() or combate.nombre.begins_with("arrebato")):
-		return false
-	return azar.randf() < PARA[mini(_cadena, PARA.keys().max())]
+	return ataca and golpe.fuerza < CUBRE_AGUANTA and _cadena > TURNO
+
+
+## Está en medio de un golpe o del arrebato: no lo suelta para contestar.
+func _ocupada() -> bool:
+	return estado == "ataque" and (combate.pegando() or combate.nombre.begins_with("arrebato") or combate.nombre.begins_with("contesta"))
 
 
 func _cubierta() -> bool:
@@ -471,15 +681,22 @@ func _cubierta() -> bool:
 
 ## Desvía un corte: a la araña se le corta el combo, y le contesta enseguida.
 func _contestar(golpe: Golpe, con: String) -> void:
-	golpe.suena_desviado = "desvio"
-	_cadena = 0
 	_empezar_ataque.call_deferred(con if fase == 1 else con + "_2")
+	_rebotar(golpe)
+
+
+func _rebotar(golpe: Golpe) -> void:
+	golpe.suena_desviado = "desvio"
 	var katana := (golpe.autor as Arana).katana
 	katana.cancelar.call_deferred()
 	katana.rebotar.call_deferred()
 
 
 func _caer() -> void:
+	consejo.callar()
+	modelo.temblor = 0.0
+	if _cruce:
+		_cruce.terminar()
 	combate.cortar()
 	modelo.vencido = 0.0
 	modelo.rapidez = 1.0
@@ -544,10 +761,15 @@ func _adentro(lugar: Vector3) -> Vector3:
 	return Vector3(clampf(lugar.x, zona.position.x, zona.end.x), global_position.y, clampf(lugar.z, zona.position.z, zona.end.z))
 
 
-## Mientras se presenta o cambia de fase no le entra nada. Y de la fase 1 no se la mata: siempre llega a la 2.
+## Mientras se presenta o cambia de fase no le entra nada. De la fase 1 no se la mata: siempre llega a la 2. Y de la 2
+## tampoco: queda en un hilo de vida, y falta el último cruce.
 func _defender(golpe: Golpe) -> Golpe.Resultado:
+	if _vencida:
+		return Golpe.Resultado.RECIBIDO
 	if estado in ["entrada", "cambio"]:
 		return Golpe.Resultado.IGNORADO
+	if _cruce:
+		return _defender_en_cruce(golpe)
 	if golpe.autor is Arana and not golpe.de_lejos:
 		if se_mueve and (golpe.autor as Arana).katana.cayendo():  # nunca le entra
 			if estado not in ["esquiva", "saludo"]:
@@ -562,11 +784,29 @@ func _defender(golpe: Golpe) -> Golpe.Resultado:
 					return Golpe.Resultado.DESVIADO
 				_romper()
 			elif para:
-				_contestar(golpe, "arrebato")
+				consejo.decir("cuarto", "SON TRES CORTES: EL CUARTO SIEMPRE LO PARA")
+				if _ocupada():
+					_rebotar(golpe)
+				else:
+					_contestar(golpe, "arrebato")
 				return Golpe.Resultado.DESVIADO
-	if fase == 1:
-		golpe.dano = minf(golpe.dano, vida.actual - 1.0)
+	golpe.dano = minf(golpe.dano, vida.actual - 1.0)
 	return Golpe.Resultado.RECIBIDO
+
+
+## En el último cruce no hay otra manera: los cortes rebotan, y lo demás no le hace nada.
+func _defender_en_cruce(golpe: Golpe) -> Golpe.Resultado:
+	var arana := golpe.autor as Arana
+	if not arana or golpe.de_lejos:
+		return Golpe.Resultado.IGNORADO
+	if se_mueve and arana.katana.cayendo():
+		if estado != "esquiva":
+			_esquivar.call_deferred(arana)
+		return Golpe.Resultado.IGNORADO
+	if golpe.fuerza >= CUBRE_AGUANTA:
+		return Golpe.Resultado.IGNORADO
+	_rebotar(golpe)
+	return Golpe.Resultado.DESVIADO
 
 
 func _al_golpear(golpe: Golpe) -> void:

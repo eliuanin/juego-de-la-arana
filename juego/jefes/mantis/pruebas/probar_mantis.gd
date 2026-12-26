@@ -160,7 +160,7 @@ func _probar() -> void:
 			_ver("con los ojos rojos", modelo._ojos.material_override.albedo_color.is_equal_approx(ModeloMantis.OJOS_ROJOS))
 	_ver("no le hizo daño a la araña", arana.vida.actual == arana.vida.maxima, arana.vida.actual)
 	_ver("no se movió del lugar", mantis.position.is_equal_approx(lugar), mantis.position)
-	mantis.vida.recibir(Golpe.new(999.0))
+	mantis.vencer()
 	await _esperar(2.0)
 	_ver("vencida, se le apagan las hoces", not modelo._hoces.visible)
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)

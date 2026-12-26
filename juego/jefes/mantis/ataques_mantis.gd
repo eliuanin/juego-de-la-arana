@@ -5,13 +5,15 @@ class_name AtaquesMantis
 
 ## golpes: cuándo pega, con qué hoja (L, R o las dos) y cuánto daño hace;
 ## si la hoja cae de costado, al final va cuánto se perfila para que le caiga encima (en radianes). avances: desde cuándo, hasta cuándo y cuánto se adelanta.
-## roja: no se puede desviar. sigue: la que viene pegada atrás. suelta: qué sale de las hoces y cuándo (efecto_hoz.gd).
+## roja: no se puede desviar. sigue: la que viene pegada atrás. suelta: qué sale de las hoces y cuándo (efecto_hoz.gd): la
+## medialuna se desvía o se salta; la "baja" es roja, va al ras del piso y solo se salta. dura: si corta la animación antes.
 ## levanta: el golpe que tira a la araña para arriba. empuja: el que la tira para atrás, y con qué cadenas puede seguir
-## (ataque y desde qué momento). anima: la animación, si no se llama igual.
-## Desde este daño un golpe es fuerte: desviarlo le gasta un punto entero de postura (combate/postura.gd). Los otros,
-## como vienen de a muchos, le gastan solo esto.
+## (ataque y desde qué momento). anima: la animación, si no se llama igual. cruza: se tira de un salto y pasa de largo.
+## Desde este daño un golpe es fuerte: cuánta postura le gasta desviarlo (combate/postura.gd). Los otros, como vienen
+## de a muchos, le gastan menos. Un combo desviado entero no alcanza para dejarla al borde: hacen falta dos o tres turnos.
 const DESDE_FUERTE := 16.0
-const POSTURA_CHICO := 0.3
+const POSTURA_FUERTE := 0.4
+const POSTURA_CHICO := 0.1
 
 const FASE1 := {
 	"combo": {
@@ -23,7 +25,14 @@ const FASE1 := {
 		"golpes": [[0.90, "R", 22.0]],
 		"avances": [[0.0, 0.14, -0.7], [0.72, 0.92, 1.5]],
 	},
+	# La llave de la fase 1: un solo tajo, si la araña le pegó tres y paró. Desviarlo es lo que le termina de romper la postura.
+	"contragolpe": {
+		"anima": "contesta",
+		"golpes": [[0.90, "R", 20.0]],
+		"avances": [[0.0, 0.14, -0.7], [0.72, 0.92, 1.5]],
+	},
 	"desenvaine": {
+		"cruza": true,
 		"golpes": [[1.32, "R", 24.0]],
 		"abre": 0.12,  # corta desde antes de llegar: si no, a veces la tocaba ya de atrás y no se podía desviar
 		"avances": [[1.13, 1.38, 12.0]],
@@ -39,23 +48,29 @@ const FASE1 := {
 	},
 }
 
+## Cada cadena de la fase 2 pide dos respuestas distintas: F para lo que brilla crema, y otra cosa para lo rojo (saltar la
+## medialuna baja, un dash al costado del gancho, salir de la marca de la clavada).
 const FASE2 := {
-	"guardia_2": {"golpes": [], "avances": [], "sigue": "contesta_2"},
+	# Cruza las dos hoces: le roba el turno a la araña. Desvía lo que venga, y si no viene nada ataca de nuevo.
+	"guardia_2": {"dura": 0.6, "golpes": [], "avances": [], "sigue": "contesta_2"},
 	"contesta_2": {
 		"golpes": [[0.83, "R", 26.0, 0.4]],
 		"avances": [[0.0, 0.14, -0.7], [0.67, 0.85, 1.6]],
 	},
 	"combo_largo": {
-		"golpes": [[0.57, "R", 9.0, 0.35], [0.90, "L", 9.0], [1.83, "R", 10.0], [2.13, "L", 10.0], [2.43, "R", 10.0, 0.35], [2.97, "LR", 16.0], [3.60, "LR", 18.0]],
-		"avances": [[0.42, 0.60, 0.9], [0.76, 0.92, 0.6], [1.68, 1.85, 1.2], [2.00, 2.15, 0.6], [2.30, 2.45, 0.6], [2.80, 2.98, 0.9], [3.10, 3.35, -0.6], [3.45, 3.62, 1.4]],
+		"anima": "segada",
+		"golpes": [[0.57, "R", 9.0, 0.35], [0.90, "L", 9.0], [3.53, "LR", 20.0]],
+		"avances": [[0.42, 0.60, 0.9], [0.76, 0.92, 0.6], [3.35, 3.55, 1.4]],
+		"suelta": [[1.93, "baja", 14.0, "R"]],
 	},
 	"medialunas": {
-		"golpes": [[0.77, "L", 10.0], [1.27, "R", 10.0], [2.17, "LR", 20.0]],
-		"avances": [[1.85, 2.17, 7.0]],
-		"suelta": [[0.77, "medialuna", 12.0], [1.27, "medialuna", 12.0]],
+		"golpes": [[2.83, "LR", 20.0]],
+		"avances": [[2.51, 2.83, 7.0]],
+		"suelta": [[0.77, "medialuna", 12.0, "L"], [1.27, "baja", 12.0, "R"]],
 	},
 	"clavada": {
 		"golpes": [[1.17, "LR", 16.0]],
+		"abre": 0.0,  # recién con las hoces abajo: de lejos solo hay que cuidarse de la marca
 		"avances": [],
 		"roja": 1.17,
 		"suelta": [[1.25, "piso", 26.0]],
@@ -64,6 +79,7 @@ const FASE2 := {
 		"golpes": [[0.57, "L", 10.0], [1.33, "R", 12.0, -0.3], [2.00, "LR", 20.0]],
 		"avances": [[0.42, 0.58, 0.8], [1.15, 1.35, 1.6], [1.80, 2.00, 1.3]],
 		"levanta": 1.33,
+		"roja": 1.33,
 	},
 	# Los dos que hace solo con la araña pegada. El empujón le hace lugar y sigue con otra cadena; el salto se aleja
 	# mientras prepara las medialunas.
@@ -75,9 +91,18 @@ const FASE2 := {
 	},
 	"salto": {
 		"anima": "medialunas",
-		"golpes": [[0.77, "L", 10.0], [1.27, "R", 10.0], [2.17, "LR", 20.0]],
-		"avances": [[0.05, 0.50, -5.5], [1.85, 2.17, 7.0]],
-		"suelta": [[0.77, "medialuna", 12.0], [1.27, "medialuna", 12.0]],
+		"golpes": [[2.83, "LR", 20.0]],
+		"avances": [[0.05, 0.50, -5.5], [2.51, 2.83, 7.0]],
+		"suelta": [[0.77, "medialuna", 12.0, "L"], [1.27, "baja", 12.0, "R"]],
+	},
+	# El último cruce (cruce_mantis.gd): guarda las hoces, no se mueve por un rato que cambia cada vez, y un solo tajo que
+	# cruza la arena. Desviarlo termina la pelea. quieta: en qué momento espera.
+	"cruce": {
+		"cruza": true,
+		"quieta": 0.90,
+		"golpes": [[1.53, "LR", 40.0]],
+		"abre": 0.12,
+		"avances": [[1.34, 1.59, 12.0]],
 	},
 }
 
@@ -90,10 +115,20 @@ const ANUNCIOS := {
 	"tijera": {"posa": 0.2, "suena": ["escorpion_tenaza", 2.0, 1.5]},
 	"rafaga": {"suena": ["rafaga", 10.0, 1.5]},
 	"desenvaine": {"suena": ["guardia", 2.0, 0.6]},
+	"contragolpe": {"suena": ["guardia", 4.0, 1.4]},
 	"combo_largo": {"posa": 0.15, "suena": ["cargada", 0.0, 1.3]},
 	"gancho": {"posa": 0.15, "suena": ["madera_cruje", 12.0, 0.8]},
 	"medialunas": {"posa": 0.25, "suena": ["rafaga", 11.0, 0.8]},
 	"clavada": {"suena": ["tambor_doble", 0.0, 0.7]},
+}
+
+
+## Las primeras veces un cartel dice cómo se contesta lo rojo.
+const CONSEJOS := {
+	"combo_largo": ["baja", "LA MEDIALUNA ROJA VA BAJA: SALTALA"],
+	"medialunas": ["baja", "LA MEDIALUNA ROJA VA BAJA: SALTALA"],
+	"gancho": ["gancho", "EL GANCHO ROJO: DASH AL COSTADO"],
+	"clavada": ["clavada", "SALÍ DE LA MARCA A ÚLTIMO MOMENTO"],
 }
 
 
@@ -104,8 +139,8 @@ const FINTAS := {
 	"tijera": [1.97],
 	"desenvaine": [1.32],
 	"rafaga": [1.23],
-	"combo_largo": [1.83, 3.60],
-	"medialunas": [2.17],
+	"combo_largo": [1.93, 3.53],
+	"medialunas": [2.83],
 	"clavada": [1.17],
 	"gancho": [1.33],
 }
@@ -114,7 +149,7 @@ const FINALES := {
 	"combo": [[1.02, "tijera", 1.0], [2.36, "tijera", 1.1]],
 	"tijera": [[1.02, "combo", 1.3], [1.02, "rafaga", 0.62]],
 	"rafaga": [[2.05, "combo", 2.25]],
-	"combo_largo": [[2.55, "gancho", 0.75], [1.02, "clavada", 0.2]],
+	"combo_largo": [[2.30, "gancho", 0.75], [1.02, "clavada", 0.2]],
 	"medialunas": [[1.40, "clavada", 0.3], [1.40, "combo_largo", 2.45]],
 	"gancho": [[0.70, "combo_largo", 1.3]],
 }
