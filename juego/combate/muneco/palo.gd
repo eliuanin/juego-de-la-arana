@@ -1,9 +1,10 @@
 class_name PaloMuneco
 extends Node3D
-## El ataque del muñeco: gira sobre sí mismo y pega con una caña. Siempre igual, para aprender el desvío.
+## El ataque del muñeco: gira sobre sí mismo y pega con una caña. Casi siempre de a uno, para aprender el desvío;
+## cada tanto encadena de 2 a 4 golpes, para practicar desviarlos al hilo.
 ## Avisa echándose para atrás y con un destello en la punta, justo antes de largar el golpe.
 
-## Segundos de cada parte. El ciclo entero dura 2 s.
+## Segundos de cada parte. El ciclo de un golpe suelto dura 2 s.
 const AVISO := 0.80
 const GIRO := 0.20
 const VUELTA := 0.45
@@ -12,6 +13,15 @@ const PAUSA := 0.55
 const DESTELLO := 0.18
 ## Cuánto más queda descubierto si se lo desvían.
 const DESCUBIERTO := 0.30
+
+## Los combos: cuántos golpes traen, y cuántos golpes sueltos hay entre uno y otro (mínimo y máximo).
+const COMBO := Vector2i(2, 4)
+const SUELTOS := Vector2i(2, 3)
+## El aviso de los golpes que siguen dentro del combo. Con el giro da un golpe cada 0,75 s más o menos: más que el respiro
+## de la araña (desvio.gd), así cada uno cuenta y se puede desviar.
+const AVISO_SEGUIDO := 0.50
+## Cuánto empujan los golpes que no cierran el combo: poco, si no el que falla uno queda lejos y se pierde el resto.
+const EMPUJE_SEGUIDO := 0.35
 
 const DANO := 15.0
 ## Solo pega si la araña está a esta distancia o menos.
@@ -35,6 +45,10 @@ var _t := 0.0
 var _desde := EN_DESCANSO
 var _hacia := 0.0          # dónde está la araña, en ejes del muñeco
 var _despedida := false    # se la desviaron
+var _quedan := 1           # golpes que faltan de esta tanda, contando el que está dando
+var _sueltos := SUELTOS.y  # cuántos golpes sueltos faltan para el próximo combo
+var _aviso := AVISO        # cuánto dura el aviso de este golpe
+var _lado := 1.0           # 1: barre como siempre. -1: de vuelta, para el otro lado
 var _filo := Filo.new()
 var _brillo := MeshInstance3D.new()
 
@@ -57,12 +71,39 @@ func giro_del_cuerpo() -> float:
 	return _hacia + angulo - PI / 2
 
 
-## La caña rebota y el muñeco queda descubierto un rato más.
+## La caña rebota. Si era el último golpe, el muñeco queda descubierto un rato más; si no, sigue el combo.
 func rebotar() -> void:
 	_filo.terminar()
 	_desde = angulo
 	_despedida = true
-	_pasar(Parte.VUELTA)
+	if not _seguir():
+		_pasar(Parte.VUELTA)
+
+
+## Prepara la tanda que viene: un golpe suelto o, cada tanto, un combo.
+func _elegir() -> void:
+	_lado = 1.0
+	_aviso = AVISO
+	_desde = EN_DESCANSO
+	_sueltos -= 1
+	if _sueltos >= 0:
+		_quedan = 1
+	else:
+		_quedan = randi_range(COMBO.x, COMBO.y)
+		_sueltos = randi_range(SUELTOS.x, SUELTOS.y)
+
+
+## Pasa al golpe siguiente del combo, si queda alguno y la araña no se fue. Vuelve barriendo desde donde
+## terminó la caña, o repite el mismo lado si se la hicieron rebotar.
+func _seguir() -> bool:
+	_quedan -= 1
+	if _quedan <= 0 or not activo or not _arana_cerca():
+		return false
+	if not _despedida:
+		_lado = -_lado
+	_aviso = AVISO_SEGUIDO
+	_pasar(Parte.AVISO)
+	return true
 
 
 func actualizar(delta: float) -> void:
@@ -75,25 +116,28 @@ func actualizar(delta: float) -> void:
 		Parte.PAUSA:
 			angulo = EN_DESCANSO
 			if _t >= PAUSA and arana and activo:
+				_elegir()
 				_pasar(Parte.AVISO)
 		Parte.AVISO:
-			angulo = lerpf(EN_DESCANSO, EN_AVISO, ease(minf(_t / (AVISO * 0.7), 1.0), 0.4))
-			if _t >= AVISO:
-				_filo.empezar(Golpe.new(DANO, 1.0, muneco))
+			angulo = lerpf(_desde, EN_AVISO * _lado, ease(minf(_t / (_aviso * 0.7), 1.0), 0.4))
+			if _t >= _aviso:
+				_despedida = false
+				_filo.empezar(Golpe.new(DANO, EMPUJE_SEGUIDO if _quedan > 1 else 1.0, muneco))
 				Sonidos.tocar(muneco, "corte", 0.0, 0.75)
 				_pasar(Parte.GIRO)
 		Parte.GIRO:
-			angulo = lerpf(EN_AVISO, EN_FINAL, ease(minf(_t / GIRO, 1.0), 1.4))
+			angulo = lerpf(EN_AVISO * _lado, EN_FINAL * _lado, ease(minf(_t / GIRO, 1.0), 1.4))
 			if _t >= GIRO:
 				_desde = angulo
-				_despedida = false
-				_pasar(Parte.VUELTA)
+				_filo.terminar()
+				if not _seguir():
+					_pasar(Parte.VUELTA)
 		Parte.VUELTA:
 			_filo.terminar()
 			var s := _t / (VUELTA + (DESCUBIERTO if _despedida else 0.0))
 			var desde := _desde
 			if _despedida:  # sale para atrás de golpe y recién después vuelve
-				desde = lerpf(_desde, EN_REBOTE, ease(minf(_t / 0.16, 1.0), 0.35))
+				desde = lerpf(_desde, EN_REBOTE * _lado, ease(minf(_t / 0.16, 1.0), 0.35))
 			angulo = lerpf(desde, EN_DESCANSO, smoothstep(0.5 if _despedida else 0.2, 1.0, s))
 			if s >= 1.0:
 				_pasar(Parte.PAUSA)
@@ -149,7 +193,7 @@ func _armar_brillo() -> void:
 
 
 func _mostrar_brillo() -> void:
-	var s := (_t - (AVISO - DESTELLO)) / DESTELLO if parte == Parte.AVISO else -1.0
+	var s := (_t - (_aviso - DESTELLO)) / DESTELLO if parte == Parte.AVISO else -1.0
 	_brillo.visible = s >= 0.0
 	if _brillo.visible:
 		_brillo.scale = Vector3.ONE * maxf(sin(s * PI), 0.05)
