@@ -90,6 +90,7 @@ const INERCIA := 0.005
 const INERCIA_MAX := 0.13
 var _inercia := Vector3.ZERO
 var _velocidad_previa := Vector3.ZERO
+var _voltea := false
 
 
 func _ready() -> void:
@@ -142,6 +143,11 @@ func perfilar(giro: float, inclinacion: float, agache: float) -> void:
 	_rapidez_perfil = RAPIDEZ_PERFIL
 
 
+## Va dando una vuelta en el aire: el cuerpo gira entero con ella y las patas se juntan. Hay que llamarla en cada paso.
+func voltear() -> void:
+	_voltea = true
+
+
 ## Vuelve de frente enseguida, para que el corte salga derecho.
 func enderezar() -> void:
 	_meta_perfil = Vector3.ZERO
@@ -169,11 +175,14 @@ func actualizar(delta: float, velocidad: Vector3, katana := Transform3D.IDENTITY
 	_vuelo = lerpf(_vuelo, clampf(velocidad.y * 0.045, -0.45, 0.6) if en_aire else 0.0, 1.0 - exp(-9.0 * delta))
 	if pegada:
 		_agarrarse(delta)
+	elif _voltea:
+		_hacerse_bolita(delta)
 	elif en_aire:
 		_recoger(delta, velocidad)
 	else:
 		_dar_pasos(delta, velocidad, rapidez)
 	_acomodar_cuerpo(delta, torso)
+	_voltea = false
 	_empunar(katana)
 	_doblar(patas)
 
@@ -273,6 +282,14 @@ func _recoger(delta: float, velocidad: Vector3) -> void:
 		ideal.y = maxf(ideal.y, piso)
 		p.pos = ideal + (p.pos + velocidad * delta - ideal) * exp(-16.0 * delta)
 		p.pos.y = maxf(p.pos.y, piso)
+		p.t = 1.0
+
+
+## Dando la vuelta, las patas van pegadas al cuerpo y giran con él.
+func _hacerse_bolita(delta: float) -> void:
+	for p in patas:
+		var ideal := esqueleto.global_transform * Vector3(p.punta.x * 0.62, 0.42, p.punta.z * 0.62)
+		p.pos = ideal + (p.pos - ideal) * exp(-30.0 * delta)
 		p.t = 1.0
 
 
@@ -411,7 +428,7 @@ func _acomodar_cuerpo(delta: float, torso: float) -> void:
 	var n := largo.cross(ancho).normalized()
 	if n.y < 0.5:
 		n = Vector3.UP
-	if _pegado > 0.0:  # pegada o dándose vuelta: el "arriba" es el del cuerpo, no el del piso
+	if _pegado > 0.0 or _voltea:  # pegada o dándose vuelta: el "arriba" es el del cuerpo, no el del piso
 		_normal = esqueleto.global_transform.basis.y.normalized()
 	else:
 		_normal = _normal.lerp(n, 1.0 - exp(-8.0 * delta)).normalized()
@@ -425,7 +442,7 @@ func _acomodar_cuerpo(delta: float, torso: float) -> void:
 	esqueleto.set_bone_pose(_cuerpo, Transform3D(inclinar * _cuerpo_quieto.basis, _cuerpo_quieto.origin + Vector3.UP * (rebote - _aplaste - _perfil.z)))
 
 	# el abdomen se queda un poco atrás al girar
-	var giro := 0.0 if _pegado > 0.0 else angle_difference(_giro_previo, global_rotation.y) / delta
+	var giro := 0.0 if _pegado > 0.0 or _voltea else angle_difference(_giro_previo, global_rotation.y) / delta
 	_giro_previo = global_rotation.y
 	_cola = lerpf(_cola, clampf(-giro * 0.06, -0.25, 0.25), 1.0 - exp(-7.0 * delta))
 	_alza = lerpf(_alza, cola_alta, 1.0 - exp(-RAPIDEZ_COLA * delta))

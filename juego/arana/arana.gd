@@ -65,6 +65,8 @@ const ACELERACION_ENGANCHE := 130.0
 const ENVION_TELA := 1.1
 const ALTO_TELA := 16.0
 const CONTROL_ENVION := 12.0
+## Hasta cuánto después de caer cuenta que la trajo una telaraña (para el remate de frente).
+const CAYO_DE_TELA := 0.4
 const FRENO_ENVION := 26.0
 ## En el aire se puede tirar un dash (uno por vez en el aire; vuelve al tocar el piso, pegarse a una pared o
 ## engancharse con una telaraña). Gasta estamina como en el piso. Mientras dura no cae, y al terminar sigue
@@ -154,6 +156,7 @@ const AFUERA := 0.4
 const VOLVER_HASTA := 14.0
 
 var _enganchada := false
+var _tela_hace := INF           # cuánto lleva en el piso desde que la trajo una telaraña
 var _saltando := false
 var _envion := false            # saltó en medio de una telaraña: vuela con ese envión hasta caer
 var _dash_aire := true          # le queda el dash del aire
@@ -245,8 +248,18 @@ func _physics_process(delta: float) -> void:
 	if agarrada:
 		if remate.activo():
 			remate.actualizar(delta)
-		_estar_agarrada(delta)
+		if agarrada:
+			_estar_agarrada(delta)
+			return
+	remate.esperar(delta)
+	if agarrada:
 		return
+	if _enganchada:
+		_tela_hace = 0.0
+	elif pegada:
+		_tela_hace = INF
+	elif not en_aire:
+		_tela_hace += delta
 	_lanzada = _lanzada and en_aire and not _enganchada and not pegada
 	var d := direccion.limit_length(1.0)
 	_aturdida -= delta
@@ -693,6 +706,8 @@ func _al_golpear(golpe: Golpe) -> void:
 ## Pone a la araña en un lugar, parada y sin nada en curso.
 func colocar(lugar: Vector3) -> void:
 	remate.jefe = null
+	rotation = Vector3(0, rotation.y, 0)
+	_tela_hace = INF
 	_dejar_de_atravesar()
 	global_position = lugar
 	velocity = Vector3.ZERO
@@ -750,6 +765,34 @@ func lanzar(vuelo: Vector3, de: CharacterBody3D, a_salvo := true) -> void:
 	_aturdida = ATURDIDA
 
 
+## Termina en el piso, de pie, sin que la tiren.
+func bajar(lugar: Vector3) -> void:
+	agarrada = false
+	global_position = lugar
+	velocity = Vector3.ZERO
+	en_aire = false
+	_aturdida = 0.0
+	_reiniciar_vuelo()
+	patas.en_aire = false
+	patas.apoyar()
+	patas.aterrizar(0.9)
+
+
+## El piso debajo de ese punto, si la araña entra ahí y no hay nada en el medio desde donde está; si no, INF.
+## Con "igual", el lugar libre más cercano.
+func lugar_para_caer(lugar: Vector3, igual := false) -> Vector3:
+	var adentro := _lejos_del_vidrio(lugar)
+	if not igual and adentro.distance_to(lugar) > 0.05:
+		return Vector3.INF
+	adentro.y = _piso_bajo(adentro + Vector3.UP) + 0.1
+	var libre := _libre_alrededor(adentro)
+	if igual:
+		return libre
+	if libre != adentro or not _rayo(global_position + Vector3.UP * 2.0, adentro + Vector3.UP * 2.0).is_empty():
+		return Vector3.INF
+	return adentro
+
+
 func _estar_agarrada(delta: float) -> void:
 	_aturdida = ATURDIDA
 	estamina.actualizar(delta)
@@ -784,6 +827,16 @@ func _saltar() -> void:
 		velocity = Vector3(plano.x, minf(maxf(velocity.y, 0.0) * 0.5 + SaltoArana.IMPULSO, ALTO_TELA), plano.z)
 		return
 	velocity = Vector3(velocity.x * SaltoArana.AVANCE, SaltoArana.IMPULSO, velocity.z * SaltoArana.AVANCE)
+
+
+## La trajo una telaraña: viene, sigue en el aire o recién cayó.
+func por_tela() -> bool:
+	return _tela_hace < CAYO_DE_TELA
+
+
+## Va por la telaraña, o el hilo está por enganchar.
+func viene_por_tela() -> bool:
+	return _enganchada or telarana.tirando() or por_tela() and en_aire
 
 
 ## Saltó de la telaraña y todavía no tocó nada.

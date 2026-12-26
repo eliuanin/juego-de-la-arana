@@ -107,7 +107,7 @@ y los daños; `efecto_hoz.gd`, las medialunas y las hoces del piso. Los números
 - **Fintas** (`FINTAS`): el 40% de los ataques (55% en la fase 2) frena un golpe con las hojas arriba, brilla un instante,
   espera entre 0,35 y 0,65 s y recién pega, con su aviso de siempre. Mientras amaga la sigue girando.
 - **Finales** (`FINALES`): el 45% de las cadenas (55% en la fase 2) sigue con otra a mitad de camino.
-- **Postura**: aguanta 3. Desviarle un golpe fuerte gasta 1, uno de los chicos 0,3. Al perderla queda 2,4 s descubierta, y la araña le puede
+- **Postura**: aguanta 3. Desviarle un golpe fuerte gasta 1, uno de los chicos 0,3. Al perderla queda 3 s descubierta, y la araña le puede
   clavar la katana en la espalda (`juego/arana/remate.gd`): saca el 20% de la vida (92) y no mata.
 - **Honor**: si le desvían el remate inclina la cabeza; si vence a la araña, la despide con una reverencia.
 

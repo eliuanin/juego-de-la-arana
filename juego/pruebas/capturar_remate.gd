@@ -1,5 +1,5 @@
 extends SceneTree
-## Filma el golpe fuerte contra cada jefe: de costado, y después con la cámara del juego fijada en él.
+## Filma el golpe fuerte contra cada jefe: por atrás, visto de costado, y después de frente con una telaraña y la cámara del juego.
 ## godot --path juego --fixed-fps 30 --write-movie SALIDA.avi --script res://pruebas/capturar_remate.gd -- escorpion|sapo|mantis
 
 const LEJOS := {"escorpion": 5.0, "sapo": 9.0, "mantis": 4.0}
@@ -49,8 +49,9 @@ func _filmar() -> void:
 	root.add_child(cam)
 	for toma in 2:
 		jefe.set("se_mueve", true)
-		arana.colocar(jefe.global_position + jefe.global_basis.z * LEJOS[cual])
-		arana.rotation.y = jefe.rotation.y + PI
+		var lado: Vector3 = jefe.global_basis.z.rotated(Vector3.UP, 0.0 if toma else 2.3)
+		arana.colocar(jefe.global_position + lado * (LEJOS[cual] + 6.0 * toma))
+		arana.rotation.y = atan2(-lado.x, -lado.z)
 		_romper()
 		if toma == 0:
 			var k := 1.7 if cual == "sapo" else 1.0
@@ -64,12 +65,14 @@ func _filmar() -> void:
 			_romper()
 		await _esperar(0.1)
 		RenderingServer.render_loop_enabled = true
-		await _esperar(0.8)
+		await _esperar(0.2)
 		arana.controlada = true  # así se ve la señal en el lomo
-		await _esperar(0.7)
+		await _esperar(0.5)
 		arana.controlada = false
+		if toma == 1:
+			arana.tirar_telarana(jefe.lomo())
 		arana.pedir_ataque()
-		await _esperar(2.4)
+		await _esperar(3.4)
 		RenderingServer.render_loop_enabled = false
 		await _esperar(2.0)
 	quit()
