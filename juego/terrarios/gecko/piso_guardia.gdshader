@@ -1,9 +1,9 @@
 shader_type spatial;
 // El piso del puesto de guardia: tatami en el centro y alrededor un pasillo de madera, pintado sobre un piso liso.
 // Tonos planos, como comic_mundo.gdshader.
-uniform vec2 mitad = vec2(24.0, 19.0);
-// Medio lado del tatami: 12 x 8 cuadrados de lado "paso"; cada estera ocupa dos.
-uniform vec2 tatami = vec2(20.4, 13.6);
+uniform vec2 mitad = vec2(29.0, 23.0);
+// Medio lado del tatami: 15 x 10 cuadrados de lado "paso"; cada estera ocupa dos.
+uniform vec2 tatami = vec2(25.5, 17.0);
 uniform float paso = 3.4;
 uniform vec3 color_paja : source_color = vec3(0.60, 0.55, 0.38);
 uniform vec3 color_paja_oscura : source_color = vec3(0.51, 0.47, 0.33);

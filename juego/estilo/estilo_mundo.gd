@@ -86,6 +86,7 @@ const PINTADOS := {
 	"carne_madera": ["", "d8b07a", 0.0],
 	"papel_viejo": ["", "c2b592", 0.0],
 	"papel_quemado": ["", "4a372e", 0.0],
+	"marco_pecera": ["", "2c2f3d", 2.4],
 	"casa_pared": ["", "5b6480", 0.0],
 	"casa_techo": ["", "3f4660", 0.0],
 	"casa_piso": ["tabla", "7d6a78", 0.0],
@@ -136,10 +137,11 @@ const TALLADOS := {
 	"pino_oscuro": ["sapo/agujas", "sapo/agujas", "4a6a3a", 2.4],
 }
 ## Lo que brilla solo o no recibe luz.
-const PLANOS := {"negro": "06050a", "foco": "fff0b0", "brasa": "ff8a2b", "lumbre": "ffc65c", "papel": "d6d3bd"}
+const PLANOS := {"negro": "06050a", "foco": "fff0b0", "brasa": "ff8a2b", "lumbre": "ffc65c", "pantalla": "9fc7a8", "papel": "d6d3bd"}
 ## Lo mismo, con dibujo.
 const PLANOS_PINTADOS := {"vidrio_puerta": "gecko/vidrio_puerta"}
 const CASCADA := preload("res://terrarios/sapo/cascada.gdshader")
+const VIDRIO := preload("res://terrarios/vidrio.gdshader")
 const AGUA := preload("res://terrarios/escorpion/agua_plato.gdshader")
 
 ## Con la cámara adentro de la pieza ("adentro" = 1) se ven las caras de atrás, que son las únicas que hay
@@ -265,6 +267,11 @@ static func _hacer(nombre: String) -> Material:
 	var m := ShaderMaterial.new()
 	if nombre == "agua" or nombre == "cascada":
 		m.shader = AGUA if nombre == "agua" else CASCADA
+		return m
+	if nombre == "vidrio":  # el de una pecera: casi nada, con sus reflejos
+		m.shader = VIDRIO
+		m.set_shader_parameter("reflejo", 0.17)
+		m.set_shader_parameter("tinte", Color(0.45, 0.75, 0.7, 0.09))
 		return m
 	m.shader = MUNDO
 	_iluminar(m)

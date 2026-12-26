@@ -83,14 +83,14 @@ def mueble(m):
         a = x0+2+i*31.6; m.caja((a, PISO+5, z1-.3), (a+30.4, y-2, z1+1), 'casa_madera', 50., .3)
         for k in range(8): Y = PISO+8+k*2.4; m.caja((a+3, Y, z1+.8), (a+27.4, Y+1.3, z1+1.5), 'casa_oscuro', bis=.1)
         m.tubo([(a+15.2, y-4, z1+1), (a+15.2, y-4, z1+3)], lambda i, w: .9, 'casa_amarillo', 8, cerrar=(True, True))
-    Y = MESA                                                                               # sobre la tapa queda una franja de 26 a 52 de cada lado
+    Y = MESA                                                                               # sobre la tapa queda una franja de 31 a 52 de cada lado
     torno_en(m, (40, Y, 14), [(2.6, 0), (3, .4), (5.6, 3), (5.2, 3.2), (2.8, .9), (.1, .8)], 'casa_azul', 16)                    # el cuenco de las llaves
     t = np.linspace(0, 2*pi, 14); m.tubo(np.c_[41+1.8*np.cos(t), 0*t+Y+3.4+.8*np.sin(t), 14+1.8*np.sin(t)], lambda i, w: .28, 'casa_amarillo', 5); m.caja((38.6, Y+2.4, 11.6), (39.5, Y+2.8, 15.4), 'casa_amarillo', bis=.1)
     for i, (g, c) in enumerate(((.2, 'casa_blanco'), (-.15, 'trapo_crema'), (.5, 'casa_blanco'))): q = Malla(); q.caja((-5.5, 0, -3.8), (5.5, .35, 3.8), c, bis=.05); poner(m, q, (41, Y+i*.36, -8), g)              # cartas sin abrir
-    torno_en(m, (34, Y, -24), [(3, 0), (3.2, .5), (3.2, 7.6), (1.3, 10), (1.3, 12)], 'casa_puerta', 12); m.caja((30.4, Y+12, -25.2), (37, Y+14.6, -22.8), 'casa_blanco', bis=.3)                               # el rociador
-    torno_en(m, (-37, Y, 20), [(4.8, 0), (5, .5), (5, 9), (4.4, 10)], 'casa_espejo', 14); torno_en(m, (-37, Y+10, 20), [(4.9, 0), (4.9, 2), (.1, 2.1)], 'casa_rojo', 14)                                   # el frasco de los grillos
+    torno_en(m, (39, Y, -24), [(3, 0), (3.2, .5), (3.2, 7.6), (1.3, 10), (1.3, 12)], 'casa_puerta', 12); m.caja((35.4, Y+12, -25.2), (42, Y+14.6, -22.8), 'casa_blanco', bis=.3)                               # el rociador
+    torno_en(m, (-39, Y, 20), [(4.8, 0), (5, .5), (5, 9), (4.4, 10)], 'casa_espejo', 14); torno_en(m, (-39, Y+10, 20), [(4.9, 0), (4.9, 2), (.1, 2.1)], 'casa_rojo', 14)                                   # el frasco de los grillos
     for i in range(3): m.tubo([(-38+i*1.5, Y+.8, 24.6), (-37+i*1.5, Y+1.2+i*.8, 24.9)], lambda i, w: .5, 'casa_oscuro', 6, cerrar=(True, True))
-    m.caja((-44, Y, -20), (-31, Y+4, -4), 'casa_rojo', bis=.2); m.caja((-43.6, Y+4, -19), (-31.8, Y+7, -5), 'casa_azul', bis=.2)                                                                               # guia de geckos y otro libro
+    m.caja((-46, Y, -20), (-34, Y+4, -4), 'casa_rojo', bis=.2); m.caja((-45.6, Y+4, -19), (-34.8, Y+7, -5), 'casa_azul', bis=.2)                                                                               # guia de geckos y otro libro
 
 
 m = Malla(); cuarto(m); puerta(m); cosas(m); mueble(m); guardar(m, 'entrada')

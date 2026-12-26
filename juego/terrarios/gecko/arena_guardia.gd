@@ -5,9 +5,9 @@ extends Arena
 ## Las piezas salen de terrario/fuentes/gecko. Nada sobresale de las paredes ni del techo: el jefe camina por ahí.
 
 ## Medio lado del tatami, como en piso_guardia.gdshader.
-const TATAMI := Vector2(20.4, 13.6)
+const TATAMI := Vector2(25.5, 17.0)
 ## La ventana: el centro, el radio, y para dónde entra la luna.
-const VENTANA := Vector3(0, 7.4, -19)
+const VENTANA := Vector3(0, 7.4, -23)
 const RADIO := 4.4
 const RUMBO := Vector3(0.10, -0.62, 0.78)
 ## Desde qué tan lejos alumbra: cuanto más, más parejo es el rayo.

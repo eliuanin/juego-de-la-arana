@@ -5,7 +5,7 @@
 [ext_resource type="Shader" path="res://terrarios/mantis/mesa_tatami.gdshader" id="mesa"]
 [ext_resource type="Texture2D" path="res://terrarios/escorpion/tabla.png" id="tabla"]
 [ext_resource type="Shader" path="res://terrarios/gecko/piso_guardia.gdshader" id="piso"]
-[ext_resource type="Shader" path="res://terrarios/vidrio.gdshader" id="vidrio"]
+[ext_resource type="Shader" path="res://terrarios/tejido.gdshader" id="vidrio"]
 [ext_resource type="Shader" path="res://terrarios/vineta.gdshader" id="vineta"]
 [ext_resource type="PackedScene" path="res://terrarios/gecko/pared_fondo.glb" id="pared_fondo"]
 [ext_resource type="PackedScene" path="res://terrarios/gecko/pared_frente.glb" id="pared_frente"]
@@ -33,11 +33,12 @@ shader = ExtResource("vidrio")
 
 [sub_resource type="PlaneMesh" id="techo_malla"]
 material = SubResource("techo")
-size = Vector2(48, 38)
+size = Vector2(58, 46)
 
 [sub_resource type="ShaderMaterial" id="mesa"]
 shader = ExtResource("mesa")
 shader_parameter/tabla = ExtResource("tabla")
+shader_parameter/apoyo = Vector2(30.6, 24.6)
 
 [sub_resource type="BoxMesh" id="mesa_malla"]
 material = SubResource("mesa")
@@ -55,7 +56,7 @@ ambient_light_energy = 0.44
 
 [node name="ArenaGuardia" type="Node3D"]
 script = ExtResource("arena")
-interior = AABB(-24, 0, -19, 48, 15, 38)
+interior = AABB(-29, 0, -23, 58, 16, 46)
 
 [node name="Modelo" type="Node3D" parent="."]
 
@@ -63,60 +64,60 @@ interior = AABB(-24, 0, -19, 48, 15, 38)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
 use_collision = true
 collision_layer = 1
-size = Vector3(50, 1, 40)
+size = Vector3(60, 1, 48)
 material = SubResource("guardia")
 
 [node name="ParedFondo" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.5, -19.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, -23.5)
 layers = 0
 cast_shadow = 0
 use_collision = true
 collision_layer = 1
-size = Vector3(50, 15, 1)
+size = Vector3(60, 16, 1)
 
 [node name="Vista" parent="Modelo/ParedFondo" instance=ExtResource("pared_fondo")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -7.5, 0.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -8, 0.5)
 
 [node name="ParedFrente" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.5, 19.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 23.5)
 layers = 0
 cast_shadow = 0
 use_collision = true
 collision_layer = 1
-size = Vector3(50, 15, 1)
+size = Vector3(60, 16, 1)
 
 [node name="Vista" parent="Modelo/ParedFrente" instance=ExtResource("pared_frente")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -7.5, -0.5)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -8, -0.5)
 
 [node name="ParedIzquierda" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.5, 7.5, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -29.5, 8, 0)
 layers = 0
 cast_shadow = 0
 use_collision = true
 collision_layer = 1
-size = Vector3(1, 15, 38)
+size = Vector3(1, 16, 46)
 
 [node name="Vista" parent="Modelo/ParedIzquierda" instance=ExtResource("pared_izquierda")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.5, -7.5, 0)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.5, -8, 0)
 
 [node name="ParedDerecha" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.5, 7.5, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 29.5, 8, 0)
 layers = 0
 cast_shadow = 0
 use_collision = true
 collision_layer = 1
-size = Vector3(1, 15, 38)
+size = Vector3(1, 16, 46)
 
 [node name="Vista" parent="Modelo/ParedDerecha" instance=ExtResource("pared_derecha")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -0.5, -7.5, 0)
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -0.5, -8, 0)
 
 [node name="Tapa" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 15.25, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 16.25, 0)
 layers = 0
 cast_shadow = 0
 use_collision = true
 collision_layer = 1
-size = Vector3(50, 0.5, 40)
+size = Vector3(60, 0.5, 48)
 
 [node name="Vidrio" type="MeshInstance3D" parent="Modelo/Tapa"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
@@ -127,18 +128,19 @@ mesh = SubResource("techo_malla")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
 
 [node name="RinconArmaduras" parent="Modelo" instance=ExtResource("rincon_armaduras")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24, 0, -19)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -29, 0, -23)
 
 [node name="RinconLanzas" parent="Modelo" instance=ExtResource("rincon_lanzas")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 24, 0, -19)
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 29, 0, -23)
 
 [node name="RinconDescanso" parent="Modelo" instance=ExtResource("rincon_descanso")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -24, 0, 19)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -29, 0, 23)
 
 [node name="Afuera" type="Node3D" parent="."]
 
 [node name="Marco" type="Node3D" parent="Afuera"]
 script = ExtResource("marco")
+medio = Vector2(29, 23)
 
 [node name="Mesa" type="MeshInstance3D" parent="Afuera"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.8, 0)
@@ -157,7 +159,7 @@ light_energy = 0.3
 shadow_enabled = true
 shadow_blur = 0.0
 directional_shadow_mode = 0
-directional_shadow_max_distance = 80.0
+directional_shadow_max_distance = 90.0
 
 [node name="Luna" type="SpotLight3D" parent="."]
 light_color = Color(0.66, 0.78, 1, 1)

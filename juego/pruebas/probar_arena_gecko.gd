@@ -4,7 +4,7 @@ extends SceneTree
 ## godot --headless --path juego --fixed-fps 120 --script res://pruebas/probar_arena_gecko.gd
 
 ## Lo que Yamori usa: medio piso, y desde qué distancia de los bordes camina por paredes y techo (Gecko.BORDE).
-const PISO := Vector2(20, 15)
+const PISO := Vector2(24, 18)
 
 var fallas := 0
 
@@ -39,7 +39,7 @@ func _probar() -> void:
 	gecko.position = Vector3(0, 0, 60)
 	var zona := Terrario.INTERIOR
 	var arena: ArenaGuardia = e.get_node("Terrario")
-	_ver("mide lo que la pelea necesita", zona.size.is_equal_approx(Vector3(48, 15, 38)), zona)
+	_ver("mide lo que la pelea necesita", zona.size.is_equal_approx(Vector3(58, 16, 46)), zona)
 
 	# Rayos corridos del centro justo, donde se juntan los triángulos y un rayo puede pasar entre los dos
 	var estorba := []
@@ -49,14 +49,14 @@ func _probar() -> void:
 			if absf(_toca(p, Vector3.DOWN).y) > 0.01 or absf(_toca(p, Vector3.UP).y - zona.end.y) > 0.01:
 				estorba.append(p)
 	for y in range(2, 14):
-		for x in range(-19, 20):
+		for x in range(-24, 25):
 			for lado: float in [-1.0, 1.0]:
 				if absf(absf(_toca(Vector3(x + 0.1, y + 0.2, 0), Vector3.BACK * lado).z) - zona.end.z) > 0.01:
-					estorba.append(Vector3(x, y, lado * 19))
-		for z in range(-14, 15):
+					estorba.append(Vector3(x, y, lado * zona.end.z))
+		for z in range(-18, 19):
 			for lado: float in [-1.0, 1.0]:
 				if absf(absf(_toca(Vector3(0, y + 0.2, z + 0.1), Vector3.RIGHT * lado).x) - zona.end.x) > 0.01:
-					estorba.append(Vector3(lado * 24, y, z))
+					estorba.append(Vector3(lado * zona.end.x, y, z))
 	_ver("piso, paredes y techo libres donde camina", estorba.is_empty(), estorba)
 
 	# lo que se ve de cada pared y del techo queda detrás del choque; se perdona el bronce de los adornos
@@ -76,8 +76,8 @@ func _probar() -> void:
 				sale[parte] = [adentro, medio]
 	_ver("ningún dibujo sobresale", sale.is_empty(), sale)
 
-	for cruce: Array in [[Vector3(-22, 0, 0), Vector3(22, 0, 0)], [Vector3(0, 0, 17), Vector3(0, 0, -17)],
-			[Vector3(19, 0, 14), Vector3(-19, 0, -14)], [Vector3(-19, 0, 14), Vector3(19, 0, -14)]]:
+	for cruce: Array in [[Vector3(-27, 0, 0), Vector3(27, 0, 0)], [Vector3(0, 0, 21), Vector3(0, 0, -21)],
+			[Vector3(24, 0, 18), Vector3(-24, 0, -18)], [Vector3(-24, 0, 18), Vector3(24, 0, -18)]]:
 		arana.colocar(cruce[0])
 		var alto := 0.0
 		var tarda := 0
@@ -98,8 +98,8 @@ func _probar() -> void:
 	var tiros := 0
 	var encajada := []
 	for alto: float in [4.6, 8.0]:
-		for x in range(16, 23):
-			for z in range(11, 18):
+		for x in range(21, 28):
+			for z in range(15, 22):
 				for lado: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1)]:
 					var desde := Vector3(x * lado.x, alto, z * lado.y)
 					q.transform.origin = desde + choque.position
