@@ -2,10 +2,10 @@
 
 Cuarto jefe, elegido por DrSaper: un gecko soldado que sigue de guardia porque nadie le avisó que la guerra terminó. Lleva el casco de su general y, en la punta de la cola, el farol con el que pelea.
 
-**Todavía no está en el juego:** es solo el modelo, para aprobar el aspecto.
+Está en el juego desde la v1.52 (`juego/jefes/gecko/`, `juego/terrarios/pelea_gecko.tscn`), con su portal en la cueva y todavía sin estatua: camina por el piso, las paredes y el techo.
 
 ## Archivos
-- `gecko.glb`: el modelo. 115 mil triángulos, 32 huesos, dos texturas y tres animaciones: `reposo` (6 s, en bucle), y dos poses quietas para mirar la fase 2, `acecho` y `cola_suelta`.
+- `gecko.glb`: el modelo. 115 mil triángulos, 32 huesos, dos texturas y las animaciones: `reposo` (6 s, en bucle), dos poses quietas para mirar la fase 2, `acecho` y `cola_suelta`, y los movimientos del juego (`fuentes/movimientos_gecko.py`).
 - `gecko.blend`: para Blender.
 - `gecko_vistas.jpg` y `gecko_fase2.jpg`: capturas en Godot con el estilo cómic del juego.
 - `fuentes/`: el código que lo genera. `python3 armar_gecko.py CARPETA` rehace todo en medio minuto. Las formas están en `piezas_gecko.py`, los colores en `pintura_gecko.py`. Usa `formas.py` de la mantis.
