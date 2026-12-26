@@ -93,3 +93,23 @@ Pedido de DrSaper: atrás tiraba hasta cuatro coletazos seguidos, y al costado s
   (`_empezar_sacudida`) y también queda de frente.
 - No repite la cola hasta hacer otra cosa, ni la usa después de una `barrida`: ahí quedó de espaldas a propósito, para que le peguen.
 - Prueba: `probar_pegada.gd`.
+
+## La pelea nueva (v1.38)
+Pedido de DrSaper: replantear la pelea para que sea más difícil. No tiene más vida ni cambian los tiempos del parry. Los números los eligió Claude y
+están en `ataques_escorpion.gd`. Reemplaza lo de arriba sobre la postura y las crías.
+- Por qué: con F en todo y el golpe en la espalda, sin un solo corte, se le ganaba en uno o dos minutos.
+- Golpe llave (`LLAVE`): desviar le gasta la postura hasta dejarlo al borde (tiembla), pero no se la rompe. Eso lo hace solo un golpe por fase,
+  contestado como pide:
+  - Fase 1: el aguijonazo, con un dash al costado. La cola queda clavada y se le rompe la postura.
+  - Fase 2: la tenaza, con un dash hacia él, por entre las pinzas. Si estaba al borde se le rompe; si no, queda abierto 1,7 s.
+  - Fase 3: el tercer látigo, que viene al ras del piso, rojo, y se salta. Igual que la tenaza.
+- Si en la fase 1 se le desvían 6 golpes seguidos sin contestar otra cosa (`REPITE_F`), el combo termina en la tenaza, que no se desvía.
+- Costado: apuntaba solo al empezar cada golpe, y acompañándolo caminando los combos pasaban por al lado. Ahora, si la araña se le va al
+  costado, corta el combo y contesta con el giro o con un codazo (`codazo_L`, `codazo_R`), uno y uno. Si la vuelve a tener adelante, sigue con la llave.
+- Pinza tierna (fase 2): late en amarillo. Cortarla duele la mitad más, le gasta la postura, y con 110 de daño se le quiebra y queda abierto 2,8 s; después le
+  vuelve a brotar. La cuida parándose de costado y contesta con una barrida (`TIERNA_*`).
+- Desde la fase 2, a veces frena el segundo coletazo medio segundo (`AMAGA_*`). Las dos primeras veces no.
+- Fase 3: las dos colas son más cortas (`LARGO` en `colas_latigo.gd`, de 6 a 4,6), para que se vean en cámara.
+- Crías: salen de a tres. Mientras quede una viva, él pega más lento y descansa más (`CRIAS_*`). Al morir la tercera se enfurece: una cadena larga
+  más rápida (`FURIA_*`) y, si se la aguanta, queda cansado y abierto. Las crías nuevas salen 25 s después.
+- Prueba: `probar_llaves.gd` (`-- llaves`, `costado`, `tierna` o `crias`).

@@ -5,6 +5,7 @@ extends RefCounted
 ## Medidas en ejes del hueso: Y a lo largo, X hacia el dedo que se mueve, Z hacia arriba.
 
 const CARNE := Color("3f7f8f")       # el azul de las colas nuevas
+const LATIDO := Color("d8f06a")      # la carne, cuando late (modelo_escorpion.gd)
 const PLACA := Color("173c52")       # el azul del caparazón viejo
 const VIEJO := Color("b98a35")       # el borde que quedó del corte
 const PUNTA := Color("b8c23a")       # como el aguijón de las colas nuevas

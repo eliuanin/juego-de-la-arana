@@ -66,6 +66,10 @@ class Pata extends Pierna:
 var patas: Array[Pata] = []
 ## Cuánto mide la pinza derecha: 1 normal. Al cortársela queda en casi nada y le vuelve a crecer más grande.
 var pinza_derecha := 1.0
+## Cuánto late y se enciende la tierna, para que llame: de 0 a 1.
+var tierna_late := 0.0
+var _t_late := 0.0
+var _tiernas: Array[ShaderMaterial] = []
 ## La cola desde cola4: 1 entera, casi 0 cuando se le parte (tercera fase).
 var cola_entera := 1.0
 const MALLA := preload("res://jefes/escorpion/escorpion.glb")
@@ -267,7 +271,11 @@ func actualizar(delta: float, ritmo := 1.0, pisar := true) -> void:
 	animacion.advance(delta)
 	_estirar_cola()
 	_gesticular()
-	_achicar("pinza_R", pinza_derecha)
+	_t_late += delta
+	var late := pow(maxf(sin(_t_late * TAU * 1.3), 0.0), 3.0) * tierna_late  # un latido, y descansa
+	_achicar("pinza_R", pinza_derecha * (1.0 + 0.09 * late))
+	for m in _tiernas:
+		m.set_shader_parameter("color", PinzaNueva.CARNE.lerp(PinzaNueva.LATIDO, clampf(0.25 * tierna_late + 0.75 * late, 0.0, 1.0)))
 	_achicar("cola4", cola_entera)
 	_peso_patas = move_toward(_peso_patas, 1.0 if pisar else 0.0, delta * 3.0)
 	_dar_pasos(delta)
@@ -337,6 +345,7 @@ func estrenar_pinza() -> void:
 		union.bone_name = c[0]
 		esqueleto.add_child(union)
 		union.add_child(c[1])
+		_tiernas.append((c[1] as MeshInstance3D).mesh.surface_get_material(0) as ShaderMaterial)  # la carne
 
 
 func _cuelga_de(h: int, raiz: int) -> bool:

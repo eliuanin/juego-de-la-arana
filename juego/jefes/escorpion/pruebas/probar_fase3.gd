@@ -139,9 +139,11 @@ func _probar() -> void:
 	var cria: Node3D = esc.crias[0]
 	for c in esc.crias:
 		c.objetivo = null  # quietas, para apuntarle a una
-	arana.colocar(cria.global_position + Vector3(0, 0, -1.6))
+	await _pasar(90)  # que terminen de frenar
+	cria.global_position = Vector3(-8, cria.global_position.y, 8)  # lejos de él y de las otras: ahí no la empuja nadie
+	arana.colocar(cria.global_position * Vector3(1, 0, 1) + Vector3(0, 0, -1.6))
 	arana.rotation.y = 0.0
-	await _pasar(90)
+	await _pasar(10)
 	arana.katana.atacar()
 	var crias_antes: Array[Node3D] = esc.crias.duplicate()
 	await _pasar(90)

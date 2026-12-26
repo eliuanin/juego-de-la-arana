@@ -22,7 +22,7 @@ const Cria := preload("res://jefes/escorpion/cria_escorpion.gd")
 const Entrada := preload("res://jefes/escorpion/entrada_escorpion.gd")
 ## Qué suena cuando sale cada golpe (ver sonido/sonidos.gd).
 const DE_COLA := ["coletazo", "barrida", "vuelta"]
-const SUENA := {"pinzazo": "escorpion_pinza", "zurdazo": "escorpion_pinza", "tenaza": "escorpion_tenaza", "aguijonazo": "escorpion_cola", "coletazo": "escorpion_cola"}
+const SUENA := {"pinzazo": "escorpion_pinza", "zurdazo": "escorpion_pinza", "codazo_L": "escorpion_pinza", "codazo_R": "escorpion_pinza", "tenaza": "escorpion_tenaza", "aguijonazo": "escorpion_cola", "coletazo": "escorpion_cola"}
 
 const TAMANO := Ataques.TAMANO
 ## Cuánto más abajo que las puntas de las pinzas queda el centro de la araña agarrada.
@@ -34,6 +34,7 @@ const LOMO := Vector3(0.0, 1.35, 0.1)
 const ANCHO_REMATE := 2.0
 ## Hasta qué distancia de su centro alcanza la tenaza, para saber si el dash la pasó de verdad.
 const TENAZA_LLEGA := 6.5
+const AGUIJON_LLEGA := 11.5
 
 @export var objetivo: Node3D
 @export var velocidad := 3.4
@@ -47,7 +48,7 @@ const TENAZA_LLEGA := 6.5
 @export var distancia_seguir := Ataques.ARANA + 4.2 * TAMANO
 @export var ataca := true
 ## Los ataques que usa. Una fase nueva puede cambiar esta lista.
-@export var ataques: Array[String] = ["pinzazo", "zurdazo", "aguijonazo", "tenaza", "coletazo", "barrida", "vuelta", "embestida"]
+@export var ataques: Array[String] = ["pinzazo", "zurdazo", "aguijonazo", "tenaza", "coletazo", "barrida", "vuelta", "embestida", "codazo_L", "codazo_R"]
 
 ## Contorno del modelo visto de arriba (x, z), en su tamaño original, para no meter pinzas ni cola en el vidrio.
 const CONTORNO: Array[Vector2] = [
@@ -120,6 +121,10 @@ const PINZA_NUEVA := 1.3
 const LATIGO_AVISO := 0.5
 const LATIGO_ENTRE := 0.32
 const LATIGO_DANO := 16.0
+## El último va al ras del piso y no se desvía: se salta. Avisa más, con la cola tendida a un costado.
+const LATIGO_RAS_ESPERA := 0.45
+const LATIGO_RAS_DANO := 20.0
+const LATIGO_RAS_ALTO := 1.0  # saltando más arriba que esto, le pasa por abajo
 const LATIGO_ALCANCE := Ataques.ARANA + 7.5 * TAMANO
 ## Personalidad. La amenaza: se alza sobre las patas de atrás, levanta las pinzas y las hace chasquear,
 ## y la cola tiembla. La hace al verla por primera vez, después de cada cambio de fase, a veces cuando
@@ -129,10 +134,9 @@ const AMENAZA_DURA := 1.7
 const AMENAZA_VE := 14.0 * TAMANO  # a esta distancia la ve por primera vez
 const AMENAZA_ARRIBA := 5.0        # trepada, la amenaza cada tanto entre escupida y escupida
 const CHASQUIDO_CADA := Vector2(2.5, 5.0)
-## Crías: cuántas bajan al empezar la tercera fase, cada cuánto bajan más y cuántas puede haber.
+## Crías: bajan de a tantas. Cuando mueren todas se enfurece, y las que siguen bajan recién a este rato.
 const CRIAS_AL_EMPEZAR := 3
-const CRIAS_CADA := 12.0
-const CRIAS_MAXIMO := 4
+const CRIAS_CADA := 25.0
 const ENTERRAR_PROBABILIDAD := 0.3
 const ENTERRAR_CADA := 7.0         # como mucho una vez cada tantos segundos
 const ENTERRAR_DESDE := Ataques.ARANA + 2.0 * TAMANO        # la araña tiene que estar al menos así de lejos
@@ -242,6 +246,19 @@ var _empuje_entro := false
 var _sacude := false            # es el de darse vuelta: pega para todos lados
 var _t_trabado := 0.0           # cuánto hace que quiere atacar y ella no lo deja girar
 var _t_desviado := 0.0
+var _clavada := false           # quedó abierto porque la cola se le clavó en la arena: tironea en vez de tambalear
+var _solo_f := 0                # cuántos golpes seguidos le contestaron desviándolos
+var _codo := 0.0                # el gesto del codazo: 1 abre el brazo izquierdo, -1 el derecho
+var _toco_giro := false         # al costado la última vez giró con la cola: ahora toca el codazo
+var _amaga := false             # este segundo coletazo es de los que amagan
+var _amagado := 0.0
+var _colas_hechas := 0
+var _dolida := -1.0             # le tocaron la pinza tierna: cuánto falta para que conteste
+var _espera_dolida := 0.0
+var _dano_tierna := 0.0
+var _furia := false
+var _enfurece := false          # le mataron la última cría: en cuanto puede, arranca
+var _furia_contestados := 0
 var _filos: Array[Filo] = []
 var _destellos: Array[MeshInstance3D] = []
 var _fuerza: MeshInstance3D    # el dibujo de la carga y del golpe contra la arena
@@ -323,6 +340,9 @@ func _physics_process(delta: float) -> void:
 	_espera_cubrir -= delta
 	_espera_empuje -= delta
 	_espera_embestida -= delta
+	_espera_dolida -= delta
+	_dolida = maxf(_dolida - delta, 0.0) if _dolida >= 0.0 else -1.0
+	modelo.tierna_late = move_toward(modelo.tierna_late, float(_tiene_tierna()), delta)
 	_crecer_pinza(delta)
 	_cuidar_crias(delta)
 	match estado:
@@ -335,7 +355,11 @@ func _physics_process(delta: float) -> void:
 			_acomodar_pinzas(delta)
 			if _arriba:  # esperándola abajo no se arrima tanto a las paredes
 				global_position = _adentro(global_position, rotation.y)
-			if _se_cubre and _empezar_cubierto():
+			if _enfurece and _hay_a_quien() and not _arriba:
+				_empezar_furia()
+			elif _dolida == 0.0 and _contestar_dolido():
+				ritmo = _atacar(delta)
+			elif _se_cubre and _empezar_cubierto():
 				pass
 			elif _quiere_amenazar():
 				_empezar_amenaza()
@@ -560,11 +584,11 @@ func _elegir() -> bool:
 		var pasos: Array = lista[nombre].pasos
 		if lista[nombre].peso <= 0.0:  # solo sale de respuesta
 			continue
-		if pasos[0] == "latigos" and _ultimo.begins_with("latigos") and _la_tiene_al_costado():  # con los látigos no se da vuelta
+		if nombre != "cola" and _la_tiene_al_costado():  # de frente le pasarían por al lado: contesta con el giro o el codazo
 			continue
 		if not pasos.all(func(p: String) -> bool: return (p in ataques or p == "latigos") and _puede(p)) or not _le_llega(pasos[0]):
 			continue
-		pesos[nombre] = lista[nombre].peso
+		pesos[nombre] = lista[nombre].peso * (Ataques.LLAVE_PESA if al_borde() and Ataques.LLAVE[fase - 1] in pasos else 1.0)
 		suma += pesos[nombre]
 	if pesos.has("cola") and not _puede_con_la_cola():
 		suma -= pesos["cola"]
@@ -592,15 +616,34 @@ func _elegir() -> bool:
 ## Si la araña se le puso atrás la barre enseguida, sin terminar el descanso, y con otro coletazo se da vuelta. Si la tiene
 ## pegada al costado, gira pegando. Devuelve si empezó.
 func _contesta_con_la_cola() -> bool:
-	if _pausa > Ataques.DESCANSO[fase - 1] - Ataques.COLA_ANTES or not _puede_con_la_cola() or not _hay_a_quien() or _arriba or _tapada():
+	if _pausa > Ataques.DESCANSO[fase - 1] - Ataques.COLA_ANTES or not _hay_a_quien() or _arriba or _tapada():
 		return false
-	if "coletazo" in ataques and _angulo_a_ella() > Ataques.COLA_ATRAS and _le_llega("coletazo"):
+	if _acaba_de_barrer():
+		return false
+	if _puede_con_la_cola() and "coletazo" in ataques and _angulo_a_ella() > Ataques.COLA_ATRAS and _le_llega("coletazo"):
 		hacer_patron("cola")
 		return true
-	if _pausa <= 0.0 and "vuelta" in ataques and _la_tiene_al_costado() and _le_llega("vuelta"):
-		hacer_patron("giro")
-		return true
+	if _pausa <= 0.0 and _la_tiene_al_costado():
+		var golpe := _golpe_al_costado()
+		if golpe:
+			hacer_patron({"vuelta": "giro", "codazo_L": "codo_L", "codazo_R": "codo_R"}[golpe])
+			return true
 	return false
+
+
+## Con qué le contesta a la que tiene al costado: el giro con la cola y el codazo de la pinza de ese lado, uno y uno. Si uno
+## no se puede, el otro. Vacío si no puede ninguno.
+func _golpe_al_costado() -> String:
+	var codo := "codazo_L" if _giro_hacia_ella() > 0.0 else "codazo_R"
+	var puede_codo: bool = codo in ataques and _puede(codo) and _le_llega(codo)
+	var puede_giro: bool = "vuelta" in ataques and _puede_con_la_cola() and _le_llega("vuelta")
+	if puede_codo and (_toco_giro or not puede_giro):
+		_toco_giro = false
+		return codo
+	if puede_giro:
+		_toco_giro = true
+		return "vuelta"
+	return ""
 
 
 ## Dos respuestas con la cola seguidas no: después de una, hace otra cosa. Tampoco si acaba de barrer: terminó de espaldas y es
@@ -608,7 +651,11 @@ func _contesta_con_la_cola() -> bool:
 func _puede_con_la_cola() -> bool:
 	if not Ataques.PATRONES[fase - 1].has("cola") or not _puede("coletazo") or _ultimo in ["cola", "giro"]:
 		return false
-	return not (_pasos and _pasos.back() == "barrida" and _es_el_ultimo())
+	return not _acaba_de_barrer()
+
+
+func _acaba_de_barrer() -> bool:
+	return _pasos and _pasos.back() == "barrida" and _es_el_ultimo()
 
 
 func _la_tiene_al_costado() -> bool:
@@ -655,8 +702,12 @@ func _lugar_para_girar(lado: float) -> Vector3:
 	var desde := rotation.y - lado * _envion(falta)
 	var total := lado * fposmod(lado * falta + _envion(falta), TAU)
 	var puntos: Array[Vector2] = []
-	for c in Ataques.VUELTA_COLA:
-		puntos.append(Vector2(c.y * lado, c.z).rotated(-desde - total * smoothstep(float(a.fija), a.pega.y, c.x)))
+	var cola := Ataques.VUELTA_COLA
+	for i in cola.size() * 2 - 1:  # también a mitad de camino entre dos: la punta va en arco, no derecho
+		var c := cola[i / 2]
+		var otro := cola[(i + 1) / 2]
+		var punta := Vector2(c.y, c.z).slerp(Vector2(otro.y, otro.z), 0.5)
+		puntos.append(Vector2(punta.x * lado, punta.y).rotated(-desde - total * smoothstep(float(a.fija), a.pega.y, (c.x + otro.x) * 0.5)))
 	return _adentro(global_position, 0.0, puntos)
 
 
@@ -731,9 +782,15 @@ func _empezar_golpe(nombre: String) -> void:
 	ataque = nombre
 	cuadro = 0.0
 	estado = Estado.ATACANDO
+	_clavada = false
+	_amagado = 0.0
+	_amaga = false
+	if nombre == "vuelta" and patron == "cola":
+		_colas_hechas += 1
+		_amaga = fase >= 2 and _colas_hechas > 2 and azar.randf() < Ataques.AMAGA_CADA
 	_giro_lado = 1.0 if _giro_hacia_ella() >= 0.0 else -1.0
 	modelo.reproducir("coletazo_espejo" if nombre == "vuelta" and _giro_lado < 0.0 else Ataques.anima(nombre), 0.12, true)
-	if Ataques.LISTA[nombre].acercar > 0.0 or Ataques.LISTA[nombre].has("se_da_vuelta") or Ataques.LISTA[nombre].has("encara"):
+	if Ataques.LISTA[nombre].acercar > 0.0 or Ataques.LISTA[nombre].has("se_da_vuelta") or Ataques.LISTA[nombre].has("encara") or Ataques.LISTA[nombre].has("codo"):
 		$ChoquePinzas.disabled = true  # las pinzas pasan por al lado de la araña
 	if _paso == 0:
 		Sonidos.tocar(self, "escorpion_amenaza")
@@ -746,6 +803,12 @@ func _atacar(delta: float) -> float:
 	if _pasos.size() > 1 and _es_el_ultimo() and a.desviable:
 		aviso *= Ataques.LENTO
 	var ritmo: float = aviso if cuadro < a.fija else (1.0 if cuadro < a.pega.y else Ataques.RITMO_VUELTA)
+	ritmo *= _apuro()
+	if _amaga and cuadro >= Ataques.AMAGA_CUADRO and _amagado < Ataques.AMAGA_DURA:
+		if _amagado == 0.0:
+			Sonidos.tocar(self, "escorpion_chasquido")
+		_amagado += delta
+		ritmo = 0.0
 	cuadro += ritmo * delta * Ataques.CUADROS
 	var paso := (_lugar_para(a, _giro_que_falta(a)) - global_position).limit_length(1.5 * TAMANO * delta)
 	var vuelta := 0.0
@@ -788,6 +851,7 @@ func _atacar(delta: float) -> float:
 	var pega: bool = cuadro >= a.pega.x and cuadro < a.pega.y
 	if pega and not _pegando and not _perdido:
 		_pegando = true
+		_pego = false
 		for i in a.armas.size():
 			var golpe := Golpe.new(a.dano, a.fuerza, self)
 			golpe.desviable = a.desviable
@@ -799,6 +863,11 @@ func _atacar(delta: float) -> float:
 	if _pegando and ataque == "tenaza" and pega and objetivo is Arana:  # se pasa con un dash para adelante
 		var d := global_position - objetivo.global_position
 		if Respuesta.acierta(objetivo, Respuesta.Cual.ADELANTE, d, Vector2(d.x, d.z).length(), TENAZA_LLEGA):
+			Respuesta.premiar(objetivo, self)
+			return 1.0
+	if _pegando and ataque == "aguijonazo" and fase == 1 and pega and not _pego and objetivo is Arana:  # con un dash al costado queda clavado
+		var d := global_position - objetivo.global_position
+		if Respuesta.acierta(objetivo, Respuesta.Cual.COSTADO, d, Vector2(d.x, d.z).length(), AGUIJON_LLEGA):
 			Respuesta.premiar(objetivo, self)
 			return 1.0
 	if cuadro >= _largo(ataque) * Ataques.CUADROS:
@@ -842,13 +911,18 @@ func _lugar_para(a: Dictionary, girado := 0.0, paso := Vector3.ZERO) -> Vector3:
 	var c: Vector3 = a.contorno
 	var puntos: Array[Vector2] = [Vector2(-c.z, 0), Vector2(c.z, 0), Vector2(-1.8 * TAMANO, c.x), Vector2(1.8 * TAMANO, c.x),
 		Vector2(-c.z * 0.7, -c.y * 0.7), Vector2(c.z * 0.7, -c.y * 0.7), Vector2(0, -c.y)]
+	if a.has("puntos"):
+		puntos.assign(a.puntos)
 	return _adentro(global_position + paso, rotation.y + girado, puntos)
 
 
 func _descansar(cuanto := -1.0) -> void:
 	_soltar_ataque()
 	estado = Estado.REPOSO
+	_furia = false
 	_pausa = Ataques.DESCANSO[fase - 1] if cuanto < 0.0 else cuanto
+	if fase >= 3 and crias:  # con ellas alrededor pega más espaciado: si no, ahogan
+		_pausa += Ataques.CRIAS_DESCANSO
 
 
 ## Se queda quieto un rato: ni sigue a la araña, ni gira, ni ataca.
@@ -864,6 +938,9 @@ func tomar_aire() -> void:
 
 ## Terminó un golpe entero: va el que sigue del patrón. Si la araña ya se fue, lo corta y descansa.
 func _seguir_patron() -> void:
+	if _furia:
+		_seguir_furia()
+		return
 	if _es_el_ultimo() and patron:
 		_descansar(Ataques.PATRONES[fase - 1].get(patron, {}).get("descansa", -1.0))
 		return
@@ -871,6 +948,22 @@ func _seguir_patron() -> void:
 		_descansar()
 		return
 	var sigue: String = _pasos[_paso + 1]
+	if sigue != "vuelta" and not patron.begins_with("codo") and _la_tiene_al_costado():  # se le fue al costado: lo que queda del combo le pasaría por al lado
+		var golpe := _golpe_al_costado()
+		if golpe:
+			_pasos = _pasos.slice(0, _paso + 1) + [golpe]
+			_paso += 1
+			_empezar_golpe(golpe)
+			return
+	if sigue == "tenaza" and not _puede(sigue):  # la pinza todavía le está brotando
+		sigue = "aguijonazo" if fase < 3 else "latigos"
+		_pasos = _pasos.duplicate()
+		_pasos[_paso + 1] = sigue
+	if fase == 1 and _solo_f >= Ataques.REPITE_F and _paso + 1 == _pasos.size() - 1 and sigue != "tenaza" and _le_llega("tenaza", Ataques.SIGUE_ANGULO):
+		sigue = "tenaza"
+		_solo_f = 0
+		_pasos = _pasos.duplicate()
+		_pasos[_paso + 1] = sigue
 	if sigue == "barrida" and not _le_llega(sigue):  # cerca del vidrio la cola no entra: cierra con el aguijón
 		sigue = "aguijonazo"
 		_pasos = _pasos.duplicate()
@@ -939,11 +1032,14 @@ func _mover_armas() -> void:
 ## El primer toque resuelve el ataque entero, aunque lleve varios filos.
 func _al_tocar(zona: ZonaGolpeable, golpe: Golpe) -> void:
 	_terminar_filos()
-	_pego = golpe.resultado == Golpe.Resultado.RECIBIDO
+	_pego = golpe.resultado in [Golpe.Resultado.RECIBIDO, Golpe.Resultado.GUARDIA, Golpe.Resultado.DESVIADO]
+	var entro := golpe.resultado == Golpe.Resultado.RECIBIDO
+	if entro:
+		_solo_f = 0
 	Impacto.mostrar(get_parent(), golpe)
-	if _pego and ataque == "tenaza" and estado == Estado.ATACANDO:
+	if entro and ataque == "tenaza" and estado == Estado.ATACANDO:
 		_empezar_agarre(zona.vida.get_parent() as Arana)
-	if _pego and ataque == "coletazo":
+	if entro and ataque == "coletazo":
 		var arana := zona.vida.get_parent() as Arana
 		if arana and arana.vida.actual > 0.0:
 			var hacia := (arana.global_position - global_position) * Vector3(1, 0, 1)
@@ -956,8 +1052,22 @@ func _al_tocar(zona: ZonaGolpeable, golpe: Golpe) -> void:
 func al_ser_desviado(golpe: Golpe) -> void:
 	if golpe.de_lejos or not estado in [Estado.ATACANDO, Estado.LATIGANDO, Estado.EMPUJANDO]:
 		return
-	if postura.gastar(_cuanto_gasta()):
-		_perder_postura()
+	_solo_f += 1
+	_furia_contestados += int(_furia)
+	_gastar_sin_romper(_cuanto_gasta())
+
+
+## Lo que no es la llave le gasta la postura hasta dejarlo al borde, y ahí se queda.
+func _gastar_sin_romper(cuanto: float) -> void:
+	var antes := al_borde()
+	postura.gastar(minf(cuanto, maxf(vida.postura() - 1.0 - postura.gastada, 0.0)))
+	if al_borde() and not antes:
+		Sonidos.tocar(self, "escorpion_quiebra", -4.0, 1.35)
+
+
+## Ya no aguanta más: el próximo golpe llave bien contestado le rompe la postura. Se le nota: tiembla y resuella.
+func al_borde() -> bool:
+	return postura.gastada >= vida.postura() - 1.0
 
 
 ## Los golpes chicos de los combos le gastan menos: si no, uno largo bien desviado lo dejaría siempre abierto.
@@ -966,36 +1076,62 @@ func _cuanto_gasta() -> float:
 	return Ataques.POSTURA_CHICO if chico else 1.0
 
 
-## Le esquivaron la tenaza o la cola enterrada a último momento: cuenta como un desvío, y queda abierto un rato.
+## Le contestaron a último momento, y como pedía, uno de los que no se desvían, o el aguijonazo: cuenta como un desvío y queda
+## abierto un rato. Si además era la llave de esta fase y estaba al borde, pierde la postura.
 func al_ser_esquivado() -> bool:
-	if not estado in [Estado.ATACANDO, Estado.ENTERRANDO]:
+	if not estado in [Estado.ATACANDO, Estado.ENTERRANDO, Estado.LATIGANDO]:
 		return false
+	_solo_f = 0
+	if _furia:  # enfurecido no para
+		_furia_contestados += 1
+		_terminar_filos()
+		return true
 	var lejos := estado == Estado.ENTERRANDO
-	var rota := postura.gastar()
-	_perder_postura()
+	var cual := "latigos" if estado == Estado.LATIGANDO else ataque
+	var rota: bool = cual == Ataques.LLAVE[fase - 1] and postura.gastar()
+	if not rota:
+		_gastar_sin_romper(1.0)
+	_perder_postura(cual == "aguijonazo")
 	if not rota:
 		_rematado = true
 		_t_desviado = Ataques.POSTURA_ROTA - Respuesta.ABRE - (ENTERRAR_ABRE if lejos else 0.0)
 	return true
 
 
-func _perder_postura() -> void:
+func _perder_postura(clavada := false) -> void:
+	var donde: Vector3 = modelo.hueso_en_mundo("aguijon") * Vector3(0, 1.35, 0.32)
 	_terminar_enterrar()
 	_soltar_ataque()
 	_t_desviado = 0.0
 	_rematado = false
+	_furia = false
+	_clavada = clavada
 	_terminar_filos()
 	if colas:
 		colas.soltar_todo()
 	Sonidos.tocar(self, "escorpion_chillido", 0.0, 1.12)
 	estado = Estado.DESVIADO
+	if _clavada:  # sigue en la animación del aguijonazo: la cola en la arena, tironeando
+		PisoRoto.golpear(get_parent(), donde, 1.8)
+		return
 	modelo.reproducir("golpe_recibido", 0.05, true)
+
+
+## En este cuadro del aguijonazo la cola se suelta de la arena.
+const CLAVADA_SALE := 58.0
 
 
 ## Perdió la postura: sale para atrás de golpe y vuelve despacio.
 func _tambalear(delta: float) -> float:
 	const REBOTE := 0.23  # hasta acá la animación va para atrás
 	_t_desviado += delta
+	if _clavada:
+		if _t_desviado >= Ataques.POSTURA_ROTA:
+			_clavada = false
+			_descansar(Ataques.DESCANSO_DESVIADO)
+		# reparte los tirones en lo que queda, y sale justo al final
+		var va: float = modelo.animacion.current_animation_position
+		return clampf((CLAVADA_SALE / Ataques.CUADROS - va) / maxf(Ataques.POSTURA_ROTA - _t_desviado, delta), 0.0, 1.0)
 	_mover(-global_basis.z * maxf(1.0 - _t_desviado / REBOTE, 0.0) * 0.8 * delta, 0.0)
 	if _t_desviado >= Ataques.POSTURA_ROTA:
 		_descansar(Ataques.DESCANSO_DESVIADO)
@@ -1088,11 +1224,50 @@ func _hasta_cuadro(cual: float, ritmo: float) -> float:
 	return ritmo if modelo.animacion.current_animation_position * Ataques.CUADROS < cual else 0.0
 
 
+## La pinza que le brotó: desde que se la ve hasta la muerte.
+func _tiene_tierna() -> bool:
+	return fase >= 2 and modelo.pinza_derecha > 0.35 and estado != Estado.MUERTO
+
+
+func _es_la_tierna(golpe: Golpe) -> bool:
+	return _tiene_tierna() and golpe.autor is Arana and golpe.zona and String(golpe.zona.name) == "zona_pinza_R"
+
+
+## Le cortaron la tierna: le gasta la postura, y contesta. Devuelve si con este se le quebró.
+func _lastimar_tierna(golpe: Golpe) -> bool:
+	if not _es_la_tierna(golpe) or estado == Estado.DESVIADO and _rematado and _dano_tierna == 0.0:
+		return false
+	_chorrear(golpe.punto)
+	_gastar_sin_romper(Ataques.TIERNA_POSTURA)
+	_dano_tierna += golpe.dano
+	if _dolida < 0.0 and _espera_dolida <= 0.0:
+		_dolida = Ataques.TIERNA_CONTESTA
+	if _dano_tierna < Ataques.TIERNA_AGUANTA or _furia:
+		return false
+	_dano_tierna = 0.0
+	return true
+
+
+## Siempre igual: se da vuelta y barre. Sin lugar para la cola, o sin aguijón, se sacude.
+func _contestar_dolido() -> bool:
+	_dolida = -1.0
+	if not _hay_a_quien() or _arriba or _tapada() or _lejos_de_ella() > Ataques.LISTA.barrida.distancia.y:
+		return false
+	_espera_dolida = Ataques.TIERNA_CADA
+	if fase == 2 and _le_llega("barrida"):
+		hacer_patron("dolido")
+		return true
+	_empezar_sacudida()
+	return false
+
+
 func _defender(golpe: Golpe) -> Golpe.Resultado:
 	if _presentandose and golpe.autor is Arana:
 		golpe.suena_desviado = "guardia"
 		return Golpe.Resultado.DESVIADO
 	if estado != Estado.CUBIERTO or not golpe.autor is Arana:
+		if _es_la_tierna(golpe):
+			golpe.dano *= Ataques.TIERNA_DUELE
 		return Golpe.Resultado.RECIBIDO
 	var d := (golpe.autor as Node3D).global_position - global_position
 	if absf(angle_difference(rotation.y, atan2(d.x, d.z))) > deg_to_rad(Ataques.CUBRE_FRENTE):
@@ -1163,8 +1338,8 @@ func _embestir(delta: float) -> float:
 		if is_instance_valid(objetivo):
 			var d := objetivo.global_position - global_position
 			var vuelta := clampf(angle_difference(rotation.y, atan2(d.x, d.z)) * 9.0, -giro, giro) * delta
-			var lugar_pinzas := _lugar_para(Ataques.LISTA.tenaza, vuelta)  # con las pinzas adelante ocupa más
-			_darse_vuelta((lugar_pinzas - global_position).limit_length(velocidad * TAMANO * delta), vuelta)
+			var lugar_pinzas := _lugar_para({"contorno": Ataques.LISTA.tenaza.contorno + Vector3(1.4, 0, 0)}, vuelta)  # con las pinzas adelante ocupa más
+			_darse_vuelta((lugar_pinzas - global_position).limit_length(velocidad * TAMANO * 2.0 * delta), vuelta)
 		return _hasta_cuadro(Ataques.CUBRE_CUADRO, 2.0)
 	if _t_embiste == -1.0:  # sale: desde acá ya no dobla
 		_t_embiste = (_lejos_de_ella() + Ataques.EMBISTE_PASA) / Ataques.EMBISTE_RAPIDO
@@ -1341,7 +1516,7 @@ func _seguir(delta: float) -> float:
 		var d := objetivo.global_position - global_position
 		d.y = 0.0
 		var lejos := d.length()
-		var falta := angle_difference(rotation.y, atan2(d.x, d.z))
+		var falta := angle_difference(rotation.y, atan2(d.x, d.z) - _perfil())
 		# si ya le toca atacar y desde acá no puede, se acomoda en vez de quedarse esperando
 		var busca := _pausa <= 0.0 and _hay_a_quien() and (lejos > distancia_frenar or absf(falta) > deg_to_rad(6))
 		if _arriba and lejos < distancia_frenar:
@@ -1351,7 +1526,7 @@ func _seguir(delta: float) -> float:
 			var lejos_de := -d.normalized() if lejos > 0.3 else -global_basis.z
 			if not _mover(lejos_de * velocidad * 0.7 * delta, 0.0):
 				_mover(lejos_de.rotated(Vector3.UP, PI / 2.0) * velocidad * 0.7 * delta, 0.0)
-		if busca or lejos > distancia_seguir or absf(falta) > deg_to_rad(30):
+		if busca or lejos > distancia_seguir or absf(falta) > deg_to_rad(10 if _perfil() else 30):
 			estado = Estado.SIGUIENDO
 		elif lejos <= distancia_frenar and absf(falta) < deg_to_rad(6):
 			estado = Estado.REPOSO
@@ -1375,6 +1550,11 @@ func _seguir(delta: float) -> float:
 		return clampf(real / (2.0 * TAMANO), 0.5, 3.4)
 	modelo.reproducir("reposo", 0.3)
 	return 1.0
+
+
+## En la segunda fase se para de costado, con la pinza sana adelante y la tierna atrás.
+func _perfil() -> float:
+	return deg_to_rad(Ataques.TIERNA_PERFIL) if fase == 2 and _lejos_de_ella() < distancia_seguir + 1.5 else 0.0
 
 
 ## Quiere ir hacia la araña y hace un rato que no avanza ni gira: quedó encajado entre el vidrio y una roca, donde las pinzas
@@ -1537,6 +1717,17 @@ func _al_golpear(golpe: Golpe) -> void:
 			_rematado = true
 			_t_desviado = Ataques.POSTURA_ROTA - PARTE_ABRE
 			get_tree().call_group("camara_accion", "sacudir", 0.35)
+		return
+	if _lastimar_tierna(golpe):  # se le quiebra: cae, y le vuelve a brotar
+		Sonidos.tocar(self, "escorpion_chillido", 0.0, 1.0)
+		_soltar_pedazo("pinza_R")
+		modelo.pinza_derecha = 0.02
+		_t_pinza = 0.0
+		_dolida = -1.0
+		_perder_postura()
+		_rematado = true
+		_t_desviado = Ataques.POSTURA_ROTA - PARTE_ABRE
+		get_tree().call_group("camara_accion", "sacudir", 0.35)
 		return
 	if estado == Estado.AIRE:
 		_cortes_aire += 1
@@ -1875,6 +2066,8 @@ func _puede(nombre: String) -> bool:
 		return false
 	if (nombre == "aguijonazo" or nombre in DE_COLA) and fase >= 3:  # ese aguijón ya no está
 		return false
+	if nombre == "codazo_R" and modelo.pinza_derecha < 0.7:
+		return false
 	return true
 
 
@@ -1926,6 +2119,9 @@ func _mover_colas(delta: float) -> void:
 			z.collision_layer = 4
 
 
+var _salto_ras := false
+
+
 func _empezar_latigo() -> void:
 	_soltar_ataque()
 	estado = Estado.LATIGANDO
@@ -1937,17 +2133,47 @@ func _empezar_latigo() -> void:
 
 
 func _cuando_pega(k: int) -> float:
-	return LATIGO_AVISO + k * LATIGO_ENTRE
+	return LATIGO_AVISO + k * LATIGO_ENTRE + (LATIGO_RAS_ESPERA if _es_al_ras(k) else 0.0)
+
+
+## El último: la llave de la tercera fase.
+func _es_al_ras(k: int) -> bool:
+	return k == Ataques.LATIGOS - 1
 
 
 ## Una cola se alza (aviso), latigazo, y la otra ya viene alzándose atrás.
 func _latiguear(delta: float) -> float:
+	delta *= _apuro()
 	_t_accion += delta
 	_mirarla(delta)
-	if _alzados < _cuantos and _t_accion >= maxf(_cuando_pega(_alzados) - LATIGO_AVISO * (1.0 if _alzados == 0 else 0.6), 0.0):
-		colas.alzar(_alzados % 2)
+	if _alzados < _cuantos and _t_accion >= maxf(_cuando_pega(_alzados) - LATIGO_AVISO * (1.0 if _alzados == 0 or _es_al_ras(_alzados) else 0.6), 0.0):
+		if _es_al_ras(_alzados) and is_instance_valid(objetivo):
+			colas.tender(_alzados % 2, objetivo.global_position)
+		else:
+			colas.alzar(_alzados % 2)
 		_alzados += 1
-	if _hechos < _cuantos and _t_accion >= _cuando_pega(_hechos) and is_instance_valid(objetivo):
+	if _hechos == _cuantos - 1 and _es_al_ras(_hechos) and _alzados == _cuantos and is_instance_valid(objetivo):
+		if _t_accion < _cuando_pega(_hechos):
+			if _t_accion < _cuando_pega(_hechos) - 0.12:
+				colas.apuntar_ras(_hechos % 2, objetivo.global_position)
+		else:
+			var g := Golpe.new(LATIGO_RAS_DANO, 1.4, self)
+			g.desviable = false
+			colas.al_ras(_hechos % 2, g)
+			Sonidos.tocar(self, "escorpion_latigo", 2.0, 0.8)
+			_hechos += 1
+			_salto_ras = false
+	elif _hechos == _cuantos and _t_accion < _cuando_pega(_cuantos - 1) + ColasLatigo.RAS_DURA and not _salto_ras and objetivo is Arana:
+		# le pasa por abajo: cuenta cuando la punta está de su lado
+		var d := objetivo.global_position - global_position
+		var p: Vector3 = colas.punta((_cuantos - 1) % 2) - global_position
+		if absf(angle_difference(atan2(d.x, d.z), atan2(p.x, p.z))) < 0.3 and objetivo.global_position.y - global_position.y > LATIGO_RAS_ALTO \
+				and Respuesta.acierta(objetivo, Respuesta.Cual.SALTAR, -d, Vector2(d.x, d.z).length(), LATIGO_ALCANCE):
+			_salto_ras = true
+			Respuesta.premiar(objetivo, self)
+			if estado != Estado.LATIGANDO:
+				return 1.0
+	elif _hechos < _cuantos and _t_accion >= _cuando_pega(_hechos) and is_instance_valid(objetivo):
 		var meta := objetivo.global_position
 		if objetivo is CharacterBody3D:
 			meta += (objetivo as CharacterBody3D).get_real_velocity().limit_length(Ataques.ANTICIPA_HASTA) * 0.12
@@ -2059,7 +2285,7 @@ func _avisar() -> void:
 		_destellos[0].mostrar(_boca(0), Ataques.COLOR_DESVIABLE, s)
 	elif estado == Estado.LATIGANDO and _hechos < _cuantos:
 		var s := 1.0 - (_cuando_pega(_hechos) - _t_accion) / Ataques.DESTELLO
-		_destellos[0].mostrar(colas.punta(_hechos % 2), Ataques.COLOR_DESVIABLE, s)
+		_destellos[0].mostrar(colas.punta(_hechos % 2), Ataques.COLOR_NO_DESVIABLE if _es_al_ras(_hechos) else Ataques.COLOR_DESVIABLE, s)
 	elif estado == Estado.EMPUJANDO and not _empujo:
 		var s := 1.0 - (_falta_embestida() if _embiste else Ataques.EMPUJA_AVISO - _t_empuje) / Ataques.DESTELLO
 		for i in 2:
@@ -2073,28 +2299,64 @@ var _crias_pendientes := 0
 
 
 func _cuidar_crias(delta: float) -> void:
+	var habia := crias.size()
 	for c in crias:
 		if is_instance_valid(c) and c.muerta():
 			_ultima_cria = c.global_position
 	crias = crias.filter(func(c: Node3D) -> bool: return is_instance_valid(c) and not c.muerta())
 	if fase < 3 or estado == Estado.MUERTO:
 		return
+	if habia > 0 and crias.is_empty() and _crias_pendientes <= 0:
+		_enfurece = true
+		_espera_crias = CRIAS_CADA
 	if _toca_aire or estado == Estado.AIRE:  # recién bajan cuando termina de tomar aire: antes no dejarían comer
 		return
 	_espera_crias -= delta
 	if _espera_crias > 0.0:
 		return
-	if _crias_pendientes <= 0 and crias.size() < 2:
-		_crias_pendientes = 2
-		_espera_crias = CRIAS_CADA
-		return
-	if _crias_pendientes > 0 and crias.size() < CRIAS_MAXIMO:
+	if _crias_pendientes > 0:
 		_bajar_cria()
 		_crias_pendientes -= 1
 		_espera_crias = 0.35
-	elif _crias_pendientes > 0:
-		_crias_pendientes = 0
-		_espera_crias = CRIAS_CADA
+	elif crias.is_empty() and not _enfurece and not _furia:
+		_crias_pendientes = CRIAS_AL_EMPEZAR
+
+
+# ---- la furia
+
+## Le mataron a todas: se alza, chilla y arranca su combo más largo.
+func _empezar_furia() -> void:
+	_enfurece = false
+	_furia = true
+	_furia_contestados = 0
+	_dolida = -1.0
+	_empezar_amenaza()
+	Sonidos.tocar(self, "escorpion_chillido", 4.0, 0.8)
+	get_tree().call_group("camara_accion", "sacudir", 0.3)
+
+
+## Enfurecido no corta el combo aunque se le escape: si está lejos se le tira encima. Al final queda agotado.
+func _seguir_furia() -> void:
+	if _es_el_ultimo() or not _hay_a_quien() or _esta_arriba():
+		var aguanto := _furia_contestados >= Ataques.FURIA_AGUANTA
+		_perder_postura()
+		_rematado = not aguanto
+		_t_desviado = Ataques.POSTURA_ROTA - (Ataques.FURIA_ABRE if aguanto else Ataques.FURIA_CANSA)
+		return
+	var sigue: String = _pasos[_paso + 1]
+	if sigue != "latigos" and _lejos_de_ella() >= Ataques.EMBISTE_DESDE and _le_llega("embestida"):
+		sigue = "embestida"
+	if sigue != "latigos" and not _puede(sigue) and sigue != "embestida":  # sin la pinza derecha, con la otra
+		sigue = "zurdazo"
+	_paso += 1
+	_empezar_golpe(sigue)
+
+
+## A qué velocidad va: más lento con las crías alrededor, más rápido enfurecido.
+func _apuro() -> float:
+	if _furia:
+		return Ataques.FURIA_RITMO
+	return Ataques.CRIAS_RITMO if fase >= 3 and crias else 1.0
 
 
 ## Una cría salta del lomo al piso, a un costado, y sale corriendo hacia la araña.
@@ -2148,6 +2410,11 @@ func _amenazar(delta: float) -> void:
 	var antes := fmod(_t_amenaza - delta, 0.42)
 	if _t_amenaza > 0.3 and _t_amenaza < AMENAZA_DURA - 0.3 and fmod(_t_amenaza, 0.42) < antes:
 		Sonidos.tocar(self, "escorpion_chasquido")
+	if _furia and _t_amenaza >= Ataques.FURIA_AVISO:
+		colas.soltar_todo()
+		_termino_de_entrar()
+		hacer_patron("furia")
+		return
 	if _t_amenaza >= AMENAZA_DURA:
 		if colas:
 			colas.soltar_todo()
@@ -2195,10 +2462,15 @@ func _gesticular(delta: float) -> void:
 	var sostiene := smoothstep(0.0, 1.0, minf(_levanta, 1.0)) + maxf(_levanta - 1.0, 0.0)
 	var respira := sin(_t_vida * TAU * 0.8) * 0.08 if estado == Estado.AIRE else sin(_t_vida * TAU * 0.55) * 0.025 if quieto or estado == Estado.AMENAZANDO else 0.0
 	var tiembla := sin(_t_vida * TAU * 7.0) * (0.06 + 0.1 * alza) if quieto or estado == Estado.AMENAZANDO else 0.0
+	if al_borde() and estado != Estado.DESVIADO:  # no da más: todo el cuerpo le tiembla
+		respira += sin(_t_vida * TAU * 9.0) * 0.035
+		tiembla += sin(_t_vida * TAU * 11.0) * 0.12
+	var codo: float = Ataques.LISTA.get(ataque, {}).get("codo", 0.0) if estado == Estado.ATACANDO else 0.0
+	_codo = move_toward(_codo, codo, delta * 5.0)
 	modelo.gestos = {
 		"cuerpo": Basis(Vector3.RIGHT, respira - 0.4 * alza + 0.4 * sostiene + 0.12 * _cruza),
-		"brazo_L": Basis(Vector3.BACK, -0.35 * _cruza) * Basis(Vector3.RIGHT, 0.6 * alza + 0.6 * sostiene + 0.35 * _cruza),
-		"brazo_R": Basis(Vector3.BACK, 0.35 * _cruza) * Basis(Vector3.RIGHT, 0.6 * alza + 0.6 * sostiene + 0.35 * _cruza),
+		"brazo_L": Basis(Vector3.BACK, -0.35 * _cruza + Ataques.CODO_ABRE * maxf(_codo, 0.0)) * Basis(Vector3.RIGHT, 0.6 * alza + 0.6 * sostiene + 0.35 * _cruza),
+		"brazo_R": Basis(Vector3.BACK, 0.35 * _cruza + Ataques.CODO_ABRE * minf(_codo, 0.0)) * Basis(Vector3.RIGHT, 0.6 * alza + 0.6 * sostiene + 0.35 * _cruza),
 		"antebrazo_L": Basis(Vector3.RIGHT, 0.5 * _cruza),
 		"antebrazo_R": Basis(Vector3.RIGHT, 0.5 * _cruza),
 		"dedo_L": Basis(Vector3.RIGHT, 0.55 * abre),
