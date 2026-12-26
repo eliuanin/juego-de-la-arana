@@ -15,7 +15,8 @@ const REPETIR := 0.30
 const SEGUIDO := 0.60
 ## Un toque hecho un poco antes de tiempo igual cuenta.
 const MEMORIA := 0.15
-## Hasta qué ángulo del frente se puede defender, para cada lado.
+## Se defiende de cualquier lado. Si el golpe viene de más allá de este ángulo de su frente (de costado o de atrás),
+## además se da vuelta de golpe hacia el que le pegó, así la katana queda del lado del golpe.
 const FRENTE := 75.0
 ## Después de un golpe de lleno, no la pueden volver a golpear por este tiempo. Lo que no se puede desviar
 ## igual entra si viene de otro: la mordida de una cría no salva de la tenaza.
@@ -118,11 +119,14 @@ func _levantar() -> void:
 func defender(golpe: Golpe) -> Golpe.Resultado:
 	if _respiro > 0.0 and not golpe.remata and (golpe.desviable or _quien(golpe) == _la_golpeo):
 		return Golpe.Resultado.IGNORADO
-	if not golpe.desviable or not activo() or not _de_frente(golpe):
+	if not golpe.desviable or not activo():
+		return Golpe.Resultado.RECIBIDO
+	if _t > ventana() and not arana.estamina.aguantar(golpe.dano):
 		return Golpe.Resultado.RECIBIDO
 	golpe.punto = arana.katana.medio_de_la_hoja()
+	_encarar(golpe)
 	if _t > ventana():
-		return Golpe.Resultado.GUARDIA if arana.estamina.aguantar(golpe.dano) else Golpe.Resultado.RECIBIDO
+		return Golpe.Resultado.GUARDIA
 	_acertado = true
 	_nivel = 0
 	_barrido = BARRER
@@ -134,10 +138,16 @@ func _quien(golpe: Golpe) -> int:
 	return golpe.autor.get_instance_id() if golpe.autor else 0
 
 
-func _de_frente(golpe: Golpe) -> bool:
+## Se da vuelta hacia el que le pegó, si no lo tenía de frente. Las chispas giran con ella: salen en la katana.
+func _encarar(golpe: Golpe) -> void:
 	var autor := golpe.autor as Node3D
 	if not autor:
-		return true
+		return
 	var d := autor.global_position - arana.global_position
 	d.y = 0.0
-	return d.length() < 0.05 or arana.global_basis.z.angle_to(d) <= deg_to_rad(FRENTE)
+	if d.length() < 0.05 or arana.global_basis.z.angle_to(d) <= deg_to_rad(FRENTE):
+		return
+	var giro := angle_difference(arana.rotation.y, atan2(d.x, d.z))
+	arana.rotation.y += giro
+	arana.mirar_hacia(Vector2(d.x, d.z))
+	golpe.punto = arana.global_position + (golpe.punto - arana.global_position).rotated(Vector3.UP, giro)
