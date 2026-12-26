@@ -101,7 +101,7 @@ func _probar_golpes() -> void:
 			await _hacer("clavada", func() -> void:
 				if mantis.combate.t > 1.3 and mantis.combate.t < 1.4:
 					arana.colocar(mantis.position + Vector3(5, 0, 5)))
-			_ver("clavada: si sale de la marca se salva de las del piso", llegan.all(func(g: Golpe) -> bool: return g.dano != 26.0), llegan.size())
+			_ver("clavada: si sale de la marca se salva de las del piso", llegan.all(func(g: Golpe) -> bool: return g.dano != AtaquesMantis.cuanto_saca(26.0, 2)), llegan.size())
 
 
 ## Una araña que levanta la katana justo antes de cada golpe.

@@ -166,6 +166,15 @@ static func datos(nombre: String) -> Dictionary:
 	return FASE2.get(nombre, FASE1.get(nombre, ARREBATOS.get(nombre, {})))
 
 
+## Lo que saca de verdad: en la fase 2 (y en el último cruce) una parte de lo que dice la tabla. Pedido de DrSaper: con la vida
+## llena mataba al tercer error. La fuerza del golpe no cambia.
+const FASE2_DANO := 0.65
+
+
+static func cuanto_saca(de_tabla: float, fase: int) -> float:
+	return roundf(de_tabla * FASE2_DANO) if fase == 2 else de_tabla
+
+
 static func fuerte(golpe: Array) -> bool:
 	return golpe[2] >= DESDE_FUERTE
 
