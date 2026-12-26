@@ -26,9 +26,7 @@ func _romper() -> void:
 		"mantis":
 			jefe._romper()
 		"escorpion":
-			jefe.estado = jefe.Estado.ATACANDO
-			jefe.postura.gastada = jefe.vida.postura() - 1.0
-			jefe.al_ser_desviado(Golpe.new(1.0, 1.0, arana))
+			jefe._perder_postura()
 
 
 func _filmar() -> void:

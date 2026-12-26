@@ -28,14 +28,10 @@ func _esperar(s: float) -> void:
 ## Le saca la postura como la pierde peleando, sin pasar por los desvíos.
 func _romper() -> void:
 	match cual:
-		"sapo":
+		"sapo", "escorpion":  # al escorpión un desvío ya no se la rompe: ver probar_llaves.gd
 			jefe._perder_postura()
 		"mantis":
 			jefe._romper()
-		"escorpion":
-			jefe.estado = jefe.Estado.ATACANDO
-			jefe.postura.gastada = jefe.vida.postura() - 1.0
-			jefe.al_ser_desviado(Golpe.new(1.0, 1.0, arana))
 
 
 ## "giro": en grados desde el frente del jefe; 180 es atrás.
