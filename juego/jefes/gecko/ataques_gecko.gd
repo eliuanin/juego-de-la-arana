@@ -1,5 +1,5 @@
 class_name AtaquesGecko
-## Los números de los ataques de Yamori en la fase 1. Los tiempos son segundos de su animación (movimientos_gecko.py en
+## Los números de los ataques de Yamori. Los tiempos son segundos de su animación (movimientos_gecko.py en
 ## jefes/gecko/fuentes): si cambia una, cambia la otra. Los daños los eligió Claude; la araña tiene 100 de vida.
 
 ## Por cada golpe: cuándo, con qué, cuánto daño, si es rojo (no se desvía) y cuánta postura le gasta contestarlo.
@@ -62,3 +62,37 @@ const CHASQUIDOS := [0.75, 1.45, 2.15]
 const CHASQUIDOS_SALE := 2.4
 const CHASQUIDOS_VUELA := 46.0
 const CHASQUIDOS_DANO := 32.0
+
+# ---- la fase 2, a oscuras (oscuras_gecko.gd y cola_gecko.gd)
+
+## Después de caerle encima, a veces sigue con dos mordidas más: es el principio de la ronda.
+const MORDIDA := {
+	"dura": 1.45,
+	"golpes": [[0.50, "boca", 10.0, false, CHICO], [1.05, "boca", 12.0, false, CHICO]],
+	"avances": [[0.36, 0.50, 3.4], [0.92, 1.05, 3.0]],
+}
+## El picotazo: chasquea, se le tira encima desde donde esté, muerde y se va. Se desvía, y desviado queda abierto.
+const PICOTAZO_PREPARA := 0.70
+const PICOTAZO_VUELA := 44.0
+const PICOTAZO_DANO := 16.0
+## El rebote: cuántas pasadas de pared a pared, cuánto para en cada una, y la mordida del final. Todo se desvía.
+const REBOTES := 2
+const REBOTE_PAUSA := 0.42
+const REBOTE_VUELA := 42.0
+const REBOTE_DANO := 13.0
+const REBOTE_FINAL := 20.0
+## La lengua: cuándo pega cada lengüetazo, cuánto tarda en salir y en volver. Va derecha a donde estaba ella.
+const LENGUA := [0.90, 1.70]
+const LENGUA_SALE := 0.12
+const LENGUA_VUELVE := 0.38
+const LENGUA_DANO := 14.0
+## La llave: la sigue por el techo con tres chasquidos y se deja caer. Cuándo deja de seguirla, cuándo se suelta y cuánto
+## tarda en caer. Hay que salir con un dash a último momento: cae mal y queda panza arriba.
+const CAIDA := [0.55, 1.10, 1.65]
+const CAIDA_FIJA := 1.85
+const CAIDA_SALE := 1.95
+const CAIDA_CAE := 0.28
+const CAIDA_ANCHO := 2.8
+## Saliendo con un dash alcanza con haberse corrido esto.
+const CAIDA_ZAFA := 1.3
+const CAIDA_DANO := 30.0

@@ -8,7 +8,10 @@ extends CharacterBody3D
 ## dos cortes lo despegan, y si le desvían la pesca o el salto se cae.
 ## Desviarle golpes lo deja al borde (tiembla), pero la postura se la termina de romper solo la llave: duro en la pared
 ## chasquea tres veces, y si una telaraña lo agarra antes del tercero, se cae y queda abierto.
-## Los ataques los lleva combate_gecko.gd.
+## A media vida se le caen la armadura y el casco, y suelta la cola, que sigue peleando sola con el farol (cola_gecko.gd). Él
+## queda a oscuras: chasquea, salta de la pared, muerde y se va. Se turnan, nunca atacan los dos a la vez. Ahí la llave es
+## la caída desde el techo: con un dash a último momento queda panza arriba.
+## Los ataques los llevan combate_gecko.gd y oscuras_gecko.gd.
 ## El origen está en la superficie que pisa; basis.y sale de ella y mira a +Z.
 
 signal se_presento
@@ -72,6 +75,21 @@ const ANCHO_REMATE := 2.2
 ## La presentación: chasquea tres veces desde la pared, y baja.
 const CHASQUIDOS := [0.7, 1.15, 1.6]
 const SALUDO := 2.5
+## La fase 2: desde qué parte de la vida; cuánto dura el cambio, cuándo se le cae la armadura y cuándo suelta la cola.
+const FASE2_DESDE := 0.5
+const MUDA := 2.5
+const MUDA_ARMADURA := 0.45
+const MUDA_COLA := 1.15
+## Cuánto descansa en el piso después de morder y irse, cuánto acecha antes de volver, y cada cuánto muerde de nuevo.
+const FASE2_DESCANSO := 1.15
+const ACECHA := Vector2(0.45, 0.95)
+const SIGUE_MORDIENDO := 0.5
+## Con la postura al borde, qué tan seguido se deja caer del techo.
+const FASE2_LLAVE := 0.7
+## Cuánto oscurece la arena sin la armadura, y cuánto cuando se apaga el farol.
+const NOCHE := 0.45
+const NOCHE_CERRADA := 0.9
+const FASE2 := ["picotazo", "rebote", "lengua", "caida"]
 
 ## Si es falso, se queda en su lugar.
 @export var se_mueve := true
@@ -107,9 +125,13 @@ var _colgada := 0.0         # cuánto lleva la araña trepada
 var _iguales := 0           # cuántos ataques seguidos le contestó igual, y con qué
 var _con := ""
 var _con_llave := false
+var _con_panza := false
 var _rematada := false
 var _abre := 0.0
 var combate: CombateGecko
+var cola: ColaGecko
+var _hizo := 0              # cuánto va del cambio de fase
+var _toca_la_cola := false
 
 @onready var vida: Vida = $Vida
 @onready var modelo: ModeloGecko = $Modelo
@@ -138,13 +160,15 @@ func _physics_process(delta: float) -> void:
 	velocity = Vector3.ZERO
 	_reloj += delta
 	if vida.actual > 0.0 and arana:
+		if fase == 1 and vida.actual <= vida.maxima * FASE2_DESDE and estado not in ["entrada", "encoge", "salto", "tirado", "rota", "muda"]:
+			_mudar()
 		if not arana.telarana.pegada.is_connected(_le_pego_la_tela):
 			arana.telarana.pegada.connect(_le_pego_la_tela)
 		postura.actualizar(delta)
 		_colgada = _colgada + delta if arana.pegada else 0.0
 		_t += delta
 		modelo.rapidez = 1.0
-		modelo.mirar_a = arana.global_position + Vector3.UP * 0.9 if estado not in ["ataque", "tirado", "abierto", "rota"] else Vector3.INF
+		modelo.mirar_a = arana.global_position + Vector3.UP * 0.9 if estado not in ["ataque", "tirado", "abierto", "rota", "muda"] or fase == 2 and cara != Vector3.UP else Vector3.INF
 		modelo.temblor = TIEMBLA if al_borde() and estado != "rota" else 0.0
 		if estado == "ataque":
 			if not combate.pasar(delta * RAPIDEZ, arana) and estado == "ataque":
@@ -221,13 +245,18 @@ func _comportarse(delta: float, arana: Arana) -> void:
 			_ir_a(sobre(ella, cara), TREPADO, delta, ella)
 			if _t >= _dura:
 				_decidir(arana)
+		"muda":
+			_soltar_la_cola(arana)
 		"tirado":  # se despegó: cae pataleando
 			_caer_de_la_pared()
 		"abierto", "rota":
+			modelo.panza = move_toward(modelo.panza, 1.0 if _con_panza and _t < _dura - 0.2 else 0.0, delta * 6.0)
 			if _t >= _dura:
+				modelo.panza = 0.0
+				_con_panza = false
 				modelo.descansar(0.15)
 				_van = 0
-				if se_mueve and estado == "rota":
+				if se_mueve and (estado == "rota" or fase == 2):
 					_trepar()
 				else:
 					_pasar("ronda", 0.3)
@@ -247,6 +276,9 @@ func _decidir(arana: Arana) -> void:
 			_bajar(ella)
 		else:
 			_al_techo()
+		return
+	if fase == 2:
+		_decidir_a_oscuras()
 		return
 	if arana.pegada and _colgada > LA_BUSCA and se_mueve:
 		var pared: Vector3 = arana.lugar_colgada().basis.y.round()
@@ -316,6 +348,54 @@ func _decidir_en_el_piso(ella: Vector3) -> void:
 		atacar(cual)
 
 
+## La fase 2: vuelve a la pared, espera que la cola termine lo suyo, y le toca a él.
+func _decidir_a_oscuras() -> void:
+	if cara == Vector3.UP:
+		if _ultimo == "picotazo" and _van > 0:
+			_van = 0
+			atacar("mordida")
+			return
+		_toca_la_cola = cola.viva()
+		_sigue = ""
+		if se_mueve:
+			_trepar()
+		else:
+			_pasar("ronda", 0.5)
+		return
+	if cola.ocupada():
+		_pasar(estado if estado in ["pared", "techo"] else "pared" if cara != Vector3.DOWN else "techo", 0.2)
+		return
+	if _toca_la_cola and cola.viva():
+		_toca_la_cola = false
+		cola.atacar()
+		_pasar("pared" if cara != Vector3.DOWN else "techo", 0.4)
+		return
+	if not _sigue:
+		_sigue = _elegir_a_oscuras()
+	if _sigue == "caida" and cara != Vector3.DOWN:
+		_al_techo()
+		return
+	_van = 1
+	atacar(_sigue)
+
+
+func _elegir_a_oscuras() -> String:
+	if _colgada > 0.0:  # trepada: con esto le llega igual
+		return "lengua" if _ultimo == "rebote" else "rebote"
+	if al_borde() and azar.randf() < FASE2_LLAVE:
+		return "caida"
+	var suma := 0.0
+	for n: String in FASE2:
+		suma += _ganas(n) if n != _ultimo else 0.0
+	var toca := azar.randf() * suma
+	for n: String in FASE2:
+		if n != _ultimo:
+			toca -= _ganas(n)
+			if toca <= 0.0:
+				return n
+	return "picotazo"
+
+
 ## Cuantos más ataques pasaron desde la última vez que hizo este, más le toca.
 func _ganas(cual: String) -> float:
 	return 0.5 + 0.25 * (_cuantos - int(_cuando.get(cual, 0)))
@@ -348,7 +428,11 @@ func _termino_ataque() -> void:
 		_con = combate.contesto
 	var arriba := cara != Vector3.UP
 	combate.cortar()
-	_pasar("descanso", DESCANSO.y if arriba else DESCANSO.x)
+	if fase == 2 and not arriba:
+		_pasar("descanso", 0.12 if _ultimo == "picotazo" and _van > 0 and azar.randf() < SIGUE_MORDIENDO * _ganas("mordida") else FASE2_DESCANSO)
+		_van = 1 if _dura < 0.5 else 0
+	else:
+		_pasar("descanso", DESCANSO.y if arriba else DESCANSO.x)
 	if arriba:
 		modelo.descansar(0.2)
 	else:
@@ -372,21 +456,21 @@ func al_ser_desviado(golpe: Golpe) -> void:
 	var g := combate.anotar_desvio()
 	if not g:
 		return
-	_gastar(g[4])
-	if combate.nombre in ["pesca", "salto"]:
+	gastar(g[4])
+	if combate.nombre in ["pesca", "salto", "picotazo", "lengua"] or combate.nombre == "rebote" and g[4] == AtaquesGecko.FUERTE:
 		derribar.call_deferred(ABRE)
 
 
 ## Contestó bien un golpe rojo: vale como un desvío, y él sigue.
 func contestada(arana: Arana, cuanto: float) -> void:
-	_gastar(cuanto)
+	gastar(cuanto)
 	arana.estamina.sumar(EstaminaArana.DESVIO)
 	arana.esquivo_rojo.emit(self)
 	Impacto.esquive(arana.get_parent(), arana.global_position + Vector3.UP * 1.2)
 
 
-func _gastar(cuanto: float) -> void:
-	if estado == "rota":
+func gastar(cuanto: float) -> void:
+	if estado in ["rota", "muda"]:
 		return
 	var antes := al_borde()
 	postura.gastar(minf(cuanto, maxf(vida.postura() - 1.0 - postura.gastada, 0.0)))
@@ -406,6 +490,15 @@ func _le_pego_la_tela(_punto: Vector3, _normal: Vector3, contra: Node3D) -> void
 	Sonidos.tocar(self, "tela_pega", 6.0, 0.7)
 	_con_llave = true
 	derribar(ABRE)
+
+
+## Se dejó caer del techo y ella no estaba: queda patas para arriba. Con la postura al borde, además la pierde.
+func caer_panza_arriba() -> void:
+	combate.cortar()
+	_abre = ABRE
+	_con_llave = true
+	_con_panza = true
+	_quedar_abierto()
 
 
 ## Se despega y cae. Con la llave, y si estaba al borde, pierde la postura.
@@ -442,6 +535,9 @@ func _caer_de_la_pared() -> void:
 
 
 func _quedar_abierto() -> void:
+	if fase == 1 and vida.actual <= vida.maxima * FASE2_DESDE:
+		_mudar()
+		return
 	var rota := _con_llave and al_borde()
 	_con_llave = false
 	_cadena = 0
@@ -449,8 +545,89 @@ func _quedar_abierto() -> void:
 	if rota:
 		postura.reponer()
 		Sonidos.tocar(self, "golpe_caparazon", 4.0, 0.7)
-	modelo.hacer("mareado", 0.08)
+	modelo.hacer("aire" if _con_panza else "mareado", 0.08)
 	_pasar("rota" if rota else "abierto", POSTURA_ROTA if rota else _abre)
+
+
+# ---- el cambio de fase
+
+## Si está trepado primero se cae. Mientras cambia no le entra nada.
+func _mudar() -> void:
+	if cara != Vector3.UP or global_position.y > 0.5:
+		derribar(ABRE)
+		return
+	combate.cortar()
+	_con_llave = false
+	_con_panza = false
+	modelo.panza = 0.0
+	_cadena = 0
+	_hizo = 0
+	postura.reponer()
+	modelo.lamer(1.0)
+	modelo.hacer("mareado", 0.1)
+	Sonidos.tocar(self, "escorpion_chillido", -2.0, 1.3)
+	_pasar("muda", MUDA)
+
+
+func _soltar_la_cola(arana: Arana) -> void:
+	if _hizo == 0 and _t >= MUDA_ARMADURA:
+		_hizo = 1
+		Sonidos.tocar(self, "golpe_caparazon", 6.0, 0.8)
+		get_tree().call_group("camara_accion", "sacudir", 0.14)
+		_tirar_pedazo(modelo.pedazo("casco", "yelmo"), 1.0)
+		_tirar_pedazo(modelo.pedazo("armadura", "lomo"), -1.0)
+		modelo.esconder(ModeloGecko.DE_ENCIMA)
+		_oscurecer(NOCHE)
+	elif _hizo == 1 and _t >= MUDA_COLA:
+		_hizo = 2
+		Sonidos.tocar(self, "corte_cargado", 6.0, 0.7)
+		Sonidos.tocar(self, "golpe_carne", 6.0, 0.7)
+		get_tree().call_group("camara_accion", "sacudir", 0.2)
+		cola = ColaGecko.new(self)
+		cola.position = (modelo.hueso("cola1") * Vector3(1, 0, 1)).clamp(Terrario.INTERIOR.position + Vector3(2, 0, 2), Terrario.INTERIOR.end - Vector3(2, 0, 2))
+		var d := arana.global_position - cola.position
+		cola.rotation.y = atan2(d.x, d.z)
+		get_parent().add_child(cola)
+		cola.vida.agotada.connect(_oscurecer.bind(NOCHE_CERRADA))
+		modelo.esconder(ModeloGecko.DE_LA_COLA)
+		modelo.farol.prendido = false
+		modelo.a_oscuras(1.2)
+		modelo.hacer("encaja", 0.05)
+	elif _t >= _dura:
+		fase = 2
+		combate.queue_free()
+		combate = OscurasGecko.new(self)
+		add_child(combate)
+		_ultimo = ""
+		_iguales = 0
+		_toca_la_cola = true
+		modelo.descansar(0.1)
+		if se_mueve:
+			_trepar()
+		else:
+			_pasar("ronda", 0.5)
+
+
+func _tirar_pedazo(que: Node3D, lado: float) -> void:
+	get_parent().add_child(que)
+	var de := que.position
+	var hasta := de + (global_basis.x * lado * 2.6 - global_basis.z * 0.6)
+	hasta = hasta.clamp(Terrario.INTERIOR.position + Vector3.ONE, Terrario.INTERIOR.end - Vector3.ONE)
+	hasta.y = 0.45
+	var gira := que.quaternion
+	var eje := global_basis.z * -lado
+	var t := create_tween()
+	t.tween_method(func(s: float) -> void:
+		que.position = de.lerp(hasta, s) + Vector3.UP * 7.0 * s * (1.0 - s)
+		que.quaternion = Quaternion(eje, s * PI * 0.85) * gira, 0.0, 1.0, 0.6)
+	t.tween_callback(Sonidos.tocar.bind(self, "madera_cruje", 8.0, 0.8))
+
+
+## La arena se apaga de a poco, si sabe hacerlo.
+func _oscurecer(cuanto: float) -> void:
+	var arena := get_tree().get_first_node_in_group("terrario")
+	if arena and "noche" in arena:
+		create_tween().tween_property(arena, "noche", cuanto, 1.0)
 
 
 ## Lo que pide el remate de la araña (arana/remate.gd).
@@ -594,7 +771,9 @@ func _volar() -> void:
 
 
 func _cuanto(cual: String) -> float:
-	var entre: Vector2 = {"ronda": RONDA_DURA, "pared": PARED_DURA, "techo": TECHO_DURA, "acerca": Vector2.ONE * ACERCA_DURA}[cual]
+	if fase == 2 and _sigue:  # subió al techo para hacer eso: no espera de nuevo
+		return ACECHA.x * 0.5
+	var entre: Vector2 = {"ronda": RONDA_DURA, "pared": ACECHA if fase == 2 else PARED_DURA, "techo": ACECHA if fase == 2 else TECHO_DURA, "acerca": Vector2.ONE * ACERCA_DURA}[cual]
 	return azar.randf_range(entre.x, entre.y)
 
 
@@ -632,8 +811,13 @@ func _bajar(ella: Vector3) -> void:
 
 # ---- que le peguen
 
-func _defender(_golpe: Golpe) -> Golpe.Resultado:
-	return Golpe.Resultado.IGNORADO if estado == "entrada" else Golpe.Resultado.RECIBIDO
+## De la fase 1 no se lo mata, ni de un golpe muy fuerte: la segunda arranca siempre con media vida.
+func _defender(golpe: Golpe) -> Golpe.Resultado:
+	if estado in ["entrada", "muda"]:
+		return Golpe.Resultado.IGNORADO
+	if fase == 1:
+		golpe.dano = minf(golpe.dano, maxf(vida.actual - vida.maxima * FASE2_DESDE, 0.0))
+	return Golpe.Resultado.RECIBIDO
 
 
 func _al_golpear(golpe: Golpe) -> void:
@@ -661,8 +845,11 @@ func _caer() -> void:
 	modelo.mirar_a = Vector3.INF
 	modelo.rapidez = 1.0
 	modelo.temblor = 0.0
+	modelo.panza = 0.0
 	modelo.lamer(1.0)
 	combate.cortar()
+	if cola:
+		cola.morir()
 	modelo.farol.prendido = false
 	if cara != Vector3.UP or estado == "salto":  # se despega y cae
 		var p := sobre(global_position, Vector3.UP)
