@@ -1,0 +1,126 @@
+"""Arma a Yamori entero: mallas, texturas, esqueleto y la animación de reposo.
+Uso: python3 armar_gecko.py CARPETA      (pip install bpy numpy scipy scikit-image opencv-python-headless)
+Deja gecko.glb, gecko.blend y las dos texturas en CARPETA."""
+import bpy, bmesh, math, os, sys
+import numpy as np
+from mathutils import Vector, Quaternion, Matrix
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import piezas_gecko as Z, pintura_gecko as pintura
+from formas import juntar
+SAL = sys.argv[1]; os.makedirs(SAL, exist_ok=True); TAM = 2048
+bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; S.render.fps = 30
+
+
+def solo(*os_):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in os_: o.select_set(True)
+    bpy.context.view_layer.objects.active = os_[0]
+
+def objeto(nombre, p):
+    me = bpy.data.meshes.new(nombre); me.from_pydata(p.v.tolist(), [], p.f); o = bpy.data.objects.new(nombre, me); S.collection.objects.link(o)
+    if p.uv is not None:
+        l = me.uv_layers.new(name='UVMap'); l.data.foreach_set('uv', np.array([q for c in p.uv for q in c], np.float32).ravel())
+    if p.datos is not None: me.attributes.new('datos', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', p.datos.astype(np.float32).ravel())
+    for h, w in p.w.items():
+        g = o.vertex_groups.new(name=h); w = np.round(w, 2)
+        for val in np.unique(w[w > .004]): g.add(np.nonzero(w == val)[0].tolist(), float(val), 'REPLACE')
+    b = bmesh.new(); b.from_mesh(me); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(me); b.free()   # hacia afuera: de esto depende el borde de tinta
+    me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); return o
+
+# ---------- mallas ----------
+# piel, ojos y cola comparten una textura; la cola va aparte para poder soltarla, y los ojos para encenderlos
+pc = juntar(Z.cuerpo() + [Z.cola()]); cuerpo = objeto('cuerpo', pc)
+solo(cuerpo); m = cuerpo.modifiers.new('m', 'DECIMATE'); m.ratio = .5; bpy.ops.object.modifier_apply(modifier='m'); cuerpo.data.polygons.foreach_set('use_smooth', [True] * len(cuerpo.data.polygons))
+papel, resto = Z.farol()
+puestos = dict(armadura=Z.armadura() + Z.hombreras(), casco=Z.casco(), farol=resto, papel=[papel], soga_cola=Z.anillo())
+puestos = {n: objeto(n, juntar(p)) for n, p in puestos.items()}
+
+# ---------- texturas ----------
+solo(cuerpo); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.0015); bpy.ops.object.mode_set(mode='OBJECT')
+me = cuerpo.data; me.uv_layers.active.name = 'UVMap'; k = len(me.vertices)
+co = np.empty(k * 3, np.float32); me.vertices.foreach_get('co', co); no = np.empty(k * 3, np.float32); me.vertices.foreach_get('normal', no)
+for nom, x in (('lugar', co), ('hacia', no), ('usado', np.ones(k * 3, np.float32))): me.attributes.new(nom, 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', x)
+S.render.engine = 'CYCLES'; S.cycles.samples = 1
+hor = bpy.data.materials.new('hornear'); hor.use_nodes = True; nt = hor.node_tree; nt.nodes.clear()
+at, em, ou, ti = [nt.nodes.new('ShaderNode' + x) for x in ('Attribute', 'Emission', 'OutputMaterial', 'TexImage')]; nt.links.new(at.outputs['Vector'], em.inputs[0]); nt.links.new(em.outputs[0], ou.inputs[0]); nt.nodes.active = ti
+me.materials.append(hor); F = {}
+for nom in ('datos', 'lugar', 'hacia', 'usado'):
+    im = bpy.data.images.new('t', TAM, TAM, float_buffer=True); im.colorspace_settings.name = 'Non-Color'; ti.image = im; at.attribute_name = nom; solo(cuerpo); bpy.ops.object.bake(type='EMIT', margin=0)
+    a = np.empty(TAM * TAM * 4, np.float32); im.pixels.foreach_get(a); F[nom] = a.reshape(TAM, TAM, 4)[..., :3]; bpy.data.images.remove(im)
+def imagen(nom, T):
+    im = bpy.data.images.new(nom, TAM, TAM); q = np.ones((TAM, TAM, 4), np.float32); q[..., :3] = T; im.pixels.foreach_set(q.ravel()); im.filepath_raw = f'{SAL}/{nom}.png'; im.file_format = 'PNG'; im.save(); im.pack(); return im
+IC, IP = imagen('gecko_piel', pintura.piel(F['datos'], F['lugar'], F['hacia'], F['usado'][..., 0] > .5)), imagen('gecko_puesto', pintura.puesto(TAM))
+def material(nom, im):
+    m = bpy.data.materials.new(nom); m.use_nodes = True; t = m.node_tree; b = t.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = .85; i = t.nodes.new('ShaderNodeTexImage'); i.image = im; t.links.new(i.outputs[0], b.inputs['Base Color']); return m
+me.materials.clear(); [me.materials.append(material(n, IC)) for n in ('cuerpo', 'ojos', 'cola')]
+parte = np.empty(k * 3, np.float32); me.attributes['datos'].data.foreach_get('vector', parte); parte = np.rint(parte[::3]); par = np.array([parte[p.vertices[0]] for p in me.polygons])
+me.polygons.foreach_set('material_index', np.select([par == Z.OJO, par == Z.COLA], [1, 2], 0).astype(np.int32)); bpy.data.materials.remove(hor)
+solo(cuerpo); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.separate(type='MATERIAL'); bpy.ops.object.mode_set(mode='OBJECT')
+for o in list(S.objects):
+    if o.name.startswith('cuerpo'): nom = [o.data.materials[o.data.polygons[0].material_index].name][0]; o.name = o.data.name = nom
+for o in S.objects:
+    if o.name in ('cuerpo', 'ojos', 'cola') and len(o.data.materials) > 1:
+        m = bpy.data.materials[o.name]; o.data.materials.clear(); o.data.materials.append(m)
+for n, o in puestos.items(): o.data.materials.append(material(n, IP))
+
+# ---------- esqueleto ----------
+ad = bpy.data.armatures.new('esqueleto'); arm = bpy.data.objects.new('gecko', ad); S.collection.objects.link(arm); solo(arm); bpy.ops.object.mode_set(mode='EDIT'); PADRE = {}
+for n, a, b, p in Z.huesos():
+    e = ad.edit_bones.new(n); e.head, e.tail = a, b; d = Vector(b) - Vector(a); e.align_roll(Vector((0, 1, 0)) if abs(d.z) > .6 * d.length else Vector((0, 0, 1))); PADRE[n] = p
+    if p: e.parent = ad.edit_bones[p]
+bpy.ops.object.mode_set(mode='OBJECT')
+for o in [o for o in S.objects if o.type == 'MESH']:
+    for a in [a.name for a in o.data.attributes if a.name in ('datos', 'lugar', 'hacia', 'usado')]: o.data.attributes.remove(o.data.attributes[a])
+    o.parent = arm; o.modifiers.new('esqueleto', 'ARMATURE').object = arm; solo(o)
+    bpy.ops.object.vertex_group_limit_total(limit=4); bpy.ops.object.vertex_group_normalize_all(lock_active=False)
+
+# ---------- reposo: respira, mira para todos lados con sacudones cortos, y el farol se hamaca ----------
+N = 180; arm.animation_data_create(); ac = bpy.data.actions.new('reposo'); ac.use_fake_user = True; arm.animation_data.action = ac
+for pb in arm.pose.bones: pb.rotation_mode = 'QUATERNION'
+eul = lambda x=0., y=0., z=0.: Quaternion((0, 0, 1), z) @ Quaternion((0, 1, 0), y) @ Quaternion((1, 0, 0), x)
+def mira(t):
+    """a dónde mira: se queda quieto y de golpe cambia, como un bicho"""
+    M = [(0, .0, .0), (40, .42, -.02), (85, -.38, .06), (120, -.30, -.12), (150, 0, 0), (N, 0, 0)]
+    for (a, g, c), (b, g2, c2) in zip(M, M[1:]):
+        if a <= t <= b: s = np.clip((t - b + 7) / 7, 0, 1); s = s * s * (3 - 2 * s); return g + (g2 - g) * s, c + (c2 - c) * s
+COLA = [.16, .42, .50, .46, .42, .36, .30]; LADO = [.05, .05, .06, .08, .10, .10, .08]
+def pose(t):
+    w = 2 * math.pi * t / N; s = math.sin; g, c = mira(t); r = .5 + .5 * s(3 * w)
+    q = {'cadera': eul(.02, 0, .10), 'lomo': eul(-.05 - .012 * r, 0, -.10), 'pecho': eul(-.10 - .012 * r, 0, -.12), 'cuello': eul(-.10, 0, .02 + g * .35), 'cabeza': eul(.16 + c, .10 * g, .04 + g * .65), 'mandibula': eul(.03 * r), 'cola0': eul(.05, 0, .03), 'yelmo': eul(.02 * s(3 * w), .05 * g)}
+    ac_ = q['cadera'] @ q['cola0']
+    for i in range(Z.N_COLA): q[f'cola{i + 1}'] = eul(COLA[i] + .022 * s(w - .5 * i), 0, LADO[i] + .03 * s(w - .6 * i)); ac_ = ac_ @ q[f'cola{i + 1}']
+    q['soga'] = ac_.inverted() @ eul(.10 * s(w - 1.2), .09 * s(w), 0); q['cuelga'] = eul(.05 * s(w - 1.9), .05 * s(w - .7), .25 * s(w))
+    for l in 'LR': q['hombrera_' + l] = eul(0, .03 * s(3 * w - .6) * (1 if l == 'L' else -1), 0)
+    return q
+B = ad.bones; CAB = {b.name: b.head_local.copy() for b in B}
+def clavar(q, baja):
+    """acomoda las patas para que las manos y los pies queden donde estaban"""
+    G = {None: (Quaternion(), Vector())}
+    def lugar(n, p): Q, T = G[n]; return Q @ p + T
+    for b in B:
+        n = b.name; p = PADRE[n]; Q, T = G[p]; k = q.get(n, Quaternion()); Q2 = Q @ k; T2 = Q @ CAB[n] + T - Q2 @ CAB[n] + (baja if n == 'cadera' else Vector()); G[n] = (Q2, T2)
+        if n.split('_')[0] in ('brazo', 'muslo'):
+            l = n[-1]; m, h = (f'antebrazo_{l}', f'mano_{l}') if n[0] == 'b' else (f'canilla_{l}', f'pie_{l}'); a, e, f = CAB[n], CAB[m], CAB[h]; A = lugar(p, a); la, lb = (e - a).length, (f - e).length; d = f - A; D = min(d.length, (la + lb) * .999); u = d.normalized()
+            x = (la * la + D * D - lb * lb) / (2 * la * D); pol = e - A; pol = (pol - pol.dot(u) * u).normalized(); K = A + u * la * x + pol * la * math.sqrt(max(0, 1 - x * x)); q1 = (e - a).rotation_difference(K - A); q2 = (f - e).rotation_difference(f - K)
+            q[n], q[m], q[h] = Q.inverted() @ q1, q1.inverted() @ q2, q2.inverted(); G[n] = (q1, A - q1 @ a)
+def clave(t, q, baja):
+    clavar(q, baja); pb = arm.pose.bones['cadera']; pb.location = B['cadera'].matrix_local.to_quaternion().inverted() @ baja; pb.keyframe_insert('location', frame=t, group='cadera')
+    for n, k in q.items(): R = B[n].matrix_local.to_quaternion(); pb = arm.pose.bones[n]; pb.rotation_quaternion = R.inverted() @ k @ R; pb.keyframe_insert('rotation_quaternion', frame=t, group=n)
+for t in range(0, N + 1, 3): clave(t, pose(t), Vector((0, 0, -.03 + .02 * math.sin(6 * math.pi * t / N))))
+
+# ---------- dos poses quietas para mirar la fase 2: él al acecho, y la cola parada sola como una cobra ----------
+def quieta(nombre, q, baja):
+    a = bpy.data.actions.new(nombre); a.use_fake_user = True; arm.animation_data.action = a
+    for t in (0, 10): clave(t, dict(q), baja)
+quieta('acecho', {'cadera': eul(.04, 0, .20), 'lomo': eul(-.02, 0, -.22), 'pecho': eul(.02, 0, -.24), 'cuello': eul(-.42, 0, .12), 'cabeza': eul(-.50, .08, .16), 'mandibula': eul(.42), 'cola0': eul(.10, 0, .10)}, Vector((0, .15, -.22)))
+su, ac_ = {'cadera': eul(), 'cola0': eul()}, Quaternion()
+for i, (x, z) in enumerate([(-.02, .5), (.15, -.5), (.75, -.4), (.70, .1), (.35, .2), (.35, .1), (.45, .1)]): su[f'cola{i + 1}'] = eul(x, 0, z); ac_ = ac_ @ su[f'cola{i + 1}']
+su['soga'] = ac_.inverted() @ eul(.14, .10, 0); quieta('cola_suelta', su, Vector()); arm.animation_data.action = ac
+S.frame_start, S.frame_end = 0, N; S.frame_set(0)
+
+tri = 0
+for o in S.objects:
+    if o.type == 'MESH': o.data.calc_loop_triangles(); tri += len(o.data.loop_triangles); print(o.name, len(o.data.loop_triangles))
+print('TRIÁNGULOS', tri, 'HUESOS', len(ad.bones))
+bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=SAL + '/gecko.blend', compress=True)
+bpy.ops.export_scene.gltf(filepath=SAL + '/gecko.glb', export_format='GLB', export_animation_mode='ACTIONS', export_image_format='JPEG', export_jpeg_quality=92, export_yup=True)
