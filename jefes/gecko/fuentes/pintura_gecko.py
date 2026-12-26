@@ -25,10 +25,11 @@ def piel(datos, pos, normal, usado):
     # bandas cruzadas en el lomo, de borde roto, cada una con un filo oscuro
     f = np.where(y < Z.CORTE, (y + 2.0) / .95, (y + 2.0) / .80) + .16 * n1 + .22 * np.cos(ax * 3.2); b = np.abs((f % 1) - .5); tronco = cu & (arr > -.15) & (y > -2.1) & (ax < 1.2)
     pon(tronco & (b < .25), HUMO); pon(tronco & (b < .27) & (b > .19), CARBON)
+    bo = es(Z.COLA) & (datos[..., 2] > 1.5); pon(bo, HUMO); pon(bo & (n1 > .75), CARBON)          # la bolita de la punta
     # patas con bandas, por distancia al cuerpo
     pa = es(Z.PIEL) & (ax > 1.05); g = np.hypot(ax, .8 * (z - .9)) * 2.1 + .22 * n1; pon(pa & (arr > -.3) & (np.abs(g % 1 - .5) < .17), HUMO); pon(pa & (z < .5) & (arr > .2) & (n2 > .9), CARBON, .7)
     # panza y garganta claras
-    pan = cu & (arr < -.35 + .12 * n1); pon(pan, PANZA)
+    pan = cu & (datos[..., 2] < 1.5) & (arr < -.35 + .12 * n1); pon(pan, PANZA)
     # pecas claras y oscuras
     pon(cu & ~pan & (ruido(pos, .085, 21) > 1.55), CLARO); pon(cu & ~pan & (ruido(pos, .10, 31) > 1.75), CARBON, .85)
     # yemas: laminillas por debajo, que se ven cuando trepa

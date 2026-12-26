@@ -9,6 +9,7 @@ const VISTAS := {  # desde dónde, hacia dónde, lente
 	"atras": [Vector3(-6.0, 5.0, -9.6), Vector3(0, 1.6, 0), 38.0],
 	"arriba": [Vector3(3.0, 11.0, 5.0), Vector3(0, 0.8, 0), 38.0],
 	"cara": [Vector3(1.9, 1.9, 6.6), Vector3(0.1, 1.35, 2.6), 34.0],
+	"farol": [Vector3(5.2, 5.2, 2.6), Vector3(0.1, 4.0, -2.6), 30.0],
 	"arana": [Vector3(-11.5, 3.2, 6.5), Vector3(0.0, 1.9, 3.0), 42.0],
 }
 
