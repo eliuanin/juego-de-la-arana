@@ -94,6 +94,13 @@ def rafaga():
     return 125, K + [(f + 8, 's', p(CAIDA, CAIDA, cad=(0, -.3, -.75), cad_r=(.12, 0, 0), pecho=(.42, 0, 0), cab=(.38, 0, 0))), (f + 20, 's', p(CAIDA, CAIDA, cad=(0, -.25, -.68), cad_r=(.12, 0, 0), pecho=(.36, 0, 0), cab=(.34, 0, 0))), (f + 30, 's', p(CAIDA, CAIDA, cad=(0, -.25, -.72), cad_r=(.12, 0, 0), pecho=(.40, 0, 0), cab=(.32, 0, 0))), (125, 's', p())]
 ATAQUES['rafaga'] = rafaga()
 
+# ---------- las poses que anuncian cada combo: llega rápido, se queda clavada y recién ahí arranca ----------
+# Cada una tiene que ser otra silueta. La ráfaga (brazos abiertos), el desenvaine (agachada) y la clavada ya traen la suya.
+def pose(q, r): return (45, [(0, 's', p()), (6, 'f', q), (45, 's', r)])
+AL_CIELO, TENAZA = (18, 60, 4, 88, 0, 0, 4), (34, -18, 26, 4, -90, 0, 6)
+ATAQUES['pose_combo'] = pose(p(AL_CIELO, AL_CIELO, cad=(0, .35, .32), cad_r=(-.08, 0, 0), pecho=(-.20, 0, 0), cab=(.12, 0, 0)), p(AL_CIELO, AL_CIELO, cad=(0, .40, .36), cad_r=(-.09, 0, 0), pecho=(-.23, 0, 0), cab=(.14, 0, 0)))
+ATAQUES['pose_tijera'] = pose(p(TENAZA, TENAZA, cad=(0, .35, -.75), cad_r=(.12, 0, 0), pecho=(.26, 0, 0), cab=(-.05, 0, 0)), p(TENAZA, TENAZA, cad=(0, .48, -.85), cad_r=(.13, 0, 0), pecho=(.30, 0, 0), cab=(-.05, 0, 0)))
+
 # ---------- de poses a huesos ----------
 def giro(e): return Quaternion((0, 0, 1), e[2]) @ Quaternion((0, 1, 0), e[1]) @ Quaternion((1, 0, 0), e[0])
 def hacia(az, el, s): az, el = math.radians(az), math.radians(el); return Vector((s * math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
@@ -104,6 +111,7 @@ def marco(d, e): d = d.normalized(); e = (e - e.dot(d) * d).normalized(); return
 class Cuerpo:
     def __init__(s, arm):
         s.arm, s.B = arm, arm.data.bones; s.rest = {b.name: b.matrix_local.to_quaternion() for b in s.B}
+        for b in arm.pose.bones: b.matrix_basis = Matrix()         # que no quede nada de la última animación: el reposo no mueve todos los huesos
         ac = bpy.data.actions['reposo']; arm.animation_data.action = ac
         if hasattr(arm.animation_data, 'action_slot') and ac.slots: arm.animation_data.action_slot = ac.slots[0]
         bpy.context.scene.frame_set(0); bpy.context.view_layer.update()
