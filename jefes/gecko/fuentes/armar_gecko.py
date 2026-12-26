@@ -96,7 +96,7 @@ def pose(t):
     for l in 'LR': q['hombrera_' + l] = eul(0, .03 * s(3 * w - .6) * (1 if l == 'L' else -1), 0)
     return q
 B = ad.bones; CAB = {b.name: b.head_local.copy() for b in B}
-def clavar(q, baja, pies={}):
+def clavar(q, baja, pies={}, dobla={}):
     """acomoda las patas para que las manos y los pies queden donde estaban"""
     G = {None: (Quaternion(), Vector())}
     def lugar(n, p): Q, T = G[n]; return Q @ p + T
@@ -105,9 +105,9 @@ def clavar(q, baja, pies={}):
         if n.split('_')[0] in ('brazo', 'muslo'):
             l = n[-1]; m, h = (f'antebrazo_{l}', f'mano_{l}') if n[0] == 'b' else (f'canilla_{l}', f'pie_{l}'); a, e, f = CAB[n], CAB[m], CAB[h]; A = lugar(p, a); la, lb = (e - a).length, (f - e).length; f = f + pies.get(h, Vector()); d = f - A; D = min(d.length, (la + lb) * .999); u = d.normalized()
             x = (la * la + D * D - lb * lb) / (2 * la * D); pol = e - A; pol = (pol - pol.dot(u) * u).normalized(); K = A + u * la * x + pol * la * math.sqrt(max(0, 1 - x * x)); q1 = (e - a).rotation_difference(K - A); q2 = (CAB[h] - e).rotation_difference(f - K)
-            q[n], q[m], q[h] = Q.inverted() @ q1, q1.inverted() @ q2, q2.inverted(); G[n] = (q1, A - q1 @ a)
-def clave(t, q, baja, pies={}):
-    clavar(q, baja, pies); pb = arm.pose.bones['cadera']; pb.location = B['cadera'].matrix_local.to_quaternion().inverted() @ baja; pb.keyframe_insert('location', frame=t, group='cadera')
+            q[n], q[m], q[h] = Q.inverted() @ q1, q1.inverted() @ q2, q2.inverted() @ dobla.get(h, Quaternion()); G[n] = (q1, A - q1 @ a)
+def clave(t, q, baja, pies={}, dobla={}):
+    clavar(q, baja, pies, dobla); pb = arm.pose.bones['cadera']; pb.location = B['cadera'].matrix_local.to_quaternion().inverted() @ baja; pb.keyframe_insert('location', frame=t, group='cadera')
     for n, k in q.items(): R = B[n].matrix_local.to_quaternion(); pb = arm.pose.bones[n]; pb.rotation_quaternion = R.inverted() @ k @ R; pb.keyframe_insert('rotation_quaternion', frame=t, group=n)
 for t in range(0, N + 1, 3): clave(t, pose(t), Vector((0, 0, -.03 + .02 * math.sin(6 * math.pi * t / N))))
 

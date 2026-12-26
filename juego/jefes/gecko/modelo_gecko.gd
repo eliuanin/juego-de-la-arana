@@ -6,13 +6,13 @@ extends Node3D
 const TINTA := 2.4
 const OJOS := Color(1.15, 1.0, 0.82)
 ## Cuánto avanza en una vuelta de la animación de andar, y desde qué velocidad camina.
-const VUELTA := 3.39
+const VUELTA := 4.0
 const CAMINA := 0.3
 ## Girando en el lugar también mueve las patas: a cuánta velocidad equivale cada radián por segundo.
-const GIRANDO := 1.6
+const GIRANDO := 1.9
 ## Hasta dónde gira la cabeza para seguirla: al costado, y para arriba y abajo. Y qué tan rápido.
 const MIRA := Vector2(1.15, 0.8)
-const MIRA_RAPIDEZ := 6.0
+const MIRA_RAPIDEZ := 11.0
 
 ## La velocidad sobre la superficie donde está, en el mundo.
 var velocidad := Vector3.ZERO
@@ -35,7 +35,7 @@ func _ready() -> void:
 	_animacion = find_children("*", "AnimationPlayer", true, false)[0]
 	_cuello = _huesos.find_bone("cuello")
 	_cabeza = _huesos.find_bone("cabeza")
-	for nombre: String in ["reposo", "andar", "aire"]:
+	for nombre: String in ["reposo", "andar", "aire", "cuelga", "mareado"]:
 		_animacion.get_animation(nombre).loop_mode = Animation.LOOP_LINEAR
 	_animacion.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL  # para sumarle la mirada y el farol
 	_animacion.play("reposo")
@@ -64,10 +64,11 @@ func _vestir(malla: MeshInstance3D) -> void:
 	EstiloComic.agregar_tinta_animada(malla, TINTA, 9.0)
 
 
-## Hace un gesto. Al terminar se queda en la última pose, hasta que se lo suelte con descansar().
-func hacer(nombre: String, mezcla := 0.1, desde := 0.0) -> void:
+## Hace un gesto. Al terminar se queda en la última pose, hasta que se lo suelte con descansar(). en: que dure justo eso.
+func hacer(nombre: String, mezcla := 0.1, desde := 0.0, en := 0.0) -> void:
 	_gesto = nombre
-	_animacion.play(nombre, mezcla)
+	_animacion.stop(true)
+	_animacion.play(nombre, mezcla, dura(nombre) / en if en > 0.0 else 1.0)
 	_animacion.seek(desde, false)
 
 
@@ -96,10 +97,10 @@ func pasar(delta: float) -> void:
 		var va := velocidad.length() + (gira * GIRANDO if gira < 12.0 else 0.0)
 		if va > CAMINA:
 			if _animacion.current_animation != "andar":
-				_animacion.play("andar", 0.15)
+				_animacion.play("andar", 0.08)
 			ritmo = va / VUELTA * dura("andar") * (-1.0 if velocidad.dot(global_basis.z) < -0.5 * velocidad.length() - 0.1 else 1.0)
 		elif _animacion.current_animation != "reposo":
-			_animacion.play("reposo", 0.25)
+			_animacion.play("reposo", 0.14)
 	_animacion.advance(delta * ritmo)
 	_mirar(delta)
 	farol.pasar(delta)

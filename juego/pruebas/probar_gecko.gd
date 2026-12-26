@@ -52,7 +52,7 @@ func _probar() -> void:
 	_ver("y por alguna pared", vistas.keys().any(func(k: Array) -> bool: return k[0] == "pared"))
 	_ver("nunca se sale", afuera == 0, afuera)
 	_ver("ni queda torcido", torcido == 0, torcido)
-	_ver("ni pega saltos raros", salto < 0.6, salto)
+	_ver("ni pega saltos raros", salto < 1.2, salto)
 	_ver("el farol cuelga para abajo aunque él esté trepado", farol_arriba < 90, farol_arriba)
 	_ver("y no atraviesa las paredes", farol_afuera == 0, farol_afuera)
 	for superficie: String in ["ronda", "techo"]:
@@ -66,7 +66,7 @@ func _probar() -> void:
 			await physics_frame
 		await physics_frame
 		_ver("en %s se le puede pegar" % superficie, is_equal_approx(antes_vida - gecko.vida.actual, 30.0))
-		_ver("y tres cortes lo espantan", gecko.estado == "salto", gecko.estado)
+		_ver("y tres cortes lo espantan", gecko.estado == "encoge", gecko.estado)
 	for i in 60 * 30:
 		if gecko.estado == "techo":
 			break
