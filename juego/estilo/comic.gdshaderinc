@@ -3,6 +3,9 @@ uniform sampler2D pintura : source_color, filter_linear_mipmap_anisotropic, repe
 uniform vec3 color : source_color = vec3(1.0);
 uniform float brillo = 0.0;
 uniform float brillo_corte = 0.95;
+// De 0 a 1: pierde el color y queda como la piel recién mudada, sin perder el dibujo (arana/muerte.gd).
+uniform float palidez = 0.0;
+uniform vec3 color_palido : source_color = vec3(0.97, 0.86, 0.70);
 
 #ifdef CORTE
 uniform float corte_z = -1000.0;
@@ -19,9 +22,12 @@ void fragment() {
 		discard;
 	}
 #endif
-	ALBEDO = texture(pintura, UV).rgb * color;
-	EMISSION = vec3(brillo * smoothstep(brillo_corte - 0.006, brillo_corte + 0.006,
+	vec3 c = texture(pintura, UV).rgb * color;
+	float claro = sqrt(dot(c, vec3(0.30, 0.59, 0.11)));
+	ALBEDO = mix(c, color_palido * mix(0.55, 1.0, smoothstep(0.05, 0.70, claro)), palidez);
+	EMISSION = vec3(brillo * (1.0 - palidez) * smoothstep(brillo_corte - 0.006, brillo_corte + 0.006,
 			dot(NORMAL, normalize(vec3(-0.36, 0.55, 0.75)))));
+	EMISSION += ALBEDO * palidez * 0.22;  // que a la sombra también se note
 }
 
 void light() {
