@@ -71,6 +71,24 @@ const AGARRE_DURA := 0.95
 const AGARRE_GIRO := 3.0
 const AGARRE_TIRA := Vector2(13.0, 8.0)  # con qué velocidad sale: para adelante y para arriba
 const AGARRE_LUGAR := 11.0  # si adelante hay menos que esto hasta el vidrio, gira hacia el centro
+## Si la araña se le mete debajo de las pinzas (a menos de esto, de frente) la saca de un empujón, que se desvía. Si entra,
+## la tira para atrás y él sigue enseguida con un patrón.
+const EMPUJA_PEGADA := 5.2
+const EMPUJA_CERCA := ARANA + 3.6 * TAMANO  # hasta acá la alcanza cuando ya salió
+const EMPUJA_FRENTE := 75.0  # grados desde su frente, para cada lado
+const EMPUJA_AVISO := 0.5
+const EMPUJA_DURA := 0.95    # entero, con lo que tarda en reponerse
+const EMPUJA_CADA := 5.0     # como mucho una vez cada tantos segundos
+const EMPUJA_DANO := 8.0
+const EMPUJA_TIRA := Vector2(13.0, 4.5)  # con qué velocidad sale: para atrás y para arriba
+const EMPUJA_SIGUE := 0.2    # si entró, a este rato ya ataca
+## Pegada a su cola no lo deja darse vuelta. Si pasa este rato sin poder, se sacude: gira de golpe hacia ella, con el
+## mismo empujón para todos lados.
+const TRABADO := 0.5
+const TRABADO_CERCA := ARANA + 4.0 * TAMANO
+const SACUDE_GIRO := 9.0     # radianes por segundo
+## Desde qué altura de su cuerpo cortan también las armas, para que no le pasen por encima a la que tiene pegada.
+const CUERPO := 0.8
 ## Cuántas veces seguidas puede repetir el mismo patrón, si tiene otro para elegir.
 const SEGUIDOS := 2
 ## Cuánto antes de pegar brilla el arma, en segundos.

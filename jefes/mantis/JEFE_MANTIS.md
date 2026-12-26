@@ -102,13 +102,15 @@ y los daños; `efecto_hoz.gd`, las medialunas y las hoces del piso. Los números
   `PEGADA` suele hacer el `empujon` (8 de daño, se desvía; si entra la tira para atrás y sigue con otra cadena); o el
   `salto`, que se aleja 5,5 mientras prepara las medialunas (contra la pared no lo hace). El empujón no depende de por
   dónde pasen las hojas: alcanza a la que esté a menos de `EMPUJA_CERCA` y de frente.
+- **Lejos** (v1.17): si la araña se va a más de `RONDA_LEJOS` (11), le da 1,2 s más y se le tira igual; en la fase 1, con el
+  desenvaine, que cruza hasta 20.
 - **Fintas** (`FINTAS`): el 40% de los ataques (55% en la fase 2) frena un golpe con las hojas arriba, brilla un instante,
   espera entre 0,35 y 0,65 s y recién pega, con su aviso de siempre. Mientras amaga la sigue girando.
 - **Finales** (`FINALES`): el 45% de las cadenas (55% en la fase 2) sigue con otra a mitad de camino.
 - **Postura**: aguanta 3. Desviarle un golpe fuerte gasta 1, uno de los chicos 0,3. Al perderla queda 2,4 s descubierta.
 - **Honor**: si le desvían el remate inclina la cabeza; si vence a la araña, la despide con una reverencia.
 
-Pruebas: `probar_ataques_mantis.gd -- golpes|desvio|varia|cubre|caida|pegada|pelea` (se pueden correr a la vez) y `probar_mantis.gd`.
+Pruebas: `probar_ataques_mantis.gd -- golpes|desvio|varia|cubre|caida|pegada|lejos|pelea` (se pueden correr a la vez) y `probar_mantis.gd`.
 Video: `filmar_pelea_mantis.gd`.
 
 ## Cómo camina (v1.02)
