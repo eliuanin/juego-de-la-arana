@@ -12,7 +12,14 @@ const CAE := 28.0
 const VELO := Color(0.40, 0.50, 0.62, 0.18)
 const ENTRA := 1.2
 
+## La del final cubre el jardín entero, cae más despacio y apenas agrisa.
+const MANSA_ANCHO := Vector2(38.0, 26.0)
+const MANSA_CAE := 0.7
+const MANSA_VELO := 0.35
+
 var activa := false
+## La del final: no la llama el sapo ni moja a la araña. Cae sobre este.
+var _sobre: Node3D
 var _gotas := CPUParticles3D.new()
 var _velo := ColorRect.new()
 var _capa := CanvasLayer.new()
@@ -58,6 +65,14 @@ func empezar() -> void:
 	_mojar(true)
 
 
+## Llueve sola, mansa, sobre todo el jardín: el sapo ya es de piedra.
+func empezar_mansa(sobre: Node3D) -> void:
+	_sobre = sobre
+	_gotas.emission_box_extents = Vector3(MANSA_ANCHO.x, 0.5, MANSA_ANCHO.y)
+	_gotas.speed_scale = MANSA_CAE
+	_gotas.emitting = true
+
+
 func parar() -> void:
 	activa = false
 	_gotas.emitting = false
@@ -71,8 +86,11 @@ func _mojar(si: bool) -> void:
 
 
 func _process(delta: float) -> void:
-	_fuerza = move_toward(_fuerza, 1.0 if activa else 0.0, delta / ENTRA)
+	_fuerza = move_toward(_fuerza, MANSA_VELO if _sobre else (1.0 if activa else 0.0), delta / ENTRA)
 	_velo.color = Color(VELO, VELO.a * _fuerza)
+	if _sobre:  # en el medio del terrario
+		global_position = Vector3(0, _sobre.global_position.y + ALTO, 0)
+		return
 	var arana := get_tree().get_first_node_in_group("aranas") as Node3D
 	if arana:
 		global_position = arana.global_position + Vector3.UP * ALTO

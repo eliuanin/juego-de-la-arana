@@ -201,6 +201,9 @@ var _sombra := MeshInstance3D.new()
 var _aura := AuraSapo.new()
 ## La segunda fase: llueve (lluvia_sapo.gd).
 var lluvia := LluviaSapo.new()
+## Jugando muere a su manera (muerte_sapo.gd); lo prende pelea.gd. En una prueba solo se sienta.
+var con_despedida := false
+var adios: MuerteSapo
 var _la_vencio := false
 var _por_rugir := false    # se enojó en medio de un ataque: ruge al terminarlo
 
@@ -1140,3 +1143,8 @@ func _vencido() -> void:
 	Sonidos.tocar(self, "sapo_muerte")
 	_lengua.guardar()
 	modelo.meditar()
+	if con_despedida and not adios:
+		modelo.lengua_afuera = false
+		adios = MuerteSapo.new()
+		add_child(adios)
+		adios.empezar(self)

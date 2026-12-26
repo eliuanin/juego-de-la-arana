@@ -83,6 +83,8 @@ const TOMA_MIRA := 1.1
 const TOMA_CIERRA := Vector2(0.9, 1.45)
 const TOMA_DURA := 5.0
 const TOMA_VUELVE := 1.3
+## Cuando la filman desde afuera (la muerte de un jefe, terrarios/despedida.gd): cuánto tarda en ir hasta esa toma.
+const FILMA_ENTRA := 1.5
 
 ## Cada cuánto busca al enemigo más grande de la pelea, para la vista libre (segundos).
 const CADA_GRANDE := 0.5
@@ -109,6 +111,8 @@ var _presentado: Node3D     # el jefe que se está presentando
 var _toma := 0.0            # de 0 a 1: cuánto manda la toma que lo muestra
 var _toma_lleva := 0.0
 var _toma_desde: Transform3D
+var _filmando := false      # la toma la mueve otro, con filmar()
+var _toma_vuelve := TOMA_VUELVE
 var _sacudon := 0.0
 var _mira := Control.new()
 var _sin_tocar := 0.0
@@ -150,7 +154,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 	if evento is InputEventMouseButton and evento.pressed and siguiendo and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
 			and evento.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 		_atrapar(true)
-	if _presentado:  # hasta que termine de presentarse, la cámara es de él
+	if _presentado or _filmando:  # hasta que termine de presentarse, la cámara es de él
 		return
 	if evento is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		if not fijado:  # fijada, el costado lo maneja sola; el mouse sigue subiendo y bajando
@@ -288,11 +292,42 @@ func _mirar_presentado() -> void:
 		giro += wrapf(rad_to_deg(atan2(-d.x, -d.z)) - giro, -180.0, 180.0)
 
 
+## Otro maneja la cámara: la llama en cada cuadro con el lugar y cuánto se cierra (0 es lo normal). Va hasta ahí de a poco.
+func filmar(desde: Transform3D, cierra: float) -> void:
+	if not _filmando:
+		_filmando = true
+		if not siguiendo:
+			_seguir()
+		soltar()
+	_toma_desde = desde
+	encuadre = cierra
+
+
+## Pasa de una a esa toma, como un corte de cine: cuando yendo de a poco atravesaría al jefe.
+func cortar_a_la_toma() -> void:
+	_toma = 1.0
+	_encuadre = encuadre
+	fov = FOV_BASE - FOV_ENCUADRE * encuadre
+
+
+## Vuelve con la araña en esos segundos, mirando para donde quedó.
+func dejar_de_filmar(tarda: float) -> void:
+	_filmando = false
+	_toma_vuelve = tarda
+	encuadre = 0.0
+	_sin_tocar = 0.0
+
+
 func _pasar_toma(delta: float) -> void:
+	if _filmando:
+		_toma = move_toward(_toma, 1.0, delta / FILMA_ENTRA)
+		return
 	if _presentado and not is_instance_valid(_presentado):
 		presentar(null)
 	if not _presentado:
-		_toma = move_toward(_toma, 0.0, delta / TOMA_VUELVE)
+		_toma = move_toward(_toma, 0.0, delta / _toma_vuelve)
+		if _toma <= 0.0:
+			_toma_vuelve = TOMA_VUELVE
 		return
 	_toma_lleva += delta
 	encuadre = lerpf(TOMA_CIERRA.x, TOMA_CIERRA.y, smoothstep(0.0, TOMA_DURA, _toma_lleva))
@@ -323,13 +358,13 @@ func _process(delta: float) -> void:
 	_reloj += delta
 	_seguir_sola(delta)
 	_pasar_toma(delta)
-	if siguiendo and not _presentado and palanca != Vector2.ZERO:
+	if siguiendo and not _presentado and not _filmando and palanca != Vector2.ZERO:
 		_sin_tocar = 0.0
 		if not fijado:
 			giro -= palanca.x * PALANCA.x * Ajustes.valor("sensibilidad_mando") * delta
 		altura = clampf(altura + palanca.y * PALANCA.y * Ajustes.valor("sensibilidad_mando") * delta, ALTURA_MIN, ALTURA_MAX)
 		_al_instante()
-	_mira.visible = siguiendo and not _presentado and not _vencida()
+	_mira.visible = siguiendo and not _presentado and not _filmando and not _vencida()
 	_falta_mira -= delta
 	if _falta_mira <= 0.0:
 		_falta_mira = CADA_MIRA
@@ -523,7 +558,7 @@ func _seguir_sola(delta: float) -> void:
 	var v := arana.get_real_velocity()
 	var rapida := v.length() > 7.0 and not arana.pegada
 	fov = lerpf(fov, (FOV_RAPIDA if rapida else FOV_BASE) - cierra, 1.0 - exp(-4.0 * delta))
-	if fijado or _presentado or _sin_tocar < SIGUE_DESPUES:
+	if fijado or _presentado or _filmando or _sin_tocar < SIGUE_DESPUES:
 		return
 	var hacia := Vector3.ZERO
 	if arana.pegada and absf(arana._normal_pared.y) < 0.5:

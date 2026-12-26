@@ -132,6 +132,10 @@ var _cubrio := -INF
 var combate: CombateMantis
 var zonas: Array[ZonaGolpeable] = []
 
+## Jugando muere a su manera (muerte_mantis.gd); lo prende pelea.gd. En una prueba solo baja la cabeza.
+var con_despedida := false
+var adios: MuerteMantis
+
 @onready var vida: Vida = $Vida
 @onready var modelo: ModeloMantis = $Modelo
 @onready var postura := Postura.new(vida)
@@ -163,6 +167,10 @@ func entrar(otra_vez: bool) -> void:
 func _physics_process(delta: float) -> void:
 	var arana := get_tree().get_first_node_in_group("aranas") as Arana
 	velocity = Vector3.ZERO
+	if adios:
+		combate.quieta()
+		adios.pasar(delta)
+		return
 	if vida.actual <= 0.0 or not arana:
 		combate.quieta()
 		return
@@ -474,6 +482,11 @@ func _caer() -> void:
 	modelo.vencido = 0.0
 	modelo.rapidez = 1.0
 	collision_layer = CAPA
+	if con_despedida and get_tree().get_first_node_in_group("aranas"):
+		adios = MuerteMantis.new()
+		add_child(adios)
+		adios.empezar(self)
+		return
 	modelo.caer()
 
 

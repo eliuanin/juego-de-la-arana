@@ -5,7 +5,7 @@ extends Node3D
 ## El jefe: cualquier nodo con una "vida".
 @export var jefe: Node3D
 @export var nombre := "Escorpión"
-## Si el nombre es de alguien ("El Viejo Rey de la Arena") y no de un bicho ("Sapo"): los carteles
+## Si el nombre es de alguien ("Antares, el Ronin de la Arena") y no de un bicho ("Sapo"): los carteles
 ## no le agregan "EL" adelante, y usan solo lo que va antes de una coma si la tiene.
 @export var nombre_propio := false
 ## Con qué nombre se guarda la victoria en Progreso, y qué se gana. Vacíos: no deja trofeo.
@@ -13,6 +13,10 @@ extends Node3D
 @export var premio := ""
 ## La forma de su barra de vida.
 @export var barra := BarraJefe.Forma.COLA
+
+## Cuando cae el jefe la cámara sale a mirar el terrario desde afuera: desde dónde, y qué mira.
+@export var afuera_desde := Vector3(60, 36, 85)
+@export var afuera_mira := Vector3(0, 4, -10)
 
 @onready var arana: Arana = $Arana
 @onready var texto: Label = $Textos/Vida
@@ -24,6 +28,13 @@ const ESPERA_CARTEL := 1.4
 const CARTEL_ARRIBA := 110.0
 
 var cartel := Label.new()
+## El jefe muere con su escena (despedida.gd). Solo jugando: en una prueba el cartel sale en el momento.
+var con_despedida := false:
+	set(si):
+		con_despedida = si and "con_despedida" in jefe
+		if "con_despedida" in jefe:
+			jefe.con_despedida = con_despedida
+var despedida: Despedida
 var _otra_lista := false
 var _barra: BarraJefe
 ## Se empezó de nuevo: la entrada del jefe ya se vio, va la corta.
@@ -55,6 +66,7 @@ func _ready() -> void:
 	arana.vida.agotada.connect(_terminar.bind(("TE VENCIÓ " if nombre_propio else "TE VENCIÓ EL ") + corto))
 	var vencido := ("¡VENCISTE A %s!" if nombre_propio else "¡VENCISTE AL %s!") % corto
 	jefe.vida.agotada.connect(_terminar.bind(vencido.replace("¡VENCISTE A EL ", "¡VENCISTE AL ")))
+	con_despedida = get_tree().current_scene == self
 	var otra_vez := _de_nuevo
 	_de_nuevo = false
 	# solo jugando: una prueba que arma la escena suelta encuentra al jefe ya listo
@@ -108,18 +120,18 @@ func _otra(evento: InputEvent) -> bool:
 
 
 func _terminar(mensaje: String) -> void:
-	if cartel.visible:
+	if cartel.visible or despedida:
 		return
-	create_tween().set_ignore_time_scale().tween_callback(func() -> void: _otra_lista = true).set_delay(ESPERA_OTRA)
 	var vencida := arana.vida.actual <= 0.0
 	var otra := "\nEnter%s: pelear de nuevo" % ("" if Input.get_connected_joypads().is_empty() else (" o A" if vencida else " o Vista"))
 	cartel.text = mensaje + otra
-	if arana.vida.actual > 0.0 and trofeo and Progreso.vencer(trofeo):
+	if not vencida and trofeo and Progreso.vencer(trofeo):
 		cartel.text = mensaje + "\n" + premio + otra
 		cartel.add_theme_font_size_override("font_size", 44)
-	cartel.show()
-	# después de que se oiga cómo cae el vencido
-	create_tween().tween_callback(Sonidos.tocar.bind(self, "derrota" if arana.vida.actual <= 0.0 else "victoria")).set_delay(1.2)
+	if con_despedida and not vencida:
+		_despedir()
+		return
+	_mostrar_cartel()
 	if vencida:  # primero se la ve caer; el cartel va arriba, para no taparla. Empezar de nuevo se puede igual
 		cartel.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		cartel.offset_top = CARTEL_ARRIBA
@@ -127,6 +139,30 @@ func _terminar(mensaje: String) -> void:
 		cartel.create_tween().tween_property(cartel, "modulate:a", 1.0, 0.6).set_delay(ESPERA_CARTEL)
 		arana.controlada = false
 		arana.direccion = Vector2.ZERO
+
+
+## espera: cuánto tarda el sonido, para que antes se oiga cómo cae el vencido.
+func _mostrar_cartel(espera := 1.2) -> void:
+	create_tween().set_ignore_time_scale().tween_callback(func() -> void: _otra_lista = true).set_delay(ESPERA_OTRA)
+	cartel.show()
+	create_tween().tween_callback(Sonidos.tocar.bind(self, "derrota" if arana.vida.actual <= 0.0 else "victoria")).set_delay(espera)
+
+
+## La muerte del jefe, el terrario visto desde afuera con el cartel, y de vuelta con la araña.
+func _despedir() -> void:
+	despedida = Despedida.new()
+	despedida.jefe = jefe
+	despedida.arana = arana
+	despedida.desde = afuera_desde
+	despedida.mirando = afuera_mira
+	despedida.afuera.connect(func() -> void:
+		cartel.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		cartel.offset_top = CARTEL_ARRIBA * 0.5
+		cartel.modulate.a = 0.0
+		cartel.create_tween().tween_property(cartel, "modulate:a", 1.0, 0.5)
+		_barra.hide()
+		_mostrar_cartel(0.05))
+	add_child(despedida)
 
 
 func _letra(l: Label, tamano: int) -> void:
