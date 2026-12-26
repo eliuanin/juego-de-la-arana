@@ -16,6 +16,8 @@ nombre = "La Mantis"
 nombre_propio = true
 barra = 0
 trofeo = "mantis"
+afuera_desde = Vector3(34, 13, 66)
+afuera_mira = Vector3(0, 14, 0)
 premio = "Sus garras fantasma y sus brazos te esperan en tu terrario"
 
 [node name="Terrario" parent="." instance=ExtResource("1")]

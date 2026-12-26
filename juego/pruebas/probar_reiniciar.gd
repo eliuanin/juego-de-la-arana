@@ -83,6 +83,8 @@ func _probar() -> void:
 	_comprobar(await _con_uno(JOY_BUTTON_A, true), "y la A del mando también")
 	await _vencer(current_scene.jefe)
 	await create_timer(1.1, true, false, true).timeout
+	_comprobar(not await _con_uno(JOY_BUTTON_BACK, true), "mientras muere el jefe, Vista saltea la escena y no empieza de nuevo")
+	await create_timer(1.1, true, false, true).timeout
 	_comprobar(not await _con_uno(JOY_BUTTON_A, true), "si ganó, la A es saltar")
 	_comprobar(await _con_uno(JOY_BUTTON_BACK, true), "  y empieza de nuevo con Vista")
 	print("OK" if fallas == 0 else "FALLAS: %d" % fallas)

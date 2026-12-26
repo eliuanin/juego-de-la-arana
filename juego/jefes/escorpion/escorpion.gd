@@ -3,6 +3,11 @@ extends CharacterBody3D
 ## Lo que se ve está en modelo_escorpion.gd; los números de los ataques, en ataques_escorpion.gd.
 
 signal murio
+
+## Jugando muere a su manera (muerte_escorpion.gd); lo prende pelea.gd. En una prueba cae donde está.
+var con_despedida := false
+var adios: MuerteEscorpion
+var _ultima_cria := Vector3.INF     # dónde cayó la última que le mataron
 signal ataco(nombre: String)
 signal empezo_patron(nombre: String)
 ## Salió de la cueva y se alza: acá va su nombre.
@@ -301,6 +306,10 @@ func colocar(lugar: Vector3, angulo := 0.0) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if adios:
+		_crecer_pinza(delta)
+		adios.pasar(delta)
+		return
 	var ritmo := 1.0
 	_sin_reaccion -= delta
 	postura.actualizar(delta)
@@ -1454,13 +1463,21 @@ func _morir() -> void:
 	_terminar_enterrar()
 	if colas:
 		colas.soltar_todo()
-	for c in crias:
-		if is_instance_valid(c):
-			c.vida.recibir(Golpe.new(10.0))
+	if not con_despedida:
+		for c in crias:
+			if is_instance_valid(c):
+				c.vida.recibir(Golpe.new(10.0))
 	estado = Estado.MUERTO
 	modelo.gestos = {}
 	_soltar_ataque()
 	modelo.quitar_zonas()
+	if con_despedida:
+		_crias_pendientes = 0
+		adios = MuerteEscorpion.new()
+		add_child(adios)
+		adios.empezar(self, crias, _ultima_cria)
+		murio.emit()
+		return
 	modelo.reproducir("muerte", 0.1, true)
 	Sonidos.tocar(self, "escorpion_muerte")
 	murio.emit()
@@ -1942,6 +1959,9 @@ var _crias_pendientes := 0
 
 
 func _cuidar_crias(delta: float) -> void:
+	for c in crias:
+		if is_instance_valid(c) and c.muerta():
+			_ultima_cria = c.global_position
 	crias = crias.filter(func(c: Node3D) -> bool: return is_instance_valid(c) and not c.muerta())
 	if fase < 3 or estado == Estado.MUERTO:
 		return

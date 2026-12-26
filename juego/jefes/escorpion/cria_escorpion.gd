@@ -179,5 +179,20 @@ func _morir() -> void:
 	t.tween_callback(queue_free)
 
 
+## El grande se muere: deja de pelear y nadie le puede pegar. Desde acá la mueve muerte_escorpion.gd.
+func rendirse() -> void:
+	set_physics_process(false)
+	_empuje = Vector3.ZERO
+	for z in find_children("*", "ZonaGolpeable", true, false):
+		z.collision_layer = 0
+		z.remove_from_group("objetivos")
+
+
+## Mueve las patas (1) o se queda quieta (0).
+func andar(cuanto: float) -> void:
+	if _animacion:
+		_animacion.speed_scale = 2.2 * cuanto
+
+
 func muerta() -> bool:
 	return _muerta

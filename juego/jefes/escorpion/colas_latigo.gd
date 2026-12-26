@@ -27,6 +27,10 @@ class Latigo:
 var latigos: Array[Latigo] = []
 var crecida := 0.0               # 0 recién brotada, 1 entera
 var enterrada := 0.0
+## De 0 a 1: sin fuerza, tiradas en el piso detrás de él (muerte_escorpion.gd).
+var caidas := 0.0
+## De 0 a 1: una de cada lado, por encima del lomo, tapando a las crías.
+var abriga := 0.0
 var _tiempo := 0.0
 var _base := Transform3D.IDENTITY
 
@@ -119,6 +123,13 @@ func _quieta(l: Latigo) -> Vector3:
 		var piso := _base.origin + (atras * 1.5 + lado * 0.8) * TAMANO
 		piso.y = _base.origin.y - 5.0 * TAMANO
 		p = p.lerp(piso, enterrada)
+	if caidas > 0.0:
+		var tirada := _base.origin + (atras * 2.6 + lado * 1.1) * TAMANO
+		tirada.y = (get_parent() as Node3D).global_position.y + 0.25
+		p = p.lerp(tirada, smoothstep(0.0, 1.0, caidas))
+	if abriga > 0.0:
+		var encima := (get_parent() as Node3D).global_transform * (Vector3(l.lado * 0.75, 1.25, 0.5) * TAMANO)
+		p = p.lerp(encima, abriga)
 	return _base.origin.lerp(p, crecida)
 
 

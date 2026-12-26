@@ -39,6 +39,20 @@ var entrecerrado := 0.0
 ## Enojado respira más corto.
 var agitado := false
 
+## De 1 a 0: cuánto le queda de vida cuando se vuelve piedra. En 0 no se mueve más.
+var vivo := 1.0
+## De 0 a 1: se le escapa la lengua y queda colgando. Es otra malla, porque la de la boca es dura y no se dobla.
+var lengua_floja := 0.0
+const FLOJA_COLOR := Color("d8345a")
+## Por dónde pasa: para afuera (desde la mitad de la boca) y para abajo, en unidades del modelo.
+const FLOJA_CURVA: Array[Vector2] = [Vector2(0.9, 0.0), Vector2(1.34, -0.02), Vector2(1.60, -0.16), Vector2(1.68, -0.50), Vector2(1.63, -0.95), Vector2(1.66, -1.30)]
+const FLOJA_ANCHO := 0.38
+## Los párpados: media bola que baja por delante del ojo. Radio, y desde qué ángulo hasta cuál.
+const PARPADO_RADIO := 0.505
+const PARPADO_BAJA := Vector2(-1.45, 0.50)
+const PARPADO_TARDA := 1.6
+const PARPADO_COLOR := Color("7d7f41")
+
 ## Mientras la lanza no se le ve también la de adentro de la boca.
 var lengua_afuera := false
 
@@ -57,7 +71,9 @@ var _respiro := 0.0
 var _giro := 0.0
 var _parpado := 0.0          # cuánto lleva del parpadeo en curso; < 0 = ojos abiertos
 var _proximo_parpadeo := 2.0
-var _ojos_cerrados := false
+var _parpados: Array[Node3D] = []
+var _baja_parpado := 0.0
+var _floja: MeshInstance3D
 var _encaje := 0.0
 var _entrecerrado := 0.0
 var _azar := RandomNumberGenerator.new()
@@ -82,7 +98,9 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	_caminar()
+	delta *= vivo
+	if vivo > 0.0:
+		_caminar()
 	_huesos.reset_bone_poses()  # los gestos se suman a la animación, no a los del cuadro anterior
 	animacion.advance(_sin_pasarse(delta))
 	_estirado = lerpf(_estirado, estirado, 1.0 - exp(-14.0 * delta))
@@ -142,9 +160,15 @@ func _gestos(delta: float) -> void:
 		if _parpado >= PARPADEO:
 			_parpado = -1.0
 	_entrecerrado = move_toward(_entrecerrado, entrecerrado, delta)
-	cerrado = 1.0 if _ojos_cerrados else maxf(cerrado, 0.45 * _entrecerrado)
+	cerrado = 0.0 if _parpados else maxf(cerrado, 0.45 * _entrecerrado)
 	if lengua_afuera:  # la que cuelga de la boca se guarda: la que se ve es la lanzada (lengua.gd)
 		_huesos.set_bone_pose_scale(_lengua, Vector3.ONE * 0.01)
+	if lengua_floja > 0.0:
+		_colgar_lengua()
+	if _parpados:
+		_baja_parpado = minf(_baja_parpado + delta / PARPADO_TARDA, 1.0)
+		for p in _parpados:
+			p.rotation.x = lerpf(PARPADO_BAJA.x, PARPADO_BAJA.y, smoothstep(0.0, 1.0, _baja_parpado))
 	for ojo in _ojos:
 		_huesos.set_bone_pose_scale(ojo, Vector3(1.0, 1.0 - 0.88 * cerrado, 1.0))
 
@@ -171,8 +195,85 @@ func encajar() -> void:
 func meditar() -> void:
 	descansar()
 	hacer("vencido", "")
-	_ojos_cerrados = true
+	_poner_parpados()
 	mirar_a = Vector3.INF
+
+
+## Media bola del color de la piel en cada ojo, que gira hasta taparlo.
+func _poner_parpados() -> void:
+	if _parpados:
+		return
+	for ojo in _ojos:
+		var union := BoneAttachment3D.new()
+		union.bone_idx = ojo
+		_huesos.add_child(union)
+		var bola := SphereMesh.new()
+		bola.radius = PARPADO_RADIO
+		bola.height = PARPADO_RADIO
+		bola.is_hemisphere = true
+		bola.radial_segments = 28
+		bola.rings = 12
+		var m := MeshInstance3D.new()
+		m.name = "Parpado"
+		m.mesh = bola
+		m.material_override = EstiloComic.pintura(null, PARPADO_COLOR)
+		var ejes := Node3D.new()  # los del modelo: arriba es arriba y el frente es el frente
+		ejes.basis = _huesos.get_bone_global_rest(ojo).basis.orthonormalized().inverse()
+		union.add_child(ejes)
+		ejes.add_child(m)
+		EstiloComic.agregar_tinta(m, 0, 2.6, 8.0)
+		m.rotation.x = PARPADO_BAJA.x
+		_parpados.append(m)
+
+
+## La lengua colgando: una cinta gruesa que crece por FLOJA_CURVA. Se rehace mientras cae.
+func _colgar_lengua() -> void:
+	if not _floja:
+		_floja = MeshInstance3D.new()
+		_floja.name = "LenguaFloja"
+		_floja.mesh = ArrayMesh.new()
+		_floja.material_override = EstiloComic.pintura(null, FLOJA_COLOR, 0.35, 0.93)
+		_huesos.add_child(_floja)
+	var mide := lengua_floja
+	if _floja.get_meta("mide", -1.0) == mide:
+		return
+	_floja.set_meta("mide", mide)
+	var boca := _huesos.get_bone_global_pose(_lengua).origin
+	var curva := Curve2D.new()
+	for i in FLOJA_CURVA.size():
+		var va := (FLOJA_CURVA[mini(i + 1, FLOJA_CURVA.size() - 1)] - FLOJA_CURVA[maxi(i - 1, 0)]) / 6.0
+		curva.add_point(FLOJA_CURVA[i], -va, va)
+	var hasta := curva.get_baked_length() * maxf(mide, 0.05)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const FILAS := 18
+	const LADOS := 14
+	for i in FILAS + 1:
+		var s := float(i) / FILAS
+		var p := curva.sample_baked(hasta * s)
+		var d := (curva.sample_baked(hasta * minf(s + 0.03, 1.0)) - curva.sample_baked(hasta * maxf(s - 0.03, 0.0))).normalized()
+		var grueso := sqrt(maxf(1.0 - pow(maxf(s - 0.78, 0.0) / 0.22, 2.0), 0.0)) * lerpf(0.85, 1.1, s)
+		for k in LADOS:
+			var a := TAU * k / LADOS
+			var lejos := Vector3(cos(a) * FLOJA_ANCHO, 0, 0) + Vector3(0, d.x, -d.y) * sin(a) * FLOJA_ANCHO * 0.32
+			st.add_vertex(boca + Vector3(0, p.y, p.x) + lejos * grueso)
+	for i in FILAS:
+		for k in LADOS:
+			var a := i * LADOS + k
+			var b := i * LADOS + (k + 1) % LADOS
+			for v: int in [a, a + LADOS, b, b, a + LADOS, b + LADOS]:
+				st.add_index(v)
+	st.generate_normals()
+	(_floja.mesh as ArrayMesh).clear_surfaces()
+	st.commit(_floja.mesh)
+	for viejo in _floja.get_children():
+		viejo.free()
+	EstiloComic.agregar_tinta(_floja, 0, 2.2, 8.0)
+
+
+## Un golpe suave en el tambor, sin levantar las manos: apenas se le mueve la panza.
+func latir() -> void:
+	_temblor = 0.45
 
 
 ## Suelta lo que esté haciendo y vuelve a respirar.
@@ -204,6 +305,15 @@ func duracion(nombre: String) -> float:
 ## Dónde nace la lengua, en el mundo.
 func lugar_boca() -> Vector3:
 	return _huesos.global_transform * _huesos.get_bone_global_pose(_lengua).origin + Vector3.UP * 0.45
+
+
+## Arriba de la cabeza y arriba del tambor, en el mundo: donde se para la ranita (muerte_sapo.gd).
+func lugar_cabeza() -> Vector3:
+	return _huesos.global_transform * _huesos.get_bone_global_pose(_cabeza) * Vector3(0, 1.6, 0)
+
+
+func lugar_tambor() -> Vector3:
+	return _huesos.global_transform * _huesos.get_bone_global_pose(_huesos.find_bone("tambor_2")).origin
 
 
 ## Dónde está una mano ("L" o "R"), en el mundo.

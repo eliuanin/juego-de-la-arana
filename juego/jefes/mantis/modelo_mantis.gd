@@ -69,6 +69,14 @@ var vencido := 0.0
 var temblor := 0.0
 ## Las hoces: 1 bien abiertas a los costados, -1 cruzadas adelante. 0 es su lugar.
 var hoces_abiertas := 0.0
+## Al morir: cuánto queda de cada hoz, de 0 a 1, y cuánto apoya la izquierda en ese lugar del mundo (muerte_mantis.gd).
+var hoz_mide := {"L": 1.0, "R": 1.0}
+var apoya_hoz := 0.0
+var apoya_en := Vector3.ZERO
+## Apoyándola, cuánto se puede encoger o estirar para llegar justo.
+const APOYA_MIDE := Vector2(0.45, 1.25)
+## Arrodillada: cuánto baja más que agazapada.
+const ARRODILLADA := 2.1
 ## Hacia dónde mira, en el mundo. INF: de frente.
 var mirar_a := Vector3.INF
 
@@ -148,6 +156,7 @@ func _process(delta: float) -> void:
 		_vuelan.advance(delta * rapidez)
 		_abrir_brazos_de_hoces()
 		_poner_hoces()
+		_apoyar_hoces()
 
 
 ## Hace un ataque una vez y vuelve sola al reposo. Los nombres, en ataques_mantis.gd.
@@ -256,6 +265,38 @@ func caer() -> void:
 	t.tween_property(_ojos.material_override, "albedo_color", Color(0.12, 0.10, 0.12), 1.0)
 	t.tween_method(_abrir, 1.0, 0.02, 0.8).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	t.chain().tween_callback(_hoces.hide)
+
+
+## De 0 a 1: se arrodilla, baja la cabeza y se le apagan los ojos, sin caerse. No hace falta que tenga hoces.
+func rendirse(cuanto: float) -> void:
+	_vencida = 0.75 * cuanto
+	agazapada = ARRODILLADA * cuanto
+	(_ojos.material_override as StandardMaterial3D).albedo_color = Color.WHITE.lerp(Color(0.12, 0.10, 0.12), smoothstep(0.5, 1.0, cuanto))
+
+
+func con_hoces() -> bool:
+	return _hoces.visible
+
+
+func apagar_hoces() -> void:
+	_abrir(0.02)
+	_hoces.hide()
+
+
+## Achica cada hoz desde donde nace, y lleva la punta de la izquierda hasta "apoya_en".
+func _apoyar_hoces() -> void:
+	for lado: String in ["L", "R"]:
+		var b := _huesos_hoces.find_bone("hoz1_" + lado)
+		if lado == "L" and apoya_hoz > 0.0:
+			var g := _huesos_hoces.get_bone_global_pose(b)
+			var al_hueso := _huesos_hoces.global_transform.affine_inverse()
+			var punta := al_hueso * hoja("L")[1] - g.origin
+			var meta := al_hueso * apoya_en - g.origin
+			var giro := Quaternion.IDENTITY.slerp(Quaternion(punta.normalized(), meta.normalized()), apoya_hoz)
+			var mide := lerpf(1.0, clampf(meta.length() / punta.length(), APOYA_MIDE.x, APOYA_MIDE.y), apoya_hoz)
+			_huesos_hoces.set_bone_global_pose(b, Transform3D(Basis(giro).scaled(Vector3.ONE * mide) * g.basis, g.origin))
+		if hoz_mide[lado] < 1.0:
+			_huesos_hoces.set_bone_pose_scale(b, _huesos_hoces.get_bone_pose_scale(b) * maxf(hoz_mide[lado], 0.001))
 
 
 ## Se inclina y vuelve. "hondo" 1 es la reverencia del saludo; menos, un gesto con la cabeza.
