@@ -443,6 +443,23 @@ func _libre_alrededor(lugar: Vector3) -> Vector3:
 	return lugar
 
 
+## Si algo que recién apareció la agarró adentro (la estatua del sapo), la corre al lugar libre más cercano.
+func salir_de_adentro(cosa: CollisionObject3D) -> void:
+	var choque: CollisionShape3D = $Choque
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = choque.shape
+	q.transform = choque.global_transform
+	q.collision_mask = cosa.collision_layer
+	q.exclude = [get_rid()]
+	for r in get_world_3d().direct_space_state.intersect_shape(q, 8):
+		if r.collider == cosa:
+			soltarse()
+			var lugar := global_position
+			lugar.y = minf(lugar.y, cosa.global_position.y + 0.1)
+			colocar(_libre_alrededor(lugar))
+			return
+
+
 ## Si quedó arriba de la tapa del terrario (o metida en ella), la vuelve adentro, cayendo. Devuelve si la movió.
 func _bajo_la_tapa() -> bool:
 	var terrario := get_tree().get_first_node_in_group("terrario") as Node3D

@@ -87,9 +87,19 @@ const DESCANSO := {"golpe_tambor": 0.7, "golpe_doble": 1.0, "salto": 1.6, "lengu
 ## El costado izquierdo (+X) es de piedra: un corte de katana ahí hace esta parte del daño. Desde dónde empieza.
 const PIEDRA_DANO := 0.5
 const PIEDRA_DESDE := 1.2
-## Cuánto gira por segundo, en radianes, y con cuánto error se conforma para atacar.
-const GIRO := 1.9
+## Cuánto gira por segundo, en radianes: es pesado, y corriendo alrededor o con una telaraña se le gana el costado.
+## Gira siempre dando pasos (modelo_sapo.gd): empuja cuando tiene una pata en el aire y casi se frena al apoyarla.
+const GIRO := 0.7
+## Con cuánto error se conforma para atacar, y con cuánto si ya la esperó un rato en medio de un combo.
 const DE_FRENTE := 0.3
+const DE_COSTADO := 0.7
+## Lo que tira sale para adelante: a lo sumo así de torcido. Parada de costado no le llega.
+const TUERCE := 0.7
+## Si en este rato no la puede poner de frente, porque ella le sigue ganando el costado, salta.
+const PACIENCIA := 2.0
+## En el aire sí gira rápido, para caer mirando a donde va; menos si salta casi en el lugar.
+const GIRO_AIRE := 3.5
+const GIRO_AIRE_DESDE := 3.0
 
 ## Salto: se agacha, vuela y cae.
 const SALTO_AVISO := 0.75
@@ -267,6 +277,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_t += delta
 	_reloj += delta
+	modelo.gira = 0.0
 	_mirarla()
 	modelo.lengua_afuera = _lengua.visible
 	_sacarla_de_adentro()
@@ -302,18 +313,20 @@ func _physics_process(delta: float) -> void:
 func _descansar(delta: float) -> void:
 	_descanso -= delta
 	var arana := _rival()
-	modelo.girando = false
 	if not ataca or not arana or presentandose:
 		return
 	var falta := _girar(delta, arana.global_position)
-	modelo.girando = falta > 0.12
 	if _descanso > 0.0:
 		return
 	if _combo.is_empty():
 		_combo = _elegir(arana).duplicate()
 		_combo_largo = _combo.size() > 1
-	var paso := _ajustar(_combo[0], arana, falta)
-	if paso in ["salto", "inflar"] or falta < (1.0 if paso == "manotazo" else DE_FRENTE) or (_combo_largo and _descanso < -COMBO_GIRA):
+	var paso := _ajustar(_combo[0], arana)
+	var espero := _combo_largo and _descanso < -COMBO_GIRA
+	var alcanza := DE_COSTADO if espero else DE_FRENTE
+	if paso == "manotazo":
+		alcanza = MANOTAZO_ANGULO if espero else 1.0
+	if paso in ["salto", "inflar"] or falta < alcanza:
 		_combo.pop_front()
 		atacar(paso)
 
@@ -346,13 +359,16 @@ func _elegir(arana: Arana) -> Array:
 
 
 ## El combo es siempre el mismo, pero no pega al aire: si ella se escapó del manotazo salta, y si la lengua no
-## llega (o ya la tiene encima) cambia ese paso.
-func _ajustar(paso: String, arana: Arana, falta: float) -> String:
+## llega (o ya la tiene encima) cambia ese paso. Si no la puede poner de frente, también salta.
+func _ajustar(paso: String, arana: Arana) -> String:
 	var lejos := _lejos(arana)
 	var alta := arana.global_position.y - global_position.y
+	if _descanso < -PACIENCIA and paso != "inflar":  # se cansó de buscarla
+		_combo.assign(["salto"])
+		return "salto"
 	match paso:
 		"manotazo":
-			if lejos > MANOTAZO_ALCANCE + 1.0 or alta > MANOTAZO_ALTO or (falta > MANOTAZO_ANGULO and _descanso < -COMBO_GIRA):
+			if lejos > MANOTAZO_ALCANCE + 1.0 or alta > MANOTAZO_ALTO:
 				_combo.assign(["salto"])
 				return "salto"
 		"lengua":
@@ -376,7 +392,6 @@ func atacar(nombre: String) -> void:
 	_hecho = false
 	_agarrada = false
 	_numero = 0
-	modelo.girando = false
 	var arana := _rival()
 	_meta = arana.global_position if arana else to_global(Vector3(0, 0, 10))
 	if nombre == "lengua" or (nombre != "inflar" and randf() < 0.5):  # gruñe antes, pero no siempre
@@ -445,7 +460,7 @@ func _dar_manotazo(delta: float) -> void:
 	if arana and _t < MANOTAZO_PEGA / _ritmo - APUNTA_HASTA:  # no la deja de frente: la deja del lado de la mano
 		var d := _plano(arana.global_position - global_position)
 		if d.length() > 1.0:
-			rotation.y = rotate_toward(rotation.y, atan2(d.x, d.y) - lado * MANOTAZO_LADO, GIRO * delta)
+			_rotar(delta, atan2(d.x, d.y) - lado * MANOTAZO_LADO)
 	if not _hecho and _t >= MANOTAZO_PEGA / _ritmo:
 		_hecho = true
 		var cae := to_global(MANOTAZO_CAE * Vector3(lado, 1.0, 1.0))
@@ -532,6 +547,7 @@ func _largar(a: Dictionary, desvio: float) -> void:
 		hacia.y = 0.0
 	if _plano(hacia).length() < 0.5:  # justo encima del tambor
 		hacia = global_basis.z
+	hacia = _para_adelante(hacia)
 	var onda := OndaRecta.new()
 	onda.dano = a.dano
 	onda.fuerza = a.fuerza
@@ -548,7 +564,9 @@ func _largar(a: Dictionary, desvio: float) -> void:
 func _saltar() -> void:
 	if not _hecho:
 		modelo.estirado = 0.94
-		_apuntar(get_physics_process_delta_time())
+		var arana := _rival()  # agachado no gira: se da vuelta en el aire
+		if arana:
+			_meta = arana.global_position
 		if _t >= SALTO_AVISO / _ritmo:
 			_despegar()
 		return
@@ -556,6 +574,9 @@ func _saltar() -> void:
 	var s := clampf(t / _dura, 0.0, 1.0)
 	if _volando:
 		global_position = _en_vuelo(t)
+		var va := _plano(_meta - _desde)
+		if va.length() > GIRO_AIRE_DESDE:
+			rotation.y = rotate_toward(rotation.y, atan2(va.x, va.y), GIRO_AIRE * get_physics_process_delta_time())
 		modelo.estirado = VUELO_ESTIRADO if s < 0.8 else 1.0
 		(_sombra.material_override as ShaderMaterial).set_shader_parameter("lleno", s)
 		if s >= 1.0:
@@ -755,7 +776,7 @@ func _lamer(delta: float) -> void:
 
 func _tirar_lengua() -> void:
 	var boca: Vector3 = modelo.lugar_boca()
-	var hacia := _meta + Vector3.UP * 0.8 - boca
+	var hacia := _para_adelante(_meta + Vector3.UP * 0.8 - boca)
 	var hasta := boca + hacia.normalized() * minf(hacia.length() + 1.5, LENGUA_ALCANCE)
 	hasta.y = maxf(hasta.y, 0.5)
 	# un farol o una piedra en el medio la frena
@@ -1105,8 +1126,22 @@ func _girar(delta: float, hacia: Vector3) -> float:
 	var d := _plano(hacia - global_position)
 	if d.length() < 1.0:
 		return 0.0
-	rotation.y = rotate_toward(rotation.y, atan2(d.x, d.y), GIRO * delta)
-	return absf(angle_difference(rotation.y, atan2(d.x, d.y)))
+	return _rotar(delta, atan2(d.x, d.y))
+
+
+## Gira de a pasos hasta quedar mirando a ese ángulo. Devuelve cuánto le falta.
+func _rotar(delta: float, angulo: float) -> float:
+	var falta := angle_difference(rotation.y, angulo)
+	if absf(falta) > (0.02 if modelo.pisando() else 0.12):  # por tan poco no levanta una pata
+		modelo.gira = signf(falta)
+		rotation.y = rotate_toward(rotation.y, angulo, GIRO * modelo.empuje() * delta)
+	return absf(angle_difference(rotation.y, angulo))
+
+
+## Esa dirección, pero torcida como mucho TUERCE respecto de para dónde está parado.
+func _para_adelante(hacia: Vector3) -> Vector3:
+	var torcido := angle_difference(rotation.y, atan2(hacia.x, hacia.z))
+	return hacia.rotated(Vector3.UP, clampf(torcido, -TUERCE, TUERCE) - torcido)
 
 
 func _armar_sombra() -> void:

@@ -145,7 +145,22 @@ func _al_modelo() -> Transform3D:
 	return global_transform.affine_inverse() * _huesos.global_transform
 
 
+## Mientras ataca se mueve en los pasos de la física: si no, con pocos cuadros por segundo la hoja saltaba de un lado al otro
+## y a veces no tocaba a la araña. Lo prende combate_mantis.gd.
+var con_la_fisica := false
+
+
 func _process(delta: float) -> void:
+	if not con_la_fisica:
+		_mover(delta)
+
+
+func _physics_process(delta: float) -> void:
+	if con_la_fisica:
+		_mover(delta)
+
+
+func _mover(delta: float) -> void:
 	_medir(delta)
 	_huesos.reset_bone_poses()  # los gestos se suman a la animación, no a los del cuadro anterior
 	_animacion.advance(delta * rapidez)

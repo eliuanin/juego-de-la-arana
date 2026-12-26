@@ -82,6 +82,21 @@ const FASE2 := {
 }
 
 
+## Cómo se anuncia cada cadena, para que se distinga una de otra (pedido de DrSaper): antes de arrancar, o de pasar a otra,
+## se clava en una pose que es solo de esa. posa: si la pose es una animación aparte ("pose_" y el nombre), desde qué
+## momento sigue el ataque; si no está, la pose ya es su arranque. suena: su sonido, cuánto más fuerte y en qué tono.
+const ANUNCIOS := {
+	"combo": {"posa": 0.2, "suena": ["desvio", -2.0, 1.45]},
+	"tijera": {"posa": 0.2, "suena": ["escorpion_tenaza", 2.0, 1.5]},
+	"rafaga": {"suena": ["rafaga", 10.0, 1.5]},
+	"desenvaine": {"suena": ["guardia", 2.0, 0.6]},
+	"combo_largo": {"posa": 0.15, "suena": ["cargada", 0.0, 1.3]},
+	"gancho": {"posa": 0.15, "suena": ["madera_cruje", 12.0, 0.8]},
+	"medialunas": {"posa": 0.25, "suena": ["rafaga", 11.0, 0.8]},
+	"clavada": {"suena": ["tambor_doble", 0.0, 0.7]},
+}
+
+
 ## Las fintas: cuál de los golpes de cada ataque puede amagar. Se frena con las hojas arriba, brilla un instante, y recién
 ## después pega, con su aviso de siempre: el que esquivó o desvió con el amague queda regalado.
 const FINTAS := {

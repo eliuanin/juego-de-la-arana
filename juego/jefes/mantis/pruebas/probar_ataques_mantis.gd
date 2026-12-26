@@ -83,6 +83,10 @@ func _de_la_fase(fase: int) -> Array:
 
 
 func _probar_golpes() -> void:
+	for lista: Dictionary in Mantis.ATAQUES:
+		for nombre: String in lista:
+			if nombre not in ["empujon", "salto"]:
+				_ver("%s: tiene su anuncio" % nombre, AtaquesMantis.ANUNCIOS.has(nombre))
 	for fase: int in [1, 2]:
 		await _armar(fase)
 		for nombre: String in _de_la_fase(fase):
@@ -332,8 +336,8 @@ func _probar_caida() -> void:
 func _probar_pelea() -> void:
 	await _armar(1)
 	mantis.ataca = true
-	mantis.combate.fintas = [0.4, 0.55]
-	mantis.combate.finales = [0.45, 0.55]
+	mantis.combate.fintas = [0.3, 0.4]
+	mantis.combate.finales = [0.2, 0.3]
 	mantis.azar.seed = 9
 	arana.vida.inmortal = true
 	var usados := {}

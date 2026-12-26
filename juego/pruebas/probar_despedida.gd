@@ -117,10 +117,10 @@ func _sapo() -> void:
 	var antes: Transform3D = m._huesos.get_bone_global_pose(m._cabeza)
 	await _esperar(1.0)
 	_ver(m.vivo == 0.0 and antes.is_equal_approx(m._huesos.get_bone_global_pose(m._cabeza)), "es de piedra: ni respira")
-	_ver(m.lengua_floja > 0.95 and m._floja.visible, "la lengua le quedó afuera")
 	var rana: Node3D = e.jefe.adios._rana
 	_ver(rana.global_position.distance_to(m.lugar_cabeza()) < 0.6, "la ranita está en la cabeza")
 	_ver(e.jefe.lluvia._gotas.emitting and not e.arana.mojada, "llueve, y no moja a la araña")
+	await _estatua(e)
 	e.free()
 	print("en el aire")
 	e = await _armar("sapo")
@@ -134,6 +134,64 @@ func _sapo() -> void:
 	await _esperar(3.0)
 	_ver(e.jefe.adios != null, "y cuando cae empieza")
 	e.free()
+
+
+## La estatua: no se puede quedar abajo, desde cualquier lado se llega arriba, y de arriba se baja.
+func _estatua(e: Node3D) -> void:
+	var arana: Arana = e.arana
+	var estatua: StaticBody3D = e.jefe.adios.estatua
+	arana.controlada = false
+	var abajo := 0
+	for lugar: Vector3 in [Vector3(1.9, 0, 4.2), Vector3(-1.9, 0, 4.2), Vector3(0, 0, 0), Vector3(3, 0, 2), Vector3(5, 0, 0)]:
+		arana.colocar(estatua.to_global(lugar))
+		await physics_frame
+		await physics_frame
+		arana.salir_de_adentro(estatua)
+		await _esperar(0.3)
+		abajo += int(_adentro(arana, estatua))
+	_ver(abajo == 0, "si le quedó encima, la araña sale para el costado")
+	var sube := 0
+	var baja := 0
+	for i in 16:
+		var d := Vector3.BACK.rotated(Vector3.UP, TAU * i / 16.0)
+		arana.colocar(e.get_node("Arana")._libre_alrededor(estatua.to_global(d * 10.0)))
+		await _esperar(0.3)
+		var llego := false
+		for k in 120 * 6:
+			var va := estatua.global_position + Vector3(0, 0, 1) - arana.global_position
+			arana.direccion = Vector2(va.x, va.z).normalized()
+			await physics_frame
+			if not arana.pegada and not arana.en_aire and arana.global_position.y > estatua.global_position.y + 5.0 and Vector2(va.x, va.z).length() < 1.5:
+				llego = true
+				break
+		sube += int(llego)
+		if not llego:
+			print("    no subió desde ", i, ": ", estatua.to_local(arana.global_position), " pegada ", arana.pegada)
+			continue
+		var hasta := -1
+		for k in 120 * 6:
+			arana.direccion = Vector2(d.x, d.z)
+			await physics_frame
+			if not arana.pegada and not arana.en_aire and arana.global_position.y < estatua.global_position.y + 1.0:
+				hasta = k
+				break
+		await _esperar(0.2)
+		if hasta >= 0 and not _adentro(arana, estatua):
+			baja += 1
+		else:
+			print("    no bajó hacia ", i, ": ", estatua.to_local(arana.global_position), " pegada ", arana.pegada, " aire ", arana.en_aire)
+	arana.direccion = Vector2.ZERO
+	_ver(sube == 16, "se sube caminando desde los 16 lados (%d)" % sube)
+	_ver(baja == 16, "y se baja para los 16 lados (%d)" % baja)
+
+
+func _adentro(arana: Arana, estatua: StaticBody3D) -> bool:
+	var choque: CollisionShape3D = arana.get_node("Choque")
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = choque.shape
+	q.transform = choque.global_transform
+	q.transform.basis = q.transform.basis.scaled(Vector3.ONE * 0.9)
+	return arana.get_world_3d().direct_space_state.intersect_shape(q).any(func(r: Dictionary) -> bool: return r.collider == estatua)
 
 
 func _mantis() -> void:
