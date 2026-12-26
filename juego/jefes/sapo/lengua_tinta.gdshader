@@ -11,6 +11,7 @@ void vertex() {
 	vec2 d = (PROJECTION_MATRIX * vec4(n, 0.0)).xy;
 	d /= max(length(d), 1e-4);
 	float k = min(VIEWPORT_SIZE.y / 900.0, 1.2) * clamp(distancia_ref / max(p.w, 0.01), 0.45, 1.5);
+	k *= smoothstep(0.0, 0.05, largo > 0.0 ? 1.0 - UV.y : UV.y);  // donde se unen el tallo y la punta no va línea
 	p.xy += d * grosor * k * 2.0 / VIEWPORT_SIZE * p.w * min(1.0, length(n.xy) * 1.6);
 	POSITION = p;
 }

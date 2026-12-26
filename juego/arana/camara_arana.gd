@@ -94,6 +94,9 @@ const LEJOS_DE_PELEA := 12.0
 const CAIDA_DISTANCIA := 6.0
 const CAIDA_ALTURA := Vector2(24.0, 40.0)
 
+## Un lugar cerrado del que la cámara no puede salir (la panza del sapo): recibe dónde iría y devuelve dónde puede estar.
+static var encierro: Callable
+
 var siguiendo := true
 ## A quién mira. null = cámara libre.
 var fijado: Node3D
@@ -343,6 +346,17 @@ func sacudir(fuerza: float) -> void:
 	_sacudon = maxf(_sacudon, fuerza)
 
 
+## La araña cambió de lugar de golpe: la cámara también, sin recorrer el camino.
+func plantar() -> void:
+	centro = objetivo.global_position + VISTA_ARANA.centro
+	if fijado:
+		var d := _hacia_fijado()
+		giro = rad_to_deg(atan2(-d.x, -d.z))
+		centro += _adelanto()
+	_actual = _meta()
+	_ubicar()
+
+
 func _seguir() -> void:
 	siguiendo = true
 	giro = VISTA_ARANA.giro
@@ -522,20 +536,26 @@ func _ubicar() -> void:
 	var piso := _piso_bajo(mirado) + 0.5
 	position = mirado + dir * lejos
 	position.y = maxf(position.y, piso)
+	if encierro.is_valid():
+		position = encierro.call(position)
 	look_at(mirado)
 	if orbita > _actual.y:
 		rotate_object_local(Vector3.RIGHT, deg_to_rad(orbita - _actual.y))
 	if siguiendo:
 		position += global_basis.x * HOMBRO
+		if encierro.is_valid():
+			position = encierro.call(position)
 	if _toma > 0.0:
 		global_transform = global_transform.interpolate_with(_toma_desde, smoothstep(0.0, 1.0, _toma))
 
 
 ## Hasta dónde puede ir la cámara para ese lado sin salir demasiado del terrario.
 func _sin_irse(mirado: Vector3, dir: Vector3, lejos: float) -> float:
+	if encierro.is_valid():
+		return lejos
 	var zona := Terrario.INTERIOR.grow(AFUERA_MAX)
 	var desde := terrario.to_local(mirado) if terrario else mirado
-	if not zona.has_point(desde):  # en otro lado, como el estómago del sapo
+	if not zona.has_point(desde):
 		return lejos
 	return _hasta_el_borde(zona, desde, dir, lejos)
 

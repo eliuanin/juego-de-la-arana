@@ -7,6 +7,7 @@ uniform vec3 agua : source_color = vec3(0.05, 0.43, 0.57);
 uniform vec3 clara : source_color = vec3(0.37, 0.90, 0.92);
 uniform float prende : hint_range(0.0, 1.0) = 0.0;
 uniform bool maciza = false;
+uniform float tiembla = 1.0;
 varying vec3 sitio;
 
 float bulto(vec3 p) {
@@ -21,8 +22,8 @@ void vertex() {
 		float c = bulto(VERTEX);
 		float x = bulto(VERTEX + t * 0.12) - c;
 		float y = bulto(VERTEX + b * 0.12) - c;
-		VERTEX += NORMAL * c * 0.55;
-		NORMAL = normalize(NORMAL - (t * x + b * y) * 3.2);
+		VERTEX += NORMAL * c * 0.55 * tiembla;
+		NORMAL = normalize(NORMAL - (t * x + b * y) * 3.2 * tiembla);
 	}
 }
 

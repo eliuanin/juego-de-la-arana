@@ -273,6 +273,8 @@ func _parte_tragar() -> void:
 	await _esperar(2.5)
 	_ver("la lengua se la traga", sapo.estomago.adentro and arana.global_position.y < -30.0 and not arana.en_aire, arana.global_position)
 	_ver("la cámara pasa a la llaga", cam.fijado == sapo.estomago._llaga, cam.fijado)
+	var sol: DirectionalLight3D = sapo.get_parent().find_children("Sol", "DirectionalLight3D", true, false)[0]
+	_ver("adentro el sol no llega", not sol.visible)
 	var tenia := arana.vida.actual
 	await _esperar(1.0)
 	_ver("el ácido saca vida", absf(tenia - arana.vida.actual - 4.0) < 0.2, tenia - arana.vida.actual)
@@ -286,6 +288,7 @@ func _parte_tragar() -> void:
 		await _esperar(2.5)
 		adentro = adentro and Terrario.INTERIOR.grow(0.1).has_point(arana.global_position)
 	_ver("no se escapa por las paredes", adentro, arana.global_position)
+	_ver("la cámara nunca sale de la panza, mire para donde mire", await _camara_encerrada(cam) == 0)
 	arana.direccion = Vector2.ZERO
 	arana.soltarse()
 	await _esperar(1.5)
@@ -301,7 +304,8 @@ func _parte_tragar() -> void:
 	_ver("cortando la llaga sale", not sapo.estomago.adentro and tardo < 9.0, "%.1f s" % tardo)
 	_ver("  al terrario, delante del sapo", Terrario.INTERIOR == limites and absf(arana.global_position.y) < 0.3 and arana.global_position.distance_to(sapo.global_position) < 12.5, arana.global_position)
 	_ver("  al sapo le duele y queda mareado", sapo.vida.actual == vida_sapo - Sapo.TRAGA_DUELE and sapo._descanso > 1.5, sapo._descanso)
-	_ver("  la cámara vuelve al sapo", cam.fijado == sapo)
+	_ver("  la cámara vuelve al sapo", cam.fijado == sapo and not CamaraArana.encierro.is_valid())
+	_ver("  y vuelve el sol", sol.visible)
 	sapo._espera_tragar = Sapo.TRAGA_CADA - 2.0  # la prueba de las paredes tardó más que eso
 	await _ataque("lengua", Vector3(0, 0, -9))
 	_ver("la próxima vez enseguida solo la arrastra", golpes == 1 and not sapo.estomago.adentro)
@@ -314,6 +318,28 @@ func _parte_tragar() -> void:
 	arana.vida.actual = 2.0
 	await _esperar(1.0)
 	_ver("el ácido la puede vencer", arana.vida.actual <= 0.0 and sapo.get_parent().cartel.visible)
+
+
+## Cuántas veces quedó la cámara metida en la carne o del otro lado, con la araña contra cada pared.
+func _camara_encerrada(cam: CamaraArana) -> int:
+	var afuera := 0
+	var medio: Vector3 = sapo.estomago.global_position
+	cam.soltar()
+	for i in 6:
+		var lado := Vector3(cos(TAU * i / 6.0), 0, sin(TAU * i / 6.0))
+		arana.colocar(medio + lado * (10.0 if i % 2 else 4.0))
+		for altura: float in [-50.0, 5.0, 26.0, 75.0]:
+			cam.altura = altura
+			for giro in 8:
+				cam.giro = giro * 45.0
+				await _esperar(0.1)
+				var p := cam.global_position - medio
+				# los pliegues salen hasta 1,2
+				var falta := EstomagoSapo._ancho_a(p.y) - Vector2(p.x, p.z).length()
+				afuera += int(falta < 1.2 or p.y < 0.2 or p.y > EstomagoSapo.ALTO)
+	arana.vida.actual = 100.0
+	cam.fijar(sapo.estomago._llaga)
+	return afuera
 
 
 func _parte_inflar() -> void:

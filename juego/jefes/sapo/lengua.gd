@@ -59,9 +59,11 @@ func _armar_baba() -> void:
 	gota.height = 1.5
 	gota.radial_segments = 8
 	gota.rings = 4
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color(1.0, 0.93, 0.88)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://jefes/sapo/bola_agua.gdshader")
+	m.set_shader_parameter("maciza", true)
+	m.set_shader_parameter("agua", Color(0.93, 0.62, 0.58))
+	m.set_shader_parameter("clara", Color(1.0, 0.90, 0.84))
 	gota.material = m
 	_baba.mesh = gota
 	_baba.amount = 16
