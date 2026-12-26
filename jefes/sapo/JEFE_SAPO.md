@@ -46,7 +46,7 @@ Cada golpe avisa medio pulso antes, con un sonido y un color que son siempre los
 | `seco` | un toque de madera (`sapo_seco`) | celeste | manotazo de cerca, ola derecha de lejos | F, o correrse |
 | `grave` | un golpe hondo (`sapo_grave`) | ámbar | onda redonda chica, 12 | F, o saltar |
 | `doble` | dos golpes hondos | ámbar, onda más alta y roja | onda redonda grande, 18 | F, o saltar: es la llave de la primera fase |
-| `lengua` | croa y se calla | rosa en la boca | la lengua | F, o dash al costado: es la llave de la segunda |
+| `lengua` | croa y se calla | rosa en la boca | la lengua | F (queda bobo), o dash al costado: es la llave de la segunda |
 | `silencio` | nada | levanta la mano y no la baja | no pega | nada: el que se apura, falla |
 
 - **Todo se desvía con F**, también la caída del salto. Pero desviar solo lo deja al borde de perder la postura (le tiembla la panza); se la rompe la llave contestada a último momento (`al_ser_esquivado`). Si no estaba al borde, queda abierto 1,7 s (2,4 con la lengua pegada) sin remate. Saltar justo un grave gasta postura igual que un desvío; esquivar la lengua en la primera fase, también.
@@ -55,7 +55,8 @@ Cada golpe avisa medio pulso antes, con un sonido y un color que son siempre los
 - Cada golpe se decide al empezarlo (`_resolver`): el seco es manotazo u ola según la distancia, y si la araña se fue al costado pasa a grave, que es redondo. La lengua que no llega pasa a seco.
 - **Costado de piedra:** el corte entra a la mitad, suena a piedra (`sapo_piedra`), saltan esquirlas grises, el sapo ni se mueve y la araña sale para atrás. Del lado de carne, en cambio, destella entero.
 - **Inflado:** se pone colorado, lo rodea una burbuja roja que late (`burbuja.gdshader`) y se va aclarando cuando está por desinflarse.
-- Los dos tienen un cartel, que sale hasta tres veces por pelea (`CONSEJOS`).
+- **Lengua desviada con F** (v1.45, pedido de DrSaper): en las dos fases queda bobo 2 s, mareado y con la lengua tirada sobre el tambor (`BOBO`, `_quedar_bobo`). Se le puede pegar, pero no clavarle la katana. Corta la frase. No le rompe la postura: con lluvia, esquivarla sigue rindiendo más (2,4 s, y remate si estaba al borde).
+- **Sin carteles** (v1.45, pedido de DrSaper: se tiene que entender viendo el juego). Adentro de la panza, la llaga late fuerte y se oye como un corazón.
 - Prueba: `pruebas/probar_frases_sapo.gd`.
 
 Otras reglas:

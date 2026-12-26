@@ -123,15 +123,6 @@ const ANUNCIOS := {
 }
 
 
-## Las primeras veces un cartel dice cómo se contesta lo rojo.
-const CONSEJOS := {
-	"combo_largo": ["baja", "LA MEDIALUNA ROJA VA BAJA: SALTALA"],
-	"medialunas": ["baja", "LA MEDIALUNA ROJA VA BAJA: SALTALA"],
-	"gancho": ["gancho", "EL GANCHO ROJO: DASH AL COSTADO"],
-	"clavada": ["clavada", "SALÍ DE LA MARCA A ÚLTIMO MOMENTO"],
-}
-
-
 ## Las fintas: cuál de los golpes de cada ataque puede amagar. Se frena con las hojas arriba, brilla un instante, y recién
 ## después pega, con su aviso de siempre: el que esquivó o desvió con el amague queda regalado.
 const FINTAS := {

@@ -59,10 +59,14 @@ func _physics_process(delta: float) -> void:
 		return
 	_t += delta
 	_golpeada = maxf(_golpeada - delta * 4.0, 0.0)
-	var late := 1.0 + 0.10 * absf(sin(_t * 4.5)) - 0.25 * _golpeada
+	# late como un corazón, y se oye: es lo único que se mueve así ahí adentro, y es lo que hay que cortar
+	var pulso := pow(absf(sin(_t * 4.5)), 2.0)
+	var late := 1.0 + 0.22 * pulso - 0.25 * _golpeada
+	if floorf(_t * 4.5 / PI + 0.6) != floorf((_t - delta) * 4.5 / PI + 0.6):
+		Sonidos.tocar(_bulto, "sapo_grave", -5.0, 0.55)
 	_bulto.scale = Vector3(late, late, 0.75 * late)
 	_pus.set_shader_parameter("golpe", _golpeada)
-	_luz_llaga.light_energy = 1.0 + 0.5 * absf(sin(_t * 4.5)) + 1.5 * _golpeada
+	_luz_llaga.light_energy = 0.9 + 1.3 * pulso + 1.5 * _golpeada
 	if _arana.vida.actual > 0.0 and not _arana.vida.inmortal:
 		_arana.vida.actual = maxf(_arana.vida.actual - ACIDO * delta, 0.0)
 		if _arana.vida.actual <= 0.0:
