@@ -118,8 +118,9 @@ func _probar_caminar(como: String, rumbo: Vector3, gira: float) -> void:
 ## Que cada ataque de ataques_mantis.gd tenga su animación, que la hoja vaya más rápido justo cuando pega, y que los pies no patinen.
 ## "armas" es el esqueleto que lleva las hojas: el del cuerpo o, en la fase 2, el de las hoces.
 func _probar_ataques(lista: Dictionary, sk: Skeleton3D, an: AnimationPlayer, armas: Skeleton3D, las_mueve: AnimationPlayer, hueso: String, largo: float) -> void:
-	for nombre: String in lista:
-		var a: Dictionary = lista[nombre]
+	for ataque: String in lista:
+		var a: Dictionary = lista[ataque]
+		var nombre: String = a.get("anima", ataque)
 		if not an.has_animation(nombre) or not las_mueve.has_animation(nombre):
 			_comprobar(false, "está la animación " + nombre)
 			continue

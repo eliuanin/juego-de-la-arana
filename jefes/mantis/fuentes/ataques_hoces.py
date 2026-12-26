@@ -79,6 +79,11 @@ ATAQUES['gancho'] = (102, [(0, 's', p()), (10, 's', lado('L', cruza((78, 32), (1
     (40, 'a', lado('R', GANCHO1, FLOTA, cad=(0, -.6, -.3), cad_r=(.02, 0, -.05), pecho=(.08, 0, -.05), cab=(0, 0, 0))), (44, 'f', lado('R', GANCHO2, ALTA, cad=(-.05, -.5, .5), cad_r=(-.12, 0, -.18), pecho=(-.36, 0, -.35), cab=(-.2, 0, 0))),
     (54, 's', p(ATRAS, ATRAS, cad=(0, -.2, .55), cad_r=(-.14, 0, 0), pecho=(-.42, 0, 0), cab=(-.25, 0, 0))), (60, 'a', p(DOBLE, DOBLE, cad=(0, -.8, -.4), cad_r=(.16, 0, 0), pecho=(.38, 0, 0), cab=(.05, 0, 0))), (64, 'f', p(DOBLE2, DOBLE2, cad=(0, -.9, -.65), cad_r=(.2, 0, 0), pecho=(.48, 0, 0), cab=(.05, 0, 0))), (80, 's', p(DOBLE2, DOBLE2, cad=(0, -.85, -.6), cad_r=(.2, 0, 0), pecho=(.44, 0, 0), cab=(.05, 0, 0))), (102, 's', p())])
 
+# 12. el empujón: cruza las dos contra el cuerpo y las abre de golpe hacia adelante, para sacarse de encima a la que está pegada
+CERRADA, ABRE = cruza((40, 40), (-60, 20)), cruza((62, 6), (62, 0))
+ATAQUES['empujon'] = (44, [(0, 's', p()), (10, 's', p(CERRADA, CERRADA, cad=(0, .55, -.45), cad_r=(-.05, 0, 0), pecho=(-.24, 0, 0), cab=(.16, 0, 0))), (15, 's', p(CERRADA, CERRADA, cad=(0, .62, -.52), cad_r=(-.06, 0, 0), pecho=(-.28, 0, 0), cab=(.18, 0, 0))),
+    (20, 'a', p(ABRE, ABRE, cad=(0, -.95, -.35), cad_r=(.12, 0, 0), pecho=(.30, 0, 0), cab=(-.05, 0, 0))), (24, 'f', p(AFUERA, AFUERA, cad=(0, -1., -.38), cad_r=(.12, 0, 0), pecho=(.32, 0, 0), cab=(-.05, 0, 0))), (44, 's', p())])
+
 
 # ---------- las hoces ----------
 def armar_hoces():

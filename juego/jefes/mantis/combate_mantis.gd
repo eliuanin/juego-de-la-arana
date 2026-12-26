@@ -40,6 +40,15 @@ const AMAGA_BRILLA := 0.16
 ## El gancho: con qué fuerza la sube, y cuánto tarda en poder moverse en el aire para salvarse del segundo golpe.
 const SUBE := 11.0
 const SUBE_ATURDE := 0.25
+## El empujón: con qué fuerza la tira, para atrás y para arriba.
+const EMPUJA := Vector2(15.0, 4.0)
+## No depende de por dónde pasen las hojas: alcanza a la que esté así de cerca, de frente (en grados, para cada lado) y no
+## más arriba que esto.
+const EMPUJA_CERCA := 4.2
+const EMPUJA_FRENTE := 75.0
+const EMPUJA_ALTO := 2.6
+## A qué altura del cuerpo nace lo que cortan las hoces de la fase 2 (Filo.cuerpo).
+const CUERPO := 0.8
 
 signal pego(golpe: Golpe)
 
@@ -87,6 +96,8 @@ func empezar(cual: String) -> void:
 	_final = []
 	if AtaquesMantis.FINALES.has(cual) and mantis.azar.randf() < finales[mantis.fase - 1]:
 		_final = AtaquesMantis.FINALES[cual][mantis.azar.randi() % AtaquesMantis.FINALES[cual].size()]
+	if _datos.has("empuja"):
+		_final = _datos.sigue[mantis.azar.randi() % _datos.sigue.size()]
 	_finta = INF
 	if AtaquesMantis.FINTAS.has(cual) and mantis.azar.randf() < fintas[mantis.fase - 1]:
 		var puede: Array = AtaquesMantis.FINTAS[cual].filter(func(g: float) -> bool: return not _final or g < _final[0])
@@ -154,6 +165,8 @@ func pasar(delta: float, arana: Arana) -> bool:
 		var g: Array = _datos.golpes[i]
 		if _toca("golpe %d" % i, g[0] - _datos.get("abre", CORTA.x)):
 			_empezar_golpe(i, g)
+		if _cual == i and t >= g[0] and _datos.has("empuja"):
+			_empujar(arana)
 		if _cual == i and t > g[0] + CORTA.y:
 			_terminar_golpe()
 	for s: Array in _datos.get("suelta", []):
@@ -276,6 +289,8 @@ func _mover_hojas() -> void:
 			z.collision_layer = 0
 	for lado: String in _filos:
 		var h := mantis.modelo.hoja(lado, true)
+		if mantis.fase == 2:
+			_filos[lado].cuerpo = mantis.global_position + Vector3.UP * CUERPO
 		_filos[lado].mover(h[0], h[1])
 		if _datos.is_empty():
 			break
@@ -304,19 +319,40 @@ func _mover_hojas() -> void:
 
 ## El primer toque resuelve el golpe, aunque venga con las dos hojas.
 func _al_tocar(zona: ZonaGolpeable, golpe: Golpe) -> void:
+	_resolver(zona.vida.get_parent() as Arana, golpe)
+
+
+func _empujar(arana: Arana) -> void:
+	var d := mantis.to_local(arana.global_position)
+	if Vector2(d.x, d.z).length() > EMPUJA_CERCA or d.y > EMPUJA_ALTO or absf(atan2(d.x, d.z)) > deg_to_rad(EMPUJA_FRENTE):
+		return
+	var golpe := _golpe
+	golpe.punto = arana.global_position + Vector3.UP * CUERPO
+	golpe.direccion = mantis.global_basis.z
+	arana.vida.recibir(golpe)
+	_resolver(arana, golpe)
+
+
+func _resolver(arana: Arana, golpe: Golpe) -> void:
 	var levanta := _cual >= 0 and _levanta(_datos.golpes[_cual])
+	var empuja := _datos.has("empuja")
 	_terminar_golpe()
 	Impacto.mostrar(mantis.get_parent(), golpe)
 	if golpe.resultado == Golpe.Resultado.IGNORADO:
 		return
 	pego.emit(golpe)
-	var arana := zona.vida.get_parent() as Arana
 	if arana and golpe.resultado == Golpe.Resultado.RECIBIDO and not golpe.remata:
 		arana._aturdida = minf(arana._aturdida, ATURDE)
 	if levanta and arana and golpe.resultado == Golpe.Resultado.RECIBIDO and arana.vida.actual > 0.0:
 		arana.agarrar()
 		arana.lanzar(mantis.global_basis.z * 1.5 + Vector3.UP * SUBE, mantis, false)
 		arana._aturdida = SUBE_ATURDE
+	elif empuja and arana and golpe.resultado == Golpe.Resultado.RECIBIDO and arana.vida.actual > 0.0:
+		var hacia := (arana.global_position - mantis.global_position) * Vector3(1, 0, 1)
+		hacia = hacia.normalized() if hacia.length() > 0.05 else mantis.global_basis.z
+		arana.agarrar()
+		arana.lanzar(hacia * EMPUJA.x + Vector3.UP * EMPUJA.y, mantis, false)
+		arana._aturdida = ATURDE
 
 
 ## Lo llama la vida de la araña, antes de _al_tocar. Devuelve cuánta postura le gasta.
