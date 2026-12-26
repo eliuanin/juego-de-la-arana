@@ -79,6 +79,12 @@ ATAQUES['gancho'] = (102, [(0, 's', p()), (10, 's', lado('L', cruza((78, 32), (1
     (40, 'a', lado('R', GANCHO1, FLOTA, cad=(0, -.6, -.3), cad_r=(.02, 0, -.05), pecho=(.08, 0, -.05), cab=(0, 0, 0))), (44, 'f', lado('R', GANCHO2, ALTA, cad=(-.05, -.5, .5), cad_r=(-.12, 0, -.18), pecho=(-.36, 0, -.35), cab=(-.2, 0, 0))),
     (54, 's', p(ATRAS, ATRAS, cad=(0, -.2, .55), cad_r=(-.14, 0, 0), pecho=(-.42, 0, 0), cab=(-.25, 0, 0))), (60, 'a', p(DOBLE, DOBLE, cad=(0, -.8, -.4), cad_r=(.16, 0, 0), pecho=(.38, 0, 0), cab=(.05, 0, 0))), (64, 'f', p(DOBLE2, DOBLE2, cad=(0, -.9, -.65), cad_r=(.2, 0, 0), pecho=(.48, 0, 0), cab=(.05, 0, 0))), (80, 's', p(DOBLE2, DOBLE2, cad=(0, -.85, -.6), cad_r=(.2, 0, 0), pecho=(.44, 0, 0), cab=(.05, 0, 0))), (102, 's', p())])
 
+# las poses que anuncian cada combo (ver ataques.py): las dos echadas atrás, una arrastrando el piso, y las dos bien abiertas
+def pose(q, r): return (45, [(0, 's', p()), (6, 'f', q), (45, 's', r)])
+ALAS, RASTRA, ABANICO = baja((60, 150), (40, 165)), (110, -20, 128, -26, 60, 10), cruza((84, -14), (70, -8))
+ATAQUES['pose_combo_largo'] = pose(p(ALAS, ALAS, cad=(0, .25, -.85), cad_r=(.16, 0, 0), pecho=(.34, 0, 0), cab=(-.12, 0, 0)), p(ALAS, ALAS, cad=(0, .40, -.95), cad_r=(.17, 0, 0), pecho=(.38, 0, 0), cab=(-.12, 0, 0)))
+ATAQUES['pose_gancho'] = pose(lado('R', RASTRA, FLOTA, cad=(.2, .3, -.7), cad_r=(.06, .05, .3), pecho=(.20, .12, .6), cab=(.02, 0, 0)), lado('R', RASTRA, FLOTA, cad=(.2, .38, -.8), cad_r=(.07, .06, .34), pecho=(.22, .14, .66), cab=(.02, 0, 0)))
+ATAQUES['pose_medialunas'] = pose(p(ABANICO, ABANICO, cad=(0, .3, .1), cad_r=(0, 0, 0), pecho=(.02, 0, 0), cab=(.1, 0, 0)), p(ABANICO, ABANICO, cad=(0, .36, .14), cad_r=(0, 0, 0), pecho=(.02, 0, 0), cab=(.12, 0, 0)))
 # 12. el empujón: cruza las dos contra el cuerpo y las abre de golpe hacia adelante, para sacarse de encima a la que está pegada
 CERRADA, ABRE = cruza((40, 40), (-60, 20)), cruza((62, 6), (62, 0))
 ATAQUES['empujon'] = (44, [(0, 's', p()), (10, 's', p(CERRADA, CERRADA, cad=(0, .55, -.45), cad_r=(-.05, 0, 0), pecho=(-.24, 0, 0), cab=(.16, 0, 0))), (15, 's', p(CERRADA, CERRADA, cad=(0, .62, -.52), cad_r=(-.06, 0, 0), pecho=(-.28, 0, 0), cab=(.18, 0, 0))),

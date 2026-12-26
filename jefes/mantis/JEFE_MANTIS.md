@@ -104,12 +104,17 @@ y los daños; `efecto_hoz.gd`, las medialunas y las hoces del piso. Los números
   dónde pasen las hojas: alcanza a la que esté a menos de `EMPUJA_CERCA` y de frente.
 - **Lejos** (v1.17): si la araña se va a más de `RONDA_LEJOS` (11), le da 1,2 s más y se le tira igual; en la fase 1, con el
   desenvaine, que cruza hasta 20.
-- **Fintas** (`FINTAS`): el 40% de los ataques (55% en la fase 2) frena un golpe con las hojas arriba, brilla un instante,
-  espera medio segundo (`AMAGA`, siempre lo mismo desde la v1.27: antes era al azar) y recién pega, con su aviso de siempre.
-  Mientras amaga la sigue girando.
-- **Finales** (`FINALES`): el 45% de las cadenas (55% en la fase 2) sigue con otra a mitad de camino.
-- **La primera vez va limpio** (v1.27): el primer uso de cada ataque en la pelea no amaga ni cambia el final
-  (`CombateMantis.mostrados`), así se lo ve entero antes de que engañe.
+- **Anuncios** (`ANUNCIOS`, pedido de DrSaper: no se distinguía un combo de otro): antes de cada cadena se clava unos 0,4 s en
+  una pose que es solo de esa, con su sonido. Combo: las dos hojas al cielo. Tijera: agachada, las dos apuntando adelante.
+  Ráfaga: brazos abiertos. Desenvaine: agachada, plegadas en la cintura. Combo largo: las hoces en V atrás. Gancho: una
+  arrastrando el piso. Medialunas: las dos abiertas y bajas. Clavada: las dos derecho arriba. En la fase 1 las puntas se
+  encienden, porque son finas y oscuras. Si cambia de cadena a mitad de camino, antes hace la pose de la nueva. Las que
+  contesta (tajo y arrebato) y las de cerca (empujón y salto) salen sin anuncio. Poses: `pose_*` en `ataques.py` y
+  `ataques_hoces.py`.
+- **Fintas** (`FINTAS`): el 30% de los ataques (40% en la fase 2) frena un golpe con las hojas arriba, brilla un instante,
+  espera 0,5 s y recién pega, con su aviso de siempre. Mientras amaga la sigue girando.
+- **Finales** (`FINALES`): el 20% de las cadenas (30% en la fase 2) sigue con otra a mitad de camino. Las dos primeras
+  veces que hace cada ataque va limpio: sin finta ni cambio.
 - **Postura**: aguanta 3. Desviarle un golpe fuerte gasta 1, uno de los chicos 0,3. Al perderla queda 3 s descubierta, y la araña le puede
   clavar la katana en la espalda (`juego/arana/remate.gd`): saca el 20% de la vida (92) y no mata.
 - **Honor**: si le desvían el remate inclina la cabeza; si vence a la araña, la despide con una reverencia.
