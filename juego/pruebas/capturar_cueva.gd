@@ -1,6 +1,11 @@
 extends SceneTree
 ## Capturas de la madriguera del terrario y de la sala de los portales.
-## godot --path juego --script res://pruebas/capturar_cueva.gd -- CARPETA
+## godot --path juego --script res://pruebas/capturar_cueva.gd -- CARPETA [estatuas]
+## Con "estatuas", solo la sala: cada estatua entera y como queda al vencer a su jefe.
+
+const ESTATUAS := [["6_sapo", Vector3(-7, 3.4, -3.5), Vector3(-13, 3.4, -13), 55.0], ["7_mantis", Vector3(0, 3.4, -6), Vector3(0, 3.6, -18), 55.0],
+	["8_escorpion", Vector3(7, 3.4, -3.5), Vector3(13, 3.4, -13), 55.0]]
+
 
 func _initialize() -> void:
 	_capturar(OS.get_cmdline_user_args()[0])
@@ -39,9 +44,21 @@ func _vistas(e: Node3D, destino: String, vistas: Array) -> void:
 
 
 func _capturar(destino: String) -> void:
-	Progreso.vencer("escorpion")
-	Progreso.vencer("sapo")
-	Progreso.vencer("mantis")
+	var enteras := await _abrir("cueva")
+	await _vistas(enteras, destino, ESTATUAS.map(func(v: Array) -> Array: return [v[0] + "_entera"] + v.slice(1)))
+	enteras.free()
+	for jefe: String in ["escorpion", "sapo", "mantis"]:
+		Progreso.vencer(jefe)
+	if not "estatuas" in OS.get_cmdline_user_args():
+		await _la_casa(destino)
+	var cueva := await _abrir("cueva")
+	await _foto(destino, "5_sala")
+	await _vistas(cueva, destino, ESTATUAS + [["9_salida", Vector3(-4, 4, 4), Vector3(0, 2.6, 20), 60.0], ["10_arriba", Vector3(0, 34, 30), Vector3(0, 0, 0), 50.0]])
+	DirAccess.remove_absolute(Progreso.archivo)
+	quit()
+
+
+func _la_casa(destino: String) -> void:
 	var casa := await _abrir("casa")
 	await _foto(destino, "1_terrario")
 	var arana: Arana = casa.get_node("Arana")
@@ -62,9 +79,3 @@ func _capturar(destino: String) -> void:
 	arana.colocar(Vector3(-4.5, 0, 3.5))
 	await _vistas(casa, destino, [["3_madriguera", Vector3(-1.5, 4.2, -2.5), Vector3(-9, 2.4, 10), 50.0], ["3_atras", Vector3(-17, 4.5, 15.5), Vector3(-9, 2.2, 10.2), 60.0], ["4_entero", Vector3(-22, 22, 44), Vector3(0, 1, -1), 50.0]])
 	casa.free()
-	var cueva := await _abrir("cueva")
-	await _foto(destino, "5_sala")
-	await _vistas(cueva, destino, [["6_sapo", Vector3(-7, 3.4, -3.5), Vector3(-13, 3.4, -13), 55.0], ["7_mantis", Vector3(0, 3.4, -6), Vector3(0, 3.6, -18), 55.0],
-		["8_escorpion", Vector3(7, 3.4, -3.5), Vector3(13, 3.4, -13), 55.0], ["9_salida", Vector3(-4, 4, 4), Vector3(0, 2.6, 20), 60.0], ["10_arriba", Vector3(0, 34, 30), Vector3(0, 0, 0), 50.0]])
-	DirAccess.remove_absolute(Progreso.archivo)
-	quit()

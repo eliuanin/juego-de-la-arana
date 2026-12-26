@@ -6,8 +6,11 @@
 [ext_resource type="PackedScene" path="res://terrarios/cueva/adornos.glb" id="adornos"]
 [ext_resource type="Script" path="res://terrarios/portal_jefe.gd" id="portal"]
 [ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_sapo.glb" id="sapo"]
+[ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_sapo_rota.glb" id="sapo_rota"]
 [ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_mantis.glb" id="mantis"]
+[ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_mantis_rota.glb" id="mantis_rota"]
 [ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_escorpion.glb" id="escorpion"]
+[ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_escorpion_rota.glb" id="escorpion_rota"]
 [ext_resource type="PackedScene" path="res://arana/arana.tscn" id="arana"]
 [ext_resource type="Script" path="res://arana/camara_arana.gd" id="camara"]
 [ext_resource type="Script" path="res://terrarios/circulo.gd" id="circulo"]
@@ -57,6 +60,8 @@ destino = "res://terrarios/pelea_sapo.tscn"
 texto = "Sapo"
 color = Color(0.56, 0.8, 0.25, 1)
 estatua = ExtResource("sapo")
+jefe = "sapo"
+rota = ExtResource("sapo_rota")
 
 [node name="Mantis" type="Node3D" parent="Terrario/Portales"]
 script = ExtResource("portal")
@@ -64,6 +69,8 @@ destino = "res://terrarios/pelea_mantis.tscn"
 texto = "Mantis"
 color = Color(0.541, 0.247, 0.988, 1)
 estatua = ExtResource("mantis")
+jefe = "mantis"
+rota = ExtResource("mantis_rota")
 
 [node name="Escorpion" type="Node3D" parent="Terrario/Portales"]
 script = ExtResource("portal")
@@ -71,6 +78,8 @@ destino = "res://terrarios/pelea_escorpion.tscn"
 texto = "Escorpión"
 color = Color(1, 0.31, 0.847, 1)
 estatua = ExtResource("escorpion")
+jefe = "escorpion"
+rota = ExtResource("escorpion_rota")
 
 [node name="Ambiente" type="WorldEnvironment" parent="Terrario"]
 environment = SubResource("penumbra")
