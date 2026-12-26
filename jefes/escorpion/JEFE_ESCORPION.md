@@ -80,7 +80,7 @@ Pedido de DrSaper después de ganarle en la v1.27: "muy muy fácil", "me usó si
 - Postura: aguanta lo mismo, pero desviarle pinzazo, zurdazo o látigo gasta medio (`POSTURA_CHICO`): con combos más largos quedaría siempre abierto.
 - Crías: aguantan dos golpes, sea cual sea la fuerza (`AGUANTA` en `cria_escorpion.gd`). Con el primero salen despedidas.
 
-## Atrás y al costado (v1.34)
+## Atrás y al costado (v1.37)
 Pedido de DrSaper: atrás tiraba hasta cuatro coletazos seguidos, y al costado se quedaba trabado.
 - Atrás (`cola`, a más de `COLA_ATRAS` = 110° de su frente): el primer coletazo, si entra, la tira lejos (`COLA_TIRA`). Con el segundo (`vuelta`) gira
   de una y queda de frente, le pegue o no. Los dos se desvían.

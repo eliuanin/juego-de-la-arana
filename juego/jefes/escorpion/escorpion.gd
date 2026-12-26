@@ -838,11 +838,11 @@ func _giro_que_falta(a: Dictionary) -> float:
 
 
 ## El lugar más cercano donde el ataque entra sin atravesar las paredes.
-func _lugar_para(a: Dictionary, girado := 0.0) -> Vector3:
+func _lugar_para(a: Dictionary, girado := 0.0, paso := Vector3.ZERO) -> Vector3:
 	var c: Vector3 = a.contorno
 	var puntos: Array[Vector2] = [Vector2(-c.z, 0), Vector2(c.z, 0), Vector2(-1.8 * TAMANO, c.x), Vector2(1.8 * TAMANO, c.x),
 		Vector2(-c.z * 0.7, -c.y * 0.7), Vector2(c.z * 0.7, -c.y * 0.7), Vector2(0, -c.y)]
-	return _adentro(global_position, rotation.y + girado, puntos)
+	return _adentro(global_position + paso, rotation.y + girado, puntos)
 
 
 func _descansar(cuanto := -1.0) -> void:
@@ -1162,14 +1162,16 @@ func _embestir(delta: float) -> float:
 	if _t_empuje < Ataques.EMBISTE_AVISO:
 		if is_instance_valid(objetivo):
 			var d := objetivo.global_position - global_position
-			_darse_vuelta(Vector3.ZERO, clampf(angle_difference(rotation.y, atan2(d.x, d.z)) * 9.0, -giro, giro) * delta)
+			var vuelta := clampf(angle_difference(rotation.y, atan2(d.x, d.z)) * 9.0, -giro, giro) * delta
+			var lugar_pinzas := _lugar_para(Ataques.LISTA.tenaza, vuelta)  # con las pinzas adelante ocupa más
+			_darse_vuelta((lugar_pinzas - global_position).limit_length(velocidad * TAMANO * delta), vuelta)
 		return _hasta_cuadro(Ataques.CUBRE_CUADRO, 2.0)
 	if _t_embiste == -1.0:  # sale: desde acá ya no dobla
 		_t_embiste = (_lejos_de_ella() + Ataques.EMBISTE_PASA) / Ataques.EMBISTE_RAPIDO
 	if not _empujo:
 		_t_embiste -= delta
 		var paso := global_basis.z * Ataques.EMBISTE_RAPIDO * delta
-		var lugar := _adentro(global_position + paso, rotation.y)
+		var lugar := _lugar_para(Ataques.LISTA.tenaza, 0.0, paso)
 		var trabado := _choca_con_el_escenario(lugar, rotation.y) or lugar.distance_to(global_position) < paso.length() * 0.3
 		if not trabado:
 			global_position = lugar
