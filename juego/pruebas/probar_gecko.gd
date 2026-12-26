@@ -1,6 +1,6 @@
 extends SceneTree
 ## Yamori: entra, da la vuelta, trepa, pasa por el techo y baja, siempre adentro y apoyado; el farol cuelga para abajo esté
-## donde esté; se le puede pegar en cualquier superficie, tres cortes lo espantan, y cae al piso.
+## donde esté; se le puede pegar en cualquier superficie, si le siguen pegando se va o se cae, y cae al piso.
 ## godot --headless --path juego --fixed-fps 60 --script res://pruebas/probar_gecko.gd
 
 var fallas := 0
@@ -61,12 +61,12 @@ func _probar() -> void:
 				break
 			await physics_frame
 		var antes_vida := gecko.vida.actual
-		for i in 3:
+		for i in (4 if superficie == "ronda" else 2):
 			gecko.vida.recibir(Golpe.new(10.0, 1.0, arana))
 			await physics_frame
 		await physics_frame
-		_ver("en %s se le puede pegar" % superficie, is_equal_approx(antes_vida - gecko.vida.actual, 30.0))
-		_ver("y tres cortes lo espantan", gecko.estado == "encoge", gecko.estado)
+		_ver("en %s se le puede pegar" % superficie, is_equal_approx(antes_vida - gecko.vida.actual, 40.0 if superficie == "ronda" else 20.0))
+		_ver("y si le seguís pegando se va o se cae", gecko.estado in ["encoge", "tirado"], gecko.estado)
 	for i in 60 * 30:
 		if gecko.estado == "techo":
 			break

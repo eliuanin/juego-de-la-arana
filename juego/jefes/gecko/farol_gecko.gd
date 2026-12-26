@@ -8,12 +8,16 @@ const CAIDA := 70.0
 const ROCE := 4.5
 ## Lo más rápido que puede ir suelto: en un salto acompaña a la cola, no da vueltas.
 const TOPE := 26.0
+## Suelto se hamaca hasta este ángulo y no más (DrSaper: "se tiene que mover un poco menos"). Recién soltado de un golpe
+## tarda este rato en calmarse.
+const HAMACA := 0.38
+const SE_CALMA := 0.45
 ## Cuánto se separa el fondo del farol de lo que toca, y dónde está su centro desde el nudo.
 const HOLGURA := 0.5
 const CENTRO := 0.85
 const FONDO := 1.45
 ## Suelto, la soga vuelve a su largo a esta rapidez.
-const RECOGE := 9.0
+const RECOGE := 22.0
 const LUZ := Color("ffb45a")
 ## Alumbra parejo y corta de golpe, como todo lo pintado: se ve hasta 3/4 del alcance.
 const ENERGIA := 1.5
@@ -32,6 +36,7 @@ var soga_corta := 1.0
 
 var _antes := Vector3.ZERO
 var _llevado := false
+var _inquieto := 0.0        # de 1 a 0 desde que un golpe lo soltó
 var _huesos: Skeleton3D
 var _punta: int
 var _soga: int
@@ -98,6 +103,7 @@ func llevar(medio: Vector3) -> void:
 	lugar = medio - (medio - de).normalized() * CENTRO
 	soga = maxf(de.distance_to(lugar), soga_corta * 0.5)
 	_llevado = true
+	_inquieto = 1.0
 
 
 ## Un paso. Se llama después de posar el cuerpo.
@@ -121,7 +127,15 @@ func _caer(delta: float) -> void:
 	lugar += (lugar - _antes).limit_length(TOPE * delta) * exp(-ROCE * delta) + Vector3.DOWN * CAIDA * delta * delta
 	_antes = ahora
 	soga = move_toward(soga, soga_corta, RECOGE * delta)
+	_inquieto = move_toward(_inquieto, 0.0, delta / SE_CALMA)
 	var de := nace()
+	var cuelga := (lugar - de).normalized()
+	var tope := lerpf(HAMACA, PI, _inquieto)
+	var abre := cuelga.angle_to(Vector3.DOWN)
+	if abre > tope:
+		var eje := Vector3.DOWN.cross(cuelga)
+		eje = eje.normalized() if eje.length() > 0.001 else Vector3.RIGHT
+		lugar = de + Vector3.DOWN.rotated(eje, tope) * (lugar - de).length()
 	for i in 2:
 		var d := lugar - de
 		if d.length() > soga or d.length() < soga * 0.9:
@@ -145,7 +159,8 @@ func _posar() -> void:
 	_huesos.set_bone_pose_position(_soga, va.origin)
 	_huesos.set_bone_pose_rotation(_soga, va.basis.get_rotation_quaternion())
 	var estira := largo / soga_corta
-	_huesos.set_bone_pose_scale(_soga, Vector3(1, estira, 1))
+	var gordo := clampf(estira, 1.0, 2.0)  # estirada se afinaba tanto que no se veía
+	_huesos.set_bone_pose_scale(_soga, Vector3(gordo, estira, gordo))
 	_huesos.set_bone_pose_position(_farol, Vector3(0, soga_corta, 0))
 	_huesos.set_bone_pose_rotation(_farol, Quaternion.IDENTITY)
-	_huesos.set_bone_pose_scale(_farol, Vector3(1, 1.0 / estira, 1))
+	_huesos.set_bone_pose_scale(_farol, Vector3(1.0 / gordo, 1.0 / estira, 1.0 / gordo))

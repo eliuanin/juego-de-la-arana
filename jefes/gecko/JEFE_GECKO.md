@@ -27,5 +27,24 @@ Pedido por DrSaper: mirada enojada y no triste (el párpado baja del lado del ho
 
 `L` es la izquierda del gecko (+X).
 
+## La pelea, fase 1 (v1.54)
+Los números están en `ataques_gecko.gd`; cómo pega cada uno, en `combate_gecko.gd`; qué hace y cuándo, en `gecko.gd`. Brillo claro: se desvía. Brillo rojo: no. La llama del farol crece antes de cada golpe del farol.
+
+En el piso hace dos o tres ataques, se trepa y sigue desde arriba:
+- `ronda`: mordida, mordida y farolazo, que deja fuego. Si siempre se esquiva antes de tiempo, el farolazo tarda.
+- `barrida`: el farol al ras (saltar), dos veces. A veces la segunda viene a media altura (F).
+- `embestida`: no se desvía, dash al costado.
+- `pendulo` (techo): el farol cruza tres veces, cada vez más rápido.
+- `pesca` (techo): el farol la sigue y cae dos veces. Desviarlo lo despega.
+- `salto` (pared): se le tira encima. Desviarlo lo deja abierto.
+- `chasquidos` (pared), la llave: una telaraña antes del tercero lo baja. Es lo único que le rompe la postura, si ya estaba al borde (tiembla).
+
+En el piso aguanta tres cortes seguidos y con el cuarto se va a la pared. Arriba, dos cortes lo despegan. Si la araña se queda colgada, la va a buscar. Cuantos más ataques pasan sin que haga uno, más le toca (`_ganas`).
+
+Pruebas: `juego/jefes/gecko/pruebas/` (cada ataque con su respuesta, a 30, 60 y 120 cuadros, y una pelea entera con semilla) y `juego/pruebas/probar_gecko.gd`. Fotos: `juego/pruebas/capturar_ataques_gecko.gd`.
+
+Falta: la fase 2, la estatua, el premio, el trofeo, la muerte y seguir puliendo cómo se mueve (pedido de DrSaper).
+
 ## Elegido por Claude, sin confirmar
+Los números de la pelea.
 El kanji del farol (守, guardar), los remiendos, la media luna quebrada, el cordón del lomo, las rayitas que cuentan las noches de guardia, el tamaño y las bandas del cuerpo.
