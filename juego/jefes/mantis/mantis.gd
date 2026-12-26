@@ -26,6 +26,10 @@ const SALUDO := 0.9
 const RONDA := 6.8
 const RONDA_VELOCIDAD := 2.0
 const RONDA_DURA := Vector2(1.3, 2.4)
+## Hasta esta distancia ataca en cuanto termina la vuelta. Si la araña se fue más lejos le da este rato más, y se le tira
+## igual: en la fase 1, cruzando la arena con el desenvaine.
+const RONDA_LEJOS := RONDA * 1.6
+const LEJOS_ESPERA := 1.2
 ## Quieta y agazapada antes de lanzarse: es el aviso.
 const ACECHO := 0.55
 ## Lanzarse: a qué distancia de ella frena, cuánto se corre al costado (en radianes) y con qué rapidez va.
@@ -57,7 +61,7 @@ const ATAQUES := [
 		"combo": {"peso": 4.0, "desde": 0.0, "hasta": 4.6},
 		"tijera": {"peso": 3.0, "desde": 0.0, "hasta": 4.6},
 		"rafaga": {"peso": 3.0, "desde": 3.0, "hasta": 8.0},
-		"desenvaine": {"peso": 3.0, "desde": 4.0, "hasta": 12.0}},
+		"desenvaine": {"peso": 3.0, "desde": 4.0, "hasta": 16.0}},
 	{
 		"combo_largo": {"peso": 4.0, "desde": 0.0, "hasta": 6.6},
 		"gancho": {"peso": 3.0, "desde": 0.0, "hasta": 6.6},
@@ -235,8 +239,8 @@ func _comportarse(delta: float, ella: Vector3) -> void:
 			_andar((afuera.cross(Vector3.UP) * _lado + afuera * clampf(RONDA - lejos, -1.0, 1.0)).limit_length() * paso, delta)
 			if antes.distance_to(global_position) < paso * delta * 0.4:
 				_lado = -_lado  # llegó a una pared
-			if _t >= _dura and lejos < RONDA * 1.6 and ella.y - global_position.y < ALTURA and not _vencio():
-				_sigue = _elegir()
+			if _t >= _dura + (0.0 if lejos < RONDA_LEJOS else LEJOS_ESPERA) and ella.y - global_position.y < ALTURA and not _vencio():
+				_sigue = "desenvaine" if fase == 1 and ataca and lejos >= RONDA_LEJOS and _ultimo != "desenvaine" else _elegir()
 				_pasar("acecho", ACECHO)
 				modelo.agazapada = 1.0
 			elif _vencio() and _t >= _dura:  # con honor: la despide con una reverencia
@@ -267,7 +271,7 @@ func _comportarse(delta: float, ella: Vector3) -> void:
 				if ataca and lejos < CUBRE_CERCA and _reloj - _cubrio > CUBRE_CADA and not _vencio() and azar.randf() < CUBRE_AZAR:
 					_cubrio = _reloj
 					_empezar_ataque("guardia" if fase == 1 else "guardia_2")
-				elif _van < SEGUIDOS[fase - 1] and lejos < RONDA * 1.6 and ella.y - global_position.y < ALTURA and not _vencio():
+				elif _van < SEGUIDOS[fase - 1] and lejos < RONDA_LEJOS and ella.y - global_position.y < ALTURA and not _vencio():
 					_empezar_ataque(_elegir(lejos))
 				else:
 					_alejarse(ella, afuera)

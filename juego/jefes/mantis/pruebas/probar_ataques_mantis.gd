@@ -1,7 +1,7 @@
 extends SceneTree
 ## Los ataques de la mantis: cada uno le pega a una araña quieta, se desvían los que se pueden, la roja no, se esquivan,
 ## ella desvía y contesta, pierde la postura, y una pelea entera no se traba.
-## godot --headless --path juego --fixed-fps 120 --script res://jefes/mantis/pruebas/probar_ataques_mantis.gd -- [golpes|desvio|varia|cubre|caida|pegada|pelea]
+## godot --headless --path juego --fixed-fps 120 --script res://jefes/mantis/pruebas/probar_ataques_mantis.gd -- [golpes|desvio|varia|cubre|caida|pegada|lejos|pelea]
 
 const LEJOS := {"combo": 3.6, "tijera": 3.6, "rafaga": 6.0, "desenvaine": 7.0, "contesta": 3.0, "combo_largo": 4.5, "gancho": 4.5, "medialunas": 8.0, "clavada": 6.0, "contesta_2": 3.6, "arrebato": 3.0, "arrebato_2": 4.0, "empujon": 2.4, "salto": 2.4}
 
@@ -72,7 +72,7 @@ func _hacer(nombre: String, cada := Callable()) -> void:
 
 
 func _probar(que: PackedStringArray) -> void:
-	for parte: String in (que if que else PackedStringArray(["golpes", "desvio", "varia", "cubre", "caida", "pegada", "pelea"])):
+	for parte: String in (que if que else PackedStringArray(["golpes", "desvio", "varia", "cubre", "caida", "pegada", "lejos", "pelea"])):
 		await call("_probar_" + parte)
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
 	quit(mini(fallas, 1))
@@ -356,3 +356,22 @@ func _probar_pelea() -> void:
 	for i in 120 * 2:
 		await physics_frame
 	_ver("vencida, deja todo en su lugar", not mantis.modelo._hoces.visible and mantis.collision_layer == Mantis.CAPA)
+
+
+## Alejarse caminando no la deja afuera de la pelea: en la fase 1 cruza la arena.
+func _probar_lejos() -> void:
+	await _armar(1)
+	mantis.position = Vector3(-18, 0, 0)
+	arana.colocar(Vector3(-2, 0, 0))
+	arana.vida.inmortal = true
+	mantis.ataca = true
+	mantis._rondar()
+	var ataco := ""
+	for i in 120 * 6:
+		var d := arana.global_position - mantis.global_position
+		arana.direccion = Vector2(1, 0) if arana.global_position.x < 18.0 and d.length() < 18.0 else Vector2.ZERO
+		await physics_frame
+		if mantis.estado == "ataque":
+			ataco = mantis.combate.nombre
+			break
+	_ver("a más de %.0f se le tira igual" % Mantis.RONDA_LEJOS, ataco == "desenvaine", ataco)
