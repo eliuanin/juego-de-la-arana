@@ -43,7 +43,7 @@ func _revisar(como: String) -> void:
 	_ver("  con las patas cerradas sobre la panza", lejos < 0.9 and alto > 0.4, "%.2f de lejos, %.2f de alto" % [lejos, alto])
 	_ver("  pálida", arana.muerte._pintura.size() == 2 and arana.muerte._pintura[0].get_shader_parameter("palidez") == 1.0)
 	var katana := arana.patas.katana_en_mundo * KatanaArana.MANO
-	_ver("  la katana quedó en el piso, al lado", absf(katana.y - arana.patas._suelo_en(katana).y) < 0.2 and katana.distance_to(arana.global_position) < 3.0, katana - arana.global_position)
+	_ver("  la katana quedó en el piso, al lado", absf(katana.y - arana.patas._suelo_en(katana).y) < 0.2 and katana.distance_to(arana.global_position) < 8.0, katana - arana.global_position)
 
 
 func _revivir() -> void:
@@ -67,15 +67,20 @@ func _probar() -> void:
 	jefe.ataca = false
 	arana.controlada = false
 	arana.colocar(Vector3(0, arana.global_position.y, arana.global_position.z))
+	var lugar := arana.global_position
 	for prenda: String in ["", "sombrero", "tambor", "garras"]:
 		if prenda:
 			arana.call("llevar_" + prenda, true)
+		arana.colocar(lugar)
+		var lejos_antes := arana.global_position.distance_to(jefe.global_position)
 		_matar()
 		await _esperar(0.05)
 		arana.pedir_ataque()
 		arana.direccion = Vector2.RIGHT
 		await _esperar(1.0)
 		arana.direccion = Vector2.ZERO
+		_ver("al segundo del golpe ya está panza arriba", arana.muerte._vuelta() >= 1.0 and not arana.en_aire)
+		_ver("  y cayó para el lado contrario al jefe", arana.global_position.distance_to(jefe.global_position) > lejos_antes + 1.5, arana.global_position.distance_to(jefe.global_position) - lejos_antes)
 		_ver("sin vida no ataca", not arana.katana.atacando())
 		await _esperar(4.3)
 		_revisar("parada" + (" con " + prenda if prenda else ""))
