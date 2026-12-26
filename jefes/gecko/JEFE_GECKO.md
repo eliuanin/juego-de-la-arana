@@ -41,9 +41,15 @@ En el piso hace dos o tres ataques, se trepa y sigue desde arriba:
 
 En el piso aguanta tres cortes seguidos y con el cuarto se va a la pared. Arriba, dos cortes lo despegan. Si la araña se queda colgada, la va a buscar. Cuantos más ataques pasan sin que haga uno, más le toca (`_ganas`).
 
-Pruebas: `juego/jefes/gecko/pruebas/` (cada ataque con su respuesta, a 30, 60 y 120 cuadros, y una pelea entera con semilla) y `juego/pruebas/probar_gecko.gd`. Fotos: `juego/pruebas/capturar_ataques_gecko.gd`.
+## La fase 2 (v1.56)
+A media vida se le caen el casco y la armadura, y suelta la cola. Arranca siempre con media vida, por fuerte que sea el golpe. Si está trepado, primero se cae. `oscuras_gecko.gd` lleva los ataques de él y `cola_gecko.gd` es la cola, un enemigo aparte. Se turnan: nunca atacan los dos a la vez.
+- Cola: `farolazo` dos veces (F; desviado queda boba) y `barrida` dos vueltas al ras (saltar). Se aparta si te acercás y después de atacar queda a mano. Muere con dos cortes, pero es la única luz: la arena se cierra (`noche`).
+- Él, desde la pared o el techo, con un chasquido antes: `picotazo` (se tira y muerde; a veces sigue con `mordida`), `rebote` (dos pasadas de pared a pared y mordida), `lengua` (dos lengüetazos derechos). Todo se desvía, y la mordida del salto y la lengua desviadas lo bajan.
+- La llave es la `caida`: la sigue por el techo con tres chasquidos y una sombra en el piso, y se deja caer. No se desvía. Con un dash a último momento queda panza arriba, y al borde pierde la postura.
 
-Falta: la fase 2, la estatua, el premio, el trofeo, la muerte y seguir puliendo cómo se mueve (pedido de DrSaper).
+Pruebas: `juego/jefes/gecko/pruebas/` (cada ataque con su respuesta, a 30, 60 y 120 cuadros, y una pelea entera con semilla) y `juego/pruebas/probar_gecko.gd`. Fotos: `juego/pruebas/capturar_ataques_gecko.gd` y `capturar_fase2_gecko.gd`.
+
+Falta: la estatua, el premio, el trofeo, la muerte y seguir puliendo cómo se mueve (pedido de DrSaper).
 
 ## Elegido por Claude, sin confirmar
 Los números de la pelea.

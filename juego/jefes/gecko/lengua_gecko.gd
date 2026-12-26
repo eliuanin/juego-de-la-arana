@@ -1,7 +1,8 @@
 class_name LenguaGecko
 extends MeshInstance3D
 ## La lengua de Yamori: una cinta ancha y chata que sale de la boca. Descansando se lame un ojo, porque no tiene párpados que
-## se muevan. Se dibuja solo cuando está afuera.
+## se muevan. En la fase 2 también pega con ella, y ahí es más gorda.
+## Se dibuja solo cuando está afuera.
 
 const COLOR := Color("b8566b")
 const TRAMOS := 14
@@ -38,8 +39,21 @@ func lamer(parte: float) -> void:
 	dibujar(puntos, modelo.global_basis.x)
 
 
+## Tiesa, de la boca hasta ese punto.
+func tirar(de: Vector3, hasta: Vector3) -> void:
+	show()
+	global_transform = Transform3D.IDENTITY
+	var costado := (hasta - de).cross(Vector3.UP)
+	costado = costado.normalized() if costado.length() > 0.1 else modelo.global_basis.x
+	var puntos: Array[Vector3] = []
+	for i in TRAMOS + 1:
+		var s := float(i) / TRAMOS
+		puntos.append(de.lerp(hasta, s) + costado * sin(s * PI * 3.0) * 0.18)
+	dibujar(puntos, costado, 2.2)
+
+
 ## Una cinta por esos puntos, con canto, más ancha cerca de la punta.
-func dibujar(puntos: Array[Vector3], costado: Vector3) -> void:
+func dibujar(puntos: Array[Vector3], costado: Vector3, gorda := 1.0) -> void:
 	var im := mesh as ImmediateMesh
 	im.clear_surfaces()
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -49,8 +63,8 @@ func dibujar(puntos: Array[Vector3], costado: Vector3) -> void:
 		var x := (costado - va * costado.dot(va)).normalized()
 		var y := x.cross(va)
 		var s := float(i) / (puntos.size() - 1)
-		var a := ANCHO * (0.8 + 0.5 * smoothstep(0.5, 0.85, s)) * (1.0 - 0.75 * smoothstep(0.88, 1.0, s))
-		anillos.append([puntos[i] + x * a, puntos[i] + y * GRUESO, puntos[i] - x * a, puntos[i] - y * GRUESO])
+		var a := ANCHO * gorda * (0.8 + 0.5 * smoothstep(0.5, 0.85, s)) * (1.0 - 0.75 * smoothstep(0.88, 1.0, s))
+		anillos.append([puntos[i] + x * a, puntos[i] + y * GRUESO * gorda, puntos[i] - x * a, puntos[i] - y * GRUESO * gorda])
 	for i in anillos.size() - 1:
 		for k in 4:
 			var p: Array = [anillos[i][k], anillos[i][(k + 1) % 4], anillos[i + 1][(k + 1) % 4], anillos[i + 1][k]]

@@ -4,6 +4,14 @@ extends Node3D
 ## el farol. No sabe nada de pelear. El modelo y los movimientos se hacen en jefes/gecko/fuentes.
 
 const TINTA := 2.4
+## Panza arriba, a qué altura queda el origen.
+const PANZA := 1.75
+## Las mallas que se van con la cola, y las que se le caen a media vida.
+const DE_LA_COLA := ["cola", "soga_cola", "farol", "papel"]
+const DE_ENCIMA := ["armadura", "casco"]
+## A oscuras la piel toma el color de la pared, y los ojos brillan más.
+const PIEL_OSCURA := Color(0.46, 0.50, 0.68)
+const OJOS_OSCUROS := Color(2.2, 1.7, 0.75)
 const OJOS := Color(1.15, 1.0, 0.82)
 ## Cuánto avanza en una vuelta de la animación de andar, y desde qué velocidad camina.
 const VUELTA := 4.0
@@ -22,6 +30,12 @@ var mirar_a := Vector3.INF
 var farol := FarolGecko.new()
 var temblor := 0.0
 var lengua := LenguaGecko.new()
+## Si dice algo, solo se ven estas mallas (la cola suelta usa el mismo modelo).
+var solo: Array = []
+## Lo que se le suma a la pose antes de colgar el farol.
+var encima: Callable
+## Patas para arriba, de 0 a 1.
+var panza := 0.0
 
 var _huesos: Skeleton3D
 var _animacion: AnimationPlayer
@@ -48,6 +62,8 @@ func _ready() -> void:
 			papel = malla
 		else:
 			_vestir(malla)
+	if solo:
+		esconder(["cuerpo", "ojos"] + DE_LA_COLA.filter(func(n: String) -> bool: return n not in solo) + DE_ENCIMA)
 	add_child(farol)
 	farol.armar(_huesos, papel)
 	lengua.modelo = self
@@ -106,8 +122,11 @@ func pasar(delta: float) -> void:
 		elif _animacion.current_animation != "reposo":
 			_animacion.play("reposo", 0.14)
 	_animacion.advance(delta * ritmo)
-	position = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * temblor
+	position = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * temblor + Vector3.UP * panza * PANZA
+	rotation.z = panza * PI
 	_mirar(delta)
+	if encima.is_valid():
+		encima.call()
 	farol.pasar(delta)
 
 
@@ -134,6 +153,56 @@ func lamer(parte: float) -> void:
 ## Un punto pegado a la cabeza, dado como está en el modelo parado y quieto (+Z el hocico), en el mundo.
 func punto_cabeza(p: Vector3) -> Vector3:
 	return _huesos.global_transform * (_huesos.get_bone_global_pose(_cabeza) * (_huesos.get_bone_global_rest(_cabeza).affine_inverse() * p))
+
+
+## Le gira un hueso alrededor de un eje del modelo, sobre la pose que tenga.
+func torcer(nombre: String, eje: Vector3, cuanto: float) -> void:
+	var h := _huesos.find_bone(nombre)
+	var padre := _huesos.get_bone_global_pose(_huesos.get_bone_parent(h)).basis.orthonormalized()
+	_huesos.set_bone_pose_rotation(h, (padre.inverse() * Basis(eje, cuanto) * padre).get_rotation_quaternion() * _huesos.get_bone_pose_rotation(h))
+
+
+## Le saca la pose a un hueso, de a poco: con 1 queda como está el modelo parado.
+func aflojar(nombre: String, cuanto: float) -> void:
+	var h := _huesos.find_bone(nombre)
+	_huesos.set_bone_pose_rotation(h, _huesos.get_bone_pose_rotation(h).slerp(_huesos.get_bone_rest(h).basis.get_rotation_quaternion(), cuanto))
+
+
+func malla(nombre: String) -> MeshInstance3D:
+	return find_children(nombre, "MeshInstance3D", true, false)[0]
+
+
+func esconder(nombres: Array) -> void:
+	for n: String in nombres:
+		for m: Node3D in find_children(n, "MeshInstance3D", true, false) + find_children(n + "_tinta", "MeshInstance3D", true, false):
+			m.hide()
+
+
+## La fase 2: la piel se le oscurece y se le encienden los ojos.
+func a_oscuras(en: float) -> void:
+	var t := create_tween().set_parallel()
+	t.tween_property(malla("cuerpo").material_override, "shader_parameter/color", PIEL_OSCURA, en)
+	t.tween_property(malla("ojos").material_override, "albedo_color", OJOS_OSCUROS, en)
+
+
+## Una copia suelta y dura de una malla, donde la tiene ahora ese hueso, con el origen en su medio.
+func pedazo(nombre: String, hueso_suyo: String) -> MeshInstance3D:
+	var de := malla(nombre)
+	var m := MeshInstance3D.new()
+	var medio := de.mesh.get_aabb().get_center()
+	m.mesh = de.mesh
+	m.position = -medio
+	var suelto := MeshInstance3D.new()
+	suelto.add_child(m)
+	m.material_override = de.material_override
+	var tinta := MeshInstance3D.new()
+	tinta.mesh = de.mesh
+	tinta.material_override = malla(nombre + "_tinta").material_override
+	tinta.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.add_child(tinta)
+	var h := _huesos.find_bone(hueso_suyo)
+	suelto.transform = (_huesos.global_transform * _huesos.get_bone_global_pose(h) * _huesos.get_bone_global_rest(h).affine_inverse()).translated_local(medio)
+	return suelto
 
 
 ## Dónde está un hueso, en el mundo.

@@ -339,7 +339,7 @@ func _chasquear(arana: Arana) -> bool:
 func _tirarse(arana: Arana, sale: float, rapidez: float, g: Array) -> bool:
 	if t < sale:
 		gecko.mirar_a(arana.global_position, get_physics_process_delta_time(), 6.0)
-		if nombre == "salto":
+		if nombre != "chasquidos":
 			_avisar([sale + 0.25, "boca", 0.0, false], (sale + 0.25 - t) / Gecko.RAPIDEZ)
 			if t > sale - 0.35 and _una_vez("bufa"):
 				Sonidos.tocar(gecko, "escorpion_amenaza", 2.0, 1.7)
@@ -418,21 +418,11 @@ func _golpear(cual: String, g: Array, arana: Arana, sobra := 0.0) -> void:
 			return
 	var filo := _filo(g[1])
 	var medio := _medio(arana)
-	var gordo: float = ARANA + sobra + {"boca": BOCA, "farol": FAROL, "soga": SOGA, "cuerpo": 0.8}[g[1]]
-	var toca := false
-	var punto := filo[1]
-	var pasos := 4 if _antes else 1
-	for i in pasos:
-		var s := float(i + 1) / pasos
-		var a := _antes[0].lerp(filo[0], s) if _antes else filo[0]
-		var b := _antes[1].lerp(filo[1], s) if _antes else filo[1]
-		punto = Geometry3D.get_closest_point_to_segment(medio, a, b)
-		if punto.distance_to(medio) < gordo:
-			toca = true
-			break
+	var gordo: float = ARANA + sobra + {"boca": BOCA, "farol": FAROL, "soga": SOGA, "cuerpo": 0.8, "lengua": 0.5}[g[1]]
+	var punto := donde_toca(medio, _antes, filo, gordo)
 	var corte := filo[1] - (_antes[1] if _antes else gecko.global_position)
 	_antes = filo
-	if not toca:
+	if not punto.is_finite():
 		return
 	_hecho[cual] = true
 	var golpe := Golpe.new(g[2], clampf(g[2] / 12.0, 0.7, 2.0), gecko)
@@ -444,6 +434,19 @@ func _golpear(cual: String, g: Array, arana: Arana, sobra := 0.0) -> void:
 	arana.vida.recibir(golpe)
 	Impacto.mostrar(gecko.get_parent(), golpe)
 	_pega = []
+
+
+## Dónde lo toca el filo, yendo de donde estaba a donde está. INF: no lo toca.
+static func donde_toca(medio: Vector3, antes: Array[Vector3], filo: Array[Vector3], gordo: float) -> Vector3:
+	var pasos := 4 if antes else 1
+	for i in pasos:
+		var s := float(i + 1) / pasos
+		var a := antes[0].lerp(filo[0], s) if antes else filo[0]
+		var b := antes[1].lerp(filo[1], s) if antes else filo[1]
+		var punto := Geometry3D.get_closest_point_to_segment(medio, a, b)
+		if punto.distance_to(medio) < gordo:
+			return punto
+	return Vector3.INF
 
 
 ## La respuesta vale solo si lo que pasa le iba a dar: que la soga ya esté de su lado, o él encima.
