@@ -41,6 +41,11 @@ const ACERCA_DESDE := 8.0
 const ACERCA_MIN := 0.75
 ## Más abajo que esto la cámara ya no baja: solo inclina la mirada hacia arriba.
 const ORBITA_MIN := 4.0
+## Las dos colgadas del techo (la araña y el que tiene fijado, no más abajo que esto): los mira desde abajo, así la araña no lo
+## tapa. Con qué altura, y hasta dónde puede bajar la cámara mientras tanto.
+const TECHO_CERCA := 4.0
+const ALTURA_TECHO := -24.0
+const ORBITA_TECHO := -45.0
 ## Con qué altura queda la cámara después de mostrar a un jefe.
 const VISTA_PRESENTADO := 16.0
 ## La palanca derecha del mando: grados por segundo.
@@ -97,6 +102,7 @@ const CAIDA_ALTURA := Vector2(24.0, 40.0)
 ## Un lugar cerrado del que la cámara no puede salir (la panza del sapo): recibe dónde iría y devuelve dónde puede estar.
 static var encierro: Callable
 
+var _bajo_techo := 0.0
 var siguiendo := true
 ## A quién mira. null = cámara libre.
 var fijado: Node3D
@@ -394,6 +400,7 @@ func _process(delta: float) -> void:
 		_centro_meta.y += SUBE_ENCUADRE * encuadre
 	centro = centro.lerp(_centro_meta, 1.0 - exp(-9.0 * delta))
 	_pasar_vista_libre(delta)
+	_bajo_techo = move_toward(_bajo_techo, float(_pelean_en_el_techo()), 3.0 * delta)
 	super(delta)
 	_sacudon = _sacudon * exp(-11.0 * delta)
 	fov += (_tension - tension) * FOV_TENSION * (1.0 - exp(-9.0 * delta))
@@ -515,8 +522,16 @@ func _meta() -> Vector3:
 	if altura < ORBITA_MIN:  # fijada también se puede mirar para arriba, para apuntar la telaraña
 		return Vector3(giro, altura, _lejos_fijada())
 	var d := _hacia_fijado()
+	if _pelean_en_el_techo():
+		return Vector3(giro, ALTURA_TECHO, _lejos_fijada())
 	var bajada := rad_to_deg(atan2(-d.y, maxf(Vector2(d.x, d.z).length(), 1.0)))
 	return Vector3(giro, clampf(maxf(altura, bajada + 8.0), 3.0, 70.0), _lejos_fijada())
+
+
+func _pelean_en_el_techo() -> bool:
+	var arana := objetivo as Arana
+	return is_instance_valid(fijado) and arana and arana.pegada and arana.lugar_colgada().basis.y.y < -0.5 \
+			and _hacia_fijado().y > -TECHO_CERCA
 
 
 ## Para abajo gira alrededor de la araña. Para arriba la cámara se queda atrás, baja casi al piso y se
@@ -524,7 +539,7 @@ func _meta() -> Vector3:
 ## adentro de la araña ni del piso.
 func _ubicar() -> void:
 	var g := deg_to_rad(_actual.x)
-	var orbita := maxf(_actual.y, ORBITA_MIN)
+	var orbita := maxf(_actual.y, lerpf(ORBITA_MIN, ORBITA_TECHO, _bajo_techo))
 	var a := deg_to_rad(orbita)
 	var mirado := centro + _adelante() * _adelanto_libre + Vector3.UP * _sube_libre()
 	var lejos := minf(_actual.z + _adelanto_libre + ALEJA_GRANDE * _grande_libre, maxf(_actual.z, LEJOS_FIJADA))

@@ -80,11 +80,14 @@ const RAPIDEZ_PEGARSE := 6.0
 ## Al pasar de una superficie a otra (o darse vuelta en el techo) "pared" cambia de golpe. El cuerpo sale
 ## de donde estaba y se acomoda en un ratito: esto es lo que le falta, en lugar y en giro.
 const RAPIDEZ_PASAR := 10.0
+## Lo mismo, girando para pegarle o desviarle a alguien.
+const RAPIDEZ_PASAR_PELEANDO := 28.0
 const SALTO_LUGAR := 0.15
 const SALTO_GIRO := 0.05
 var _pared_previa := Transform3D.IDENTITY
 var _falta_lugar := Vector3.ZERO
 var _falta_giro := Quaternion.IDENTITY
+var _apuro := 0.0               # cuánto le queda de girar rápido
 ## Se inclina hacia donde arranca o dobla, y se echa atrás al frenar. Radianes por unidad de aceleración.
 const INERCIA := 0.005
 const INERCIA_MAX := 0.13
@@ -164,7 +167,7 @@ func actualizar(delta: float, velocidad: Vector3, katana := Transform3D.IDENTITY
 	if _pegado > 0.0:
 		var arriba := (get_parent() as Node3D).global_transform * parada
 		_seguir_pared(delta)
-		var agarrada := Transform3D(Basis(_falta_giro) * pared.basis, pared.origin + _falta_lugar)
+		var agarrada := Transform3D(Basis(_falta_giro) * pared.basis * Basis(Vector3.UP, _perfil.x), pared.origin + _falta_lugar)
 		global_transform = arriba.interpolate_with(agarrada, smoothstep(0.0, 1.0, _pegado))
 	else:
 		transform = parada
@@ -187,6 +190,16 @@ func actualizar(delta: float, velocidad: Vector3, katana := Transform3D.IDENTITY
 	_doblar(patas)
 
 
+## Colgada, gira hacia el enemigo más rápido que al trepar.
+func apurar_giro() -> void:
+	_apuro = 0.25
+
+
+## Cuánto está girada de perfil respecto del frente de la araña.
+func giro_de_perfil() -> float:
+	return _perfil.x
+
+
 func _seguir_pared(delta: float) -> void:
 	if _pared_previa == Transform3D():  # recién se pega: no viene de otra superficie
 		_falta_lugar = Vector3.ZERO
@@ -198,7 +211,8 @@ func _seguir_pared(delta: float) -> void:
 			_falta_giro = (_falta_giro * giro).normalized()
 			_falta_lugar += lugar
 	_pared_previa = pared
-	var queda := exp(-RAPIDEZ_PASAR * delta)
+	_apuro -= delta
+	var queda := exp(-(RAPIDEZ_PASAR_PELEANDO if _apuro > 0.0 else RAPIDEZ_PASAR) * delta)
 	_falta_lugar *= queda
 	_falta_giro = Quaternion.IDENTITY.slerp(_falta_giro, queda)
 

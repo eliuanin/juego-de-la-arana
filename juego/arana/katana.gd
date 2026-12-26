@@ -94,6 +94,8 @@ const GOLPES := [
 ]
 ## El orden del combo en el piso. En el aire sale EN_CAIDA o CLAVADA.
 const COMBO := [0, 1, 4, 2]
+## Colgada de la pared o del techo, el combo son los primeros dos, y no se carga.
+const COMBO_COLGADA := 2
 const EN_CAIDA := 2
 const CLAVADA := 3
 const CARGADO := 5
@@ -151,6 +153,8 @@ const PESO_CENTRO := 8.0
 const ABERTURA_TAMBOR := deg_to_rad(15)
 const INCLINA := Vector2(-0.40, 0.60)
 const RAPIDEZ_INCLINA := 18.0
+## Colgada, cuánto puede separar la hoja de la superficie para llegar al que está más afuera (o más abajo, en el techo).
+const INCLINA_COLGADA := Vector2(-0.25, 1.25)
 
 ## El zumbido de la carga: tono y volumen (en decibeles) al empezar y con la carga llena.
 const ZUMBIDO_TONO := Vector2(0.7, 1.45)
@@ -174,6 +178,8 @@ var con_garras := false
 var cargando := false      ## junta fuerza para el cargado, hasta que se suelte
 var bloqueada := false     ## mientras defiende o está aturdida, no arranca ningún corte
 var en_aire := false
+## Está agarrada a una pared o al techo. Lo pone arana.gd.
+var colgada := false
 ## Si el corte salió en el aire, la katana queda en alto mientras esto sea verdadero.
 var esperar := false
 ## Hay alguien justo abajo: en vez de cortar adelante, clava.
@@ -315,7 +321,7 @@ func actualizar(delta: float) -> void:
 	if golpe < 0 or not apretado:
 		_pedido -= delta
 	_gracia -= delta
-	if golpe != AGUIJON:
+	if golpe != AGUIJON and not (colgada and golpe >= 0):
 		_inclina_meta = 0.0
 	elif _sale_la_lanza():
 		apuntar()
@@ -325,7 +331,7 @@ func actualizar(delta: float) -> void:
 	if golpe >= 0:
 		_avanzar(delta)
 	elif _pedido > 0.0 and not bloqueada:
-		if _gracia <= 0.0:
+		if _gracia <= 0.0 or colgada and _paso >= COMBO_COLGADA:
 			_paso = 0
 		if _pagar(COMBO[_paso]):
 			_empezar(COMBO[_paso])
@@ -342,7 +348,7 @@ func _avanzar(delta: float) -> void:
 	if cargando:
 		_cargar(delta)
 		return
-	if golpe in COMBO and not _cayendo and not en_aire and apretado and _pedido <= 0.0 and antes < g.prep and _t >= g.prep:
+	if golpe in COMBO and not _cayendo and not en_aire and not colgada and apretado and _pedido <= 0.0 and antes < g.prep and _t >= g.prep:
 		_empezar_a_cargar()
 		return
 	if _cayendo and esperar and fuerza_caida <= 1.0 and _t >= g.prep and not _cortando:
@@ -355,7 +361,7 @@ func _avanzar(delta: float) -> void:
 	if golpe in RAFAGA and golpe != RAFAGA[-1] and not en_aire and _t >= g.prep + g.corte + SEGUIDO:
 		_seguir_rafaga()
 		return
-	var cierre: bool = _cayendo or _es_cargado() or golpe == COMBO[-1]
+	var cierre: bool = _cayendo or _es_cargado() or golpe == COMBO[-1] or colgada and _paso >= COMBO_COLGADA - 1
 	var sigue := 0 if cierre else _paso + 1
 	if _pedido > 0.0 and _t >= g.prep + g.corte + (ENLACE_CIERRE if cierre else ENLACE) and _pagar(COMBO[sigue]):
 		_paso = sigue
@@ -658,6 +664,9 @@ func _marco(hoja: Vector3, corte: Vector3) -> Basis:
 
 ## Si hay alguien cerca y adelante, la araña gira hacia él. Con un enemigo fijado, siempre gira hacia ese.
 func apuntar() -> void:
+	if colgada:
+		_apuntar_colgada()
+		return
 	if golpe == AGUIJON:
 		_apuntar_aguijon()
 		return
@@ -678,6 +687,34 @@ func apuntar() -> void:
 		if d.length() < mejor and (fijado or arana.global_basis.z.angle_to(d) < deg_to_rad(70)):
 			mejor = d.length()
 			arana.mirar_hacia(Vector2(d.x, d.z))
+
+
+## Colgada gira sobre la pared o el techo hacia el que tenga más cerca (o el fijado), y separa la hoja lo que haga falta.
+## Sin nadie, en el techo corta para donde mira la cámara, y en la pared para donde tiene la cabeza.
+func _apuntar_colgada() -> void:
+	var fijado: Node3D = arana.fijado if is_instance_valid(arana.fijado) else null
+	var superficie: Transform3D = arana.lugar_colgada()
+	var mejor: float = arana.ALCANCE_COLGADA
+	var hacia := Vector3.ZERO
+	for zona: Node3D in get_tree().get_nodes_in_group("objetivos"):
+		if arana.is_ancestor_of(zona) or (fijado and not fijado.is_ancestor_of(zona)):
+			continue
+		if zona is ZonaGolpeable and zona.vida and zona.vida.actual <= 0.0:
+			continue
+		var d := _medio_de(zona) - superficie.origin
+		if d.length() < mejor:
+			mejor = d.length()
+			hacia = d
+	_inclina_meta = 0.0
+	if hacia != Vector3.ZERO:
+		var afuera := superficie.basis.y.dot(hacia)
+		var lejos := (hacia - superficie.basis.y * afuera).length()
+		_inclina_meta = clampf(atan2(afuera - 0.95, maxf(lejos, 0.5)), INCLINA_COLGADA.x, INCLINA_COLGADA.y)
+		arana.mirar_colgada(hacia)
+		return
+	var cam := get_viewport().get_camera_3d()
+	if arana.controlada and cam and superficie.basis.y.y < -0.5:
+		arana.mirar_colgada(-cam.global_basis.z)
 
 
 ## Cargando con el tambor, la araña mira para donde mira la cámara aunque camine de costado: de ahí salen las olas.

@@ -97,7 +97,7 @@ func actualizar(delta: float, puede: bool) -> void:
 func _posar(gesto: Dictionary) -> void:
 	var c: Vector3 = gesto.cuerpo
 	arana.patas.perfilar(c.x * lado, c.y, c.z)
-	var al_frente := Basis(Vector3.UP, -arana.patas.rotation.y)
+	var al_frente := Basis(Vector3.UP, -arana.patas.giro_de_perfil())
 	var espejo := Vector3(lado, 1.0, 1.0)  # la X es su izquierda: espejar es darla vuelta
 	arana.katana.sostener(gesto.mano * espejo, al_frente * (gesto.hoja * espejo), al_frente * (gesto.filo * espejo))
 
@@ -144,6 +144,9 @@ func _encarar(golpe: Golpe) -> void:
 	if not autor:
 		return
 	var d := autor.global_position - arana.global_position
+	if arana.pegada:
+		arana.mirar_colgada(d)
+		return
 	d.y = 0.0
 	if d.length() < 0.05 or arana.global_basis.z.angle_to(d) <= deg_to_rad(FRENTE):
 		return
