@@ -1,6 +1,7 @@
 extends SceneTree
 ## Filma cómo muere la araña en una pelea, vista de cerca o con la cámara del juego.
-## godot --path juego --fixed-fps 30 --write-movie SALIDA.avi --script res://pruebas/capturar_muerte.gd -- [escorpion|sapo|mantis] [cerca] [aire] [sombrero|tambor|garras]
+## godot --path juego --fixed-fps 30 --write-movie SALIDA.avi --script res://pruebas/capturar_muerte.gd -- [escorpion|sapo|mantis] [cerca] [aire] [pega] [sombrero|tambor|garras]
+## Con "pega" (escorpión o sapo) la mata un ataque de verdad del jefe.
 ## Con "fotos=CARPETA" en vez de filmar guarda una foto en cada momento de FOTOS.
 
 const FOTOS := [0.1, 0.4, 0.65, 0.8, 0.95, 1.15, 1.6, 2.1, 2.6, 3.3, 5.2]
@@ -47,13 +48,23 @@ func _filmar() -> void:
 		var otra := Camera3D.new()
 		otra.fov = 40.0
 		root.add_child(otra)
-		otra.global_position = arana.global_position + arana.global_basis * Vector3(3.6, 3.4, 5.4)
-		otra.look_at(arana.global_position + Vector3.UP * 0.6)
+		otra.global_position = arana.global_position + arana.global_basis * Vector3(6.4, 3.2, 3.2)
+		otra.look_at(arana.global_position - arana.global_basis.z * 2.0 + Vector3.UP * 0.8)
 		otra.make_current()
 	RenderingServer.render_loop_enabled = carpeta == ""
 	if carpeta == "":
 		await _esperar(0.7)
-	arana.vida.recibir(Golpe.new(9999.0, 1.0, jefe))
+	if "pega" in pide:  # le queda un punto de vida y la mata el jefe, con un ataque suyo
+		RenderingServer.render_loop_enabled = false
+		arana.vida.actual = 1.0
+		jefe.ataca = true
+		while jefe.ataque == "":
+			await physics_frame
+		RenderingServer.render_loop_enabled = carpeta == ""
+		while arana.vida.actual > 0.0:
+			await physics_frame
+	else:
+		arana.vida.recibir(Golpe.new(9999.0, 1.0, jefe))
 	var va := 0.0
 	for momento: float in FOTOS:
 		await _esperar(momento - va)
