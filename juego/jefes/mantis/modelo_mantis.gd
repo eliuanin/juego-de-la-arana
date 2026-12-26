@@ -18,6 +18,7 @@ const TAMANO_FASE2 := 1.5
 const OJOS_ROJOS := Color(1.0, 0.07, 0.05)
 const OJOS_CREMA := Color("fff3cf")
 const VIOLETA := Color("8a3ffc")
+const PALIDA := Color("a9b3a4")
 ## Las capas del resplandor, de adentro para afuera: grosor, fuerza y color. La primera hace de contorno.
 const CAPAS := [[0.022, 1.0, Color("d8b4ff")], [0.06, 0.34, Color("6a2be0")], [0.13, 0.17, Color("6a2be0")], [0.23, 0.09, Color("6a2be0")]]
 const LUZ := 0.9
@@ -75,8 +76,12 @@ var apoya_hoz := 0.0
 var apoya_en := Vector3.ZERO
 ## Apoyándola, cuánto se puede encoger o estirar para llegar justo.
 const APOYA_MIDE := Vector2(0.45, 1.25)
-## Arrodillada: cuánto baja más que agazapada.
-const ARRODILLADA := 2.1
+## Al morir: giros que se suman a cada hueso (cabeceo, vuelta y ladeo, en radianes), cuánto se hunde la cadera, y cuánto
+## se le resbalan las patas para afuera, de 0 a 1.
+var encima := {}
+var hunde := 0.0
+var resbala := 0.0
+const RESBALA_A := 0.3
 ## Hacia dónde mira, en el mundo. INF: de frente.
 var mirar_a := Vector3.INF
 
@@ -122,7 +127,7 @@ var _frente := INF
 func _ready() -> void:
 	_huesos = find_children("*", "Skeleton3D", true, false)[0]
 	_animacion = find_children("*", "AnimationPlayer", true, false)[0]
-	for nombre: String in ["pecho", "cabeza", "coxa_L", "coxa_R", "cadera", "abdomen_1", "cola1", "cola2", "falda1", "bufanda1", "bufanda2"]:
+	for nombre: String in ["pecho", "cabeza", "coxa_L", "coxa_R", "cadera", "abdomen_1", "cola1", "cola2", "falda1", "bufanda1", "bufanda2", "cuello", "abdomen_2", "antena1_L", "antena1_R"]:
 		_hueso[nombre] = _huesos.find_bone(nombre)
 	for malla: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		_vestir(malla)
@@ -282,11 +287,17 @@ func caer() -> void:
 	t.chain().tween_callback(_hoces.hide)
 
 
-## De 0 a 1: se arrodilla, baja la cabeza y se le apagan los ojos, sin caerse. No hace falta que tenga hoces.
-func rendirse(cuanto: float) -> void:
-	_vencida = 0.75 * cuanto
-	agazapada = ARRODILLADA * cuanto
-	(_ojos.material_override as StandardMaterial3D).albedo_color = Color.WHITE.lerp(Color(0.12, 0.10, 0.12), smoothstep(0.5, 1.0, cuanto))
+func pintar_ojos(color: Color) -> void:
+	(_ojos.material_override as StandardMaterial3D).albedo_color = color
+
+
+## De 0 a 1: se le va el color.
+func palidecer(cuanto: float) -> void:
+	for malla: MeshInstance3D in _huesos.find_children("*", "MeshInstance3D", true, false):
+		var m := malla.material_override as ShaderMaterial
+		if m and m.shader == EstiloComic.COMIC:
+			m.set_shader_parameter("color_palido", PALIDA)
+			m.set_shader_parameter("palidez", cuanto)
 
 
 func con_hoces() -> bool:
@@ -378,8 +389,10 @@ func _gestos(delta: float) -> void:
 	var cadera: int = _hueso["cadera"]
 	var abajo := _huesos.get_bone_global_pose(_huesos.get_bone_parent(cadera)).basis.inverse() * (_al_modelo().basis.inverse() * Vector3.DOWN)
 	var sube := ANDAR_SUBE * cos(TAU * 2.0 * _vuelta) - ANDAR_BAJA
-	_huesos.set_bone_pose_position(cadera, _huesos.get_bone_pose_position(cadera) + abajo * (AGACHA * _baja - sube * _anda))
+	_huesos.set_bone_pose_position(cadera, _huesos.get_bone_pose_position(cadera) + abajo * (AGACHA * _baja + hunde - sube * _anda))
 	_acompanar()
+	for hueso: String in encima:
+		_girar(hueso, Quaternion.from_euler(encima[hueso]))
 	if _sin_brazos:
 		for lado: String in ["coxa_L", "coxa_R"]:
 			_girar(lado, Quaternion(Vector3.RIGHT, MANGAS))
@@ -433,7 +446,7 @@ func _caminar(delta: float) -> void:
 			var va := fposmod(_vuelta - p.turno, 1.0)  # el paso es lo primero de su turno
 			if p.paso < 0.0 and va < (1.0 - parte) * 0.5:
 				_levantar(p)
-	else:
+	elif resbala <= 0.0:
 		var hasta := PASO_LARGO if rapido > CAMINA.x else ACOMODA
 		for par in 2:
 			var libre := _pies.all(func(p: Pie) -> bool: return p.par == par or p.paso < 0.0)
@@ -457,6 +470,9 @@ func _caminar(delta: float) -> void:
 			p.lugar = p.sale.lerp(cae, smoothstep(0.0, 1.0, p.paso)) + Vector3.UP * alto * scale.x * sin(PI * pow(p.paso, 0.8))
 			if p.paso >= 1.0:
 				p.paso = -1.0
+		elif resbala > 0.0:
+			var afuera := global_transform * (p.casa * Vector3(1.0 + RESBALA_A * resbala, 1.0, 1.0 + RESBALA_A * resbala))
+			p.lugar = p.lugar.lerp(afuera, 1.0 - exp(-5.0 * delta))
 		p.lugar = casa + (p.lugar - casa).limit_length(ARRASTRA * scale.x)
 		p.lugar = _huesos.global_transform * _pisar(p, al_hueso * p.lugar)
 
