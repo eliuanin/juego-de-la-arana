@@ -64,6 +64,12 @@ func _tocar_antes(antes: float) -> int:
 	return ultimo.resultado if ultimo else -1
 
 
+## A cuántos grados de su frente le queda el muñeco.
+func _mira_al_muneco() -> float:
+	var d := muneco.global_position - arana.global_position
+	return absf(rad_to_deg(angle_difference(arana.rotation.y, atan2(d.x, d.z))))
+
+
 func _probar() -> void:
 	var casa: Node3D = load("res://terrarios/casa.tscn").instantiate()
 	root.add_child(casa)
@@ -153,12 +159,31 @@ func _probar() -> void:
 			await _esperar(0.65)
 			_comprobar(absf(arana.patas.rotation.y) < deg_to_rad(8), "y se endereza sola")
 
-	# de espaldas y a mitad de un corte
+	# de cualquier lado: de costado, de espaldas y corriendo para el otro lado
+	for giro: float in [PI / 2, -PI / 2, PI]:
+		for antes: float in [0.10, 0.30]:
+			await _ubicar(2.4, giro)
+			await _esperar(contacto - antes)
+			arana.desvio.pedir()
+			await _esperar(antes + 0.10)
+			var que := "a %d grados, tocando %.2f s antes" % [roundi(rad_to_deg(giro)), antes]
+			_comprobar(ultimo and ultimo.resultado == (R.DESVIADO if antes < 0.2 else R.GUARDIA), "%s: %s" % [que, "desvía" if antes < 0.2 else "frena a medias"])
+			_comprobar(_mira_al_muneco() < 10.0, "  y queda mirando al que le pegó (a %.0f grados)" % _mira_al_muneco())
 	await _ubicar(2.4, PI)
 	await _esperar(contacto - 0.10)
+	arana.direccion = Vector2(1, 0)
 	arana.desvio.pedir()
-	await _esperar(0.35)
-	_comprobar(ultimo and ultimo.resultado == R.RECIBIDO, "de espaldas no desvía")
+	await _esperar(0.12)
+	_comprobar(ultimo and ultimo.resultado == R.DESVIADO, "escapando con el muñeco atrás también desvía")
+	_comprobar(ultimo and ultimo.punto.x < arana.global_position.x, "  y las chispas salen del lado del golpe")
+	await _esperar(0.8)
+	_comprobar(_mira_al_muneco() > 150.0, "  y después sigue de largo para donde iba (a %.0f grados)" % _mira_al_muneco())
+	arana.direccion = Vector2.ZERO
+	await _ubicar(2.4, PI)
+	await _esperar(contacto + 0.05)
+	_comprobar(ultimo and ultimo.resultado == R.RECIBIDO, "de espaldas y sin apretar, entra")
+
+	# a mitad de un corte
 	await _ubicar()
 	arana.katana.atacar()
 	await _esperar(0.05)
