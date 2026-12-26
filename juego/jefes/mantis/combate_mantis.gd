@@ -33,6 +33,15 @@ const CRUZA := Vector2(7.0, 20.0)
 const ATURDE := 0.25
 ## Desde este rato antes de un golpe (en tiempo del ataque) ya no lo suelta para parar un corte.
 const NO_PARA := 0.35
+## Cuánto se queda en la pose que anuncia una cadena, en tiempo del ataque: al arrancar, y al pasar de una a otra.
+const POSA := 0.75
+const POSA_CAMBIO := 0.55
+## En la fase 1 las hojas son finas y oscuras: mientras anuncia se le encienden enteras, así la pose se lee de lejos. En las
+## que no tienen pose aparte, los primeros ENCIENDE del ataque.
+const ENCIENDE := 0.75
+const APAGA := 0.2
+const ENCENDIDA := Color(0.93, 1.0, 0.90)
+const ENCENDIDA_ANCHO := 0.17
 ## Las fintas (ataques_mantis.gd): cuánto se frena, en segundos de verdad, cuánto antes del golpe (en tiempo del ataque), a
 ## qué parte de su rapidez queda mientras, y cuánto dura el brillo del amague. Se frena siempre lo mismo, así se aprende.
 const AMAGA := 0.5
@@ -65,11 +74,15 @@ var _dura := 0.0
 var _hecho := {}
 var _filos := {}
 var _brillos := {}
+var _luces := {}            # las hojas encendidas
+var _enciende := 0.0
 var _largo := {}            # cuánto avanza cada tramo, medido cuando arranca
 ## De 0 a 1, qué tan seguido amaga y cambia el final, por fase.
-var fintas := [0.4, 0.55]
-var finales := [0.45, 0.55]
-## Los ataques que ya hizo en esta pelea. La primera vez cada uno va limpio y entero: ni amaga ni cambia el final.
+var fintas := [0.3, 0.4]
+var finales := [0.2, 0.3]
+var _posa := 0.0            # cuánto le queda en la pose que anuncia
+## Cuántas veces hizo cada ataque en esta pelea. Las primeras LIMPIAS va limpio y entero: ni amaga ni cambia el final.
+const LIMPIAS := 2
 var mostrados := {}
 var _finta := INF           # en qué momento de este ataque amaga
 var _aguanta := 0.0         # cuánto le queda quieta en el amague
@@ -90,14 +103,17 @@ func _ready() -> void:
 		_filos[lado].impacto.connect(_al_tocar)
 		_brillos[lado] = Destello.new()
 		add_child(_brillos[lado])
+		_luces[lado] = _hoja_de_luz()
+		add_child(_luces[lado])
 
 
 func empezar(cual: String) -> void:
 	desviados = 0
 	remate_desviado = false
 	_cargar(cual, -1.0)
-	var ya_lo_vio := mostrados.has(cual)
-	mostrados[cual] = true
+	_anunciar(POSA)
+	var ya_lo_vio: bool = mostrados.get(cual, 0) >= LIMPIAS
+	mostrados[cual] = mostrados.get(cual, 0) + 1
 	_final = []
 	if ya_lo_vio and AtaquesMantis.FINALES.has(cual) and mantis.azar.randf() < finales[mantis.fase - 1]:
 		_final = AtaquesMantis.FINALES[cual][mantis.azar.randi() % AtaquesMantis.FINALES[cual].size()]
@@ -114,10 +130,23 @@ func empezar(cual: String) -> void:
 					_finta = maxf(_finta, g[0] + CORTA.y + 0.02)
 
 
+## Se clava en la pose de esa cadena. Al arrancar saltea lo que tardaba en prepararse, así no se hace mucho más lenta.
+func _anunciar(cuanto: float) -> void:
+	var a: Dictionary = AtaquesMantis.ANUNCIOS.get(nombre, {})
+	if a:
+		_enciende = APAGA + (cuanto if a.has("posa") else ENCIENDE)
+		Sonidos.tocar(mantis, a.suena[0], a.suena[1], a.suena[2])
+	if a.has("posa"):
+		_posa = cuanto
+		t = maxf(t, a.posa)
+		mantis.modelo.atacar("pose_" + nombre, 0.08)
+
+
 ## Pone un ataque, desde el principio o ya empezado: los golpes que quedaron atrás no salen.
 func _cargar(cual: String, desde: float) -> void:
 	_terminar_golpe()
 	_aguanta = 0.0
+	_posa = 0.0
 	nombre = cual
 	_datos = AtaquesMantis.datos(cual)
 	var anima: String = _datos.get("anima", cual)
@@ -142,11 +171,20 @@ func freno() -> float:
 
 ## Está por pegar o pegando: ahí no para un corte.
 func pegando() -> bool:
-	return _cual >= 0 or _datos.get("golpes", []).any(func(g: Array) -> bool: return g[0] > t and g[0] - t < NO_PARA)
+	return _cual >= 0 or _posa <= 0.0 and _datos.get("golpes", []).any(func(g: Array) -> bool: return g[0] > t and g[0] - t < NO_PARA)
 
 
 ## Un paso del ataque. Devuelve si todavía sigue.
 func pasar(delta: float, arana: Arana) -> bool:
+	_enciende -= delta
+	if _posa > 0.0:
+		_posa -= delta
+		_girar(delta, arana)
+		_mover_hojas()
+		mantis._andar(Vector3.ZERO, delta)
+		if _posa <= 0.0:
+			mantis.modelo.atacar(_datos.get("anima", nombre), 0.12, t)
+		return true
 	if _aguanta > 0.0:
 		var de_verdad := delta / (Mantis.RAPIDEZ * AMAGA_LENTO)
 		_aguanta -= de_verdad
@@ -161,6 +199,9 @@ func pasar(delta: float, arana: Arana) -> bool:
 		var sigue := _final
 		_final = []
 		_cargar(sigue[1], sigue[2])
+		_anunciar(POSA_CAMBIO)
+		if _posa > 0.0:
+			return true
 	var antes := t
 	t += delta
 	_girar(delta, arana)
@@ -194,6 +235,7 @@ func cortar() -> void:
 	_datos = {}
 	for lado: String in _brillos:
 		_brillos[lado].hide()
+		_luces[lado].hide()
 	mantis.modelo.atacar("reposo", 0.2)
 
 
@@ -204,6 +246,7 @@ func quieta() -> void:
 		var h := mantis.modelo.hoja(lado, true)
 		_filos[lado].mover(h[0], h[1])
 		_brillos[lado].hide()
+		_luces[lado].hide()
 
 
 ## Un golpe fuerte que termina con las hojas abajo raja el piso.
@@ -301,13 +344,14 @@ func _mover_hojas() -> void:
 		if mantis.fase == 2:
 			_filos[lado].cuerpo = mantis.global_position + Vector3.UP * CUERPO
 		_filos[lado].mover(h[0], h[1])
+		_encender(lado)
 		if _datos.is_empty():
 			break
 		var brilla := 0.0
 		var color := CREMA
 		for g: Array in _datos.golpes:
 			var antes := (AVISA_ROJA if _roja(g) else AVISA) * Mantis.RAPIDEZ
-			var falta: float = g[0] - t
+			var falta: float = g[0] - t + maxf(_posa, 0.0)
 			if lado in g[1] and falta > 0.05 and falta < antes:
 				brilla = 1.0 - falta / antes
 				color = ROJO if _roja(g) else CREMA
@@ -324,6 +368,36 @@ func _mover_hojas() -> void:
 		_brillos[lado].mostrar(h[1], color, brilla)
 	for z in zonas:
 		z.collision_layer = Mantis.CAPA_ZONAS
+
+
+func _hoja_de_luz() -> MeshInstance3D:
+	var forma := CylinderMesh.new()  # termina en punta
+	forma.top_radius = 0.0
+	forma.bottom_radius = 0.5
+	forma.height = 1.0
+	forma.radial_segments = 6
+	forma.rings = 1
+	var luz := StandardMaterial3D.new()
+	luz.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	luz.albedo_color = ENCENDIDA
+	var m := MeshInstance3D.new()
+	m.mesh = forma
+	m.material_override = luz
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.top_level = true
+	m.hide()
+	return m
+
+
+func _encender(lado: String) -> void:
+	var luz: MeshInstance3D = _luces[lado]
+	luz.visible = _enciende > 0.0 and mantis.fase == 1
+	if not luz.visible:
+		return
+	var h := mantis.modelo.hoja(lado)
+	var largo := h[0].distance_to(h[1])
+	var ancho := ENCENDIDA_ANCHO * smoothstep(0.0, APAGA, _enciende)
+	luz.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (h[1] - h[0]).normalized())) * Basis.from_scale(Vector3(ancho, largo, ancho)), (h[0] + h[1]) * 0.5)
 
 
 ## El primer toque resuelve el golpe, aunque venga con las dos hojas.

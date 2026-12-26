@@ -168,12 +168,14 @@ func _physics_process(delta: float) -> void:
 	var arana := get_tree().get_first_node_in_group("aranas") as Arana
 	velocity = Vector3.ZERO
 	if adios:
+		modelo.con_la_fisica = false
 		combate.quieta()
 		adios.pasar(delta)
 		return
 	if vida.actual <= 0.0 or not arana:
 		combate.quieta()
 		return
+	modelo.con_la_fisica = estado == "ataque"
 	_reloj += delta
 	postura.actualizar(delta)
 	modelo.mirar_a = arana.global_position
