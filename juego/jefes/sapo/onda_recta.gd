@@ -42,7 +42,7 @@ var _paso := false
 var _recorrido := 0.0
 var _t := 0.0
 var _ola: MeshInstance3D
-var _estela: MeshInstance3D
+var _rastro: MeshInstance3D
 
 
 func _ready() -> void:
@@ -53,11 +53,11 @@ func _ready() -> void:
 	_ola.add_child(gotas)
 	add_child(_ola)
 	gotas.emitting = true  # recién adentro de la escena
-	_estela = AguaTambor.pieza("estela", ambar)
-	_estela.rotation.y = PI
-	_estela.position = Vector3(0, 0.10, 0.6)
-	_estela.visible = absf(direccion.y) < 0.15  # las rayas son del piso
-	add_child(_estela)
+	_rastro = AguaTambor.pieza("rastro", ambar)
+	_rastro.rotation.y = PI
+	_rastro.position = Vector3(0, 0.10, 0.6)
+	_rastro.visible = absf(direccion.y) < 0.15  # las rayas son del piso
+	add_child(_rastro)
 	_dibujar()
 
 
@@ -71,7 +71,7 @@ func _dibujar() -> void:
 	var crece := smoothstep(0.0, NACE, _t)
 	AguaTambor.forma(_ola, 1.0 - crece + 0.10 * crece * (0.5 - 0.5 * cos(_t * 17.0)), 0.0)
 	_ola.scale = TAMANO * Vector3(lerpf(0.6, 1.0, crece), 1.0, 1.0)
-	_estela.scale = Vector3(TAMANO.x, 1.0, clampf(_recorrido, 0.05, ESTELA))
+	_rastro.scale = Vector3(TAMANO.x, 1.0, clampf(_recorrido, 0.05, ESTELA))
 
 
 ## Se acabó: se deshace en el lugar.

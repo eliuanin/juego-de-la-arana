@@ -1,5 +1,5 @@
 """Lo que se ve del coletazo del tambor, hecho en Blender: la ola con garras de espuma (como las de los grabados
-japoneses), la corona que salpica donde pega la cola, el sello de agua del piso, la estela y una gota.
+japoneses), la corona que salpica donde pega la cola y una gota. El charco y el rastro del piso son planos: los hace charco.gdshader.
 Uso: python ola.py   (necesita bpy; escribe juego/trofeos/ola.glb y ola.blend aca al lado)
 Ejes de Blender: Z arriba, avanza hacia -Y (en Godot, +Z). Origen en el piso, debajo de la cresta.
 La ola y la corona se animan con formas (shape keys): "nace" es chica y sin rulo, sin formas esta entera, y "rompe" ya cayo.
@@ -119,61 +119,49 @@ def ola():
 # ---- la corona: el agua que salta en redondo donde pega la cola. Radio 1 y pico
 
 def corona():
-    p = Pieza('corona'); n = 15; B, BF = BOLA
-    for k in range(n):
-        a = 2*pi*k/n+azar.normal(0, .06); d = np.array((cos(a), sin(a), 0)); lado = np.array((-sin(a), cos(a), 0)); alto = azar.uniform(.75, 1.35)*(1 if k % 2 else .72); tuerce = azar.normal(0, .12); C = {}
-        q = {'entera': [(.42, -.15), (.60, .35), (.80, .75), (1.05, .98), (1.30, .95)], 'nace': [(.30, -.15), (.36, -.05), (.42, .05), (.47, .12), (.52, .16)], 'rompe': [(1.15, -.15), (1.30, .08), (1.50, .20), (1.72, .20), (1.92, .04)]}
-        for f in FORMAS: C[f] = suave([d*r+lado*tuerce*i/4+np.array((0, 0, z*alto)) for i, (r, z) in enumerate(q[f])], 11)
-        R = np.interp(np.linspace(0, 1, 11), [0, .3, .8, 1], [.20, .15, .07, .015]); T = {f: tubo(C[f], R*{'entera': 1, 'nace': .5, 'rompe': .65}[f], 8) for f in FORMAS}
-        p.sumar({f: T[f][0] for f in FORMAS}, T['entera'][1], 'ola_agua', [(k/n, .08+.38*i/10) for i in range(11) for _ in range(8)])
-        for r, corre in ((azar.uniform(.10, .15), 0), (azar.uniform(.05, .08), .22)):
-            p.sumar({f: C[f][-1]+(d*corre+np.array((0, 0, corre*.5)))*{'entera': 1, 'nace': .2, 'rompe': 1.4}[f]+B*r*{'entera': 1, 'nace': .4, 'rompe': .8}[f] for f in FORMAS}, BF, 'ola_espuma')
+    """una copa de agua: una lamina con espesor, de borde desparejo, y en cada pico un dedo que se suelta en gotas"""
+    p = Pieza('corona'); n = 13; B, BF = BOLA; M = 104; K = 9
+    ang = np.array([2*pi*k/n+azar.normal(0, .07) for k in range(n)]); alto = np.array([azar.uniform(.80, 1.30)*(1 if k % 2 else .74) for k in range(n)])
+    def pico(a):                                  # cuanto sube el borde en ese angulo: 0 en los valles
+        d = (a-ang+pi) % (2*pi)-pi; return max(h*np.exp(-(x/.15)**2) for x, h in zip(d, alto))
+    # por forma: radio abajo y arriba, alto del valle y del pico, espesor
+    G = {'entera': (.52, .98, .34, .58, .085), 'nace': (.36, .48, .03, .13, .05), 'rompe': (1.15, 1.45, .02, .16, .05)}; V = {}
+    for f, (r0, r1, valle, sube, e) in G.items():
+        V[f] = []
+        for i in range(M):
+            a = 2*pi*i/M; h = valle+sube*pico(a)
+            for k in range(2*K):                  # sube por afuera y baja por adentro
+                t = (k if k < K else 2*K-1-k)/(K-1); g = e*(1-.8*t)*(1 if k < K else -1)
+                r = r0+(r1-r0)*t**1.7*(.75+.25*h/(valle+sube))+g*.5; V[f].append((r*cos(a), r*sin(a), -.15+(h+.15)*t))
+    F = [(i*2*K+k, ((i+1) % M)*2*K+k, ((i+1) % M)*2*K+k+1, i*2*K+k+1) for i in range(M) for k in range(2*K-1)]
+    p.sumar(V, F, 'ola_agua', [(i/M, .05+.44*(k if k < K else 2*K-1-k)/(K-1)) for i in range(M) for k in range(2*K)])
+    for a, h in zip(ang, alto):
+        d = np.array((cos(a), sin(a), 0)); C = {}
+        for f, (r0, r1, valle, sube, e) in G.items():
+            z = valle+sube*h; b = d*(r1-.03)+np.array((0, 0, z-.10)); L = {'entera': .34*h, 'nace': .05, 'rompe': .30}[f]
+            C[f] = suave([b, b+d*L*.35+np.array((0, 0, L*.55)), b+d*L*.85+np.array((0, 0, L*(.85 if f != 'rompe' else .1)))], 9)
+        R = np.interp(np.linspace(0, 1, 9), [0, .5, 1], [.085, .055, .035]); T = {f: tubo(C[f], R*{'entera': 1, 'nace': .5, 'rompe': .7}[f], 8) for f in FORMAS}
+        p.sumar({f: T[f][0] for f in FORMAS}, T['entera'][1], 'ola_agua', [(a/6.2832, .44+.09*i/8) for i in range(9) for _ in range(8)])
+        for r, corre in ((azar.uniform(.060, .090), 0), (azar.uniform(.035, .055), .16), (azar.uniform(.02, .04), .30)):
+            p.sumar({f: C[f][-1]+(d*corre+np.array((azar.normal(0, .02), azar.normal(0, .02), corre*.7)))*{'entera': 1, 'nace': .2, 'rompe': 1.5}[f]+B*r*{'entera': 1, 'nace': .4, 'rompe': .8}[f] for f in FORMAS}, BF, 'ola_espuma')
+    # espuma suelta sobre el borde
+    for i in range(46):
+        a = azar.uniform(0, 2*pi); r = azar.uniform(.025, .055); w = azar.normal(0, .02, 3)
+        p.sumar({f: np.array((r1*cos(a), r1*sin(a), valle+sube*pico(a)))+w*{'entera': 1, 'nace': .4, 'rompe': 2}[f]+B*r*{'entera': 1, 'nace': .4, 'rompe': 1.2}[f] for f, (r0, r1, valle, sube, e) in G.items()}, BF, 'ola_espuma')
     return p.hacer()
 
-
-# ---- dibujos planos: el sello y la estela. "borde" es lo mismo mas gordo, y va en tinta por debajo
-
-def cinta(p, C, w, mat, z):
-    """una tira plana por los puntos C, con medio ancho w (uno, o uno por punto)"""
-    C = np.asarray(C, float); T = np.gradient(C, axis=0); N = np.c_[-T[:, 1], T[:, 0]]; N /= np.linalg.norm(N, axis=1)[:, None]+1e-9; w = np.broadcast_to(w, len(C)); m = len(C)
-    p.sumar([(*(c+s*n*q), z) for c, n, q in zip(C, N, w) for s in (1, -1)], [(2*i, 2*i+1, 2*i+3, 2*i+2) for i in range(m-1)], mat)
-
-def arco(r, a0, a1, n=40, c=(0, 0)):
-    return [(c[0]+r*cos(a), c[1]+r*sin(a)) for a in np.linspace(a0, a1, n)]
-
-def sello():
-    """el simbolo del tambor (tres comas) adentro de dos aros, con un borde de olas como escamas"""
-    p = Pieza('sello')
-    for mat, g, z in (('sello_tinta', .022, 0), ('sello', 0, .012)):
-        for k in range(3):
-            b = 2*pi*k/3; c = (.30*cos(b), .30*sin(b)); r = .165+g; V = [(*c, z)]+[(x, y, z) for x, y in arco(r, 0, 2*pi*23/24, 24, c)]
-            p.sumar(V, [(0, 1+i, 1+(i+1) % 24) for i in range(24)], mat)
-            t = np.linspace(0, 1, 26); w = .5*(.24*(1-t)**.8)+g; cinta(p, [((.465-.5*(.24*(1-q)**.8))*cos(b+q*2.05), (.465-.5*(.24*(1-q)**.8))*sin(b+q*2.05)) for q in t], w, mat, z)
-        cinta(p, arco(.58, 0, 2*pi, 73), .022+g, mat, z); cinta(p, arco(.66, 0, 2*pi, 73), .009+g*.7, mat, z)
-        for k in range(18):                       # las escamas: dos arcos cada una
-            b = 2*pi*k/18; c = (.80*cos(b), .80*sin(b))
-            for r, w in ((.142, .014), (.082, .012)): cinta(p, arco(r, b-1.75, b+1.75, 15, c), w+g*.7, mat, z)
-    return p.hacer(False)
-
-def estela():
-    """las rayas que deja la ola: largo 1 para atras (+Y), se estira en el juego"""
-    p = Pieza('estela'); L = [(-1.12, .75, .040), (-.80, .98, .060), (-.46, .70, .035), (-.12, 1., .055), (.24, .78, .040), (.58, .95, .060), (.98, .72, .040)]
-    for mat, g, z in (('sello_tinta', .030, 0), ('sello', 0, .012)):
-        for x, l, w in L:
-            t = np.linspace(0, 1, 18); cinta(p, [(x*(1-.10*q)+.05*sin(q*7+x*5), q*l) for q in t], (w+g)*np.sin(pi*np.clip(t*.93+.07, 0, 1))**.6, mat, z)
-    return p.hacer(False)
 
 def gota():
     p = Pieza('gota'); B, BF = BOLA; p.sumar([(x*(1-.45*max(z, 0)), y*(1-.45*max(z, 0)), z*(1.7 if z > 0 else 1)) for x, y, z in B], BF, 'ola_espuma'); return p.hacer(False)
 
 
-O = [ola(), corona(), sello(), estela(), gota()]
+O = [ola(), corona(), gota()]
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath=RAIZ+'/juego/trofeos/ola.glb', export_format='GLB', use_selection=True, export_materials='EXPORT', export_image_format='NONE', export_animations=False, export_morph=True, export_morph_normal=True)
 print('LISTO', {o.name: sum(len(p.vertices)-2 for p in o.data.polygons) for o in O})
 # el .blend para mirar: cada cosa en su lugar, con colores parecidos
-for n, h in {'ola_agua': '23688c', 'ola_espuma': 'fff5dc', 'sello': '46c4c6', 'sello_tinta': '1b1218'}.items():
+for n, h in {'ola_agua': '23688c', 'ola_espuma': 'fff5dc'}.items():
     bpy.data.materials[n].diffuse_color = (*[(int(h[i:i+2], 16)/255)**2.2 for i in (0, 2, 4)], 1)
-for o, x in zip(O, (0, 4, 8, 12, 15)): o.location.x = x
+for o, x in zip(O, (0, 4, 8)): o.location.x = x
 bpy.context.preferences.filepaths.save_version = 0
 bpy.ops.wm.save_as_mainfile(filepath=AQUI+'/ola.blend', compress=True)

@@ -1,17 +1,17 @@
 class_name Salpicadura
 extends Node3D
 ## Agua que revienta y desaparece sola. Es solo dibujo: no le pega a nadie.
-## - corona: la explosión de cuando el sapo golpea el tambor o cae del salto, con el sello que se abre en el piso.
+## - corona: la explosión de cuando el sapo golpea el tambor o cae del salto, con el charco que se abre en el piso.
 ## - ola: una onda que llegó, se chocó o le pegó a la araña, y se deshace.
 
 const CORONA_DURA := 0.50
 const OLA_DURA := 0.24
-const SELLO_ABRE := 1.9
+const CHARCO_ABRE := 1.9
 
 var _dura := CORONA_DURA
 var _t := 0.0
 var _corona: MeshInstance3D
-var _sello: MeshInstance3D
+var _charco: MeshInstance3D
 var _ola: MeshInstance3D
 var _alto := 1.0
 
@@ -25,11 +25,11 @@ static func corona(padre: Node, lugar: Vector3, tamano: float, alto: float, amba
 	s._corona.rotation.y = randf() * TAU
 	s._corona.scale = Vector3.ONE * tamano
 	s._alto = alto
-	s._sello = AguaTambor.pieza("sello", ambar)
-	s._sello.position.y = 0.10
-	s._sello.scale = Vector3(tamano, 1.0, tamano)
+	s._charco = AguaTambor.pieza("charco", ambar)
+	s._charco.position.y = 0.10
+	s._charco.scale = Vector3(tamano, 1.0, tamano)
 	s.add_child(s._corona)
-	s.add_child(s._sello)
+	s.add_child(s._charco)
 	s._soltar_gotas(tamano, ambar)
 	s._dibujar()
 
@@ -83,7 +83,7 @@ func _dibujar() -> void:
 	_corona.visible = s < 1.0
 	_corona.scale.y = _alto * maxf(1.0 - smoothstep(0.72, 1.0, s), 0.02)
 	AguaTambor.forma(_corona, 1.0 - smoothstep(0.0, 0.28, s), smoothstep(0.35, 1.0, s))
-	var abre := _corona.scale.x * lerpf(1.0, SELLO_ABRE, 1.0 - pow(1.0 - s, 3.0))
-	_sello.visible = s < 1.0
-	_sello.scale = Vector3(abre, 1.0, abre)
-	AguaTambor.aclarar(_sello, 0.9 * (1.0 - s * s))
+	var abre := _corona.scale.x * lerpf(1.0, CHARCO_ABRE, 1.0 - pow(1.0 - s, 3.0))
+	_charco.visible = s < 1.0
+	_charco.scale = Vector3(abre, 1.0, abre)
+	AguaTambor.aclarar(_charco, 0.9 * (1.0 - s * s))

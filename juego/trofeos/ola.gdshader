@@ -1,30 +1,34 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled;
-// El agua de la ola, pintada como un grabado: azul hondo abajo, más claro hacia la cresta, y vetas que suben.
-// UV.x: a lo ancho. UV.y: del pie de atrás (0), por el lomo, hasta la punta del rulo (LABIO), y por la panza al pie.
+render_mode cull_disabled;
+// El agua de la ola y de la corona. UV.x: a lo ancho. UV.y: del pie de atrás (0), por el lomo, hasta la punta del rulo
+// (LABIO), y por la panza al pie.
+#include "res://trofeos/agua.gdshaderinc"
 const float LABIO = 0.538;
-uniform vec3 hondo : source_color = vec3(0.075, 0.165, 0.310);
-uniform vec3 medio : source_color = vec3(0.095, 0.340, 0.500);
-uniform vec3 claro : source_color = vec3(0.150, 0.560, 0.620);
-uniform vec3 veta : source_color = vec3(0.660, 0.900, 0.870);
-uniform vec3 tinta : source_color = vec3(0.028, 0.017, 0.030);
+varying vec3 sitio;
+varying float espuma;
+
+void vertex() {
+	sitio = VERTEX;
+}
 
 void fragment() {
 	bool panza = UV.y > LABIO;
-	float sube = panza ? (1.0 - UV.y) / (1.0 - LABIO) : UV.y / LABIO; // 0 en el pie, 1 en la cresta
-	float onda = 0.045 * sin(UV.x * 19.0 + sube * 4.0) + 0.02 * sin(UV.x * 43.0);
-	vec3 c = mix(hondo, medio, step(0.34 + onda, sube));
-	c = mix(c, claro, step(0.66 + onda, sube));
-	if (panza) {
-		c = mix(hondo, medio, step(0.55 + onda, sube));
-	}
-	// vetas: tiras finas que se corren para la cresta y se cortan
-	float x = UV.x * 8.0 + 0.45 * sin(sube * 3.2 + UV.x * 3.0);
-	float cual = floor(x);
-	float d = abs(fract(x) - 0.5);
-	float corre = sin(sube * 7.0 - TIME * 15.0 + cual * 2.4);
-	float ancho = 0.12 * smoothstep(-0.55, 0.5, corre) * smoothstep(0.02, 0.3, sube);
-	c = mix(c, tinta, step(d, ancho + 0.045) * step(0.02, ancho));
-	c = mix(c, veta, step(d, ancho));
-	ALBEDO = c;
+	float sube = panza ? (1.0 - UV.y) / (1.0 - LABIO) : UV.y / LABIO;
+	// la superficie corre hacia la cresta
+	vec3 p = vec3(sitio.x * 2.6, sube * 3.4 - TIME * 5.0, sitio.z * 2.6);
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(ondular(p), 0.0)).xyz * 0.34);
+	float canto = 1.0 - abs(dot(NORMAL, VIEW));
+	vec3 c = cuerpo_agua(sube, canto);
+	// burbujas que quedan atrás de la cresta, en manchas
+	espuma = smoothstep(0.60, 0.66, ruido(p * vec3(1.5, 0.8, 1.5)) * 0.62 + sube * 0.30);
+	ALBEDO = mix(c, vec3(1.0, 0.98, 0.93), espuma);
+	EMISSION = c * (0.06 + 0.16 * sube * sube) * (1.0 - espuma);
+}
+
+void light() {
+	float cara = dot(NORMAL, LIGHT);
+	float sombra = smoothstep(0.35, 0.65, ATTENUATION);
+	DIFFUSE_LIGHT += (smoothstep(-0.05, 0.10, cara) * 0.42 + smoothstep(0.35, 0.60, cara) * 0.33) * sombra * LIGHT_COLOR / PI;
+	float brillo = dot(NORMAL, normalize(LIGHT + VIEW));
+	SPECULAR_LIGHT += smoothstep(0.945, 0.965, brillo) * sombra * LIGHT_COLOR * 0.32 * (1.0 - espuma);
 }

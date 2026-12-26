@@ -173,23 +173,23 @@ func _buscar(i: int) -> void:
 func _armar(i: int) -> Dictionary:
 	var giro := Basis(Vector3.UP, atan2(frente.x, frente.z))
 	var ola := AguaTambor.pieza("ola")
-	var estela := AguaTambor.pieza("estela")
+	var rastro := AguaTambor.pieza("rastro")
 	var corona := AguaTambor.pieza("corona")
 	var gotas := AguaTambor.gotas()
 	ola.basis = giro
-	estela.basis = giro
+	rastro.basis = giro
 	corona.basis = Basis(Vector3.UP, i * 2.1)
-	for n: Node3D in [ola, estela, corona]:
+	for n: Node3D in [ola, rastro, corona]:
 		n.hide()
 		add_child(n)
 	ola.add_child(gotas)
-	return {"ola": ola, "estela": estela, "corona": corona, "gotas": gotas}
+	return {"ola": ola, "rastro": rastro, "corona": corona, "gotas": gotas}
 
 
 ## Pega la cola: salta la corona, y el tambor y el cuerpo acompañan el golpe.
 func _salir(i: int) -> void:
 	_olas[i].ola.show()
-	_olas[i].estela.show()
+	_olas[i].rastro.show()
 	_olas[i].corona.show()
 	_olas[i].gotas.emitting = true
 	var arana := autor as Arana
@@ -215,11 +215,11 @@ func _dibujar_ola(i: int) -> void:
 	var d := lejos(i)
 	queda *= clampf(1.0 - (d - _hasta) / 2.5, 0.0, 1.0)  # la que se chocó se deshace ahí
 	var ola: MeshInstance3D = _olas[i].ola
-	var estela: MeshInstance3D = _olas[i].estela
+	var rastro: MeshInstance3D = _olas[i].rastro
 	var lugar := frente * maxf(minf(d - ATRASO, _hasta - 0.9), 0.3)
 	var piso := _piso(lugar)
 	ola.visible = queda > 0.0 and absf(piso) <= ESCALON
-	estela.visible = ola.visible
+	rastro.visible = ola.visible
 	_olas[i].gotas.emitting = ola.visible and queda > 0.9 and s < 0.95
 	if not ola.visible:
 		return
@@ -234,8 +234,8 @@ func _dibujar_ola(i: int) -> void:
 	ola.transform = Transform3D(base * Basis.from_scale(Vector3(lerpf(0.72, 1.0, smoothstep(0.0, 0.4, s)), maxf(alto, 0.02), 1.0)), lugar + Vector3.UP * piso)
 	AguaTambor.forma(ola, 1.0 - smoothstep(0.0, 0.30, s), maxf(smoothstep(0.70, 1.0, s), 1.0 - queda))
 	var largo := clampf(d - DESDE, 0.05, 4.2) * lerpf(0.4, 1.0, queda)
-	estela.transform = Transform3D(base * Basis.from_scale(Vector3(1.0, 1.0, largo)), lugar + Vector3.UP * (piso + 0.10) - z * 0.7)
-	AguaTambor.aclarar(estela, queda * 0.9)
+	rastro.transform = Transform3D(base * Basis.from_scale(Vector3(1.0, 1.0, largo)), lugar + Vector3.UP * (piso + 0.10) - z * 0.7)
+	AguaTambor.aclarar(rastro, queda * 0.9)
 
 
 func _dibujar_corona(i: int) -> void:

@@ -1,64 +1,99 @@
 class_name AuraSapo
-extends MeshInstance3D
-## La fuerza que junta el sapo antes de pegar, igual que el ataque cargado de la araña (arana/aura_carga.gd): hilos que
-## se meten en la mano levantada, agua que le arde encima, el sello del tambor girando en el piso y un brillo justo
-## antes del golpe. Al pegar revienta (salpicadura.gd). Celeste en el tambor, el redoble y el manotazo; ámbar
-## en las ondas redondas y el salto; rosa, en la boca, antes de la lengua. El color dice cómo se contesta, igual que el sonido.
+extends Node3D
+## La fuerza que junta el sapo antes de pegar: una bola de agua que crece alrededor de la mano levantada, gotas que se le meten
+## girando, el charco que tiembla debajo del tambor y una luz del mismo color que le pega en el cuerpo. Justo antes del golpe la
+## bola se enciende y late. Al pegar revienta (salpicadura.gd). Celeste en el tambor, el redoble y el manotazo; ámbar en las
+## ondas redondas y el salto; rosa, en la boca, antes de la lengua. El color dice cómo se contesta, igual que el sonido.
 ## Es solo dibujo: le pregunta a sapo.gd cuánto le falta para pegar.
 
-const TINTA := Color(0.106, 0.071, 0.094)
-const AGUA := Color(0.16, 0.72, 0.76)
-const AGUA_CLARA := Color(0.80, 1.0, 0.96)
-const ORO := Color(1.0, 0.66, 0.16)
-const ORO_CLARO := Color(1.0, 0.97, 0.84)
-const ROSA := Color(0.95, 0.30, 0.42)
-const ROSA_CLARO := Color(1.0, 0.86, 0.86)
-
-## Dónde está el tambor, y el tamaño del sello del piso debajo de él y debajo del cuerpo (en el salto).
+const BOLA := preload("res://jefes/sapo/bola_agua.gdshader")
+## Por color: el agua, lo claro y la luz.
+const COLORES := {
+	"agua": [Color("0a86b4"), Color("4fdcea"), Color("4fe3ff")],
+	"oro": [Color("e06a08"), Color("ffb52e"), Color("ffa02a")],
+	"rosa": [Color("d02a58"), Color("ff7d94"), Color("ff5f7f")],
+}
+## Dónde está el tambor, y el tamaño del charco debajo de él y debajo del cuerpo (en el salto).
 const TAMBOR := Vector3(0, 0.12, 5.9)
-const SELLO_TAMBOR := 4.6
-const SELLO_CUERPO := 7.4
-## Desde qué parte de la carga se ve, y en qué parte brilla: ahí ya no vuelve a apuntar.
+const CHARCO_TAMBOR := 4.4
+const CHARCO_CUERPO := 7.4
+## Desde qué parte de la carga se ve, y en qué parte se enciende: ahí ya no vuelve a apuntar.
 const EMPIEZA := 0.22
 const BRILLA := 0.74
 const BRILLO_DURA := 0.30
 const BRILLA_BOCA := 0.35     # la lengua no carga nada en la mano: avisa antes
-const HILOS := 26
-const PUNTAS := 11
+## Lo más grande que se hace la bola, en la mano y en la boca, y cuánto crece al encenderse.
+const RADIO := 1.75
+const RADIO_BOCA := 1.6
+const PULSO := 0.55
+const GOTAS := 16
+const LUZ := 0.6
+const LUZ_BRILLO := 1.3
 
 var sapo: Sapo
 var _t := 0.0
 var _junta := 0.0
-var _brillo := INF       # cuánto hace que brilló
+var _brillo := INF       # cuánto hace que se encendió
 var _antes := 0.0
 var _ambar := false
 var _azar := PackedFloat32Array()
-var _im := ImmediateMesh.new()
-var _sellos: Array[MeshInstance3D] = []   # el celeste y el ámbar
+var _bolas: Array[MeshInstance3D] = []
+var _luces: Array[OmniLight3D] = []
+var _gotas: Array[MultiMeshInstance3D] = []
+var _charcos: Array[MeshInstance3D] = []   # el celeste y el ámbar
 
 
 func _ready() -> void:
 	top_level = true
 	global_transform = Transform3D.IDENTITY
-	mesh = _im
-	cast_shadow = SHADOW_CASTING_SETTING_OFF
-	custom_aabb = AABB(Vector3(-120, -50, -120), Vector3(240, 100, 240))
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.vertex_color_use_as_albedo = true
-	m.render_priority = 1
-	material_override = m
 	var azar := RandomNumberGenerator.new()
 	azar.seed = 5
-	for i in 140:
+	for i in GOTAS * 4:
 		_azar.append(azar.randf())
+	var malla := SphereMesh.new()
+	malla.radial_segments = 32
+	malla.rings = 16
+	malla.radius = 1.0
+	malla.height = 2.0
+	var gota := SphereMesh.new()
+	gota.radial_segments = 8
+	gota.rings = 4
+	gota.radius = 0.5
+	gota.height = 1.0
+	for i in 2:
+		var bola := MeshInstance3D.new()
+		bola.mesh = malla
+		var m := ShaderMaterial.new()
+		m.shader = BOLA
+		bola.material_override = m
+		bola.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(bola)
+		_bolas.append(bola)
+		var luz := OmniLight3D.new()
+		luz.omni_range = 16.0
+		luz.omni_attenuation = 0.4
+		luz.shadow_enabled = false
+		luz.light_specular = 0.3
+		add_child(luz)
+		_luces.append(luz)
+		var g := MultiMeshInstance3D.new()
+		g.multimesh = MultiMesh.new()
+		g.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		g.multimesh.mesh = gota
+		g.multimesh.instance_count = GOTAS
+		var mg := ShaderMaterial.new()
+		mg.shader = BOLA
+		mg.set_shader_parameter("maciza", true)
+		g.material_override = mg
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g.custom_aabb = AABB(Vector3(-120, -50, -120), Vector3(240, 100, 240))
+		add_child(g)
+		_gotas.append(g)
 	for ambar: bool in [false, true]:
-		var sello := AguaTambor.pieza("sello", ambar)
-		sello.hide()
-		add_child(sello)
-		_sellos.append(sello)
+		var charco := AguaTambor.pieza("charco", ambar)
+		charco.top_level = true
+		add_child(charco)
+		_charcos.append(charco)
 
 
 func _process(delta: float) -> void:
@@ -73,29 +108,14 @@ func _process(delta: float) -> void:
 	if _antes < brilla and carga >= brilla:
 		_brillo = 0.0
 	_antes = carga
-	_dibujar_sello()
-	_im.clear_surfaces()
-	var cam := get_viewport().get_camera_3d()
-	if not cam or (_junta <= 0.0 and _brillo >= BRILLO_DURA):
-		return
-	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	_mover_charco()
+	var lugares: Array[Vector3] = []
 	for mano in sapo.manos():
-		var donde: Vector3 = sapo.modelo.lugar_mano(mano)
-		if _junta > 0.0:
-			_dibujar_hilos(donde, cam.global_position)
-			_dibujar_fuego(donde, cam)
-		if _brillo < BRILLO_DURA:
-			_dibujar_brillo(donde, cam)
+		lugares.append(sapo.modelo.lugar_mano(mano))
 	if sapo.ataque == "lengua":
-		var boca: Vector3 = sapo.modelo.lugar_boca()
-		if _junta > 0.0:
-			_dibujar_hilos(boca, cam.global_position)
-		if _brillo < BRILLO_DURA:
-			_dibujar_brillo(boca, cam, 4.0)
-	if sapo.ataque == "salto" and _junta > 0.0:
-		_dibujar_hilos(sapo.global_position + Vector3.UP * 2.0, cam.global_position, 2.2)
-	_triangulo(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Color(0, 0, 0, 0))  # una superficie vacía da error
-	_im.surface_end()
+		lugares.append(sapo.modelo.lugar_boca() + sapo.global_basis.z * 2.7)
+	for i in 2:
+		_mover_bola(i, lugares[i] if i < lugares.size() else Vector3.INF)
 
 
 ## Ya pegó, y el agua salta en otro lado (el manotazo).
@@ -117,81 +137,46 @@ func caer() -> void:
 	Salpicadura.corona(sapo.get_parent(), sapo.global_position + Vector3.UP * 0.1, 6.0, 3.4, true)
 
 
-func _dibujar_sello() -> void:
+func _mover_charco() -> void:
 	for i in 2:
-		_sellos[i].visible = _junta > 0.0 and i == int(_ambar)
-	if _junta <= 0.0 or sapo.ataque in ["manotazo", "lengua"]:  # el sello es del tambor
-		for sello in _sellos:
-			sello.hide()
+		_charcos[i].visible = _junta > 0.0 and i == int(_ambar) and sapo.ataque not in ["manotazo", "lengua"]  # es del tambor
+	if not _charcos[int(_ambar)].visible:
 		return
 	var salta := sapo.ataque == "salto"
-	var tamano := (SELLO_CUERPO if salta else SELLO_TAMBOR) * lerpf(0.45, 1.0, smoothstep(0.0, 1.0, _junta))
+	var tamano := (CHARCO_CUERPO if salta else CHARCO_TAMBOR) * lerpf(0.45, 1.0, smoothstep(0.0, 1.0, _junta))
 	var lugar := sapo.global_position + Vector3.UP * TAMBOR.y if salta else sapo.to_global(TAMBOR)
-	var sello := _sellos[int(_ambar)]
-	sello.global_transform = Transform3D(Basis(Vector3.UP, _t * 2.2).scaled(Vector3(tamano, 1.0, tamano)), lugar)
-	AguaTambor.aclarar(sello, 0.85 * smoothstep(0.0, 0.5, _junta))
+	var charco := _charcos[int(_ambar)]
+	charco.global_transform = Transform3D(Basis.from_scale(Vector3(tamano, 1.0, tamano)), lugar)
+	AguaTambor.aclarar(charco, smoothstep(0.0, 0.5, _junta))
 
 
-## Una llama de tinta y agua alrededor de la mano, que tira para arriba.
-func _dibujar_fuego(donde: Vector3, cam: Camera3D) -> void:
-	var mira := (cam.global_position - donde).normalized()
-	var x := Vector3.UP.cross(mira).normalized()
-	var y := mira.cross(x)
-	donde -= mira * 0.5  # detrás de la mano, para que se siga viendo
-	var grande := 1.75 * (0.25 + 0.75 * _junta) * (1.0 + 0.08 * sin(_t * 19.0))
-	for capa: Array in [[1.0, 0.12, TINTA], [1.0, 0.0, _color()], [0.62, 0.0, _claro()]]:
-		var previo := Vector3.ZERO
-		for i in PUNTAS * 2 + 1:
-			var a := TAU * i / (PUNTAS * 2.0)
-			var pico := 1.0 if i % 2 == 0 else 0.62
-			var sube := maxf(sin(a), 0.0)
-			var r: float = grande * capa[0] * (0.72 * pico + 0.10 * sin(_t * 21.0 + (i % (PUNTAS * 2)) * 2.1) + 0.55 * sube * sube * pico) + capa[1]
-			var este := donde + x * cos(a) * r + y * sin(a) * r
-			if i > 0:
-				_triangulo(donde, previo, este, Color(capa[2], 0.95))
-			previo = este
-
-
-## Hilos de fuerza que vienen de todos lados y se meten en la mano.
-func _dibujar_hilos(donde: Vector3, ojo: Vector3, agranda := 1.0) -> void:
-	for i in HILOS:
-		var fase := fposmod(_t * (1.4 + _junta) + _azar[i], 1.0)
-		var giro := _azar[i + 30] * TAU + floorf(_t * 1.4 + _azar[i]) * 2.4
-		var sube := lerpf(-0.5, 0.9, _azar[i + 60])
+## La bola de una mano (o de la boca), con su luz y las gotas que se le meten. Sin lugar, se apaga.
+func _mover_bola(i: int, donde: Vector3) -> void:
+	var hay := donde != Vector3.INF and _junta > 0.0
+	_bolas[i].visible = hay
+	_gotas[i].visible = hay
+	_luces[i].visible = hay
+	if not hay:
+		return
+	var color: Array = COLORES["rosa" if sapo.ataque == "lengua" else "oro" if _ambar else "agua"]
+	var late := sin(minf(_brillo / BRILLO_DURA, 1.0) * PI)   # el golpe de luz al encenderse
+	var viva := 1.0 if _brillo < 5.0 else 0.0
+	var radio := (RADIO_BOCA if sapo.ataque == "lengua" else RADIO) * smoothstep(-0.25, 1.0, _junta) * (1.0 + PULSO * late)
+	_bolas[i].global_transform = Transform3D(Basis.from_scale(Vector3.ONE * radio), donde)
+	_luces[i].global_position = donde + sapo.global_basis.z * 1.5
+	_luces[i].light_color = color[2]
+	_luces[i].light_energy = (LUZ * _junta + LUZ_BRILLO * late) * (0.35 if sapo.ataque == "lengua" else 1.0)  # la boca le queda pegada a la cara
+	for m: ShaderMaterial in [_bolas[i].material_override, _gotas[i].material_override]:
+		m.set_shader_parameter("agua", color[0])
+		m.set_shader_parameter("clara", color[1])
+		m.set_shader_parameter("prende", maxf(late, 0.10 * viva))
+	for k in GOTAS:
+		var fase := fposmod(_t * (1.3 + 0.9 * _junta) + _azar[k], 1.0)
+		var giro := _azar[k + GOTAS] * TAU + fase * 3.4
+		var sube := lerpf(-0.6, 1.0, _azar[k + GOTAS * 2])
+		var lejos := lerpf(4.6, radio * 0.8, fase * fase)
 		var dir := Vector3(cos(giro) * cos(sube), sin(sube), sin(giro) * cos(sube))
-		var lejos := lerpf(5.2, 0.6, fase) * agranda
-		var largo := (0.8 + 1.1 * _azar[i + 90]) * minf(lejos * 0.6, 1.0)
-		var color := TINTA if i % 4 == 0 else _color().lerp(_claro(), _azar[i + 50])
-		var desde := donde + dir * lejos
-		var costado := dir.cross(ojo - desde).normalized() * 0.085
-		var alfa := sqrt(sin(fase * PI)) * (0.3 + 0.7 * _junta)
-		_triangulo(desde - costado, desde + costado, desde + dir * largo, Color(color, alfa))
-
-
-## El aviso: un brillo de cuatro puntas en la mano.
-func _dibujar_brillo(donde: Vector3, cam: Camera3D, adelante := 1.4) -> void:
-	var s := _brillo / BRILLO_DURA
-	donde += (cam.global_position - donde).normalized() * adelante
-	var tamano := 4.4 * sin(minf(s * 1.5, 1.0) * PI)
-	var x := cam.global_basis.x.rotated(cam.global_basis.z, 0.4 + s * 0.9)
-	var y := cam.global_basis.z.cross(x)
-	for capa: Array in [[1.14, 0.15, TINTA], [1.0, 0.10, _color()], [0.72, 0.065, _claro()]]:
-		for eje: Array in [[x, y, 1.0], [y, x, 0.62]]:
-			var largo: Vector3 = eje[0] * tamano * capa[0] * eje[2]
-			var fino: Vector3 = eje[1] * tamano * capa[1]
-			_triangulo(donde - fino, donde + fino, donde + largo, capa[2])
-			_triangulo(donde - fino, donde + fino, donde - largo, capa[2])
-
-
-func _color() -> Color:
-	return ROSA if sapo.ataque == "lengua" else ORO if _ambar else AGUA
-
-
-func _claro() -> Color:
-	return ROSA_CLARO if sapo.ataque == "lengua" else ORO_CLARO if _ambar else AGUA_CLARA
-
-
-func _triangulo(a: Vector3, b: Vector3, c: Vector3, color: Color) -> void:
-	for v: Vector3 in [a, b, c]:
-		_im.surface_set_color(color)
-		_im.surface_add_vertex(v)
+		var tam := (0.16 + 0.26 * _azar[k + GOTAS * 3]) * sin(fase * PI) * (0.4 + 0.6 * _junta)
+		# estirada hacia donde va
+		var base := Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT)
+		_gotas[i].multimesh.set_instance_transform(k, Transform3D(base * Basis.from_scale(Vector3(tam, tam, tam * (1.4 + 1.6 * fase)) + Vector3.ONE * 0.001), donde + dir * lejos))
