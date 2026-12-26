@@ -10,7 +10,8 @@ extends CharacterBody3D
 ## Desviarle la lengua, las ondas o el manotazo le gasta la postura (combate/postura.gd): cuando la pierde queda descubierto.
 ##   Cada tanto, además se la traga: hay que cortar para salir de la panza (estomago_sapo.gd).
 ## - manotazo: de cerca, la palma contra el piso al costado del tambor donde está ella. Se desvía, o se sale de abajo.
-## - inflar: infla la panza y los cortes rebotan contra quien pega. Hay que esperar a que se desinfle.
+## - inflar: infla la panza y los cortes comunes rebotan contra quien pega. Un golpe fuerte (el cargado, los premios de
+##   los jefes, una caída de alto) lo pincha: sale despedido para atrás y queda abierto un rato (_pinchar).
 ## Con menos de media vida se enoja: hace todo más rápido y suma el redoble, cinco golpes de tambor seguidos,
 ## cada uno más rápido que el anterior.
 ## Es un jefe de temple, no de furia: se presenta con un saludo largo, mientras la cámara lo mira a él (entrar);
@@ -32,16 +33,19 @@ const TAMBORES := {
 }
 
 ## Los combos, según la distancia, y cuánto pesa cada uno al elegir. El primero de cada lista es el de siempre.
+## De cerca los dos manotazos terminan de dos maneras: el tamborazo se desvía, del salto hay que salir.
 const CERCA := 11.0
 const MEDIA := 20.0
 const COMBOS := {
-	"cerca": [[["manotazo", "manotazo", "salto"], 3.0], [["salto"], 1.0]],
+	"cerca": [[["manotazo", "manotazo", "golpe_doble"], 3.0], [["manotazo", "manotazo", "salto"], 2.0],
+		[["golpe_tambor", "golpe_tambor", "golpe_doble"], 1.5]],
 	"media": [[["golpe_tambor", "lengua"], 3.0], [["golpe_tambor", "golpe_tambor", "golpe_doble"], 1.5]],
 	"lejos": [[["golpe_tambor", "golpe_tambor", "golpe_doble"], 3.0], [["salto"], 1.5]],
 }
-## Enojado: el redoble termina en la lengua, y salta dos veces seguidas.
+## Enojado: redobla también con la araña pegada; de más lejos, el redoble termina en la lengua. Y salta dos veces seguidas.
 const COMBOS_FURIA := {
-	"cerca": [[["manotazo", "manotazo", "salto"], 3.0], [["salto", "salto"], 1.5]],
+	"cerca": [[["redoble"], 3.0], [["manotazo", "manotazo", "golpe_doble"], 2.0], [["manotazo", "manotazo", "salto"], 1.5],
+		[["salto", "salto"], 0.75]],
 	"media": [[["redoble", "lengua"], 3.0], [["golpe_tambor", "lengua"], 1.5], [["salto", "salto"], 1.0]],
 	"lejos": [[["golpe_tambor", "golpe_tambor", "golpe_doble"], 2.0], [["salto", "salto"], 2.0], [["redoble", "lengua"], 1.0]],
 }
@@ -126,6 +130,13 @@ const INFLAR_CADA := 11.0
 ## Lo que rebota: una parte de lo que pegaba el corte, con un tope.
 const REBOTE_PARTE := 0.6
 const REBOTE_TOPE := 18.0
+## Desde esta fuerza un golpe lo pincha. Los cortes del combo no llegan. Cuánto queda abierto (no alcanza para el remate del
+## lomo), y cuánto se va para atrás, en cuánto tiempo y a qué altura.
+const PINCHA_DESDE := 2.0
+const PINCHADO := 2.6
+const PINCHADO_LEJOS := 4.0
+const PINCHADO_VUELA := 0.45
+const PINCHADO_ALTO := 1.3
 ## Si le pegan tantas veces en este rato, se infla en cuanto puede.
 const HARTO_GOLPES := 5
 const HARTO_RATO := 5.0
@@ -169,6 +180,7 @@ var _agarrada := false
 var _rematado := false          # ya le clavaron la katana en este descuido
 var enojado := false
 var inflado := false       # los cortes le rebotan
+var _despedido := false    # lo pincharon, y todavía va para atrás
 var _sin_postura := false  # la perdió, y todavía no cayó
 var _espera_tragar := 0.0
 var _espera_inflar := 6.0
@@ -276,6 +288,8 @@ func _physics_process(delta: float) -> void:
 		"manotazo":
 			_dar_manotazo(delta)
 		"descubierto":
+			if _despedido:
+				_salir_despedido()
 			if _t >= POSTURA_ROTA:
 				_terminar(0.4)
 		_:
@@ -941,7 +955,9 @@ func _defender(golpe: Golpe) -> Golpe.Resultado:
 	if presentandose:
 		golpe.suena_desviado = "sapo_rebota"
 		return Golpe.Resultado.DESVIADO
-	if inflado:
+	if inflado and golpe.fuerza >= PINCHA_DESDE:
+		_pinchar.call_deferred()
+	elif inflado:
 		golpe.suena_desviado = "sapo_rebota"
 		_rebotar.call_deferred(golpe.autor, minf(golpe.dano * REBOTE_PARTE, REBOTE_TOPE))
 		return Golpe.Resultado.DESVIADO
@@ -949,6 +965,33 @@ func _defender(golpe: Golpe) -> Golpe.Resultado:
 		golpe.dano *= PIEDRA_DANO
 		golpe.suena = "guardia"
 	return Golpe.Resultado.RECIBIDO
+
+
+## Le reventaron la panza inflada: larga todo el aire, sale para atrás y queda mareado.
+func _pinchar() -> void:
+	if ataque != "inflar" or vida.actual <= 0.0:
+		return
+	_perder_postura()
+	_rematado = true
+	_t = POSTURA_ROTA - PINCHADO
+	_enderezarse(PINCHADO)
+	_desde = global_position
+	var hasta := _desde - global_basis.z * PINCHADO_LEJOS
+	hasta.x = clampf(hasta.x, ZONA_SALTO.position.x, ZONA_SALTO.end.x)
+	hasta.z = clampf(hasta.z, ZONA_SALTO.position.y, ZONA_SALTO.end.y)
+	_meta = _mas_cerca_donde_entra(hasta)
+	_despedido = true
+	Salpicadura.corona(get_parent(), to_global(TAMBOR), 3.0, 3.0)
+	Sonidos.tocar(self, "sapo_desinfla", 4.0, 1.5)
+
+
+func _salir_despedido() -> void:
+	var s := clampf((_t - (POSTURA_ROTA - PINCHADO)) / PINCHADO_VUELA, 0.0, 1.0)
+	global_position = _desde.lerp(_meta, ease(s, 0.5)) + Vector3.UP * PINCHADO_ALTO * 4.0 * s * (1.0 - s)
+	if s >= 1.0:
+		_despedido = false
+		Sonidos.tocar(self, "sapo_aplasta", -4.0, 1.2)
+		get_tree().call_group("camara_accion", "sacudir", 0.2)
 
 
 ## Si ese punto (en el mundo) cae en el costado de piedra: el izquierdo, del hombro a la pata.
@@ -1085,6 +1128,9 @@ func _vencido() -> void:
 	_quitar_ondas()
 	lluvia.parar()
 	inflado = false
+	if _despedido:
+		_despedido = false
+		global_position.y = _desde.y
 	for zona: ZonaGolpeable in $Zonas.get_children():
 		zona.collision_layer = 0
 		zona.remove_from_group("objetivos")

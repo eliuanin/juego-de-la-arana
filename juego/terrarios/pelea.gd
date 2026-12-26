@@ -1,5 +1,6 @@
 extends Node3D
 ## Una pelea contra un jefe: muestra la vida del jefe (la de la araña la pone ella) y cómo terminó. Ctrl + Shift + R empieza de nuevo; la pausa (Esc o Menú) también tiene Reiniciar.
+## Cuando la pelea terminó alcanza con un botón: Enter o, en el mando, la A si la vencieron y Vista si ganó (ahí la A es saltar).
 
 ## El jefe: cualquier nodo con una "vida".
 @export var jefe: Node3D
@@ -16,7 +17,11 @@ extends Node3D
 @onready var arana: Arana = $Arana
 @onready var texto: Label = $Textos/Vida
 
+## Con el cartel recién puesto todavía no empieza de nuevo: la que venía apretando botones no lo ve. En segundos.
+const ESPERA_OTRA := 1.0
+
 var cartel := Label.new()
+var _termino := INF
 var _barra: BarraJefe
 ## Se empezó de nuevo: la entrada del jefe ya se vio, va la corta.
 static var _de_nuevo := false
@@ -85,17 +90,29 @@ func _presentar(otra_vez: bool) -> void:
 
 
 func _unhandled_input(evento: InputEvent) -> void:
-	if evento.is_action_pressed("reiniciar"):
+	if evento.is_action_pressed("reiniciar") or _otra(evento):
 		al_reiniciar()
 		get_tree().reload_current_scene()
+
+
+## La pelea terminó y pide otra con un solo botón.
+func _otra(evento: InputEvent) -> bool:
+	if not evento.is_pressed() or evento.is_echo() or Time.get_ticks_msec() / 1000.0 - _termino < ESPERA_OTRA:
+		return false
+	if evento is InputEventKey:
+		return evento.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]
+	return evento is InputEventJoypadButton and evento.button_index == (JOY_BUTTON_A if arana.vida.actual <= 0.0 else JOY_BUTTON_BACK)
 
 
 func _terminar(mensaje: String) -> void:
 	if cartel.visible:
 		return
-	cartel.text = mensaje + "\nCtrl + Shift + R: empezar de nuevo"
+	_termino = Time.get_ticks_msec() / 1000.0
+	var vencida := arana.vida.actual <= 0.0
+	var otra := "\nEnter%s: pelear de nuevo" % ("" if Input.get_connected_joypads().is_empty() else (" o A" if vencida else " o Vista"))
+	cartel.text = mensaje + otra
 	if arana.vida.actual > 0.0 and trofeo and Progreso.vencer(trofeo):
-		cartel.text = mensaje + "\n" + premio
+		cartel.text = mensaje + "\n" + premio + otra
 		cartel.add_theme_font_size_override("font_size", 44)
 	cartel.show()
 	# después de que se oiga cómo cae el vencido

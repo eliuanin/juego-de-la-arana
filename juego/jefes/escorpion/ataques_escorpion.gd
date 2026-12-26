@@ -25,15 +25,20 @@ const PATRONES := [
 		"uno_dos_tenaza": {"pasos": ["pinzazo", "pinzazo", "tenaza"], "peso": 3.0},
 		"aguijon": {"pasos": ["aguijonazo"], "peso": 2.0},
 		"cola": {"pasos": ["coletazo"], "peso": 6.0}},
-	{  # ya no tiene aguijón: cierra con la pinza nueva
-		"uno_dos_tres": {"pasos": ["pinzazo", "pinzazo", "pinzazo"], "peso": 4.0},
-		"uno_dos_tenaza": {"pasos": ["pinzazo", "pinzazo", "tenaza"], "peso": 3.0}},
+	{  # ya no tiene aguijón: donde estaba, cierra con los látigos. Son siempre LATIGOS, y al final de cada combo se cansa
+		"uno_dos_latigos": {"pasos": ["pinzazo", "pinzazo", "latigos"], "peso": 4.0, "descansa": 1.5},
+		"uno_dos_tenaza": {"pasos": ["pinzazo", "pinzazo", "tenaza"], "peso": 3.0, "descansa": 1.5},
+		"latigos_tenaza": {"pasos": ["latigos", "tenaza"], "peso": 2.5, "descansa": 1.5},
+		"latigos": {"pasos": ["latigos"], "peso": 1.0}},
 ]
+## Cuántos latigazos da cada vez.
+const LATIGOS := 3
 ## El último golpe de un patrón largo viene más lento, si se puede desviar: rompe el ritmo de los otros.
 const LENTO := 0.7
 ## Cuántos grados más se le perdonan a la araña de costado para seguir con el patrón en vez de cortarlo.
 const SIGUE_ANGULO := 35.0
-## Segundos que descansa al terminar un patrón, por fase. Siempre lo mismo, para poder contarlo.
+## Segundos que descansa al terminar un patrón, por fase. Siempre lo mismo, para poder contarlo. El patrón que tiene
+## "descansa" usa ese, si llegó hasta el final.
 const DESCANSO := [1.0, 0.65, 0.45]
 ## Después de perder la postura ya estuvo descubierto: descansa solo esto.
 const DESCANSO_DESVIADO := 0.35

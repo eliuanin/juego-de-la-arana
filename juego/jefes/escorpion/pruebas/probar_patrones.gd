@@ -71,7 +71,7 @@ func _probar() -> void:
 	esc.vida.golpeada.connect(func(_g: Golpe) -> void: cortes += 1)
 	esc.ataco.connect(func(n: String) -> void: hechos.append(n))
 
-	for fase in [1, 2, 3]:
+	for fase in [1, 2]:
 		for nombre: String in Ataques.PATRONES[fase - 1]:
 			await _un_patron(fase, nombre)
 
@@ -97,9 +97,22 @@ func _probar() -> void:
 
 	await _perder_postura()
 	await _tenaza_con_crias()
-	await _suelto()
+	await _suelto(1)
+	await _suelto(2)
+	await _brotar_colas()
+	for nombre: String in Ataques.PATRONES[2]:
+		await _un_patron(3, nombre)
+	await _suelto(3)
 	print("OK" if fallas == 0 else "%d FALLAS" % fallas)
 	quit(mini(fallas, 1))
+
+
+## La tercera fase de verdad, con las dos colas ya crecidas.
+func _brotar_colas() -> void:
+	esc._fase_tres()
+	esc._crias_pendientes = 0  # una cría que muerde arruina los desvíos
+	esc._espera_crias = 9999.0
+	while esc.colas.crecida < 1.0: await _pasar(1)
 
 
 ## Una araña que se queda en el lugar y desvía cada golpe a tiempo.
@@ -109,10 +122,25 @@ func _un_patron(fase: int, nombre: String) -> void:
 	esc.ataca = true
 	esc.hacer_patron(nombre)
 	var pedido := -1
+	var dados := 0
 	var cuando: Array[float] = []
 	var freno := false
 	var t := 0
-	while esc.estado == esc.Estado.ATACANDO and t < 1200:
+	var latigos := Ataques.LATIGOS * pasos.count("latigos")
+	while (esc.estado in [esc.Estado.ATACANDO, esc.Estado.LATIGANDO]) and t < 1200:
+		esc.postura.reponer()  # acá se miran los golpes; perderla se prueba aparte
+		if esc.estado == esc.Estado.LATIGANDO:
+			# el latigazo tarda 0,16 s en bajar; se desvía cuando está por llegar
+			var n_antes := desvios
+			if esc._hechos > dados and esc._t_accion >= esc._cuando_pega(esc._hechos - 1) + 0.02:
+				dados = esc._hechos
+				arana.desvio.pedir()
+			await _pasar(1)
+			t += 1
+			if desvios > n_antes:
+				cuando.append(snappedf(t / 120.0, 0.01))
+				freno = freno or esc.estado == esc.Estado.DESVIADO
+			continue
 		var a: Dictionary = Ataques.LISTA[esc.ataque]
 		if hechos.size() - 1 != pedido and esc.cuadro >= a.pega.x - ANTES * Ataques.CUADROS:
 			pedido = hechos.size() - 1
@@ -123,12 +151,16 @@ func _un_patron(fase: int, nombre: String) -> void:
 		if desvios > n:
 			cuando.append(snappedf(t / 120.0, 0.01))
 			freno = freno or esc.estado == esc.Estado.DESVIADO
-	_comprobar(hechos == Array(pasos, TYPE_STRING, "", null), "fase %d, %s: hace %s" % [fase, nombre, hechos])
-	var desviables := pasos.filter(func(p: String) -> bool: return Ataques.LISTA[p].desviable).size()
-	_comprobar(desvios == desviables and golpes == pasos.size() - desviables, "  desvía %d de %d, a los %s s" % [desvios, desviables, cuando])
+	var con_nombre := pasos.filter(func(p: String) -> bool: return p != "latigos")
+	_comprobar(hechos == Array(pasos, TYPE_STRING, "", null) and dados == latigos, "fase %d, %s: hace %s" % [fase, nombre, hechos])
+	var rojos := con_nombre.filter(func(p: String) -> bool: return not Ataques.LISTA[p].desviable).size()
+	var desviables := con_nombre.size() - rojos + latigos
+	_comprobar(desvios == desviables and golpes == rojos, "  desvía %d de %d, a los %s s" % [desvios, desviables, cuando])
 	if desvios != desviables:
 		print("  dato: golpes %d, araña en %s mirando a %.2f, jefe a %.2f, pedido %d" % [golpes, arana.global_position, arana.rotation.y, esc.rotation.y, pedido])
 	_comprobar(not freno, "  desviarlos no lo frena")
+	if pasos.size() > 1 and Ataques.PATRONES[fase - 1][nombre].has("descansa") and rojos == 0:
+		_comprobar(absf(esc._pausa - Ataques.PATRONES[fase - 1][nombre].descansa) < 0.05, "  y al final se cansa (%.2f s)" % esc._pausa)
 	esc.ataca = false
 
 
@@ -210,25 +242,24 @@ func _tenaza_con_crias() -> void:
 
 
 ## Suelto un rato en cada fase: todo lo que hace es un patrón, entero o cortado.
-func _suelto() -> void:
-	for fase in [1, 2, 3]:
-		await _armar(fase, Ataques.PATRONES[fase - 1].keys()[0])
-		var vistos := {}
-		var actual := [[]]
-		var mal := [0]
-		var empezo := func(n: String) -> void:
-			vistos[n] = vistos.get(n, 0) + 1
-			actual[0] = Ataques.PATRONES[fase - 1][n].pasos.duplicate()
-		var pego := func(n: String) -> void:
-			mal[0] += int(actual[0].is_empty() or actual[0].pop_front() != n)
-		esc.empezo_patron.connect(empezo)
-		esc.ataco.connect(pego)
-		esc.ataca = true
-		for i in 120 * 60:
-			if i % 120 == 0:
-				arana.direccion = Vector2.from_angle(i / 120 * 1.3) * 0.6
-			await _pasar(1)
-		esc.ataca = false
-		esc.empezo_patron.disconnect(empezo)
-		esc.ataco.disconnect(pego)
-		_comprobar(mal[0] == 0 and vistos.size() >= 2, "fase %d, un minuto suelto: %s, y ningún golpe fuera de un patrón" % [fase, vistos])
+func _suelto(fase: int) -> void:
+	await _armar(fase, Ataques.PATRONES[fase - 1].keys()[0])
+	var vistos := {}
+	var actual := [[]]
+	var mal := [0]
+	var empezo := func(n: String) -> void:
+		vistos[n] = vistos.get(n, 0) + 1
+		actual[0] = Ataques.PATRONES[fase - 1][n].pasos.duplicate()
+	var pego := func(n: String) -> void:
+		mal[0] += int(actual[0].is_empty() or actual[0].pop_front() != n)
+	esc.empezo_patron.connect(empezo)
+	esc.ataco.connect(pego)
+	esc.ataca = true
+	for i in 120 * 60:
+		if i % 120 == 0:
+			arana.direccion = Vector2.from_angle(i / 120 * 1.3) * 0.6
+		await _pasar(1)
+	esc.ataca = false
+	esc.empezo_patron.disconnect(empezo)
+	esc.ataco.disconnect(pego)
+	_comprobar(mal[0] == 0 and vistos.size() >= 2, "fase %d, un minuto suelto: %s, y ningún golpe fuera de un patrón" % [fase, vistos])

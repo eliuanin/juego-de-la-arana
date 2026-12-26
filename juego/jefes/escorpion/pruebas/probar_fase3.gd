@@ -150,8 +150,7 @@ func _probar() -> void:
 	esc.objetivo = arana
 	for c in esc.crias:
 		c.vida.recibir(Golpe.new(15.0))
-	esc._empezar_latigo()
-	esc._cuantos = 2
+	esc.atacar("latigos")
 	await _pasar(roundi((esc._cuando_pega(1) + 0.5) * 120))
 	_comprobar(golpes >= 1, "quieta enfrente, el latigazo le pega (%d)" % golpes)
 	var p0: Vector3 = esc.colas.punta(0)

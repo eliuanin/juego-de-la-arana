@@ -336,6 +336,33 @@ func _parte_inflar() -> void:
 	arana.katana.atacar()
 	await _esperar(0.6)
 	_ver("y ahí el corte entra", sapo.vida.actual < vida_sapo, sapo.vida.actual)
+	# un golpe fuerte lo pincha: entra, él sale para atrás y queda abierto, pero sin remate en el lomo
+	for giro: float in [0.0, 1.9]:
+		sapo._terminar(1.0)
+		sapo.global_position = CENTRO
+		sapo.rotation.y = giro
+		var frente := sapo.global_basis.z
+		arana.colocar(CENTRO + frente * 9.0)
+		arana.rotation.y = atan2(-frente.x, -frente.z)
+		arana.vida.actual = 100.0
+		await _esperar(0.6)
+		golpes = 0
+		vida_sapo = sapo.vida.actual
+		sapo.atacar("inflar")
+		arana.katana.atacar()
+		arana.katana.apretado = true
+		await _esperar(1.2)
+		arana.katana.apretado = false
+		await _esperar(0.7)
+		_ver("el cargado lo pincha", sapo.ataque == "descubierto" and not sapo.inflado and golpes == 0 and sapo.vida.actual < vida_sapo - 20.0, [sapo.ataque, vida_sapo - sapo.vida.actual])
+		var atras := (CENTRO - sapo.global_position).dot(frente)
+		_ver("  sale para atrás y termina en el piso", atras > 2.5 and absf(sapo.global_position.y) < 0.01, "%.1f" % atras)
+		_ver("  no deja clavarle la katana", not sapo.se_remata())
+		var abierto := 0.7
+		while sapo.ataque == "descubierto" and abierto < 6.0:
+			await physics_frame
+			abierto += 1.0 / 120.0
+		_ver("  y se repone", sapo.ataque == "" and abierto < 3.2, "%.1f s" % abierto)
 
 
 ## Al sexto desvío pierde la postura: deja de atacar y de girar un rato, y se le puede pegar.
@@ -401,6 +428,17 @@ func _parte_furia() -> void:
 			arana.corriendo = arana.mojada)  # enojado llueve: mojada caminando no llega, corriendo sí
 		arana.corriendo = false
 		_ver("  de costado sin parar lo esquiva (corriendo si llueve)", golpes == 0, golpes)
+	# de cerca también lo hace: parada adelante, los cinco se desvían con un toque cada uno
+	var tocadas := {}
+	sapo.postura.reponer()
+	await _ataque("redoble", CENTRO + Vector3(0, 0, -9), func(ondas: Array) -> void:
+		sapo.postura.reponer()
+		for o: Node3D in ondas:
+			var falta := (o.global_position.distance_to(arana.global_position) - 1.6) / OndaRecta.VELOCIDAD
+			if not tocadas.has(o.get_instance_id()) and falta < 0.08:
+				tocadas[o.get_instance_id()] = true
+				arana.desvio.pedir())
+	_ver("de cerca, el redoble se desvía entero", golpes == 0 and desvios == 5, [golpes, desvios])
 
 
 ## La palma contra el piso: de los dos lados, se desvía, y se sale de abajo a tiempo.
@@ -528,7 +566,7 @@ func _parte_combos() -> void:
 	var pasos := []
 	for i in 6:
 		pasos = await _un_combo(9.0, se_fue)
-		if pasos.size() > 1:
+		if pasos[0] == "manotazo":
 			break
 	_ver("si se aleja del manotazo, va directo al salto", pasos == ["manotazo", "salto"], pasos)
 	arana.vida.inmortal = false

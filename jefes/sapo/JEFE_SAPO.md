@@ -41,12 +41,14 @@ Pelea con combos fijos (`COMBOS` y `COMBOS_FURIA` en `sapo.gd`), para que se pue
 
 | Distancia | Tranquilo | Enojado (menos de media vida) |
 |---|---|---|
-| Cerca, menos de 11 | manotazo, manotazo, salto; a veces un salto solo | el mismo, o dos saltos seguidos |
+| Cerca, menos de 11 | manotazo, manotazo, doble; o manotazo, manotazo, salto; a veces tambor, tambor, doble | redoble; o los de los manotazos; de vez en cuando dos saltos |
 | Media, de 11 a 20 | tambor, lengua; a veces tambor, tambor, doble | redoble, lengua; a veces tambor, lengua, o dos saltos |
 | Lejos, más de 20 | tambor, tambor, doble; a veces un salto solo | el mismo, dos saltos, o redoble y doble |
 
 - Si la araña se escapa del manotazo, pasa directo al salto. Si la lengua no llega, hace el golpe doble; si ya la tiene encima, un manotazo.
 - Nunca repite el mismo combo tres veces. Inflarse queda aparte: contra quien le pega mucho de cerca.
+- De cerca, el mismo comienzo tiene dos finales: el tamborazo se desvía, del salto hay que salir.
+- Inflado, los cortes comunes rebotan. Un golpe de fuerza 2 o más (el cargado, el aguijón, el coletazo, la ráfaga o una caída de alto) lo pincha: sale para atrás y queda 2,6 s abierto, sin remate en el lomo (`PINCHA_DESDE` y `PINCHADO`).
 - Tiene 920 de vida y aguanta 6 desvíos. Sin postura queda 3,6 s descubierto, y la araña le puede clavar la katana en el lomo desde atrás, de costado o llegando con una telaraña (con lluvia no hay telarañas) (`juego/arana/remate.gd`): saca el 20% de la vida (184) y no mata.
 - El combo se corta si pierde la postura, si se la traga o cuando ruge al enojarse.
 - El manotazo hace 14 y se desvía (gasta postura); pega a los 0,70 s, a menos de 11 del centro, del lado de la mano. Por atrás no llega.
