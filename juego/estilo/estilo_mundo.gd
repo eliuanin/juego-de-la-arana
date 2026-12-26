@@ -69,6 +69,39 @@ const PINTADOS := {
 	"seda": ["", "e9e2d6", 1.4],
 	"seda_vieja": ["", "c2b7a6", 2.0],
 	"seda_piso": ["", "8f8697", 0.0],
+	# el puesto de guardia del gecko, y la entrada de la casa donde está su pecera
+	"viga_guardia": ["tabla", "6b4a40", 2.0],
+	"tabla_guardia": ["tabla", "8a6252", 1.6],
+	"reja_guardia": ["", "4a2c26", 1.2],
+	"reja_fina": ["", "4a2c26", 0.0],
+	"tranca": ["tabla", "c08a5c", 2.6],
+	"hierro_guardia": ["", "39394a", 1.6],
+	"papel_guardia": ["gecko/papel", "ffffff", 0.0],
+	"noches": ["gecko/noches", "ffffff", 0.0],
+	"placas": ["gecko/placas", "ffffff", 0.0],
+	"techo_guardia": ["gecko/techo", "ffffff", 0.0],
+	"bandera_guardia": ["gecko/bandera", "ffffff", 1.6],
+	"yeso": ["gecko/yeso", "ffffff", 0.0],
+	"azul_guardia": ["", "2f3c63", 1.8],
+	"carne_madera": ["", "d8b07a", 0.0],
+	"papel_viejo": ["", "c2b592", 0.0],
+	"papel_quemado": ["", "4a372e", 0.0],
+	"casa_pared": ["", "5b6480", 0.0],
+	"casa_techo": ["", "3f4660", 0.0],
+	"casa_piso": ["tabla", "7d6a78", 0.0],
+	"casa_baldosa": ["", "4f566e", 0.0],
+	"casa_junta": ["", "2c3044", 0.0],
+	"casa_madera": ["tabla", "8c6c66", 2.0],
+	"casa_blanco": ["", "8d95ad", 2.0],
+	"casa_puerta": ["", "2f5a5c", 2.4],
+	"casa_puerta_hundida": ["", "264a4e", 1.4],
+	"casa_oscuro": ["", "2a2c40", 2.0],
+	"casa_felpudo": ["", "7a5a44", 1.6],
+	"casa_rojo": ["", "8c343c", 2.0],
+	"casa_amarillo": ["", "c79a3c", 2.0],
+	"casa_azul": ["", "3b5488", 2.0],
+	"casa_espejo": ["", "7f93b8", 0.0],
+	"casa_luz_piso": ["", "a9b4d6", 0.0],
 }
 ## Piedra: caras planas y pintura proyectada.
 const TALLADOS := {
@@ -104,6 +137,8 @@ const TALLADOS := {
 }
 ## Lo que brilla solo o no recibe luz.
 const PLANOS := {"negro": "06050a", "foco": "fff0b0", "brasa": "ff8a2b", "lumbre": "ffc65c", "papel": "d6d3bd"}
+## Lo mismo, con dibujo.
+const PLANOS_PINTADOS := {"vidrio_puerta": "gecko/vidrio_puerta"}
 const CASCADA := preload("res://terrarios/sapo/cascada.gdshader")
 const AGUA := preload("res://terrarios/escorpion/agua_plato.gdshader")
 
@@ -218,11 +253,14 @@ static func _pintura(nombre: String) -> Texture2D:
 
 
 static func _hacer(nombre: String) -> Material:
-	if PLANOS.has(nombre):
+	if PLANOS.has(nombre) or PLANOS_PINTADOS.has(nombre):
 		var plano := StandardMaterial3D.new()
 		plano.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		plano.cull_mode = BaseMaterial3D.CULL_DISABLED
-		plano.albedo_color = Color(PLANOS[nombre])
+		if PLANOS.has(nombre):
+			plano.albedo_color = Color(PLANOS[nombre])
+		else:
+			plano.albedo_texture = _pintura(PLANOS_PINTADOS[nombre])
 		return plano
 	var m := ShaderMaterial.new()
 	if nombre == "agua" or nombre == "cascada":
@@ -230,6 +268,8 @@ static func _hacer(nombre: String) -> Material:
 		return m
 	m.shader = MUNDO
 	_iluminar(m)
+	if nombre.begins_with("casa_"):  # la casa del gecko: su piso está mucho más abajo que la pecera
+		m.set_shader_parameter("suelo", -38.0)
 	var grosor := 0.0
 	if PINTADOS.has(nombre):
 		var p: Array = PINTADOS[nombre]

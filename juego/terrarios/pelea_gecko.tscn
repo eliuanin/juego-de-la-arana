@@ -1,6 +1,6 @@
 [gd_scene load_steps=8 format=3]
 
-[ext_resource type="PackedScene" path="res://terrarios/arena_papel.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://terrarios/arena_guardia.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://arana/arana.tscn" id="2"]
 [ext_resource type="Script" path="res://arana/camara_arana.gd" id="3"]
 [ext_resource type="PackedScene" path="res://jefes/gecko/gecko.tscn" id="4"]

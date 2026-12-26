@@ -9,6 +9,11 @@ uniform vec3 color_paja : source_color = vec3(0.60, 0.55, 0.38);
 uniform vec3 color_paja_oscura : source_color = vec3(0.51, 0.47, 0.33);
 uniform vec3 color_cinta : source_color = vec3(0.20, 0.09, 0.12);
 uniform vec3 color_madera : source_color = vec3(0.36, 0.22, 0.17);
+// Visto de arriba: rojo = quemado por el farol, verde = gastado de tanto rondar, azul = arañazos. Lo pinta
+// terrario/fuentes/gecko/pintura.py.
+uniform sampler2D mapa : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_black;
+uniform vec3 color_nueva : source_color = vec3(0.55, 0.55, 0.37);
+uniform vec3 color_gastada : source_color = vec3(0.74, 0.68, 0.49);
 uniform vec3 color_tinta : source_color = vec3(0.06, 0.05, 0.08);
 varying vec3 lugar;
 
@@ -49,6 +54,7 @@ vec3 esteras(vec2 p, float px) {
 	vec2 l = parada ? vec2(en.x, en.y * 0.5) : vec2(fract(en.y), (en.x - 1.0) * 0.5);  // a lo ancho y a lo largo
 	float cual = azar(vec2(floor(q.x / 3.0) * 3.0 + (parada ? 0.0 : 1.0 + floor(en.y)), fila));
 	vec3 c = mix(color_paja, color_paja_oscura, parada ? 0.75 : 0.0) * (0.94 + 0.1 * cual);
+	c = mix(c, color_nueva, step(0.88, cual));  // alguna la cambió hace menos
 	// el tejido, que de lejos se vuelve liso
 	float cerca = 1.0 - smoothstep(0.015, 0.06, px);
 	float hilo = parada ? p.y : p.x;
@@ -77,6 +83,12 @@ void fragment() {
 	vec3 c = tablas(costados ? p : p.yx, 1.35, px);
 	c = mix(c, esteras(p, px), corte(-al_tatami, fino));
 	c = mix(c, color_tinta, corte(0.10 - abs(al_tatami), fino) * 0.9);
+	vec3 marcas = texture(mapa, p / (mitad * 2.0) + 0.5).rgb;
+	float hebra = suave(p * vec2(2.2, 2.2)) * 0.5;
+	c = mix(c, al_tatami < 0.0 ? color_gastada : c * 1.12, corte(marcas.g - 0.35 - hebra, 0.03 + px) * 0.55);
+	c = mix(c, color_tinta, corte(marcas.b - 0.45, 0.2) * 0.75);
+	c = mix(c, c * vec3(0.72, 0.56, 0.44), corte(marcas.r - 0.30, 0.03 + px));
+	c = mix(c, color_tinta, corte(marcas.r - 0.74, 0.03 + px) * 0.72);
 	// al pie de las paredes hay sombra
 	vec2 l = mitad - abs(p);
 	c *= mix(0.6, 1.0, corte(min(l.x, l.y) - 0.6 - suave(p * 1.3) * 0.6, 0.03 + px));

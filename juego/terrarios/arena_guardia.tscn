@@ -1,16 +1,32 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://terrarios/gecko/arena_papel.gd" id="arena"]
-[ext_resource type="Script" path="res://terrarios/gecko/pared_papel.gd" id="papel"]
+[ext_resource type="Script" path="res://terrarios/gecko/arena_guardia.gd" id="arena"]
 [ext_resource type="Script" path="res://terrarios/mantis/marco_tatami.gd" id="marco"]
 [ext_resource type="Shader" path="res://terrarios/mantis/mesa_tatami.gdshader" id="mesa"]
 [ext_resource type="Texture2D" path="res://terrarios/escorpion/tabla.png" id="tabla"]
 [ext_resource type="Shader" path="res://terrarios/gecko/piso_guardia.gdshader" id="piso"]
 [ext_resource type="Shader" path="res://terrarios/vidrio.gdshader" id="vidrio"]
 [ext_resource type="Shader" path="res://terrarios/vineta.gdshader" id="vineta"]
+[ext_resource type="PackedScene" path="res://terrarios/gecko/pared_fondo.glb" id="pared_fondo"]
+[ext_resource type="PackedScene" path="res://terrarios/gecko/pared_frente.glb" id="pared_frente"]
+[ext_resource type="PackedScene" path="res://terrarios/gecko/pared_izquierda.glb" id="pared_izquierda"]
+[ext_resource type="PackedScene" path="res://terrarios/gecko/pared_derecha.glb" id="pared_derecha"]
+[ext_resource type="PackedScene" path="res://terrarios/gecko/cielorraso.glb" id="cielorraso"]
+[ext_resource type="PackedScene" path="res://terrarios/gecko/rincon_armaduras.glb" id="rincon_armaduras"]
+[ext_resource type="PackedScene" path="res://terrarios/gecko/rincon_lanzas.glb" id="rincon_lanzas"]
+[ext_resource type="PackedScene" path="res://terrarios/gecko/rincon_descanso.glb" id="rincon_descanso"]
+[ext_resource type="PackedScene" path="res://terrarios/gecko/entrada.glb" id="entrada"]
+[ext_resource type="Texture2D" path="res://terrarios/gecko/piso.png" id="mapa"]
+[ext_resource type="Shader" path="res://terrarios/haz.gdshader" id="haz"]
 
 [sub_resource type="ShaderMaterial" id="guardia"]
 shader = ExtResource("piso")
+shader_parameter/mapa = ExtResource("mapa")
+
+[sub_resource type="ShaderMaterial" id="rayo"]
+shader = ExtResource("haz")
+shader_parameter/color = Color(0.62, 0.74, 1, 1)
+shader_parameter/fuerza = 0.75
 
 [sub_resource type="ShaderMaterial" id="techo"]
 shader = ExtResource("vidrio")
@@ -35,9 +51,9 @@ background_mode = 1
 background_color = Color(0.02, 0.022, 0.05, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.6, 0.64, 0.86, 1)
-ambient_light_energy = 0.36
+ambient_light_energy = 0.44
 
-[node name="ArenaPapel" type="Node3D"]
+[node name="ArenaGuardia" type="Node3D"]
 script = ExtResource("arena")
 interior = AABB(-24, 0, -19, 48, 15, 38)
 
@@ -58,11 +74,8 @@ use_collision = true
 collision_layer = 1
 size = Vector3(50, 15, 1)
 
-[node name="Vista" type="Node3D" parent="Modelo/ParedFondo"]
+[node name="Vista" parent="Modelo/ParedFondo" instance=ExtResource("pared_fondo")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -7.5, 0.5)
-script = ExtResource("papel")
-largo = 48.0
-semilla = 1
 
 [node name="ParedFrente" type="CSGBox3D" parent="Modelo"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.5, 19.5)
@@ -72,11 +85,8 @@ use_collision = true
 collision_layer = 1
 size = Vector3(50, 15, 1)
 
-[node name="Vista" type="Node3D" parent="Modelo/ParedFrente"]
+[node name="Vista" parent="Modelo/ParedFrente" instance=ExtResource("pared_frente")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -7.5, -0.5)
-script = ExtResource("papel")
-largo = 48.0
-semilla = 2
 
 [node name="ParedIzquierda" type="CSGBox3D" parent="Modelo"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.5, 7.5, 0)
@@ -86,11 +96,8 @@ use_collision = true
 collision_layer = 1
 size = Vector3(1, 15, 38)
 
-[node name="Vista" type="Node3D" parent="Modelo/ParedIzquierda"]
+[node name="Vista" parent="Modelo/ParedIzquierda" instance=ExtResource("pared_izquierda")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.5, -7.5, 0)
-script = ExtResource("papel")
-largo = 38.0
-semilla = 3
 
 [node name="ParedDerecha" type="CSGBox3D" parent="Modelo"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.5, 7.5, 0)
@@ -100,11 +107,8 @@ use_collision = true
 collision_layer = 1
 size = Vector3(1, 15, 38)
 
-[node name="Vista" type="Node3D" parent="Modelo/ParedDerecha"]
+[node name="Vista" parent="Modelo/ParedDerecha" instance=ExtResource("pared_derecha")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -0.5, -7.5, 0)
-script = ExtResource("papel")
-largo = 38.0
-semilla = 4
 
 [node name="Tapa" type="CSGBox3D" parent="Modelo"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 15.25, 0)
@@ -115,9 +119,21 @@ collision_layer = 1
 size = Vector3(50, 0.5, 40)
 
 [node name="Vidrio" type="MeshInstance3D" parent="Modelo/Tapa"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.26, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
 cast_shadow = 0
 mesh = SubResource("techo_malla")
+
+[node name="Vista" parent="Modelo/Tapa" instance=ExtResource("cielorraso")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
+
+[node name="RinconArmaduras" parent="Modelo" instance=ExtResource("rincon_armaduras")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24, 0, -19)
+
+[node name="RinconLanzas" parent="Modelo" instance=ExtResource("rincon_lanzas")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 24, 0, -19)
+
+[node name="RinconDescanso" parent="Modelo" instance=ExtResource("rincon_descanso")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -24, 0, 19)
 
 [node name="Afuera" type="Node3D" parent="."]
 
@@ -128,6 +144,8 @@ script = ExtResource("marco")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.8, 0)
 cast_shadow = 0
 mesh = SubResource("mesa_malla")
+
+[node name="Casa" parent="Afuera" instance=ExtResource("entrada")]
 
 [node name="Ambiente" type="WorldEnvironment" parent="."]
 environment = SubResource("noche")
@@ -140,6 +158,17 @@ shadow_enabled = true
 shadow_blur = 0.0
 directional_shadow_mode = 0
 directional_shadow_max_distance = 80.0
+
+[node name="Luna" type="SpotLight3D" parent="."]
+light_color = Color(0.66, 0.78, 1, 1)
+light_energy = 1.1
+light_specular = 0.0
+spot_attenuation = 0.0
+spot_angle_attenuation = 0.05
+
+[node name="Haz" type="MeshInstance3D" parent="."]
+material_override = SubResource("rayo")
+cast_shadow = 0
 
 [node name="Bordes" type="CanvasLayer" parent="."]
 layer = -1
