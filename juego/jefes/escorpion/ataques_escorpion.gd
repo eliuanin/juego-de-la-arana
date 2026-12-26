@@ -14,23 +14,38 @@ const ARANA := 1.5
 ## Los patrones de cada fase: qué golpes hace, siempre en ese orden. Son lo que se aprende de él.
 ## Desviar un golpe no lo frena: le gasta la postura (ver POSTURA_ROTA).
 ## Lo elige por la distancia y el ángulo del primer golpe. peso: qué tan seguido.
+## Cada comienzo tiene más de un final, así hay que mirar hasta el último golpe.
 const PATRONES := [
 	{
-		"uno_dos_aguijon": {"pasos": ["pinzazo", "pinzazo", "aguijonazo"], "peso": 5.0},
-		"aguijon": {"pasos": ["aguijonazo"], "peso": 2.0},
+		"uno_dos_aguijon": {"pasos": ["pinzazo", "pinzazo", "aguijonazo"], "peso": 3.0},
+		"zurda_derecha_zurda": {"pasos": ["zurdazo", "pinzazo", "zurdazo"], "peso": 3.0},
+		"uno_barrida": {"pasos": ["pinzazo", "barrida"], "peso": 2.5},
+		"zurda_aguijon": {"pasos": ["zurdazo", "aguijonazo"], "peso": 2.0},
 		"tenaza": {"pasos": ["tenaza"], "peso": 2.0},
+		"embestida_zurda": {"pasos": ["embestida", "zurdazo"], "peso": 3.0},
 		"cola": {"pasos": ["coletazo"], "peso": 6.0}},
-	{  # el mismo comienzo, con dos finales: el blanco se desvía, del rojo hay que salir
-		"uno_dos_aguijon": {"pasos": ["pinzazo", "pinzazo", "aguijonazo"], "peso": 4.0},
+	{  # los mismos comienzos, con un golpe más: el blanco se desvía, del rojo hay que salir
+		"uno_dos_aguijon": {"pasos": ["pinzazo", "pinzazo", "aguijonazo"], "peso": 2.0},
 		"uno_dos_tenaza": {"pasos": ["pinzazo", "pinzazo", "tenaza"], "peso": 3.0},
-		"aguijon": {"pasos": ["aguijonazo"], "peso": 2.0},
+		"zurda_derecha_barrida": {"pasos": ["zurdazo", "pinzazo", "barrida"], "peso": 3.0},
+		"cuatro_aguijon": {"pasos": ["zurdazo", "pinzazo", "zurdazo", "aguijonazo"], "peso": 3.0},
+		"zurda_aguijon": {"pasos": ["zurdazo", "aguijonazo"], "peso": 2.0},  # sin la pinza derecha todavía puede
+		"zurdas_barrida": {"pasos": ["zurdazo", "zurdazo", "barrida"], "peso": 2.0},
+		"embestida_tenaza": {"pasos": ["embestida", "tenaza"], "peso": 3.0},
 		"cola": {"pasos": ["coletazo"], "peso": 6.0}},
 	{  # ya no tiene aguijón: donde estaba, cierra con los látigos. Son siempre LATIGOS, y al final de cada combo se cansa
-		"uno_dos_latigos": {"pasos": ["pinzazo", "pinzazo", "latigos"], "peso": 4.0, "descansa": 1.5},
-		"uno_dos_tenaza": {"pasos": ["pinzazo", "pinzazo", "tenaza"], "peso": 3.0, "descansa": 1.5},
-		"latigos_tenaza": {"pasos": ["latigos", "tenaza"], "peso": 2.5, "descansa": 1.5},
+		"uno_dos_latigos": {"pasos": ["pinzazo", "pinzazo", "latigos"], "peso": 3.0, "descansa": 1.2},
+		"uno_dos_tenaza": {"pasos": ["pinzazo", "pinzazo", "tenaza"], "peso": 2.5, "descansa": 1.2},
+		"cuatro_latigos": {"pasos": ["zurdazo", "pinzazo", "zurdazo", "latigos"], "peso": 3.0, "descansa": 1.2},
+		"zurda_tenaza": {"pasos": ["zurdazo", "zurdazo", "tenaza"], "peso": 2.5, "descansa": 1.2},
+		"latigos_tenaza": {"pasos": ["latigos", "tenaza"], "peso": 2.5, "descansa": 1.2},
+		"embestida_latigos": {"pasos": ["embestida", "latigos"], "peso": 3.0, "descansa": 1.2},
 		"latigos": {"pasos": ["latigos"], "peso": 1.0}},
 ]
+## Teniendo de dónde elegir, no vuelve a hacer ninguno de los últimos que hizo.
+const RECUERDA := 2
+## Los golpes chicos de los combos gastan menos postura al desviarlos; los demás, uno.
+const POSTURA_CHICO := 0.5
 ## Cuántos latigazos da cada vez.
 const LATIGOS := 3
 ## El último golpe de un patrón largo viene más lento, si se puede desviar: rompe el ritmo de los otros.
@@ -39,7 +54,7 @@ const LENTO := 0.7
 const SIGUE_ANGULO := 35.0
 ## Segundos que descansa al terminar un patrón, por fase. Siempre lo mismo, para poder contarlo. El patrón que tiene
 ## "descansa" usa ese, si llegó hasta el final.
-const DESCANSO := [1.0, 0.65, 0.45]
+const DESCANSO := [0.75, 0.55, 0.45]
 ## Después de perder la postura ya estuvo descubierto: descansa solo esto.
 const DESCANSO_DESVIADO := 0.35
 ## Velocidad de la animación después de pegar. Más = se recupera antes.
@@ -87,6 +102,18 @@ const EMPUJA_CADA := 5.0     # como mucho una vez cada tantos segundos
 const EMPUJA_DANO := 8.0
 const EMPUJA_TIRA := Vector2(13.0, 4.5)  # con qué velocidad sale: para atrás y para arriba
 const EMPUJA_SIGUE := 0.2    # si entró, a este rato ya ataca
+## La embestida: si la araña se va lejos, cruza las pinzas (como en el empujón) y se le tira corriendo derecho. Desde que
+## sale ya no dobla: con un dash al costado pasa de largo. Se desvía, y sigue con el combo.
+const EMBISTE_DESDE := 12.0
+const EMBISTE_HASTA := 26.0
+const EMBISTE_AVISO := 0.7
+const EMBISTE_RAPIDO := 20.0   # por segundo
+const EMBISTE_LLEGA := 5.6     # a esta distancia de ella pega
+const EMBISTE_PASA := 3.0      # si no la encuentra, sigue esto de largo
+const EMBISTE_FRENA := 0.45    # y tarda esto en frenar
+const EMBISTE_CADA := 8.0      # como mucho una vez cada tantos segundos
+const EMBISTE_DANO := 16.0
+const EMBISTE_ANCHO := 1.8     # corrida más que esto al costado, le pasa por al lado
 ## Pegada a su cola no lo deja darse vuelta. Si pasa este rato sin poder, se sacude: gira de golpe hacia ella, con el
 ## mismo empujón para todos lados.
 const TRABADO := 0.5
@@ -94,6 +121,8 @@ const TRABADO_CERCA := ARANA + 4.0 * TAMANO
 const SACUDE_GIRO := 9.0     # radianes por segundo
 ## Desde qué altura de su cuerpo cortan también las armas, para que no le pasen por encima a la que tiene pegada.
 const CUERPO := 0.8
+## Lo que tiene que haber libre alrededor para dar la vuelta con la barrida.
+const VUELTA_LUGAR := 6.5
 ## Cuántas veces seguidas puede repetir el mismo patrón, si tiene otro para elegir.
 const SEGUIDOS := 2
 ## Cuánto antes de pegar brilla el arma, en segundos.
@@ -108,15 +137,24 @@ const COLOR_NO_DESVIABLE := Color("ff3b2f")
 ## aparte: si la tiene más cerca que esto, durante el aviso recula (el arma le pasaría por encima).
 ## apunta: hacia dónde pone a la araña mientras avisa, en grados desde su frente (180 = la cola). giro: radianes por segundo.
 ## contorno: cuánto ocupa (adelante, atrás, a los costados), para no atravesar paredes.
+## se_da_vuelta: el lugar que ocupa se mira con él ya girado, que es como pega.
+## anima: qué animación usa, si no es la de su nombre. chico: al desviarlo gasta POSTURA_CHICO.
 ## armas: hueso, principio y final de lo que lastima, en ejes del hueso.
 const LISTA := {
 	"pinzazo": {
-		"dano": 14.0, "fuerza": 1.0, "desviable": true,
+		"dano": 14.0, "fuerza": 1.0, "desviable": true, "chico": true,
 		"ritmo_aviso": 1.75, "fija": 16, "pega": Vector2(21, 27),
 		"distancia": Vector2(0, ARANA + 5.3 * TAMANO), "angulo": Vector2(0, 65),
 		"acercar": ARANA + 2.9 * TAMANO, "avance": 5.2 * TAMANO, "contorno": Vector3(4.6, 4.0, 2.45) * TAMANO,
 		"apunta": -11.0, "giro": 3.4,
 		"armas": [["pinza_R", Vector3(-0.45, 0.1, 0), Vector3(-0.4, 1.85, 0)], ["pinza_R", Vector3(0.45, 0.1, 0), Vector3(0.4, 1.85, 0)], ["pinza_R", Vector3(0, 0, 0), Vector3(0, 1.9, 0)]]},
+	"zurdazo": {  # el pinzazo en espejo (modelo_escorpion.gd), con la pinza chica: llega menos y sale un poco antes
+		"dano": 12.0, "fuerza": 0.9, "desviable": true, "chico": true,
+		"ritmo_aviso": 1.9, "fija": 16, "pega": Vector2(21, 27),
+		"distancia": Vector2(0, ARANA + 5.0 * TAMANO), "angulo": Vector2(0, 65),
+		"acercar": ARANA + 2.6 * TAMANO, "avance": 5.4 * TAMANO, "contorno": Vector3(4.6, 4.0, 2.45) * TAMANO,
+		"apunta": 11.0, "giro": 3.4,
+		"armas": [["pinza_L", Vector3(-0.4, 0.1, 0), Vector3(-0.35, 1.5, 0)], ["pinza_L", Vector3(0.4, 0.1, 0), Vector3(0.35, 1.5, 0)], ["pinza_L", Vector3(0, 0, 0), Vector3(0, 1.6, 0)]]},
 	"aguijonazo": {
 		"dano": 26.0, "fuerza": 1.6, "desviable": true, "veneno": 18.0,  # el veneno entra de a poco (vida.gd)
 		"ritmo_aviso": 1.7, "fija": 21, "pega": Vector2(28, 33),
@@ -139,4 +177,18 @@ const LISTA := {
 		"apunta": 180.0, "giro": 3.4,
 		"armas": [["cola2", Vector3.ZERO, Vector3(0, 0.8, 0)], ["cola3", Vector3.ZERO, Vector3(0, 0.85, 0)], ["cola4", Vector3.ZERO, Vector3(0, 0.9, 0)],
 			["cola5", Vector3.ZERO, Vector3(0, 0.95, 0)], ["aguijon", Vector3.ZERO, Vector3(0, 1.4, 0.33)]]},
+	"barrida": {  # el coletazo como final de un combo: se da vuelta de golpe y barre con la cola
+		"anima": "coletazo",
+		"dano": 18.0, "fuerza": 1.5, "desviable": true,
+		"ritmo_aviso": 1.3, "fija": 18, "pega": Vector2(19, 30),
+		"distancia": Vector2(0, ARANA + 5.5 * TAMANO), "angulo": Vector2(0, 180),
+		"acercar": 0.0, "avance": 0.0, "contorno": Vector3(3.8, 8.1, 7.4) * TAMANO, "se_da_vuelta": true,  # con la cola encogida (cola_corta)
+		"apunta": 180.0, "giro": 9.0,
+		"armas": [["cola2", Vector3.ZERO, Vector3(0, 0.8, 0)], ["cola3", Vector3.ZERO, Vector3(0, 0.85, 0)], ["cola4", Vector3.ZERO, Vector3(0, 0.9, 0)],
+			["cola5", Vector3.ZERO, Vector3(0, 0.95, 0)], ["aguijon", Vector3.ZERO, Vector3(0, 1.4, 0.33)]]},
 }
+
+
+## Con qué animación se ve ese golpe.
+static func anima(nombre: String) -> String:
+	return LISTA.get(nombre, {}).get("anima", nombre)

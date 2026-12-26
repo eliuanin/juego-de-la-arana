@@ -16,7 +16,7 @@ const ColasLatigo := preload("res://jefes/escorpion/colas_latigo.gd")
 const Cria := preload("res://jefes/escorpion/cria_escorpion.gd")
 const Entrada := preload("res://jefes/escorpion/entrada_escorpion.gd")
 ## Qué suena cuando sale cada golpe (ver sonido/sonidos.gd).
-const SUENA := {"pinzazo": "escorpion_pinza", "tenaza": "escorpion_tenaza", "aguijonazo": "escorpion_cola", "coletazo": "escorpion_cola"}
+const SUENA := {"pinzazo": "escorpion_pinza", "zurdazo": "escorpion_pinza", "tenaza": "escorpion_tenaza", "aguijonazo": "escorpion_cola", "coletazo": "escorpion_cola"}
 
 const TAMANO := Ataques.TAMANO
 ## Cuánto más abajo que las puntas de las pinzas queda el centro de la araña agarrada.
@@ -41,7 +41,7 @@ const TENAZA_LLEGA := 6.5
 @export var distancia_seguir := Ataques.ARANA + 4.2 * TAMANO
 @export var ataca := true
 ## Los ataques que usa. Una fase nueva puede cambiar esta lista.
-@export var ataques: Array[String] = ["pinzazo", "aguijonazo", "tenaza", "coletazo"]
+@export var ataques: Array[String] = ["pinzazo", "zurdazo", "aguijonazo", "tenaza", "coletazo", "barrida", "embestida"]
 
 ## Contorno del modelo visto de arriba (x, z), en su tamaño original, para no meter pinzas ni cola en el vidrio.
 const CONTORNO: Array[Vector2] = [
@@ -142,7 +142,11 @@ const ENTERRAR_DANO := 24.0
 ## Si se la esquivan a último momento, este rato más que lo de siempre: la araña está lejos y tiene que llegar.
 const ENTERRAR_ABRE := 0.6
 const ENTERRAR_RADIO := 1.8
+const ENTERRAR_ATRAS := 8.0 * TAMANO  # lo que ocupa la cola estirada atrás
 const ENTERRAR_ALTO := 3.2 * TAMANO
+## Cuánto espera sin poder avanzar antes de salir del rincón, y cuánto camina hacia el centro.
+const ATASCADO := 0.8
+const SALE_DURA := 1.0
 var fase := 1
 var _dano_parte := 0.0         # lo que lleva recibido la parte que se le puede cortar en esta fase
 var _t_enterrar := 0.0
@@ -187,6 +191,9 @@ var _cola_honda: Array[CapsuleShape3D] = []  # lo mismo, más finito: ver _mover
 var _terrario: Terrario
 var _arana: Node3D            # la que tira las telas, aunque deje de ser el objetivo
 var _rapidez := 0.0
+var _ancla := Transform3D.IDENTITY  # dónde estaba la última vez que avanzó o giró
+var _t_atascado := 0.0
+var _t_salir := 0.0
 var _t_golpe := 0.0
 var _sin_reaccion := 0.0      # cuánto falta para que un corte lo vuelva a encoger
 
@@ -198,6 +205,7 @@ var patron := ""              # el que está haciendo; vacío si es un golpe sue
 var _pasos: Array = []        # los golpes del patrón, en orden
 var _paso := 0                # por cuál va
 var _ultimo := ""
+var _recientes: Array[String] = []  # los últimos patrones distintos, para no repetirlos
 var _repetidos := 0
 var _toca_aire := false       # cambió de fase: después de rugir toma aire
 var _t_aire := 0.0            # cuánto le falta quieto
@@ -217,6 +225,9 @@ var _agarrada: Arana            # a quién tiene en las pinzas
 var _agarrada_de := Vector3.ZERO
 var _t_empuje := 0.0
 var _espera_empuje := 0.0
+var _embiste := false           # el empujón es la embestida: viene corriendo de lejos
+var _t_embiste := 0.0           # cuánto le queda de carrera
+var _espera_embestida := 3.0
 var _empujo := false            # ya largó el empujón, le haya pegado o no
 var _empuje_entro := false
 var _sacude := false            # es el de darse vuelta: pega para todos lados
@@ -298,6 +309,7 @@ func _physics_process(delta: float) -> void:
 	_espera_amenaza -= delta
 	_espera_cubrir -= delta
 	_espera_empuje -= delta
+	_espera_embestida -= delta
 	_crecer_pinza(delta)
 	_cuidar_crias(delta)
 	match estado:
@@ -377,6 +389,7 @@ func _physics_process(delta: float) -> void:
 	var vencido := SE_VENCE if estado in [Estado.DESVIADO, Estado.AIRE] else 0.0
 	modelo.position.y = lerpf(modelo.position.y, -vencido, 1.0 - exp(-9.0 * delta))
 	var agacha: bool = estado in [Estado.REPOSO, Estado.SIGUIENDO, Estado.GOLPEADO, Estado.AIRE] and modelo.techo_bajo()
+	modelo.cola_corta = move_toward(modelo.cola_corta, float(ataque == "barrida"), delta * 5.0)
 	modelo.cola_baja = move_toward(modelo.cola_baja, 1.0 if agacha else 0.0, delta * (2.5 if agacha else 6.0))
 	modelo.actualizar(delta, ritmo, estado != Estado.MUERTO)
 	_mover_cola_solida()
@@ -460,7 +473,7 @@ func _termino_de_entrar() -> void:
 ## Lleva los choques a donde quedó la cola. Mientras la usa para pegar no choca: ahí manda el golpe, que
 ## se esquiva o se desvía. Un tramo se vuelve sólido recién cuando no tiene a la araña adentro, así no la escupe.
 func _mover_cola_solida() -> void:
-	var golpea: bool = ataque in ["aguijonazo", "coletazo"] or estado in [Estado.ENTERRANDO, Estado.ESCUPIENDO, Estado.EMPUJANDO]
+	var golpea: bool = ataque in ["aguijonazo", "coletazo", "barrida"] or estado in [Estado.ENTERRANDO, Estado.ESCUPIENDO, Estado.EMPUJANDO]
 	var acorralada := _acorralada()
 	for i in _cola_solida.size():
 		var choque := _cola_solida[i]
@@ -532,12 +545,16 @@ func _elegir() -> bool:
 		var pasos: Array = lista[nombre].pasos
 		if not pasos.all(func(p: String) -> bool: return (p in ataques or p == "latigos") and _puede(p)) or not _le_llega(pasos[0]):
 			continue
-		pesos[nombre] = lista[nombre].peso * (0.4 if nombre == _ultimo else 1.0)
+		pesos[nombre] = lista[nombre].peso
 		suma += pesos[nombre]
 	# con la cola no insiste ni aunque sea lo único que llega: se da vuelta
 	if (pesos.size() > 1 or _ultimo == "cola") and _repetidos >= Ataques.SEGUIDOS and pesos.has(_ultimo):
 		suma -= pesos[_ultimo]
 		pesos.erase(_ultimo)
+	for i in range(_recientes.size() - 1, -1, -1):  # primero descarta el último, después los de más atrás
+		if pesos.size() > 1 and pesos.has(_recientes[i]):
+			suma -= pesos[_recientes[i]]
+			pesos.erase(_recientes[i])
 	if pesos.is_empty():
 		return false
 	var elegido: String = pesos.keys().back()
@@ -555,6 +572,8 @@ func _elegir() -> bool:
 func _la_tiene_atras() -> bool:
 	if _pausa > Ataques.DESCANSO[fase - 1] - Ataques.COLA_ANTES or not Ataques.PATRONES[fase - 1].has("cola"):
 		return false
+	if _pasos and _pasos.back() == "barrida" and _paso == _pasos.size() - 1:  # terminó de espaldas: es el momento de pegarle
+		return false
 	if _ultimo == "cola" and _repetidos >= Ataques.SEGUIDOS:
 		return false
 	if not _hay_a_quien() or _arriba or _tapada() or not ("coletazo" in ataques and _puede("coletazo")):
@@ -565,6 +584,17 @@ func _la_tiene_atras() -> bool:
 
 ## Desde donde está, ese golpe le puede llegar a la araña. "perdona" son grados de más hacia los costados.
 func _le_llega(nombre: String, perdona := 0.0) -> bool:
+	if nombre == "embestida":
+		var v := objetivo.global_position - global_position
+		var lejos := Vector2(v.x, v.z).length()
+		var angulo := atan2(v.x, v.z)
+		if lejos < Ataques.EMBISTE_DESDE or lejos > Ataques.EMBISTE_HASTA or absf(angle_difference(rotation.y, angulo)) > deg_to_rad(40.0):
+			return false
+		for i in 5:  # con el camino libre, contando lo que ocupan las pinzas
+			var lugar := global_position + Vector3(sin(angulo), 0, cos(angulo)) * (lejos - Ataques.EMBISTE_LLEGA) * i / 4.0
+			if _adentro(lugar, angulo).distance_to(lugar) > 0.5 or _choca_con_el_escenario(lugar, angulo):
+				return false
+		return true
 	if nombre == "latigos":  # van para donde esté
 		return Vector2(objetivo.global_position.x - global_position.x, objetivo.global_position.z - global_position.z).length() < LATIGO_ALCANCE
 	var a: Dictionary = Ataques.LISTA[nombre]
@@ -573,13 +603,21 @@ func _le_llega(nombre: String, perdona := 0.0) -> bool:
 	var falta := rad_to_deg(absf(angle_difference(rotation.y, atan2(d.x, d.z))))
 	if lejos < a.distancia.x or lejos > a.distancia.y or falta < a.angulo.x or falta > a.angulo.y + perdona:
 		return false
-	return _lugar_para(a).distance_to(global_position) <= 0.5
+	if a.has("se_da_vuelta"):  # mientras gira la cola le pasa por todos lados
+		var r: float = Ataques.VUELTA_LUGAR
+		if _adentro(global_position, 0.0, [Vector2(-r, -r), Vector2(r, r)] as Array[Vector2]).distance_to(global_position) > 0.5:
+			return false
+	return _lugar_para(a, _giro_que_falta(a)).distance_to(global_position) <= 0.5
 
 
 ## Empieza un patrón de la fase en la que está.
 func hacer_patron(nombre: String) -> void:
 	_repetidos = _repetidos + 1 if nombre == _ultimo else 1
 	_ultimo = nombre
+	_recientes.erase(nombre)
+	_recientes.append(nombre)
+	if _recientes.size() > Ataques.RECUERDA:
+		_recientes.pop_front()
 	patron = nombre
 	_pasos = Ataques.PATRONES[fase - 1][nombre].pasos
 	_paso = 0
@@ -605,12 +643,16 @@ func _empezar_golpe(nombre: String) -> void:
 		_empezar_latigo()
 		ataco.emit(nombre)
 		return
+	if nombre == "embestida":
+		_empezar_embestida()
+		ataco.emit(nombre)
+		return
 	_soltar_ataque()
 	ataque = nombre
 	cuadro = 0.0
 	estado = Estado.ATACANDO
-	modelo.reproducir(nombre, 0.12, true)
-	if Ataques.LISTA[nombre].acercar > 0.0:
+	modelo.reproducir(Ataques.anima(nombre), 0.12, true)
+	if Ataques.LISTA[nombre].acercar > 0.0 or Ataques.LISTA[nombre].has("se_da_vuelta"):
 		$ChoquePinzas.disabled = true  # las pinzas pasan por al lado de la araña
 	if _paso == 0:
 		Sonidos.tocar(self, "escorpion_amenaza")
@@ -624,7 +666,7 @@ func _atacar(delta: float) -> float:
 		aviso *= Ataques.LENTO
 	var ritmo: float = aviso if cuadro < a.fija else (1.0 if cuadro < a.pega.y else Ataques.RITMO_VUELTA)
 	cuadro += ritmo * delta * Ataques.CUADROS
-	var paso := (_lugar_para(a) - global_position).limit_length(1.5 * TAMANO * delta)
+	var paso := (_lugar_para(a, _giro_que_falta(a)) - global_position).limit_length(1.5 * TAMANO * delta)
 	var vuelta := 0.0
 	if cuadro < a.fija and is_instance_valid(objetivo):
 		var d := objetivo.global_position - global_position
@@ -634,11 +676,16 @@ func _atacar(delta: float) -> float:
 		vuelta = clampf(angle_difference(rotation.y, atan2(d.x, d.z) - deg_to_rad(a.apunta)) * 9.0, -a.giro, a.giro) * delta
 		# contra el vidrio no gira hasta donde el arma lo atravesaría: puede que algo no lo deje apartarse a tiempo
 		var falta := _lugar_para(a, vuelta).distance_to(global_position)
-		if falta > 0.5 and falta > _lugar_para(a).distance_to(global_position):
+		if not a.has("se_da_vuelta") and falta > 0.5 and falta > _lugar_para(a).distance_to(global_position):
 			vuelta = 0.0
 		paso += global_basis.z * minf(maxf(d.length() - a.acercar, 0.0), a.avance * delta)
 		paso -= global_basis.z * minf(maxf(a.get("aparte", 0.0) - d.length(), 0.0), RECULA * delta)
-	if (paso != Vector3.ZERO or vuelta != 0.0) and not _mover(paso, vuelta):
+	if a.has("se_da_vuelta"):
+		_darse_vuelta(paso, vuelta)
+		if cuadro >= a.fija and not _pegando and not _perdido and (absf(_giro_que_falta(a)) > deg_to_rad(60.0) or _lugar_para(a).distance_to(global_position) > 1.0):
+			_descansar()  # algo no lo dejó girar: barrería para otro lado y pasaría el vidrio
+			return 1.0
+	elif (paso != Vector3.ZERO or vuelta != 0.0) and not _mover(paso, vuelta):
 		if not _mover(Vector3.ZERO, vuelta) and is_instance_valid(objetivo):
 			# no puede girar porque la tiene pegada: se abre
 			var lejos := global_position - objetivo.global_position
@@ -665,7 +712,34 @@ func _atacar(delta: float) -> float:
 
 
 func _largo(nombre: String) -> float:
-	return modelo.animacion.get_animation(nombre).length
+	return modelo.animacion.get_animation(Ataques.anima(nombre)).length
+
+
+## Gira aunque tenga a la araña encima: el cuerpo no la mira, la que manda es la cola.
+func _darse_vuelta(paso: Vector3, vuelta: float) -> void:
+	for mueve: Vector3 in [paso, Vector3.ZERO]:
+		var lugar := _adentro(global_position + mueve, rotation.y + vuelta)
+		if not _choca_con_el_escenario(lugar, rotation.y + vuelta):
+			global_position = lugar
+			rotation.y += vuelta
+			return
+
+
+## Con las pinzas y todo, aunque ahora no choquen: si no, al terminar el golpe quedarían metidas en una roca.
+func _choca_con_el_escenario(lugar: Vector3, angulo: float) -> bool:
+	var estaban: bool = $ChoquePinzas.disabled
+	$ChoquePinzas.disabled = false
+	var choca := _estorba(lugar, angulo, SIN_ARANA)
+	$ChoquePinzas.disabled = estaban
+	return choca
+
+
+## Cuánto va a girar antes de pegar, en los que se da vuelta entero.
+func _giro_que_falta(a: Dictionary) -> float:
+	if not a.has("se_da_vuelta") or not is_instance_valid(objetivo):
+		return 0.0
+	var d := objetivo.global_position - global_position
+	return angle_difference(rotation.y, atan2(d.x, d.z) - deg_to_rad(a.apunta))
 
 
 ## El lugar más cercano donde el ataque entra sin atravesar las paredes.
@@ -698,7 +772,15 @@ func _seguir_patron() -> void:
 	if _es_el_ultimo() and patron:
 		_descansar(Ataques.PATRONES[fase - 1].get(patron, {}).get("descansa", -1.0))
 		return
-	if _es_el_ultimo() or not _hay_a_quien() or _esta_arriba() or _tapada() or not _le_llega(_pasos[_paso + 1], Ataques.SIGUE_ANGULO):
+	if _es_el_ultimo() or not _hay_a_quien() or _esta_arriba() or _tapada():
+		_descansar()
+		return
+	var sigue: String = _pasos[_paso + 1]
+	if sigue == "barrida" and not _le_llega(sigue):  # cerca del vidrio la cola no entra: cierra con el aguijón
+		sigue = "aguijonazo"
+		_pasos = _pasos.duplicate()
+		_pasos[_paso + 1] = sigue
+	if not _le_llega(sigue, Ataques.SIGUE_ANGULO):
 		_descansar()
 		return
 	_paso += 1
@@ -746,7 +828,7 @@ func _mover_armas() -> void:
 	var s: float = 1.0 - (a.pega.x - cuadro) / (Ataques.DESTELLO * Ataques.CUADROS)
 	var color := Ataques.COLOR_DESVIABLE if a.desviable else Ataques.COLOR_NO_DESVIABLE
 	if a.desviable:
-		_destellos[0].mostrar(_filos[a.armas.size() - 1 if ataque == "coletazo" else 0]._punta, color, s)
+		_destellos[0].mostrar(_filos[a.armas.size() - 1 if ataque in ["coletazo", "barrida"] else 0]._punta, color, s)
 	else:
 		for i in 2:
 			_destellos[i].mostrar(_filos[i]._punta, color, s)
@@ -765,8 +847,14 @@ func _al_tocar(zona: ZonaGolpeable, golpe: Golpe) -> void:
 func al_ser_desviado(golpe: Golpe) -> void:
 	if golpe.de_lejos or not estado in [Estado.ATACANDO, Estado.LATIGANDO, Estado.EMPUJANDO]:
 		return
-	if postura.gastar():
+	if postura.gastar(_cuanto_gasta()):
 		_perder_postura()
+
+
+## Los golpes chicos de los combos le gastan menos: si no, uno largo bien desviado lo dejaría siempre abierto.
+func _cuanto_gasta() -> float:
+	var chico: bool = estado == Estado.LATIGANDO or Ataques.LISTA.get(ataque, {}).get("chico", false)
+	return Ataques.POSTURA_CHICO if chico else 1.0
 
 
 ## Le esquivaron la tenaza o la cola enterrada a último momento: cuenta como un desvío, y queda abierto un rato.
@@ -836,7 +924,10 @@ func _acomodar_pinzas(delta: float) -> void:
 	$ChoquePinzas.disabled = false
 	if _estorba(global_position, rotation.y):
 		$ChoquePinzas.disabled = true
+		var antes := global_position
 		_mover(-global_basis.z * velocidad * delta, 0.0)
+		if _terrario and antes.distance_to(global_position) < velocidad * delta * 0.3:  # atrás tampoco hay lugar: hacia el centro
+			_mover((_terrario.global_position - global_position).normalized() * Vector3(1, 0, 1) * velocidad * delta, 0.0)
 
 
 # ---- cubrirse
@@ -928,14 +1019,80 @@ func _empezar_empujon() -> void:
 	_t_trabado = 0.0
 	_empujo = false
 	_empuje_entro = false
+	_embiste = false
 	_espera_empuje = Ataques.EMPUJA_CADA
 	$ChoquePinzas.disabled = true
 	modelo.reproducir("tenaza", 0.1, true)
 	Sonidos.tocar(self, "escorpion_cruza")
 
 
+func _empezar_embestida() -> void:
+	_empezar_empujon()
+	_embiste = true
+	_sacude = false
+	_t_embiste = -1.0
+	_espera_embestida = Ataques.EMBISTE_CADA
+	Sonidos.tocar(self, "escorpion_amenaza", 0.0, 1.1)
+
+
+## Con las pinzas cruzadas la mira, sale corriendo derecho y, si la encuentra, le pega con las dos.
+func _embestir(delta: float) -> float:
+	_t_empuje += delta
+	if _t_empuje < Ataques.EMBISTE_AVISO:
+		if is_instance_valid(objetivo):
+			var d := objetivo.global_position - global_position
+			_darse_vuelta(Vector3.ZERO, clampf(angle_difference(rotation.y, atan2(d.x, d.z)) * 9.0, -giro, giro) * delta)
+		return _hasta_cuadro(Ataques.CUBRE_CUADRO, 2.0)
+	if _t_embiste == -1.0:  # sale: desde acá ya no dobla
+		_t_embiste = (_lejos_de_ella() + Ataques.EMBISTE_PASA) / Ataques.EMBISTE_RAPIDO
+	if not _empujo:
+		_t_embiste -= delta
+		var paso := global_basis.z * Ataques.EMBISTE_RAPIDO * delta
+		var lugar := _adentro(global_position + paso, rotation.y)
+		var trabado := _choca_con_el_escenario(lugar, rotation.y) or lugar.distance_to(global_position) < paso.length() * 0.3
+		if not trabado:
+			global_position = lugar
+		if _lejos_de_ella() < Ataques.EMBISTE_LLEGA and _la_tiene_en_la_carrera() or _t_embiste <= 0.0 or trabado:
+			_empujo = true
+			_t_embiste = Ataques.EMBISTE_FRENA
+			_t_empuje = Ataques.EMPUJA_AVISO  # el gesto de abrir las pinzas es el del empujón
+			_dar_empujon()
+			if estado != Estado.EMPUJANDO:
+				return 1.0
+		return _hasta_cuadro(Ataques.CUBRE_CUADRO, 2.0)
+	_t_embiste -= delta
+	if _t_embiste <= 0.0:
+		_embiste = false
+		if _empuje_entro:  # salió volando: el combo se corta, y la sigue
+			_descansar(Ataques.EMPUJA_SIGUE)
+		else:
+			_seguir_patron()
+	return Ataques.RITMO_VUELTA
+
+
+func _la_tiene_en_la_carrera() -> bool:
+	if not is_instance_valid(objetivo):
+		return false
+	var d := (objetivo.global_position - global_position) * Vector3(1, 0, 1)
+	return absf(d.dot(global_basis.x.normalized())) < Ataques.EMBISTE_ANCHO and d.dot(global_basis.z) > 0.0
+
+
+func _lejos_de_ella() -> float:
+	if not is_instance_valid(objetivo):
+		return INF
+	return Vector2(objetivo.global_position.x - global_position.x, objetivo.global_position.z - global_position.z).length()
+
+
+## Cuánto falta para que le pegue la embestida, para que el brillo avise igual que en los otros golpes.
+func _falta_embestida() -> float:
+	var corre := maxf(_lejos_de_ella() - Ataques.EMBISTE_LLEGA, 0.0) / Ataques.EMBISTE_RAPIDO
+	return maxf(Ataques.EMBISTE_AVISO - _t_empuje, 0.0) + corre
+
+
 ## Junta las pinzas adelante y las abre de golpe. Si se está sacudiendo, además gira hasta tenerla de frente.
 func _empujar(delta: float) -> float:
+	if _embiste:
+		return _embestir(delta)
 	_t_empuje += delta
 	if _t_empuje < Ataques.EMPUJA_AVISO:
 		if not _sacude:
@@ -965,12 +1122,15 @@ func _dar_empujon() -> void:
 		return
 	var d := arana.global_position - global_position
 	var hacia := Vector3(d.x, 0, d.z)
-	if hacia.length() > (Ataques.TRABADO_CERCA + 0.5 if _sacude else Ataques.EMPUJA_CERCA):
+	var llega := Ataques.EMBISTE_LLEGA + 0.4 if _embiste else (Ataques.TRABADO_CERCA + 0.5 if _sacude else Ataques.EMPUJA_CERCA)
+	if hacia.length() > llega:
+		return
+	if _embiste and not _la_tiene_en_la_carrera():
 		return
 	if not _sacude and absf(angle_difference(rotation.y, atan2(d.x, d.z))) > deg_to_rad(Ataques.EMPUJA_FRENTE):
 		return
 	hacia = hacia.normalized() if hacia.length() > 0.05 else global_basis.z
-	var golpe := Golpe.new(Ataques.EMPUJA_DANO, 1.3, self)
+	var golpe := Golpe.new(Ataques.EMBISTE_DANO if _embiste else Ataques.EMPUJA_DANO, 1.3, self)
 	golpe.direccion = hacia
 	golpe.punto = arana.global_position + Vector3.UP * Ataques.CUERPO
 	arana.vida.recibir(golpe)
@@ -1052,7 +1212,9 @@ func _soltar_agarrada(vuelo: Vector3) -> void:
 func _seguir(delta: float) -> float:
 	var antes := global_position
 	var angulo_antes := rotation.y
-	if objetivo:
+	if _atascado(delta):
+		_salir_del_rincon(delta)
+	elif objetivo:
 		var d := objetivo.global_position - global_position
 		d.y = 0.0
 		var lejos := d.length()
@@ -1090,6 +1252,46 @@ func _seguir(delta: float) -> float:
 		return clampf(real / (2.0 * TAMANO), 0.5, 3.4)
 	modelo.reproducir("reposo", 0.3)
 	return 1.0
+
+
+## Quiere ir hacia la araña y hace un rato que no avanza ni gira: quedó encajado entre el vidrio y una roca, donde las pinzas
+## no lo dejan darse vuelta. Devuelve si ahora le toca salir de ahí.
+func _atascado(delta: float) -> bool:
+	if _t_salir > 0.0:
+		_t_salir -= delta
+		return true
+	var quiere := not _arriba and _lejos_de_ella() > distancia_seguir + 1.0 and is_instance_valid(objetivo)
+	if not quiere or global_position.distance_to(_ancla.origin) > 0.5 or absf(angle_difference(rotation.y, _ancla.basis.get_euler().y)) > 0.3:
+		_ancla = Transform3D(Basis(Vector3.UP, rotation.y), global_position)
+		_t_atascado = 0.0
+		return false
+	_t_atascado += delta
+	if _t_atascado < ATASCADO:
+		return false
+	_t_atascado = 0.0
+	_t_salir = SALE_DURA
+	return true
+
+
+## Encoge las pinzas (no chocan) y camina hacia el centro, dándose vuelta.
+func _salir_del_rincon(delta: float) -> void:
+	$ChoquePinzas.disabled = true
+	estado = Estado.SIGUIENDO
+	var hacia := ((_terrario.global_position if _terrario else Vector3.ZERO) - global_position) * Vector3(1, 0, 1)
+	var angulo := rotation.y + clampf(angle_difference(rotation.y, atan2(hacia.x, hacia.z)) * 6.0, -giro, giro) * delta
+	for g: float in [0.0, 0.7, -0.7, 1.4, -1.4]:
+		var lugar := _adentro(global_position + hacia.normalized().rotated(Vector3.UP, g) * velocidad * delta, angulo)
+		if not _estorba(lugar, angulo):
+			global_position = lugar
+			rotation.y = angulo
+			return
+	# apretado del todo entre una roca y el vidrio: la pasa rozando, y no para hasta quedar libre
+	var rozando := _adentro(global_position + hacia.normalized() * velocidad * delta, angulo)
+	if not _estorba(rozando, angulo, CAPAS_ESTORBO & ~CAPA_ESCENARIO):
+		global_position = rozando
+		rotation.y = angulo
+		if _estorba(rozando, angulo):
+			_t_salir = maxf(_t_salir, delta * 2.0)
 
 
 ## Se mueve y gira solo si en el lugar nuevo no pisa a nadie. Devuelve si pudo.
@@ -1334,6 +1536,9 @@ func _quiere_enterrar() -> bool:
 	var d := objetivo.global_position - global_position
 	if Vector2(d.x, d.z).length() < ENTERRAR_DESDE:
 		return false
+	# la clava atrás: con el vidrio cerca lo pasaría
+	if _adentro(global_position, rotation.y, [Vector2(0, -ENTERRAR_ATRAS), Vector2.ZERO] as Array[Vector2]).distance_to(global_position) > 0.5:
+		return false
 	_espera_enterrar = ENTERRAR_CADA * 0.3  # si esta vez no sale, prueba de nuevo en un rato
 	return azar.randf() < ENTERRAR_PROBABILIDAD
 
@@ -1533,9 +1738,11 @@ func _crecer_pinza(delta: float) -> void:
 func _puede(nombre: String) -> bool:
 	if nombre == "latigos":
 		return colas and colas.crecida >= 1.0
+	if nombre == "embestida":
+		return _espera_embestida <= 0.0
 	if nombre in ["pinzazo", "tenaza"] and modelo.pinza_derecha < 0.7:
 		return false
-	if nombre in ["aguijonazo", "coletazo"] and fase >= 3:  # ese aguijón ya no está
+	if nombre in ["aguijonazo", "coletazo", "barrida"] and fase >= 3:  # ese aguijón ya no está
 		return false
 	return true
 
@@ -1723,7 +1930,7 @@ func _avisar() -> void:
 		var s := 1.0 - (_cuando_pega(_hechos) - _t_accion) / Ataques.DESTELLO
 		_destellos[0].mostrar(colas.punta(_hechos % 2), Ataques.COLOR_DESVIABLE, s)
 	elif estado == Estado.EMPUJANDO and not _empujo:
-		var s := 1.0 - (Ataques.EMPUJA_AVISO - _t_empuje) / Ataques.DESTELLO
+		var s := 1.0 - (_falta_embestida() if _embiste else Ataques.EMPUJA_AVISO - _t_empuje) / Ataques.DESTELLO
 		for i in 2:
 			var arma: Array = Ataques.LISTA.tenaza.armas[i]
 			_destellos[i].mostrar(modelo.hueso_en_mundo(arma[0]) * (arma[2] as Vector3), Ataques.COLOR_DESVIABLE, s)

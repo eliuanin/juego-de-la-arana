@@ -129,7 +129,13 @@ func _probar() -> void:
 		for j in range(i + 1, esc.crias.size()):
 			peor = minf(peor, esc.crias[i].global_position.distance_to(esc.crias[j].global_position))
 	_comprobar(peor > 1.0, "no se apilan: entre crías hay al menos %.2f" % peor)
-	# un espadazo de verdad, de frente, la mata
+	# aguanta un golpe, por más fuerte que sea; con el segundo muere
+	var dura: Node3D = esc.crias[-1]
+	dura.vida.recibir(Golpe.new(60.0, 2.0, arana))
+	_comprobar(not dura.muerta() and dura.vida.actual > 0.0, "una cría aguanta un golpe, aunque sea el más fuerte")
+	dura.vida.recibir(Golpe.new(5.0, 1.0, arana))
+	_comprobar(dura.muerta(), "  y con el segundo muere")
+	# un espadazo de verdad, de frente, le entra; con otro la mata
 	var cria: Node3D = esc.crias[0]
 	for c in esc.crias:
 		c.objetivo = null  # quietas, para apuntarle a una
@@ -139,8 +145,18 @@ func _probar() -> void:
 	arana.katana.atacar()
 	var crias_antes: Array[Node3D] = esc.crias.duplicate()
 	await _pasar(90)
-	var muertas: int = crias_antes.filter(func(c: Node3D) -> bool: return not is_instance_valid(c) or c.muerta()).size()
-	_comprobar(muertas >= 1, "un espadazo mata a una cría (%d)" % muertas)
+	var tocadas: int = crias_antes.filter(func(c: Node3D) -> bool: return is_instance_valid(c) and c._golpes == 1).size()
+	_comprobar(tocadas >= 1 and crias_antes.all(func(c: Node3D) -> bool: return is_instance_valid(c) and (not c.muerta() or c == dura)), "un espadazo no la mata, pero la despide (%d)" % tocadas)
+	for c in crias_antes:
+		if is_instance_valid(c) and c._golpes == 1:
+			cria = c
+	arana.colocar(cria.global_position + Vector3(0, 0, -1.6))
+	arana.rotation.y = 0.0
+	await _pasar(60)
+	arana.katana.atacar()
+	await _pasar(90)
+	var muertas: int = crias_antes.filter(func(c: Node3D) -> bool: return (not is_instance_valid(c) or c.muerta()) and c != dura).size()
+	_comprobar(muertas >= 1, "y el segundo espadazo la mata (%d)" % muertas)
 	for c in esc.crias:
 		c.vida.recibir(Golpe.new(15.0))
 	await _pasar(150)

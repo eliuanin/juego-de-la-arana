@@ -55,7 +55,7 @@ Cada carga tiene una silueta distinta, para saber cuál viene sin mirar el color
 - Antes, la mitad de sus ataques eran látigos sueltos, 2 o 3 al azar, sin hueco claro. Ahora son un paso más de los patrones
   (`PATRONES[2]` en `ataques_escorpion.gd`) y siempre son 3 (`LATIGOS`).
 - Combos: pinzazo, pinzazo, látigos; pinzazo, pinzazo, tenaza; látigos, tenaza; y látigos solos, poco.
-- Al terminar un combo entero descansa 1,5 s (`descansa`). Si la araña se fue y lo cortó, descansa lo de siempre.
+- Al terminar un combo entero descansa 1,2 s (`descansa`; hasta la v1.27, 1,5). Si la araña se fue y lo cortó, descansa lo de siempre.
 - Prueba: `probar_patrones.gd`.
 
 ## Cortarle la pinza y la cola a golpes (v1.27)
@@ -65,3 +65,17 @@ Cada carga tiene una silueta distinta, para saber cuál viene sin mirar el color
   tercio de vida, como antes, y no queda abierto.
 - El filo le dice al golpe en qué zona entró (`Golpe.zona`).
 - Medido con un bot: parada del lado de la pinza la corta en unos 9 s; de frente al medio, en unos 24. Prueba: `probar_partes.gd`.
+
+## Más combos y crías más duras (v1.31)
+Pedido de DrSaper después de ganarle en la v1.27: "muy muy fácil", "me usó siempre lo mismo".
+- Golpes nuevos (`LISTA`):
+  - `zurdazo`: el pinzazo en espejo, con la pinza izquierda. La animación la arma `_espejar` en `modelo_escorpion.gd`. Lo puede hacer aunque le
+    falte la derecha.
+  - `barrida`: se da vuelta de golpe y barre con la cola encogida (`cola_corta`). Es final de combo; sin lugar contra el vidrio, cierra con el aguijón.
+    Queda de espaldas y no contesta enseguida.
+  - `embestida` (`EMBISTE_*`): si la araña está a más de 12, cruza las pinzas 0,7 s y se le tira derecho. 16 de daño, se desvía, y con un dash al
+    costado pasa de largo. Sigue con el combo. Como mucho cada 8 s.
+- Patrones: de 3 o 4 por fase a 7 u 8, y no repite ninguno de los últimos dos si tiene otro que llegue (`RECUERDA`).
+- Descansos: 0,75 / 0,55 / 0,45 s, y 1,2 al terminar un combo de la tercera (antes 1,0 / 0,65 / 0,45 y 1,5).
+- Postura: aguanta lo mismo, pero desviarle pinzazo, zurdazo o látigo gasta medio (`POSTURA_CHICO`): con combos más largos quedaría siempre abierto.
+- Crías: aguantan dos golpes, sea cual sea la fuerza (`AGUANTA` en `cria_escorpion.gd`). Con el primero salen despedidas.

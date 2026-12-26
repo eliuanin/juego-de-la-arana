@@ -1,7 +1,7 @@
 extends SceneTree
 ## Los patrones del escorpión: siempre los mismos golpes en el mismo orden, y se desvían enteros
 ## sin que eso lo frene.
-## Y la postura: al cuarto desvío la pierde y queda descubierto.
+## Y la postura: aguanta cuatro desvíos (los golpes chicos cuentan medio) y queda descubierto.
 ## godot --headless --path juego --fixed-fps 120 --script res://jefes/escorpion/pruebas/probar_patrones.gd
 
 const Ataques := preload("res://jefes/escorpion/ataques_escorpion.gd")
@@ -37,6 +37,9 @@ func _armar(fase: int, nombre: String) -> void:
 	esc.colocar(Vector3.ZERO, 0.0)
 	esc.get_node("ChoquePinzas").disabled = false
 	var lejos: float = Ataques.ARANA + 3.4 * Ataques.TAMANO
+	if Ataques.PATRONES[fase - 1][nombre].pasos[0] == "embestida":
+		lejos = 16.0
+		esc._espera_embestida = 0.0
 	var atras: bool = Ataques.PATRONES[fase - 1][nombre].pasos[0] == "coletazo"
 	arana.direccion = Vector2.ZERO
 	arana.colocar(Vector3(0, 0, -lejos if atras else lejos))
@@ -95,6 +98,7 @@ func _probar() -> void:
 	while esc.ataque: await _pasar(1)
 	esc.ataca = false
 
+	await _esquivar_embestida()
 	await _perder_postura()
 	await _tenaza_con_crias()
 	await _suelto(1)
@@ -105,6 +109,23 @@ func _probar() -> void:
 	await _suelto(3)
 	print("OK" if fallas == 0 else "%d FALLAS" % fallas)
 	quit(mini(fallas, 1))
+
+
+## Quieta le pega y la tira; con un dash al costado cuando ya viene, pasa de largo.
+func _esquivar_embestida() -> void:
+	for con_dash: bool in [false, true]:
+		await _armar(1, "embestida_zurda")
+		esc.ataca = true
+		esc.atacar("embestida")
+		var listo := not con_dash
+		for i in 400:
+			if not listo and esc._falta_embestida() < 0.15:
+				listo = true
+				arana.salto.pedir(Vector3.RIGHT)
+			await _pasar(1)
+			if esc.estado != esc.Estado.EMPUJANDO: break
+		esc.ataca = false
+		_comprobar(golpes == int(not con_dash), "la embestida %s (%d)" % ["pasa de largo con un dash al costado" if con_dash else "alcanza a la que se queda quieta", golpes])
 
 
 ## La tercera fase de verdad, con las dos colas ya crecidas.
@@ -127,7 +148,7 @@ func _un_patron(fase: int, nombre: String) -> void:
 	var freno := false
 	var t := 0
 	var latigos := Ataques.LATIGOS * pasos.count("latigos")
-	while (esc.estado in [esc.Estado.ATACANDO, esc.Estado.LATIGANDO]) and t < 1200:
+	while (esc.estado in [esc.Estado.ATACANDO, esc.Estado.LATIGANDO, esc.Estado.EMPUJANDO]) and t < 1200:
 		esc.postura.reponer()  # acá se miran los golpes; perderla se prueba aparte
 		if esc.estado == esc.Estado.LATIGANDO:
 			# el latigazo tarda 0,16 s en bajar; se desvía cuando está por llegar
@@ -141,6 +162,16 @@ func _un_patron(fase: int, nombre: String) -> void:
 				cuando.append(snappedf(t / 120.0, 0.01))
 				freno = freno or esc.estado == esc.Estado.DESVIADO
 			continue
+		if esc.estado == esc.Estado.EMPUJANDO:
+			if not esc._empujo and pedido != hechos.size() - 1 and esc._falta_embestida() < ANTES:
+				pedido = hechos.size() - 1
+				arana.desvio.pedir()
+			var iban := desvios
+			await _pasar(1)
+			t += 1
+			if desvios > iban:
+				cuando.append(snappedf(t / 120.0, 0.01))
+			continue
 		var a: Dictionary = Ataques.LISTA[esc.ataque]
 		if hechos.size() - 1 != pedido and esc.cuadro >= a.pega.x - ANTES * Ataques.CUADROS:
 			pedido = hechos.size() - 1
@@ -153,7 +184,7 @@ func _un_patron(fase: int, nombre: String) -> void:
 			freno = freno or esc.estado == esc.Estado.DESVIADO
 	var con_nombre := pasos.filter(func(p: String) -> bool: return p != "latigos")
 	_comprobar(hechos == Array(pasos, TYPE_STRING, "", null) and dados == latigos, "fase %d, %s: hace %s" % [fase, nombre, hechos])
-	var rojos := con_nombre.filter(func(p: String) -> bool: return not Ataques.LISTA[p].desviable).size()
+	var rojos := con_nombre.filter(func(p: String) -> bool: return Ataques.LISTA.has(p) and not Ataques.LISTA[p].desviable).size()
 	var desviables := con_nombre.size() - rojos + latigos
 	_comprobar(desvios == desviables and golpes == rojos, "  desvía %d de %d, a los %s s" % [desvios, desviables, cuando])
 	if desvios != desviables:
@@ -164,12 +195,12 @@ func _un_patron(fase: int, nombre: String) -> void:
 	esc.ataca = false
 
 
-## Cuatro desvíos le sacan la postura, aunque sean de patrones distintos. Si lo dejan en paz la recupera.
+## Dos combos enteros desviados le sacan la postura: los dos primeros golpes cuentan medio, y el último uno. Si lo dejan en paz la recupera.
 func _perder_postura() -> void:
 	await _armar(1, "uno_dos_aguijon")
 	esc._pausa = 99.0
 	esc.ataca = true
-	for nombre: String in ["uno_dos_aguijon", "aguijon"]:
+	for nombre: String in ["uno_dos_aguijon", "uno_dos_aguijon"]:
 		_comprobar(esc.estado != esc.Estado.DESVIADO, "con %d desvíos sigue entero" % desvios)
 		esc.hacer_patron(nombre)
 		var pedido := -1
@@ -179,7 +210,7 @@ func _perder_postura() -> void:
 				arana.desvio.pedir()
 			await _pasar(1)
 		arana.rotation.y = PI
-	_comprobar(desvios == 4 and esc.estado == esc.Estado.DESVIADO, "al desvío número %d pierde la postura" % desvios)
+	_comprobar(desvios == 6 and esc.estado == esc.Estado.DESVIADO, "al desvío número %d pierde la postura" % desvios)
 	var pasados := 0
 	while esc.estado == esc.Estado.DESVIADO:
 		var d := esc.global_position - arana.global_position
@@ -206,7 +237,7 @@ func _perder_postura() -> void:
 	esc.estado = esc.Estado.LATIGANDO
 	esc.al_ser_desviado(veneno)
 	_comprobar(esc.postura.gastada == 0, "desviar el veneno no le gasta la postura")
-	for i in esc.vida.postura():
+	for i in roundi(esc.vida.postura() / Ataques.POSTURA_CHICO):
 		esc.al_ser_desviado(Golpe.new(16.0, 1.0, esc))
 	_comprobar(esc.estado == esc.Estado.DESVIADO, "los látigos también le gastan la postura")
 
@@ -251,7 +282,8 @@ func _suelto(fase: int) -> void:
 		vistos[n] = vistos.get(n, 0) + 1
 		actual[0] = Ataques.PATRONES[fase - 1][n].pasos.duplicate()
 	var pego := func(n: String) -> void:
-		mal[0] += int(actual[0].is_empty() or actual[0].pop_front() != n)
+		var tocaba: String = "" if actual[0].is_empty() else actual[0].pop_front()
+		mal[0] += int(tocaba != n and not (tocaba == "barrida" and n == "aguijonazo"))  # sin lugar para la cola cierra con el aguijón
 	esc.empezo_patron.connect(empezo)
 	esc.ataco.connect(pego)
 	esc.ataca = true

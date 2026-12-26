@@ -1,12 +1,16 @@
 extends Node3D
 ## Una cría que baja del lomo del escorpión en la tercera fase. Corre hacia la araña y la muerde.
-## Es chiquita y frágil: un corte la mata. Si la araña está pegada a una pared, la espera abajo.
+## Aguanta un golpe, sea cual sea, y el segundo la mata: con el primero sale despedida y tarda en volver a morder. Si la araña está pegada a una pared, la espera abajo.
 
 const TAMANO := 0.36
 const VELOCIDAD := 4.1
 const DANO := 7.0
 const ALCANCE := 1.7
 const ENTRE_MORDIDAS := 1.1
+const AGUANTA := 2
+## El primer golpe la tira así de lejos, y la deja atontada este rato.
+const REBOTA := 2.6
+const ATONTADA := 0.7
 ## Entre ellas se mantienen a esta distancia: no se apilan, la rodean.
 const SEPARACION := 1.9
 
@@ -18,12 +22,16 @@ var _animacion: AnimationPlayer
 var _espera := 0.6           # aterrizando: todavía no corre
 var _mordida := 0.0
 var _muerta := false
+var _golpes := 0
+var _empuje := Vector3.ZERO
 var _lado := randf_range(-PI, PI)   # desde qué lado de la araña la encara
 
 
 func _ready() -> void:
 	add_to_group("crias_escorpion")
-	vida.maxima = 1.0
+	vida.maxima = AGUANTA
+	vida.defensa = _aguantar
+	vida.golpeada.connect(_al_golpear)
 	vida.suena = "cria_muere"
 	add_child(vida)
 	vida.agotada.connect(_morir)
@@ -61,9 +69,45 @@ func saltar_a(donde: Vector3) -> void:
 		global_position = desde.lerp(donde, s) + Vector3.UP * sin(s * PI) * 1.6, 0.0, 1.0, 0.55)
 
 
+## Cada golpe cuenta uno, por más fuerte que sea. Lo que no tiene autor la mata de una: es cuando muere el escorpión.
+func _aguantar(golpe: Golpe) -> int:
+	if golpe.autor:  # el daño no se toca: el mismo corte puede seguir de largo y entrarle al escorpión
+		_golpes += 1
+		vida.actual = 0.01 if _golpes >= AGUANTA else golpe.dano + 1.0
+		if _golpes < AGUANTA:
+			golpe.suena = "cria"
+	return Golpe.Resultado.RECIBIDO
+
+
+## El primero la despide para atrás, aplastada.
+func _al_golpear(golpe: Golpe) -> void:
+	if vida.actual <= 0.0 or not golpe.autor is Node3D:
+		return
+	var d := global_position - (golpe.autor as Node3D).global_position
+	d.y = 0.0
+	_empuje = (d.normalized() if d.length() > 0.05 else -global_basis.z) * REBOTA
+	_mordida = maxf(_mordida, ATONTADA + 0.3)
+	_espera = maxf(_espera, ATONTADA)
+	if _modelo:
+		var t := create_tween()
+		t.tween_property(_modelo, "scale", Vector3(1.35, 0.5, 1.35) * TAMANO, 0.06)
+		t.tween_property(_modelo, "scale", Vector3.ONE * TAMANO, 0.25)
+
+
+func _encerrar() -> void:
+	if limites.size != Vector3.ZERO:
+		global_position.x = clampf(global_position.x, limites.position.x, limites.end.x)
+		global_position.z = clampf(global_position.z, limites.position.z, limites.end.z)
+
+
 func _physics_process(delta: float) -> void:
 	if _muerta:
 		return
+	if _empuje.length() > 0.02:
+		var paso_atras := _empuje * (1.0 - exp(-12.0 * delta))
+		_empuje -= paso_atras
+		global_position += paso_atras
+		_encerrar()
 	_espera -= delta
 	_mordida -= delta
 	if _espera > 0.0 or not is_instance_valid(objetivo):
@@ -90,9 +134,7 @@ func _physics_process(delta: float) -> void:
 	if lejos < ALCANCE * 0.7 and lejos > 0.01:  # no se le mete encima
 		paso += -d.normalized() * (ALCANCE * 0.7 - lejos) * 6.0 * delta
 	global_position += paso
-	if limites.size != Vector3.ZERO:
-		global_position.x = clampf(global_position.x, limites.position.x, limites.end.x)
-		global_position.z = clampf(global_position.z, limites.position.z, limites.end.z)
+	_encerrar()
 	global_position.y = _suelo()
 	if not arriba and lejos < ALCANCE and _mordida <= 0.0:
 		_morder()

@@ -168,7 +168,7 @@ func _cortes() -> void:
 		var contacto := t_golpe
 		await _armar(nombre, 4.9)
 		await _pasar(contacto - 12)
-		esc.postura.gastada = esc.vida.postura() - 1  # este desvío se la rompe
+		esc.postura.gastada = esc.vida.postura() - 0.5  # este desvío se la rompe
 		arana.desvio.pedir()
 		var antes: float = esc.vida.actual
 		var desde := -1
@@ -371,7 +371,7 @@ func _pelea() -> void:
 		if habia_otro[i]:
 			peor_racha = maxi(peor_racha, racha)
 	print("  en 4 minutos: %s; recibió %d golpes; cortes a él %d; lo más que tardó en volver a atacar %.1f s; la araña estuvo trepada %d s" % [cuenta, golpes.size(), cortes, peor_espera / 120.0, arriba / 120])
-	_comprobar(cuenta.size() == 4, "usa los cuatro ataques")
+	_comprobar(cuenta.has_all(["pinzazo", "zurdazo", "aguijonazo", "tenaza", "coletazo", "barrida", "embestida"]), "usa todos los ataques")
 	_comprobar(peor_racha <= 2, "no repite el mismo patrón más de %d seguidas si tiene otro para elegir" % peor_racha)
 	_comprobar(peor_espera < 120 * 20, "no se queda trabado")
 	_comprobar(afuera < 0.5 and arana_afuera < 0.2, "ninguno sale de la arena")
