@@ -1,6 +1,6 @@
 extends SceneTree
-## La sala de los portales no tiene huecos, se trepa, y le entran más jefes; la madriguera se aclara cuando tapa,
-## se trepa por afuera sin trabarse ni atravesarla, y por la boca se entra caminando.
+## La sala de los portales no tiene huecos, se trepa, y le entran más jefes; la estatua de un jefe vencido está rota,
+## con los ojos apagados, y es sólida; la madriguera se aclara cuando tapa, se trepa por afuera sin trabarse ni atravesarla, y por la boca se entra caminando.
 ## godot --headless --path juego --script res://pruebas/probar_cueva.gd
 
 var fallas := 0
@@ -15,7 +15,62 @@ func _ver(que: String, bien: bool, dato: Variant = "") -> void:
 	fallas += int(not bien)
 
 
+## Los ojos de la estatua brillan: su material no usa luz.
+func _brilla(figura: Node3D) -> bool:
+	for malla: MeshInstance3D in figura.find_children("*", "MeshInstance3D", true, false):
+		for i in malla.mesh.get_surface_count():
+			if malla.mesh.surface_get_material(i).resource_name == "ojos":
+				var m := malla.get_surface_override_material(i) as StandardMaterial3D
+				if m and m.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+					return true
+	return false
+
+
+func _las_rotas() -> void:
+	for vencido: bool in [false, true]:
+		var sin_estatua := PortalJefe.new()
+		sin_estatua.name = "SinEstatua"
+		DirAccess.remove_absolute(Progreso.archivo)
+		if vencido:
+			Progreso.vencer("sapo")
+		var cueva: Node3D = load("res://terrarios/cueva.tscn").instantiate()
+		cueva.get_node("Terrario/Portales").add_child(sin_estatua)
+		root.add_child(cueva)
+		var arana: Arana = cueva.get_node("Arana")
+		arana.controlada = false
+		for i in 5:
+			await physics_frame
+		for p: PortalJefe in cueva.get_node("Terrario/Portales").get_children():
+			if not p.estatua:  # un jefe que todavía no la tiene: el portal anda igual
+				_ver("%s: portal sin estatua" % p.name, p.figura != null and p.circulo.is_inside_tree())
+				continue
+			var pelea: Node = load(p.destino).instantiate()
+			_ver("%s: su jefe es el de su pelea y tiene estatua rota" % p.name, p.jefe == pelea.trofeo and p.rota != null, p.jefe)
+			pelea.free()
+			var toca := vencido and p.jefe == "sapo"
+			_ver("%s: %s" % [p.name, "rota y apagada" if toca else "entera y con los ojos prendidos"],
+				p.figura.scene_file_path == (p.rota if toca else p.estatua).resource_path and _brilla(p.figura) != toca)
+			if not toca:
+				continue
+			for lado: float in [-7.0, 7.0]:  # de los dos costados, donde están los pedazos caídos
+				arana.soltarse()
+				arana.colocar(p.figura.to_global(Vector3(lado, 0, 1.2)))
+				for i in 20:
+					await physics_frame
+				var d := p.figura.global_position - arana.global_position
+				arana.direccion = Vector2(d.x, d.z).normalized()
+				var alto := 0.0
+				for i in 300:
+					await physics_frame
+					alto = maxf(alto, arana.global_position.y)
+				arana.direccion = Vector2.ZERO
+				_ver("la rota se trepa (%d)" % lado, alto > 2.5, alto)
+		cueva.free()
+	DirAccess.remove_absolute(Progreso.archivo)
+
+
 func _probar() -> void:
+	await _las_rotas()
 	var cueva: Node3D = load("res://terrarios/cueva.tscn").instantiate()
 	var portales := cueva.get_node("Terrario/Portales")
 	var original := portales.get_child(0)
