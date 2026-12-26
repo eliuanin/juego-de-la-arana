@@ -159,7 +159,6 @@ var _turnos := 0                # cuántos ataques lleva sin robar el turno, y e
 var _roba_en := ROBA.x
 var _cruce: CruceMantis
 var _vencida := false           # le desviaron el último tajo
-var consejo := Consejo.new()
 var _reloj := 0.0
 var _cubrio := -INF
 var combate: CombateMantis
@@ -182,7 +181,6 @@ func _ready() -> void:
 	zonas.assign($Zonas.get_children())
 	combate = CombateMantis.new(self)
 	add_child(combate)
-	add_child(consejo)
 
 
 ## La pelea arranca con la presentación.
@@ -266,7 +264,6 @@ func _comportarse(delta: float, ella: Vector3) -> void:
 	if not se_mueve and estado not in ["saludo", "entrada"]:
 		return
 	if _le_toca_responder(lejos):
-		consejo.decir("contragolpe", "SU CONTRAGOLPE: DESVIALO CON F")
 		_empezar_ataque("contragolpe")
 		return
 	match estado:
@@ -277,7 +274,6 @@ func _comportarse(delta: float, ella: Vector3) -> void:
 		"retira":
 			if _ir_a(_meta, VUELVE, delta) or _t >= _dura:
 				modelo.inclinada = 0.0
-				consejo.decir("cruce", "UN SOLO TAJO: DESVIALO CON F", 2.6)
 				_empezar_ataque("cruce")
 				combate.espera = _cruce.espera()
 		"esquiva":
@@ -450,9 +446,9 @@ func _le_toca_responder(lejos: float) -> bool:
 func _robar_turno() -> void:
 	_turnos = 0
 	_roba_en = azar.randi_range(ROBA.x, ROBA.y)
-	consejo.decir("roba", "CRUZA LAS HOCES: SIGUE ATACANDO ELLA")
 	Sonidos.tocar(self, "guardia", 6.0, 0.7)
 	_empezar_ataque("guardia_2")
+	combate.chocar_hojas()
 
 
 ## Le desviaron un golpe: lo sigue, y a lo sumo la deja al borde. Menos el contragolpe, que es la llave, y el del último
@@ -568,7 +564,6 @@ func _no_cae() -> void:
 	_cruce = CruceMantis.new()
 	add_child(_cruce)
 	_cruce.empezar(self)
-	consejo.callar()
 	_pasar("aguanta", CruceMantis.AGUANTA)
 
 
@@ -667,6 +662,8 @@ func _para(golpe: Golpe) -> bool:
 		return false
 	_cadena = _cadena + 1 if _reloj - _ultimo_corte < CADENA_RATO else 1
 	_ultimo_corte = _reloj
+	if _cadena == TURNO and ataca and not _ocupada():  # el tercero la harta: las hoces se le encienden, el que sigue lo para
+		combate.encender_hojas()
 	return ataca and golpe.fuerza < CUBRE_AGUANTA and _cadena > TURNO
 
 
@@ -693,7 +690,6 @@ func _rebotar(golpe: Golpe) -> void:
 
 
 func _caer() -> void:
-	consejo.callar()
 	modelo.temblor = 0.0
 	if _cruce:
 		_cruce.terminar()
@@ -784,7 +780,6 @@ func _defender(golpe: Golpe) -> Golpe.Resultado:
 					return Golpe.Resultado.DESVIADO
 				_romper()
 			elif para:
-				consejo.decir("cuarto", "SON TRES CORTES: EL CUARTO SIEMPRE LO PARA")
 				if _ocupada():
 					_rebotar(golpe)
 				else:

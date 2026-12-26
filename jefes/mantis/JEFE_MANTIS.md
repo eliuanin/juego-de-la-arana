@@ -108,7 +108,10 @@ tapa la música. Espera quieta un rato que cambia cada vez (entre 1 y 3,2 s) y c
 aviso de siempre. Desviarlo con F termina la pelea y arranca su muerte. Si no, saca 40 y lo repite. Mientras tanto nada más le
 hace daño, y si la araña está trepada espera a que baje.
 
-Las primeras tres veces un cartel abajo explica cada jugada (`combate/consejo.gd`).
+**Sin carteles** (v1.45, pedido de DrSaper: se tiene que entender viendo el juego). Lo rojo se explica en el piso: antes de la medialuna
+baja sale una hilera de brasas al ras, del ancho que va a barrer; antes del gancho se dibuja una franja angosta por donde va a pasar; la clavada ya
+tenía su marca (`_senalar` en `combate_mantis.gd`). Al tercer corte le brillan las hoces: el que sigue lo para. Al robar el turno,
+las hoces chocan con un chispazo.
 
 Medido con una araña automática, contando el daño que recibe (tiene 100 de vida, más las moscas): cortando sin parar, entre 350 y
 570; respetando los turnos y contestando bien 3 de cada 4, entre 210 y 340; contestando todo, entre 50 y 140. Tarda entre uno y dos

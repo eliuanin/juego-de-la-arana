@@ -13,7 +13,7 @@ const BORDE := preload("res://jefes/sapo/lengua_tinta.gdshader")
 ## Lo que sobresale la punta enroscada desde donde termina el tallo: el lugar que agarra ("punta") le queda en el medio.
 const MEDIA_PUNTA := 0.9
 
-enum Paso { GUARDADA, SALIENDO, VOLVIENDO, PEGADA }
+enum Paso { GUARDADA, SALIENDO, VOLVIENDO, PEGADA, COLGANDO }
 
 var paso := Paso.GUARDADA
 var punta := Vector3.ZERO
@@ -108,8 +108,17 @@ func pegar(donde: Vector3) -> void:
 	show()
 
 
+## Floja, le cuelga de la boca: la punta está en "desde" y va cayendo hasta "hasta".
+func colgar(desde: Vector3, hasta := Vector3.INF) -> void:
+	paso = Paso.COLGANDO
+	punta = desde
+	_hasta = hasta if hasta.is_finite() else desde
+	_baba.emitting = true
+	show()
+
+
 func despegar() -> void:
-	if paso == Paso.PEGADA:
+	if paso in [Paso.PEGADA, Paso.COLGANDO]:
 		paso = Paso.VOLVIENDO
 
 
@@ -127,6 +136,8 @@ func actualizar(delta: float, boca: Vector3) -> void:
 		punta = punta.move_toward(_hasta, SALE * delta)
 		if punta.is_equal_approx(_hasta):
 			paso = Paso.VOLVIENDO
+	elif paso == Paso.COLGANDO:
+		punta = punta.lerp(_hasta, 1.0 - exp(-7.0 * delta))
 	elif paso == Paso.VOLVIENDO:
 		punta = punta.move_toward(boca, VUELVE * delta)
 		if punta.distance_to(boca) < 0.3:
@@ -137,9 +148,10 @@ func actualizar(delta: float, boca: Vector3) -> void:
 
 func _dibujar(delta: float, boca: Vector3) -> void:
 	_t += delta
-	var vuelve := paso == Paso.VOLVIENDO
+	var cuelga := paso == Paso.COLGANDO
+	var vuelve := paso == Paso.VOLVIENDO or cuelga
 	_suelta = move_toward(_suelta, 1.0 if vuelve else (0.5 + 0.5 * sin(_t * 9.0)) * 0.5 if paso == Paso.PEGADA else 0.0, 5.0 * delta)  # pegada, tironea
-	_agarra = move_toward(_agarra, 1.0 if vuelve else 0.0, 11.0 * delta)
+	_agarra = move_toward(_agarra, 1.0 if vuelve and not cuelga else 0.0, 11.0 * delta)
 	var tramo := punta - boca
 	var eje := tramo.normalized() if tramo.length() > 0.06 else Vector3.FORWARD
 	var largo := maxf(tramo.length() - MEDIA_PUNTA, 0.05)
@@ -147,9 +159,9 @@ func _dibujar(delta: float, boca: Vector3) -> void:
 	var base := Basis(costado, eje.cross(costado), eje)
 	# tensa, apenas arqueada para arriba; floja, cuelga y se ondula
 	var estirada := clampf(largo / 14.0, 0.0, 1.0)
-	var curva := Vector2(0.35 * sin(_t * 9.0) * _suelta, lerpf(0.55, -0.75, _suelta)) * estirada
+	var curva := Vector2(0.35 * sin(_t * 9.0) * _suelta, 0.45 if cuelga else lerpf(0.55, -0.75, _suelta)) * estirada
 	var onda := lerpf(0.45 * exp(-_t * 3.0), 0.32, _suelta) * estirada
-	var fase := _t * 26.0
+	var fase := _t * (7.0 if cuelga else 26.0)
 	for m in _piezas:
 		m.set_shader_parameter("largo", largo)
 		m.set_shader_parameter("fino", lerpf(1.0, 0.80, estirada))
