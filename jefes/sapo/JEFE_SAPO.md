@@ -82,6 +82,14 @@ Rehecha en la v1.41, porque DrSaper la veía "muy 2d": antes era color plano con
 - `onda_redonda.gd`: el aro de agua (`onda_cresta.gdshader`), la espuma que lleva (`onda_espuma.gdshader`) y lo mojado en el piso y las paredes (`onda_pared.gdshader`). La forma está en `onda_forma.gdshaderinc`.
 - El coletazo de la araña usa las mismas piezas, así que cambia igual.
 
+## La lengua y la panza por dentro
+Rehechas en la v1.43, con la misma regla que el agua: volumen, luz y reflejos en vez de dibujo plano. Es solo dibujo: daños, tiempos y la distancia a la llaga son los de antes.
+- **Lengua:** la forma y el recorrido no cambian. `lengua.gdshader` le da relieve (`relieve`: pliegues, canal del medio y botones que sobresalen), luz en escalones y el brillo de la baba. La usa también la que cuelga en la casa.
+- **Panza** (`estomago_sapo.gd`): la carne es una sola malla que `panza.gdshaderinc` llena de pliegues, del agujero del techo hasta el ácido, y una onda los empuja como al tragar. `carne.gdshader` la pinta, `acido.gdshader` es el charco y `llaga.gdshader` la ampolla, que con cada corte abre un tajo (`herida`).
+- La luz es propia: al entrar se apaga el sol y al salir vuelve.
+- **La cámara no sale de la panza** (`_camara_adentro`, que le pasa a `CamaraArana.encierro`): DrSaper pidió que no se vea lo de afuera al moverla. Para que tenga lugar, la panza es más ancha para atrás (`RADIO`, `APARECE`). Si los pliegues salen más de 1,2, subir también `AIRE_CAMARA`.
+- Fotos y video: `pruebas/capturar_lengua_estomago.gd`. Prueba: `probar_ataques_sapo.gd -- tragar`.
+
 ## Huesos
 - `raiz`, `cadera`, `pecho`, `cabeza`, `mandibula`, `lengua`, `ojo_L/R`
 - `brazo_L/R`, `antebrazo_L/R`, `mano_L/R`, `muslo_L/R`, `pantorrilla_L/R`, `pie_L/R`
