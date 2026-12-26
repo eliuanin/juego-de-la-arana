@@ -33,29 +33,39 @@ def cuello(m, boca, z, k, afuera=2.2, vueltas=4):
 
 
 def madriguera():
-    """el monticulo de piedra y tierra: 10 de ancho, 5.2 de alto y 7 de fondo; la boca mira a +Z"""
-    m = Malla(); g, g2 = ruidos(1.9, 13), ruidos(.6, 17); k = np.random.default_rng(4)
-    rocas = [(k.uniform(-.3, .3), k.uniform(-.3, .3), *r) for r in ((-3.6, .8, 2.0, 1.35), (3.7, .7, 1.9, 1.4), (-3.5, 2.6, 1.7, 1.15), (3.4, 2.7, 1.7, 1.1), (-1.9, 4.1, 1.7, 1.0),
-             (2.0, 4.1, 1.7, 1.05), (.1, 4.5, 1.6, 1.0), (-4.6, .5, .3, 1.15), (4.7, .5, .2, 1.1), (-3.2, .3, 3.1, .55), (3.4, .3, 3.0, .6), (-4.2, 1.6, -1.6, 1.2), (4.1, 1.7, -1.5, 1.2), (.4, 4.3, -.9, 1.3))]
+    """piedras encastradas: 9.6 de ancho, 4.7 de alto y 6.2 de fondo; la boca mira a +Z.
+    La arana trepa bien solo por costados derechos y techos planos, y de un choque a otro se traba. Por eso el bloque es un
+    prisma de ocho lados con la piedra labrada apenas, y los cuatro choques son ese mismo prisma cortado: por afuera no hay uniones"""
+    m = Malla(); g, g2 = ruidos(1.9, 13), ruidos(.6, 17); k = np.random.default_rng(4); H, W, Z0, Z1, C = 4.7, 4.8, -3.2, 3.0, 1.8; B = 2.35
+    planos = [(1, 0, W), (-1, 0, W), (0, 1, Z1), (0, -1, -Z0)]+[(sx/2**.5, sz/2**.5, (W-C+(Z1 if sz > 0 else -Z0))/2**.5) for sx in (-1, 1) for sz in (-1, 1)]
+    S = np.array([(x+k.uniform(-.4, .4), y+k.uniform(-.3, .3), z+k.uniform(-.4, .4)) for y in (.5, 2.1, 3.7) for x in np.linspace(-4.4, 4.4, 5) for z in np.linspace(-2.9, 2.7, 4)]); sale = k.uniform(-.13, .07, len(S)); tono = k.integers(0, 3, len(S))
     def f(x, y, z):
-        d = (np.sqrt((x/4.6)**2+(np.maximum(y, 0)/4.9)**2+((z+.4)/3.3)**2)-1)*3.
-        for q0, q1, bx, by, bz, r in rocas:
-            u, w = x-bx+q0*(y-by), y-by+q1*(x-bx)
-            d = suave(d, np.maximum(np.maximum(np.abs(u)*.92, np.abs(w)*1.1), np.maximum(np.abs(z-bz)*1.05, (np.abs(u)+np.abs(w)+np.abs(z-bz))*.62))-r*.88, .25)
-        d = d+.10*g(x, y, z)+.05*g2(x, y, z)
+        x, y, z = np.broadcast_arrays(*(np.asarray(v, float) for v in (x, y, z)))
+        q = [np.maximum(a*x+b*z-c+.45, 0) for a, b, c in planos]+[np.maximum(y-H+.45, 0)]; lleno = np.maximum.reduce([a*x+b*z-c for a, b, c in planos]+[y-H])
+        d = np.where(lleno > -.45, np.sqrt(np.maximum.reduce(q[:-1])**2+q[-1]**2)-.45, lleno)     # el canto de arriba, redondeado
+        f1, f2, cual = np.full(x.shape, 99.), np.full(x.shape, 99.), np.zeros(x.shape, int)            # cada piedra, y la junta entre dos
+        for i, (a, b, c) in enumerate(S):
+            e = np.sqrt((x-a)**2+((y-b)*1.15)**2+(z-c)**2); cerca = e < f1; f2 = np.where(cerca, f1, np.minimum(f2, e)); cual = np.where(cerca, i, cual); f1 = np.where(cerca, e, f1)
+        d = d+sale[cual]*np.clip((f2-f1)/.4, 0, 1)+.40*np.clip(1-(f2-f1)/.55, 0, 1)**1.6+.05*g(x, y, z)+.03*g2(x, y, z)
         hueco = np.sqrt((x/2.35)**2+(np.maximum(y, 0)/3.45)**2.4)-1
         d = np.maximum(d, -np.maximum(hueco*1.9+.10*np.clip(1.2-z, 0, 3), -2.3-z))
         return np.maximum(d, -.25-y)
-    m.campo(f, (-6.2, -.4, -4.2), (6.2, 5.9, 4.0), .15, 'roca_cueva', 5200)
-    P = m.V[0]; adentro = []
+    m.campo(f, (-5.1, -.4, -3.5), (5.1, 5., 3.3), .13, 'roca_cueva', 7000)
+    # cada piedra, de su tono
+    m.mats += ['roca_cueva_clara', 'roca_cueva_oscura']; c = np.array([m.V[0][list(q)].mean(0) for q in m.F])
+    m.M = tono[np.argmin((((c[:, None]-S)*[1, 1.15, 1])**2).sum(2), 1)].tolist()
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1); I = np.array([v.co for v in bm.verts]); T = [tuple(v.index for v in q.verts) for q in bm.faces]; bm.free()
+    for x, z0, q in ((-3.7, 3.2, .5), (-4.6, 2.4, .36), (3.5, 3.3, .42), (4.5, 2.5, .55), (5.0, -.6, .4), (-5.0, .3, .48), (-4.2, -2.6, .5), (1.2, -3.4, .4), (-1.4, -3.5, .5), (4.0, -2.7, .42), (-2.9, 3.6, .24), (4.2, 3.4, .2)):   # piedras sueltas al pie, sin choque
+        m.sumar(I*(1+k.uniform(-.17, .17, (12, 1)))*[q*1.25, q*.8, q]+[x, q*.3, z0], T, k.choice(['roca_cueva', 'roca_cueva_clara', 'roca_cueva_oscura']))
     m.caja((-2.2, -.05, -2.36), (2.2, 3.3, -2.2), 'negro', bis=.01)
     def z(q):
         """hasta donde sale la piedra en ese lugar"""
         s = np.arange(3.9, -2., -.05); v = f(np.full(len(s), q[0]), np.full(len(s), max(q[1], .05)), s); i = np.argmax(v < 0); return s[i] if v[i] < 0 else None
     cuello(m, lambda a, s: (2.42*s*cos(a), 3.5*s*max(sin(a), 0)**.85), z, k)
-    for a, b in (((-2.2, 2.6, 2.5), (-3.9, .03, 4.6)), ((2.3, 2.4, 2.5), (4.2, .03, 4.3)), ((-3.3, 3.2, 2.0), (-5.7, .03, 2.9)), ((3.3, 3.1, 2.0), (5.8, .03, 2.4))): hilo(m, a, b, .04, .25)
-    izq, der = P[P[:, 0] < -2.3], P[P[:, 0] > 2.3]
-    m.guardar(SALIDA+'/madriguera', [bulto(izq, aprieta=93, chanfle=True), bulto(der, aprieta=93, chanfle=True), bulto(P[P[:, 1] > 3.55], aprieta=93, chanfle=True), bulto(P[P[:, 2] < -2.35], aprieta=93, chanfle=True)])
+    for a, b in (((-2.5, 2.6, 2.9), (-3.9, .03, 4.6)), ((2.6, 2.4, 2.9), (4.2, .03, 4.3)), ((-3.6, 3.2, 2.1), (-5.7, .03, 2.9)), ((3.6, 3.1, 2.1), (5.8, .03, 2.4))): hilo(m, a, b, .04, .25)
+    def corte(xs, y0, y1): return np.array([(x, y, z) for x, z in xs for y in (y0, y1)])
+    lado = lambda s: [(s*B, Z1), (s*(W-C), Z1), (s*W, Z1-C), (s*W, Z0+C), (s*(W-C), Z0), (s*B, Z0)]
+    m.guardar(SALIDA+'/madriguera', [corte(lado(-1), -.5, H), corte(lado(1), -.5, H), corte([(-B, Z0), (B, Z0), (-B, -2.3), (B, -2.3)], -.5, H), corte([(-B, Z1), (B, Z1), (-B, -2.3), (B, -2.3)], 3.5, H)])
 
 
 def grilla(m, P, mat, hacia):

@@ -93,6 +93,8 @@ const TALLADOS := {
 	"pino": ["sapo/agujas", "sapo/agujas", "6f9348", 2.4],
 	# la cueva de los portales
 	"roca_cueva": ["piedra", "piedra_arriba", "cbb39c", 2.8],
+	"roca_cueva_clara": ["piedra", "piedra_arriba", "e6ccb0", 2.8],
+	"roca_cueva_oscura": ["piedra", "piedra_arriba", "a08c80", 2.8],
 	"piso_cueva": ["piedra_arriba", "piedra_arriba", "8c7f92", 0.0],
 	"estatua": ["", "", "7d7f86", 2.0],
 	"pedestal": ["sapo/piedra", "sapo/piedra", "a8a4b0", 2.4],
