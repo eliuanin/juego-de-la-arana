@@ -50,8 +50,10 @@ Se filman con `pruebas/filmar_ataques_mantis.gd`.
 ## Ataques de la fase 2
 Las hace `fuentes/ataques_hoces.py` (`python3 ataques_hoces.py CARPETA`, siempre después de `ataques.py`): el cuerpo va a `mantis.glb` y las hoces a `hoces.glb`, con los mismos nombres. `hoces.blend` es el de las hoces. `hoces.py` solo da la malla: el `hoces.glb` del juego sale de `ataques_hoces.py`.
 - `guardia_2` y `contesta_2`: el parry, con las hoces cruzadas adelante.
-- `combo_largo`: dos, pausa, tres más y dos remates con las dos hoces.
-- `medialunas`: dos tajos que sueltan una medialuna cada uno, y ella se tira atrás.
+- `segada`: el combo largo desde la v1.42. Dos cortes, se agacha y barre el piso con una hoz, y remata con las dos.
+- `combo_largo`: el de antes, con siete golpes. Ahora solo lo usa el arrebato.
+- `medialunas`: dos tajos que sueltan una medialuna cada uno (la segunda, agachada y al ras), y ella se tira atrás.
+- `cruce`: guarda las hoces a los costados, agachada, y un solo tajo que cruza la arena.
 - `clavada`: la roja. Clava las hoces, se marca el piso donde está la araña y salen de abajo: hay que irse o saltar. Tarda en arrancarlas.
 - `gancho`: un tajo, el gancho que la tira para arriba y un segundo golpe en el aire.
 
@@ -71,6 +73,49 @@ Las hace `fuentes/ataques_hoces.py` (`python3 ataques_hoces.py CARPETA`, siempre
 ## Propuesto, sin confirmar
 Los cuernos del ceño, los colmillos por debajo de la máscara, la bufanda, las escamas del ruedo, el escudo de dos hoces en la espalda y la faja ocre.
 
+## La pelea nueva (v1.42): un duelo por turnos
+
+Pedido y aprobado por DrSaper (2026-12-26). La idea: hay que atacar en el momento justo, y esperar no alcanza para ganar. No se le
+subió la vida ni se tocaron los tiempos del parry. Siguen iguales los anuncios, las fintas y que esquive el ataque en caída. Los números
+los eligió Claude; están arriba de `mantis.gd`, `ataques_mantis.gd` y `cruce_mantis.gd`.
+
+**El turno de la araña.** Después de cada ataque descansa, y son tres cortes: mientras se los dan no interrumpe (`ESPERA_CORTE`). El
+cuarto lo para siempre y contesta con el arrebato. Si justo está pegando, o en el arrebato, los cortes le rebotan y sigue con lo
+suyo. La cuenta vuelve a cero cuando la araña deja de cortar 1,3 s. No para el cargado ni por atrás, y descubierta le entran todos.
+
+**La postura.** Desviarle golpes la deja al borde: todo el cuerpo le tiembla. Romperla, solo con la llave de cada fase. Si la llave
+sale bien y todavía no estaba al borde, queda abierta un rato pero no se le puede clavar la katana.
+
+- **Llave de la fase 1, el contragolpe.** Si le dieron los tres y pararon, a los 0,5 s tira un solo tajo (20 de daño). Se desvía
+  con F. Si no la atacan no viene nunca.
+- **Llave de la fase 2, la clavada.** Dejar la marca con un dash a último momento: las hoces le quedan enterradas, forcejea y no las
+  puede sacar. Al borde la hace más seguido. Desde lejos solo hay que cuidarse de la marca; de cerca, también de las hoces.
+
+**Fase 2, dos respuestas por combo.** Lo que brilla crema va con F y lo rojo pide otra cosa. Contestarlo justo vale como un desvío.
+
+| Ataque | F | Lo rojo |
+| --- | --- | --- |
+| Combo largo | los dos cortes y el remate | la medialuna baja: saltarla |
+| Medialunas (y el salto) | la primera medialuna y el remate | la segunda, baja: saltarla |
+| Gancho | el primero y el último | el gancho: dash al costado |
+| Clavada | | dejar la marca |
+
+**Roba el turno.** Cada 3 o 4 ataques de la fase 2, en vez de descansar cruza las hoces (0,6 s) y ataca de nuevo. Pegarle ahí es darle
+a las hoces, y contesta con un tajo.
+
+**El último cruce** (`cruce_mantis.gd`). Con 1 de vida no cae. Aguanta de pie, se aleja, guarda las hoces y se agacha; baja la luz y se
+tapa la música. Espera quieta un rato que cambia cada vez (entre 1 y 3,2 s) y cruza la arena de un solo tajo, con el brillo de
+aviso de siempre. Desviarlo con F termina la pelea y arranca su muerte. Si no, saca 40 y lo repite. Mientras tanto nada más le
+hace daño, y si la araña está trepada espera a que baje.
+
+Las primeras tres veces un cartel abajo explica cada jugada (`combate/consejo.gd`).
+
+Medido con una araña automática, contando el daño que recibe (tiene 100 de vida, más las moscas): cortando sin parar, entre 350 y
+570; respetando los turnos y contestando bien 3 de cada 4, entre 210 y 340; contestando todo, entre 50 y 140. Tarda entre uno y dos
+minutos. Desviando sin atacar no le saca nada.
+
+Prueba: `probar_duelo_mantis.gd -- turnos|contragolpe|baja|gancho|robo|clavada|cruce|solo_f`.
+
 ## La pelea (v0.99)
 
 Pelea a 1,75 veces los tiempos que figuran en este archivo y en el código (`RAPIDEZ` en `mantis.gd`, pedido de DrSaper):
@@ -82,17 +127,15 @@ del golpe anterior (`Golpe.remata`); los del medio la aturden solo 0,25 s, para 
 y los daños; `efecto_hoz.gd`, las medialunas y las hoces del piso. Los números los eligió Claude: son para ajustar jugando.
 
 - **Daño** (la araña tiene 100): combo 9, 9, 10, 10, 18. Contesta 22. Desenvaine 24. Tijera 9, 9 y la roja 26. Ráfaga
-  8 cuatro veces y 12. Fase 2: contesta 26, combo largo 9, 9, 10, 10, 10, 16, 18, medialunas 12 cada una y 20 el remate,
-  clavada 16 y 26 las del piso, gancho 10, 12 (la levanta) y 20 en el aire. Después de un golpe de lleno la araña no
+  8 cuatro veces y 12. Fase 2: contesta 26, combo largo 9, 9, la medialuna baja 14 y 20,
+  medialunas 12 cada una y 20 el remate, clavada 16 y 26 las del piso, gancho 10, 12 (la levanta) y 20 en el aire. El
+  último cruce, 40. Después de un golpe de lleno la araña no
   recibe otro por 0,6 s, así que un combo entero no entra completo.
 - **Avisos**: la hoja brilla crema 0,35 s antes de cada golpe que se desvía, y roja 0,62 s antes de los que no.
 - **Elige** por distancia y peso, sin repetir el último. Después de cada ataque descansa: ahí se le pega. En la fase 2 es
   más agresiva (v1.08): descansa la mitad, ataca tres veces antes de alejarse, arranca atacando y amaga más.
-- **Para cortes** (v1.08): si le encadenan cortes con menos de 1,3 s entre uno y otro, el cuarto lo para el 80% de las
-  veces y del quinto en adelante el 95% (`PARA`), corta el combo de la araña y contesta con un arrebato
-  (`AtaquesMantis.ARREBATOS`): cinco golpes, todos se desvían. No para el cargado, ni por atrás, ni sin postura, ni
-  justo cuando está pegando. Pegarle de a dos o tres y esperar es siempre seguro.
-- **Se cubre** a veces al terminar un descanso con la araña cerca: desvía lo que venga de frente y contesta con un tajo
+- **Para cortes**: tres entran, el cuarto lo para siempre (ver "La pelea nueva").
+- **Se cubre** a veces, en la fase 1, al terminar un descanso con la araña cerca: desvía lo que venga de frente y contesta con un tajo
   fuerte. Por atrás le entra, y el ataque cargado le rompe la guardia.
 - **Esquiva el ataque en caída** siempre (pedido de DrSaper): cuando la araña le cae atacando a menos de 6, se corre de un
   dash y ataca. Vale en cualquier momento, también atacando o sin postura (después sigue descubierta lo que le faltaba).
@@ -115,8 +158,9 @@ y los daños; `efecto_hoz.gd`, las medialunas y las hoces del piso. Los números
   espera 0,5 s y recién pega, con su aviso de siempre. Mientras amaga la sigue girando.
 - **Finales** (`FINALES`): el 20% de las cadenas (30% en la fase 2) sigue con otra a mitad de camino. Las dos primeras
   veces que hace cada ataque va limpio: sin finta ni cambio.
-- **Postura**: aguanta 3. Desviarle un golpe fuerte gasta 1, uno de los chicos 0,3. Al perderla queda 3 s descubierta, y la araña le puede
-  clavar la katana en la espalda (`juego/arana/remate.gd`): saca el 20% de la vida (92) y no mata.
+- **Postura**: aguanta 3, pero desviarle golpes solo la deja al borde (ver "La pelea nueva"). Al perderla queda 3 s
+  descubierta, y la araña le puede clavar la katana en la espalda (`juego/arana/remate.gd`): saca el 20% de la vida (92)
+  y no mata.
 - **Honor**: si le desvían el remate inclina la cabeza; si vence a la araña, la despide con una reverencia.
 
 Pruebas: `probar_ataques_mantis.gd -- golpes|desvio|varia|cubre|caida|pegada|lejos|pelea` (se pueden correr a la vez) y `probar_mantis.gd`.

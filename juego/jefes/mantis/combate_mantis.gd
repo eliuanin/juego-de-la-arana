@@ -15,6 +15,8 @@ const AVISA_ROJA := 0.62
 const CORTA := Vector2(0.06, 0.09)
 ## Hasta qué distancia de su centro alcanza la tijera, para saber si el salto la pasó de verdad (fase 1).
 const TIJERA_LLEGA := 3.5
+## Lo mismo para el gancho, que se esquiva con un dash al costado.
+const GANCHO_LLEGA := 7.0
 ## Hasta dónde se acerca, y cuánto puede estirar cada avance si la araña quedó lejos.
 const CERCA := 2.0
 const CERCA_FASE2 := 5.2
@@ -89,6 +91,9 @@ var _aguanta := 0.0         # cuánto le queda quieta en el amague
 var _final := []            # en qué momento deja la cadena, y con cuál sigue
 var _golpe: Golpe
 var _cual := -1
+var _avisos := []           # lo que brilla antes de salir: [cuándo, con qué hoja, si es rojo]
+## El último cruce: cuánto le falta quieta. La cuenta no corre si la araña está arriba de algo (mantis.gd).
+var espera := 0.0
 
 
 func _init(de: Mantis) -> void:
@@ -108,6 +113,7 @@ func _ready() -> void:
 
 
 func empezar(cual: String) -> void:
+	espera = 0.0
 	desviados = 0
 	remate_desviado = false
 	_cargar(cual, -1.0)
@@ -125,9 +131,9 @@ func empezar(cual: String) -> void:
 		if puede:
 			var golpe: float = puede[mantis.azar.randi() % puede.size()]
 			_finta = golpe - AMAGA_ANTES
-			for g: Array in _datos.golpes:
-				if g[0] < golpe:
-					_finta = maxf(_finta, g[0] + CORTA.y + 0.02)
+			for a: Array in _avisos:
+				if a[0] < golpe:
+					_finta = maxf(_finta, a[0] + CORTA.y + 0.02)
 
 
 ## Se clava en la pose de esa cadena. Al arrancar saltea lo que tardaba en prepararse, así no se hace mucho más lenta.
@@ -136,6 +142,8 @@ func _anunciar(cuanto: float) -> void:
 	if a:
 		_enciende = APAGA + (cuanto if a.has("posa") else ENCIENDE)
 		Sonidos.tocar(mantis, a.suena[0], a.suena[1], a.suena[2])
+	if AtaquesMantis.CONSEJOS.has(nombre):
+		mantis.consejo.decir.callv(AtaquesMantis.CONSEJOS[nombre])
 	if a.has("posa"):
 		_posa = cuanto
 		t = maxf(t, a.posa)
@@ -150,7 +158,14 @@ func _cargar(cual: String, desde: float) -> void:
 	nombre = cual
 	_datos = AtaquesMantis.datos(cual)
 	var anima: String = _datos.get("anima", cual)
-	_dura = mantis.modelo.dura(anima)
+	_dura = _datos.get("dura", mantis.modelo.dura(anima))
+	_avisos = []
+	for g: Array in _datos.get("golpes", []):
+		_avisos.append([g[0], g[1], _roja(g)])
+	for s: Array in _datos.get("suelta", []):
+		if s.size() > 3:
+			_avisos.append([s[0], s[3], s[1] == "baja"])
+	_avisos.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	t = desde if desde >= 0.0 else _datos.get("desde", 0.0)
 	_hecho.clear()
 	_largo.clear()
@@ -185,6 +200,14 @@ func pasar(delta: float, arana: Arana) -> bool:
 		if _posa <= 0.0:
 			mantis.modelo.atacar(_datos.get("anima", nombre), 0.12, t)
 		return true
+	if espera > 0.0 and t >= _datos.get("quieta", INF):
+		mantis.modelo.ajustar(t)
+		_girar(delta, arana)
+		_mover_hojas()
+		mantis._andar(Vector3.ZERO, delta)
+		if arana.global_position.y - mantis.global_position.y < Mantis.ALTURA:
+			espera -= delta / Mantis.RAPIDEZ
+		return true
 	if _aguanta > 0.0:
 		var de_verdad := delta / (Mantis.RAPIDEZ * AMAGA_LENTO)
 		_aguanta -= de_verdad
@@ -212,6 +235,11 @@ func pasar(delta: float, arana: Arana) -> bool:
 			_empezar_golpe(i, g)
 		if _cual == i and t >= g[0] and _datos.has("empuja"):
 			_empujar(arana)
+		if _cual == i and nombre == "gancho" and _roja(g):
+			var hacia := mantis.global_position - arana.global_position
+			if Respuesta.acierta(arana, Respuesta.Cual.COSTADO, hacia, Vector2(hacia.x, hacia.z).length(), GANCHO_LLEGA):
+				mantis.contestada(arana)
+				_terminar_golpe()
 		if _cual == i and nombre == "tijera" and _roja(g):  # se le salta por arriba
 			var d := mantis.global_position - arana.global_position
 			if Respuesta.acierta(arana, Respuesta.Cual.SALTAR, d, Vector2(d.x, d.z).length(), TIJERA_LLEGA):
@@ -285,7 +313,7 @@ func _girar(delta: float, arana: Arana) -> void:
 		if t < g[0]:
 			apunta = g[3] if g.size() > 3 else 0.0
 			break
-	if nombre == "desenvaine" and t > _datos.avances[0][0] - FIJA:  # ya se tiró, y termina de espaldas
+	if _datos.has("cruza") and t > _datos.avances[0][0] - FIJA:  # ya se tiró, y termina de espaldas
 		return
 	if not _datos.golpes.is_empty() and t > _datos.golpes[-1][0]:  # terminó: queda descubierta hacia donde pegó
 		return
@@ -302,15 +330,15 @@ func _avanzar(antes: float, delta: float, arana: Arana) -> void:
 		if t < a[0] or antes > a[1]:
 			continue
 		if not _largo.has(a):
-			if nombre == "desenvaine":
+			if _datos.has("cruza"):
 				_largo[a] = clampf(d.length() + PASA, CRUZA.x, CRUZA.y)
 				Sonidos.tocar(mantis, "dash", 3.0, 0.7)
 			else:
 				_largo[a] = a[2] if a[2] < 0.0 else clampf(d.length() - cerca, 0.0, a[2] * ESTIRA)
 		paso += _largo[a] * (smoothstep(a[0], a[1], t) - smoothstep(a[0], a[1], antes))
-	if paso > 0.0 and nombre != "desenvaine":  # por si ella se le vino encima
+	if paso > 0.0 and not _datos.has("cruza"):  # por si ella se le vino encima
 		paso = minf(paso, maxf(d.length() - cerca, 0.0))
-	mantis.collision_layer = 0 if nombre == "desenvaine" and t > _datos.avances[0][0] and d.length() < 6.0 and t < _datos.avances[0][1] + 0.1 else Mantis.CAPA
+	mantis.collision_layer = 0 if _datos.has("cruza") and t > _datos.avances[0][0] and d.length() < 6.0 and t < _datos.avances[0][1] + 0.1 else Mantis.CAPA
 	mantis._andar(mantis.global_basis.z * paso / delta, delta)
 
 
@@ -349,20 +377,20 @@ func _mover_hojas() -> void:
 			break
 		var brilla := 0.0
 		var color := CREMA
-		for g: Array in _datos.golpes:
-			var antes := (AVISA_ROJA if _roja(g) else AVISA) * Mantis.RAPIDEZ
-			var falta: float = g[0] - t + maxf(_posa, 0.0)
-			if lado in g[1] and falta > 0.05 and falta < antes:
+		for a: Array in _avisos:
+			var antes := (AVISA_ROJA if a[2] else AVISA) * Mantis.RAPIDEZ
+			var falta: float = a[0] - t + maxf(_posa, 0.0) + maxf(espera, 0.0) * Mantis.RAPIDEZ
+			if lado in a[1] and falta > 0.05 and falta < antes:
 				brilla = 1.0 - falta / antes
-				color = ROJO if _roja(g) else CREMA
-				if _roja(g) and _toca("aviso rojo", 0.0):
+				color = ROJO if a[2] else CREMA
+				if a[2] and _toca("aviso rojo", 0.0):
 					Sonidos.tocar(mantis, "chispazo", 10.0, 0.5)
 		if _aguanta > 0.0:  # el amague: brilla y se apaga
 			brilla = 0.0
-			for g: Array in _datos.golpes:
-				if g[0] > t:
-					if lado in g[1]:
-						color = ROJO if _roja(g) else CREMA
+			for a: Array in _avisos:
+				if a[0] > t:
+					if lado in a[1]:
+						color = ROJO if a[2] else CREMA
 						brilla = 0.75 * maxf(1.0 - (AMAGA - _aguanta) / AMAGA_BRILLA, 0.0)
 					break
 		_brillos[lado].mostrar(h[1], color, brilla)
@@ -445,7 +473,7 @@ func anotar_desvio() -> float:
 	desviados += 1
 	var g: Array = _datos.golpes[_cual]
 	remate_desviado = _cual == _datos.golpes.size() - 1
-	return 1.0 if AtaquesMantis.fuerte(g) else AtaquesMantis.POSTURA_CHICO
+	return AtaquesMantis.POSTURA_FUERTE if AtaquesMantis.fuerte(g) else AtaquesMantis.POSTURA_CHICO
 
 
 func _soltar(que: Array, arana: Arana) -> void:
@@ -456,10 +484,13 @@ func _soltar(que: Array, arana: Arana) -> void:
 		var piso := Vector3(arana.global_position.x, mantis.global_position.y, arana.global_position.z)
 		EfectoHoz.del_piso(mantis.get_parent(), piso).lleva(golpe, arana)
 	else:
-		var desde := mantis.global_position + mantis.global_basis.z * 2.0
+		var baja: bool = que[1] == "baja"
+		golpe.desviable = not baja
+		var lejos := ((arana.global_position - mantis.global_position) * Vector3(1, 0, 1)).length()
+		var desde := mantis.global_position + mantis.global_basis.z * clampf(lejos - 1.6, 0.3, 2.0)  # pegada, le nace adelante igual
 		var hacia := arana.global_position
 		hacia.y = mantis.global_position.y
 		if (hacia - desde).dot(mantis.global_basis.z) < 0.5:
 			hacia = desde + mantis.global_basis.z
-		EfectoHoz.medialuna(mantis.get_parent(), desde, hacia).lleva(golpe, arana)
-		Sonidos.tocar(mantis, "rafaga", 10.0, 1.3)
+		EfectoHoz.medialuna(mantis.get_parent(), desde, hacia, baja).lleva(golpe, arana)
+		Sonidos.tocar(mantis, "rafaga", 10.0, 0.8 if baja else 1.3)
