@@ -357,84 +357,101 @@ def campanita(nota, dur=2.5):
 
 
 # ---- El Viejo Rey de la Arena
-# Un escorpión viejo que se cree rey: sale de una cueva de arena con sombrero de paja, amenaza alzándose y
-# haciendo chasquear las pinzas, camina con ocho patas, escupe veneno. En la segunda fase pierde el sombrero
-# y ataca desde abajo de la arena (la cola enterrada); en la tercera la cola se le parte en dos látigos y le
-# bajan crías del lomo. Re hijaz (D Eb F# G A Bb C), el modo del desierto.
-# El compás es de 7 (2+2+3): un paso que renguea, como ocho patas que no caen parejas.
+# Un escorpión viejo que anda como un rōnin, un samurái vagabundo sin señor: sombrero de paja, vincha,
+# barbijo. Sale de una cueva de arena, amenaza alzándose y haciendo chasquear las pinzas, escupe veneno.
+# En la segunda fase pierde el sombrero y ataca desde abajo de la arena (la cola enterrada); en la
+# tercera la cola se le parte en dos látigos y le bajan crías del lomo.
+# El instrumento es el shamisen, el de los músicos que andaban de pueblo en pueblo: tres cuerdas, la
+# púa grande que pega también en el cuero, y el chirrido de la cuerda que roza (sawari). Va en la escala
+# de las canciones de camino (min'yō: D F G A C), no en la de la mantis. El viento y la arena siguen.
 
-REY = [(0, 6, 'D3', 1), (6, 4, 'Eb3', .85), (10, 4, 'F#3', .9), (14, 3, 'Eb3', .8), (17, 10, 'D3', 1)]
-REY_RESPUESTA = [(0, 6, 'A2', .9), (6, 4, 'Bb2', .85), (10, 4, 'A2', .8), (14, 3, 'G2', .8), (17, 10, 'A2', 1)]
+def shamisen(f, fuerte=1., dur=1.1, t60=.75):
+    """una nota de shamisen: la cuerda con su chirrido y la púa que pega en el cuero"""
+    cuerpo = parche(320 * al(.97, 1.03), .12, 40, 1.15, .6, 3500)
+    return sumar((cuerda(f, dur, t60, 3600, 1.1, .42, .1), 0, 1), (cuerpo, 0, .35 * fuerte)) * fuerte
+
+
+def shamisen_frase(p, notas, vol=.5, pan=0., eco=.3, octava=0):
+    """notas: (pulso, nota o 'X' para un golpe de púa al cuero solo, fuerza)"""
+    for pulso, nombre, fu in notas:
+        if nombre == 'X':
+            p.tocar(parche(300, .1, 45, 1.1, .8, 4000), pulso, vol=vol * .5 * fu, pan=pan, eco=eco)
+            continue
+        n = nombre[:-1] + str(int(nombre[-1]) + octava)
+        p.tocar(shamisen(hz(n), fu), pulso, vol=vol * fu, pan=pan, eco=eco)
+
+
+REY = [(0, 'D3', 1), (3, 'F3', .8), (4, 'G3', .9), (6, 'A3', 1), (7, 'G3', .6), (7.5, 'F3', .6), (8, 'G3', .9),
+       (11, 'F3', .7), (12, 'D3', 1), (14, 'C3', .7), (15, 'D3', .9)]
 
 
 def escorpion():
-    def pista(): return Pista(285, 24, 7)   # pulso = corchea; compás de 7
-    C = 7
+    def pista(): return Pista(240, 16, 8)   # pulso = corchea, 120 negras por minuto
+    C = 8
     capas = {}
 
-    # fondo: la cueva. La arena tiembla, se escurre, y el tema del rey suena hondo, como si saliera de abajo
+    # fondo: la cueva y el camino. Viento y arena, un bordón hondo, y el rōnin que toca su tema despacio, lejos
     p = pista()
-    hincha = vuelta(p, p.largo / 3)
-    p.poner(bordon(hz('D1'), p.largo, 3, 9, 260, hincha) * (.6 + .4 * hincha), 0, .7, 0, .25, 0)
-    p.poner(bordon(hz('D2'), p.largo, 3, 7, 420, 1 - hincha) * .5, 0, .45, .15, .3, 0)
-    for c in range(0, 24, 4):
-        p.tocar(arena_cae(3.2), c * C + 2, vol=.6, pan=-.5 if c % 8 else .5, eco=.3)
-    p.tocar(cana(REY, p.pulso), 0, vol=.42, pan=-.1, eco=.55, humano=0)
-    p.tocar(cana(REY_RESPUESTA, p.pulso), 12 * C, vol=.36, pan=.1, eco=.55, humano=0)
-    for c in range(2, 24, 6):  # el caparazón cruje
-        p.tocar(granos(.5, 26, 220, 900, 90), c * C + 3, vol=.35, pan=al(-.6, .6), eco=.4)
+    hincha = vuelta(p, p.largo / 2)
+    p.poner(bordon(hz('D1'), p.largo, 3, 9, 260, hincha) * (.6 + .4 * hincha), 0, .6, 0, .25, 0)
+    p.poner(bordon(hz('A1'), p.largo, 3, 7, 380, 1 - hincha) * .5, 0, .35, .15, .3, 0)
+    for c in range(0, 16, 4):
+        p.tocar(arena_cae(3.2), c * C + 3, vol=.6, pan=-.5 if c % 8 else .5, eco=.3)
+    lento = [(q * 2, n, fu) for q, n, fu in REY]          # el tema al doble de largo, nota por nota
+    shamisen_frase(p, lento, .42, -.2, .55)
+    shamisen_frase(p, [(32 + q * 2, n, fu * .85) for q, n, fu in REY], .36, .2, .55)
+    for c in range(2, 16, 5):
+        p.tocar(granos(.5, 26, 220, 900, 90), c * C + 5, vol=.3, pan=al(-.6, .6), eco=.4)
     capas['fondo'] = p
 
-    # pulso: la pelea. Placas de caparazón en 7, el tambor de marco y el bajo con chirrido de arena
+    # pulso: la pelea. El shamisen a la carga (estilo tsugaru: rasguido, púa al cuero, notas que se
+    # sueltan), un bajo de shamisen grueso y las placas del caparazón que marcan el paso
     p = pista()
-    for c in range(24):
-        b = c * C
-        for q, fu, pan in ((0, 1, -.3), (2, .7, .3), (4, .95, -.3), (5, .35, .3), (6, .45, .3)):
-            p.tocar(huesos(1 if pan < 0 else 1.12), b + q, vol=.32 * fu, pan=pan, eco=.2)
-        p.tocar(bendir(84), b, vol=.6, eco=.25)
-        p.tocar(bendir(110, .6), b + 4, vol=.5, pan=.1, eco=.25)
-    riff = [(0, 'D2'), (2, 'D2'), (4, 'F#2'), (5, 'G2'), (7, 'A2'), (9, 'G2'), (10, 'F#2'), (11, 'Eb2'), (12, 'D2')]
-    for c in range(0, 24, 2):
-        sube = 'G' if c in (12, 14) else None  # a mitad de vuelta el riff sube una cuarta y vuelve
-        for q, n in riff:
-            if sube: n = {'D2': 'G2', 'F#2': 'B2', 'G2': 'C3', 'A2': 'D3', 'Eb2': 'Ab2'}[n]
-            p.tocar(gimbri(hz(n)), c * C + q, vol=.95, pan=-.05, eco=.2)
-    p.tocar(cana(REY, p.pulso), 8 * C, vol=.45, pan=-.15, eco=.5, humano=0)
-    p.tocar(cana(REY_RESPUESTA, p.pulso), 20 * C, vol=.4, pan=.15, eco=.5, humano=0)
+    riff_a = [(0, 'D3', 1), (1, 'X', .8), (1.5, 'D3', .6), (2, 'A3', .9), (3, 'G3', .75), (3.5, 'F3', .6), (4, 'G3', .9),
+              (5, 'X', .8), (5.5, 'A3', .7), (6, 'C4', .95), (7, 'A3', .8)]
+    riff_b = [(0, 'D3', 1), (1, 'X', .8), (1.5, 'F3', .6), (2, 'G3', .9), (3, 'A3', .8), (3.5, 'G3', .6), (4, 'F3', .85),
+              (5, 'X', .8), (5.5, 'D3', .7), (6, 'C3', .9), (7, 'D3', .85)]
+    for c in range(16):
+        riff = riff_a if c % 2 == 0 else riff_b
+        shamisen_frase(p, [(c * C + q, n, fu) for q, n, fu in riff], .48, -.2, .3)
+        raiz = {6: 'C2', 7: 'C2', 10: 'A1', 11: 'A1'}.get(c, 'D2')
+        for q, fu in ((0, 1), (3, .6), (4, .85)):
+            p.tocar(shamisen(hz(raiz), fu, 1.4, 1.0), c * C + q, vol=.5 * fu, pan=.05, eco=.2)
+        for q, fu, pan in ((2, .8, .35), (6, .9, -.35), (7, .45, .35)):
+            p.tocar(huesos(1 if pan < 0 else 1.12), c * C + q, vol=.24 * fu, pan=pan, eco=.2)
+    shamisen_frase(p, [(12 * C + q, n, fu) for q, n, fu in REY], .5, .3, .35, 1)   # el tema arriba, contestando
     capas['pulso'] = p
 
-    # furia: sin sombrero y con la cola bajo la arena. Golpes que suben de abajo, más placas, el tema en zurna
+    # furia: sin sombrero y con la cola bajo la arena. Golpes que suben de abajo y el shamisen picando
+    # la misma nota muy rápido (hajiki), con el tema una octava arriba
     p = pista()
-    for c in range(0, 24, 2):
-        x = desde_abajo(1.6)
-        p.poner(x, p.en(c * C) - 1.6, vol=.7, pan=0, eco=.45, humano=0)
-    for c in range(24):
-        for q in (1, 3):
-            p.tocar(huesos(1.25), c * C + q, vol=.2, pan=.45, eco=.2)
-        for q in (5.5, 6.5):
-            p.tocar(huesos(1.35), c * C + q, vol=.14, pan=-.45, eco=.2)
-    zurna = [(0, 4, 'D4', 1), (4, 2, 'Eb4', .9), (6, 4, 'F#4', 1), (10, 2, 'G4', .9), (12, 2, 'F#4', .85), (14, 3, 'Eb4', .9), (17, 10, 'D4', 1)]
-    alto = [(0, 4, 'A4', 1), (4, 2, 'Bb4', .95), (6, 3, 'A4', .9), (9, 2, 'G4', .85), (11, 3, 'F#4', .9), (14, 3, 'G4', .9), (17, 3, 'F#4', .85), (20, 7, 'Eb4', .9)]
-    for c, frase_ in ((0, zurna), (6, alto), (12, zurna), (18, alto)):
-        p.tocar(cana(frase_, p.pulso, True), c * C, vol=.34, pan=.2, eco=.5, humano=0)
-    for c in range(1, 24, 4):
-        p.tocar(arena_cae(2.0, 1.3), c * C + 4, vol=.5, pan=al(-.7, .7), eco=.3)
+    for c in range(0, 16, 2):
+        p.poner(desde_abajo(1.6), p.en(c * C) - 1.6, vol=.7, pan=0, eco=.45, humano=0)
+    picado = ['D4', 'D4', 'C4', 'A3', 'D4', 'F4', 'G4', 'A4']
+    for c in range(16):
+        n = picado[c % len(picado)]
+        tremolo(p, (n, n), c * C + 4, c * C + 8, .5, .22, .45, 4000, .45)
+    for c in (0, 8):
+        shamisen_frase(p, [(c * C + q, n, fu) for q, n, fu in REY], .45, -.35, .4, 1)
+    for c in range(1, 16, 4):
+        p.tocar(arena_cae(2.0, 1.3), c * C + 4, vol=.45, pan=al(-.7, .7), eco=.3)
     capas['furia'] = p
 
-    # tercera: dos colas como látigos, cada una a su ritmo, y las crías corriendo
+    # tercera: dos colas como látigos, cada una a su ritmo, las crías corriendo, y el shamisen rasgueando
     p = pista()
-    for c in range(24):
-        for q in (0, 3.5):
-            p.tocar(latigo(), c * C + q, vol=.55, pan=-.55, eco=.35)
-        for q in (2, 5):
-            p.tocar(latigo(), c * C + q, vol=.48, pan=.55, eco=.35)
+    for c in range(16):
+        for q in (0, 3):
+            p.tocar(latigo(), c * C + q, vol=.5, pan=-.55, eco=.35)
+        for q in (1.5, 5, 6.5):
+            p.tocar(latigo(), c * C + q, vol=.42, pan=.55, eco=.35)
+        for q in (0, 2, 4, 6):  # rasguido de dos cuerdas a la vez
+            for k, n in enumerate(('D4', 'A4')):
+                p.poner(shamisen(hz(n), .8, .5, .35), p.en(c * C + q) + k * .018, vol=.18, pan=.25, eco=.3)
     x = enjambre(p.largo - .1, int(p.largo * 160))
-    x = x[:p.n] * (.35 + .65 * vuelta(p, p.largo / 24))[:len(x)]
+    x = x[:p.n] * (.35 + .65 * vuelta(p, p.largo / 16))[:len(x)]
     p.poner(x, 0, .3, -.3, .35, 0)
-    p.poner(enjambre(p.largo - .1, int(p.largo * 130))[:p.n] * (.35 + .65 * vuelta(p, p.largo / 24, .5))[:len(x)], 0, .26, .35, .35, 0)
-    for k, par in enumerate([('Eb5', 'D5'), ('Eb5', 'D5'), ('Bb5', 'A5'), ('Eb5', 'D5')]):
-        tremolo(p, par, k * 6 * C, k * 6 * C + 6 * C, .5, .2, .4, 6500, .35)
-    for c in range(0, 24, 2):
+    p.poner(enjambre(p.largo - .1, int(p.largo * 130))[:p.n] * (.35 + .65 * vuelta(p, p.largo / 16, .5))[:len(x)], 0, .26, .35, .35, 0)
+    for c in range(0, 16, 2):
         p.tocar(golpe_grave(46, 1.6), c * C + 4, vol=.18, eco=.4)
     capas['tercera'] = p
     return capas, dict(sala=2.0, brillo=4200)
