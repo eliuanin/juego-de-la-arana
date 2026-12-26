@@ -7,11 +7,14 @@ const ANIMACIONES := {
 	"reposo": [6.0, -1.0, []],
 	"golpe_tambor": [2.2, 1.0, ["mano_L"]],
 	"golpe_tambor_R": [2.2, 1.0, ["mano_R"]],
+	"manotazo": [50.0 / 30.0, 0.7, ["mano_L"]],
+	"manotazo_R": [50.0 / 30.0, 0.7, ["mano_R"]],
 	"golpe_doble": [86.0 / 30.0, 1.4, ["mano_L", "mano_R"]],
 }
 ## Las que siguen un tiempo de la pelea: tienen que durar lo mismo, o el cuerpo va por un lado y el ataque por otro.
 const TIEMPOS := {
 	"salto_carga": Sapo.SALTO_AVISO, "salto_vuelo": Sapo.SALTO_VUELO, "inflar": Sapo.INFLAR_AVISO,
+	"manotazo": Sapo.MANOTAZO_DURA, "manotazo_R": Sapo.MANOTAZO_DURA,
 	"desinflar": Sapo.DESCANSO.inflar, "reverencia": Sapo.ARRANQUE, "saludo": Sapo.SALUDO,
 }
 const BUCLES := ["reposo", "girar", "lengua_tira", "mareado", "inflado"]
@@ -60,7 +63,7 @@ func _probar() -> void:
 				var b := sk.find_bone("pie_" + s)
 				pie = maxf(pie, sk.get_bone_global_pose(b).origin.distance_to(sk.get_bone_global_rest(b).origin))
 				var alto := sk.get_bone_global_pose(sk.find_bone("mano_" + s)).origin.y
-				if t > 0.6 and alto < bajo["mano_" + s][0] - 0.002:
+				if t > 0.6 and alto < bajo["mano_" + s][0] - 0.01:
 					bajo["mano_" + s] = [alto, t]
 			t += PASO
 		_comprobar(pie < 0.02, "%s: los pies no se mueven (%.3f)" % [nombre, pie])

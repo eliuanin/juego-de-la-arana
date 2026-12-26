@@ -160,6 +160,19 @@ def _doble():
         (77,'s',dict(cad=(0,-.03,-.10),pecho=(.05,0,0),cab=(.08,0,0),**dos(0,0,0,.04))),(86,'s',{}))
     return 86,suma(suma(f,temblor(26,39,.06)),tamborazo(42,1.8)),False
 
+def _manotazo():
+    """contra quien se le pegó: levanta la mano al costado del tambor, se ladea entero hacia ese lado y la baja abierta contra
+    el piso, con todo el peso. La otra mano se apoya en el tambor. La mano queda clavada un instante y se despega pesada."""
+    f=claves((0,'s',{}),
+        (5,'s',dict(cad=(.10,-.06,-.18),cad_r=(.02,.03,-.03),pecho=(.08,.05,-.10),mano_L=(.25,.05,.30,.05),cab=(.06,-.02,.10),aplasta=.04)),
+        (12,'s',dict(cad=(-.30,.16,.22),cad_r=(-.05,-.08,.10),pecho=(-.20,-.20,.34),cab=(.02,.04,.22),mano_L=(2.50,1.70,3.40,-.80),mano_R=(.10,.05,0,.06),aire=.13,papada=.14,aplasta=-.05)),
+        (17,'s',dict(cad=(-.40,.22,.30),cad_r=(-.07,-.11,.13),pecho=(-.26,-.26,.42),cab=(.04,.06,.26),mano_L=(2.30,2.10,4.10,-1.25),mano_R=(.12,.05,0,.06),aire=.17,papada=.20,aplasta=-.08)),
+        (21,'a',dict(cad=(.50,-.22,-.40),cad_r=(.05,.12,-.04),pecho=(.24,.26,-.04),cab=(.08,.06,.24),mano_L=(2.95,1.25,-1.72,.10),mano_R=(.10,.05,0,.05),boca=.55,aire=-.08,aplasta=.05)),
+        (27,'f',dict(cad=(.50,-.22,-.38),cad_r=(.05,.12,-.04),pecho=(.24,.25,-.04),cab=(.06,.06,.22),mano_L=(2.90,1.22,-1.60,.06),mano_R=(.10,.05,0,.05),boca=.40,aire=-.06,aplasta=.04)),
+        (36,'s',dict(cad=(.10,-.06,-.06),cad_r=(.01,.02,0),pecho=(.06,.05,0),cab=(.02,.01,.08),mano_L=(1.60,.50,.30,-.45),mano_R=(.05,0,0,.04),boca=.08,aplasta=-.03)),
+        (44,'s',dict(cad=(-.03,0,.02),cab=(.03,0,0),mano_L=(.15,.05,.12,-.05),papada=.05)),(50,'s',{}))
+    return 50,suma(f,temblor(12,18,.03)),False
+
 # El salto se hace con el tambor: lo abraza, lo sube sobre la cabeza y cae clavándolo en el piso.
 AGACHADO=dict(cad=(0,-.05,-.66),cad_r=(.10,0,0),pecho=(.32,0,0),cab=(-.18,0,0),agarra=1,tambor=(0,.35,.05,-.06),aire=.06,papada=.12,aplasta=.10)
 HUNDIDO={**AGACHADO,'cad':(0,.04,-.82),'pecho':(.38,0,0),'cab':(-.26,0,0),'papada':.22,'aplasta':.17}
@@ -308,6 +321,7 @@ def _vencido():
 
 ANIMACIONES={'reposo':_reposo,'golpe_tambor':_golpe,'golpe_doble':_doble,
     'golpe_tambor_R':lambda:(66,espejo(_golpe()[1]),False),
+    'manotazo':_manotazo,'manotazo_R':lambda:(50,espejo(_manotazo()[1]),False),
     'salto_carga':_salto_carga,'salto_vuelo':_salto_vuelo,'salto_cae':_salto_cae,
     'lengua':_lengua,'lengua_tira':_lengua_tira,'lengua_fin':_lengua_fin,'postura_rota':_postura_rota,'mareado':_mareado,
     'traga':_traga,'escupe':_escupe,'inflar':_inflar,'inflado':_inflado,'desinflar':_desinflar,

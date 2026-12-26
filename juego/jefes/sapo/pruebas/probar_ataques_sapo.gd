@@ -1,7 +1,7 @@
 extends SceneTree
 ## Los ataques del sapo: a quién le pegan y cómo se esquivan de verdad (caminando, con dash, saltando y desviando).
 ## godot --headless --path juego --fixed-fps 120 --script res://jefes/sapo/pruebas/probar_ataques_sapo.gd
-## Con "-- tambor", "-- cubierta", "-- salto", "-- lengua", "-- tragar", "-- inflar", "-- furia" o "-- pelea" corre solo esa parte.
+## Con "-- tambor", "-- cubierta", "-- salto", "-- lengua", "-- tragar", "-- inflar", "-- furia", "-- manotazo", "-- combos" o "-- pelea" corre solo esa parte.
 
 const CENTRO := Vector3(0, 0, 6)
 
@@ -55,7 +55,7 @@ func _ataque(nombre: String, lugar: Vector3, cada := Callable(), centro := CENTR
 
 func _probar() -> void:
 	var partes := OS.get_cmdline_user_args()
-	for parte: String in ["tambor", "cubierta", "salto", "lengua", "tragar", "inflar", "postura", "furia", "pelea"]:
+	for parte: String in ["tambor", "cubierta", "salto", "lengua", "tragar", "inflar", "postura", "furia", "manotazo", "combos", "pelea"]:
 		if partes.is_empty() or parte in partes:
 			print("-- ", parte)
 			var e := await _empezar()
@@ -401,6 +401,137 @@ func _parte_furia() -> void:
 			arana.corriendo = arana.mojada)  # enojado llueve: mojada caminando no llega, corriendo sí
 		arana.corriendo = false
 		_ver("  de costado sin parar lo esquiva (corriendo si llueve)", golpes == 0, golpes)
+
+
+## La palma contra el piso: de los dos lados, se desvía, y se sale de abajo a tiempo.
+func _parte_manotazo() -> void:
+	for lugar: Vector3 in [CENTRO + Vector3(8, 0, 0.5), CENTRO + Vector3(-8, 0, 0.5), CENTRO + Vector3(0.3, 0, -9)]:
+		await _ataque("manotazo", lugar)
+		_ver("en %s la alcanza" % lugar, golpes == 1 and is_equal_approx(arana.vida.actual, 100.0 - Sapo.MANOTAZO_DANO), arana.vida.actual)
+		var listo := [false]
+		await _ataque("manotazo", lugar, func(_o: Array) -> void:
+			if not listo[0] and sapo._t > Sapo.MANOTAZO_PEGA - 0.09:
+				listo[0] = true
+				arana.desvio.pedir())
+		_ver("  se desvía", golpes == 0 and desvios == 1, [golpes, desvios])
+		listo[0] = false
+		await _ataque("manotazo", lugar, func(_o: Array) -> void:
+			if not listo[0] and sapo._t > Sapo.MANOTAZO_PEGA - 0.2:
+				listo[0] = true
+				arana.salto.pedir(arana.global_position - CENTRO))
+		_ver("  y con el dash para atrás no llega", golpes == 0, golpes)
+	sapo.postura.reponer()
+	await _ataque("manotazo", CENTRO + Vector3(0, 0, -13))
+	_ver("de lejos no llega", golpes == 0, golpes)
+	sapo.rotation.y = PI  # mira a -Z
+	arana.colocar(CENTRO + Vector3(0, 0, 8.5))
+	golpes = 0
+	sapo.atacar("manotazo")
+	await _esperar(1.0)
+	_ver("atrás de él tampoco", golpes == 0, golpes)
+
+
+## Los pasos que hace hasta que descansa, empezando descansado y con la araña a esa distancia.
+func _un_combo(lejos: float, cada := Callable()) -> Array:
+	sapo.ataque = ""
+	sapo._combo.clear()
+	sapo._combo_largo = false
+	sapo._anteriores.clear()
+	sapo._descanso = 0.6
+	sapo.global_position = CENTRO
+	sapo.rotation.y = PI
+	sapo._espera_inflar = INF
+	sapo._espera_tragar = INF
+	arana.colocar(CENTRO + Vector3(0, 0, -lejos))
+	arana.vida.actual = 100.0
+	sapo.ataca = true
+	var pasos := []
+	var antes := ""
+	for i in 20 * 120:
+		await physics_frame
+		if sapo.ataque != antes and sapo.ataque != "":
+			pasos.append(sapo.ataque)
+			antes = sapo.ataque
+			arana.vida.actual = 100.0
+		elif sapo.ataque == "":
+			antes = ""
+		if cada.is_valid():
+			cada.call()
+		if pasos and sapo.ataque == "" and sapo._combo.is_empty():
+			break
+	sapo.ataca = false
+	_descanso_visto = sapo._descanso
+	await _esperar(1.0)
+	return pasos
+
+
+var _descanso_visto := 0.0
+
+
+func _parte_combos() -> void:
+	sapo.azar.seed = 3
+	arana.vida.inmortal = true
+	# quieta donde la dejan los golpes: a cada distancia, siempre alguno de los combos de la lista
+	for furia: bool in [false, true]:
+		if furia:
+			sapo.vida.actual = 401.0
+			sapo.vida.recibir(Golpe.new(5.0, 1.0, null))
+			await _esperar(3.0)
+		var lista: Dictionary = Sapo.COMBOS_FURIA if furia else Sapo.COMBOS
+		for donde: String in lista:
+			var lejos: float = {"cerca": 9.0, "media": 15.0, "lejos": 24.0}[donde]
+			var valen: Array = lista[donde].map(func(o: Array) -> Array: return o[0])
+			var vistos := {}
+			var bien := true
+			for i in 6:
+				# la onda la empuja y el manotazo también: la prueba la deja a la misma distancia
+				var pasos := await _un_combo(lejos, func() -> void:
+					if not sapo._volando and not sapo._agarrada and sapo.ataque != "lengua":
+						arana.global_position = sapo.global_position + (arana.global_position - sapo.global_position).normalized() * lejos)
+				vistos[pasos] = vistos.get(pasos, 0) + 1
+				var medido := pasos
+				if donde == "lejos" and pasos == ["redoble", "golpe_doble"]:  # la lengua no llega
+					medido = ["redoble", "lengua"]
+				bien = bien and medido in valen and (pasos.size() == 1 or _descanso_visto >= Sapo.COMBO_DESCANSO * (Sapo.FURIA_DESCANSO if furia else 1.0) - 0.02)
+			_ver("%s, %s: hace los combos de la lista y después descansa" % ["enojado" if furia else "tranquilo", donde], bien, vistos)
+	# enojado, el salto y la lengua salen un cuarto más rápido, y se siguen pudiendo esquivar
+	sapo.ataca = false
+	sapo.atacar("salto")
+	var tarda := 0.0
+	while not sapo._volando:
+		tarda = sapo._t
+		await physics_frame
+	_ver("enojado salta antes", absf(tarda - Sapo.SALTO_AVISO / Sapo.FURIA_RAPIDEZ) < 0.03 and is_equal_approx(sapo._dura, Sapo.SALTO_VUELO / Sapo.FURIA_RAPIDEZ), tarda)
+	await _esperar(3.0)
+	while _ondas():
+		await physics_frame
+	# mojada ya no alcanza con correr: hace falta un dash al despegar, con el tiempo de reaccionar
+	for tarda_en_ver: float in [0.1, 0.3, 0.5]:
+		var paso := [0]
+		await _ataque("salto", Vector3(0, 0, -10), func(ondas: Array) -> void:
+			arana.corriendo = true
+			arana.direccion = Vector2(1, 0) if sapo._volando else Vector2.ZERO
+			if paso[0] == 0 and sapo._volando and sapo._t > Sapo.SALTO_AVISO / Sapo.FURIA_RAPIDEZ + tarda_en_ver:
+				paso[0] = 1
+				arana.salto.pedir(Vector3.RIGHT)
+			for o: Node3D in ondas:
+				if o is OndaRedonda and paso[0] == 1 and arana.global_position.distance_to(o.global_position) - o.radio - OndaRedonda.ANCHO / 2.0 < 0.25 * (OndaRedonda.VELOCIDAD - arana.velocity.x):
+					paso[0] = 2
+					arana.salto.pedir())
+		_ver("  mojada, con un dash %.1f s después de que despega se salva" % tarda_en_ver, golpes == 0, [golpes, arana.mojada])
+	arana.corriendo = false
+	# si se escapa después del primer manotazo no pega al aire: salta
+	sapo.enojado = false
+	var se_fue := func() -> void:
+		if sapo.ataque == "manotazo" and sapo._hecho:
+			arana.global_position = CENTRO + Vector3(0, 0, -17)
+	var pasos := []
+	for i in 6:
+		pasos = await _un_combo(9.0, se_fue)
+		if pasos.size() > 1:
+			break
+	_ver("si se aleja del manotazo, va directo al salto", pasos == ["manotazo", "salto"], pasos)
+	arana.vida.inmortal = false
 
 
 func _parte_pelea() -> void:

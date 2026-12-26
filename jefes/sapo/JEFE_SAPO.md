@@ -3,7 +3,7 @@
 Pedido por DrSaper: un sapo gordo, tipo tanque, de mitología japonesa, con tambor. Solemne, pero depredador: la araña del jugador es una tarántula, y los sapos comen tarántulas.
 
 ## Archivos
-- `sapo.glb`: el mismo que usa el juego en `juego/jefes/sapo/sapo.glb`. Malla, textura, 43 huesos y 21 animaciones. 78 mil triángulos.
+- `sapo.glb`: el mismo que usa el juego en `juego/jefes/sapo/sapo.glb`. Malla, textura, 43 huesos y sus animaciones. 78 mil triángulos.
 - `sapo.blend`: para Blender, con las mismas animaciones (en el Action Editor).
 - `sapo_vistas.jpg`: capturas en Godot con el estilo cómic del juego.
 - `fuentes/`: el código que lo genera. `bash hacer.sh CARPETA` rehace todo. Para cambiar solo los movimientos: editar las poses en `movimientos.py` y correr `python3 reanimar.py CARPETA`, que no toca malla, textura ni huesos.
@@ -22,6 +22,7 @@ Cuándo pega cada ataque lo decide `juego/jefes/sapo/sapo.gd`; las animaciones s
 | `golpe_tambor` | 2,20 s | la mano sale al costado y sube en círculo (avisa hasta 0,87 s), pega a 1,00 s con `mano_L`, la de piedra; rebota, flota y apoya la palma |
 | `golpe_tambor_R` | 2,20 s | el mismo golpe con la otra mano: el redoble las alterna |
 | `golpe_doble` | 2,87 s | abre los brazos, los junta arriba y se estira (avisa hasta 1,27 s), pega a 1,40 s con las dos |
+| `manotazo`, `manotazo_R` | 1,67 s | levanta la mano al costado (avisa hasta 0,57 s), se ladea y la baja abierta contra el piso, a 0,70 s; queda clavada un instante |
 | `salto_carga`, `salto_vuelo`, `salto_cae` | 0,77 + 1,30 + 1,47 s | se agacha y abraza el tambor; lo sube sobre la cabeza; cae clavándolo |
 | `lengua`, `lengua_tira` (bucle), `lengua_fin` | 0,87 + 0,67 + 0,87 s | infla la garganta y se lanza (la lengua sale a 0,70 s); tironea; traga |
 | `postura_rota`, `mareado` (bucle) | 0,60 + 1,60 s | perdió la postura: cabezazo atrás, y queda bamboleándose con la lengua afuera |
@@ -34,6 +35,21 @@ Cuándo pega cada ataque lo decide `juego/jefes/sapo/sapo.gd`; las animaciones s
 | `vencido` | 3,20 s | tambalea, se sienta, junta las manos sobre el tambor y baja la cabeza; queda así |
 
 En los dos golpes los pies no se mueven. La panza que tiembla, los papeles que se atrasan y la muñeca floja no se animan a mano: los calcula `carne()` en `movimientos.py`, en todo lo que no es bucle. Las poses clave se unen sin frenar en cada una (`_curva`). Los gestos chicos (parpadeo, mirarla, acomodarse) los suma `modelo_sapo.gd` encima.
+
+## Los combos
+Pelea con combos fijos (`COMBOS` y `COMBOS_FURIA` en `sapo.gd`), para que se puedan aprender. Se eligen por la distancia a la araña; los pasos van seguidos y recién al final descansa 1,8 s (1,26 enojado).
+
+| Distancia | Tranquilo | Enojado (menos de media vida) |
+|---|---|---|
+| Cerca, menos de 11 | manotazo, manotazo, salto; a veces un salto solo | el mismo, o dos saltos seguidos |
+| Media, de 11 a 20 | tambor, lengua; a veces tambor, tambor, doble | redoble, lengua; a veces tambor, lengua, o dos saltos |
+| Lejos, más de 20 | tambor, tambor, doble; a veces un salto solo | el mismo, dos saltos, o redoble y doble |
+
+- Si la araña se escapa del manotazo, pasa directo al salto. Si la lengua no llega, hace el golpe doble; si ya la tiene encima, un manotazo.
+- Nunca repite el mismo combo tres veces. Inflarse queda aparte: contra quien le pega mucho de cerca.
+- El combo se corta si pierde la postura, si se la traga o cuando ruge al enojarse.
+- El manotazo hace 14 y se desvía (gasta postura); pega a los 0,70 s, a menos de 11 del centro, del lado de la mano. Por atrás no llega.
+- Enojado hace todo un 25% más rápido, también el salto y la lengua. Con la lluvia, del salto se sale con un dash: corriendo mojada no alcanza.
 
 ## El agua de los golpes
 La misma del coletazo de la araña (`juego/trofeos/agua_tambor.gd`, modelada en `terrario/fuentes/trofeos/ola.py`): celeste en el tambor y el redoble, ámbar en el doble y el salto. Es solo dibujo.

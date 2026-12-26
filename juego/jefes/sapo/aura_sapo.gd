@@ -2,7 +2,7 @@ class_name AuraSapo
 extends MeshInstance3D
 ## La fuerza que junta el sapo antes de pegar, igual que el ataque cargado de la araña (arana/aura_carga.gd): hilos que
 ## se meten en la mano levantada, agua que le arde encima, el sello del tambor girando en el piso y un brillo justo
-## antes del golpe. Al pegar revienta (salpicadura.gd). Celeste en el tambor y el redoble; ámbar en el doble y el salto.
+## antes del golpe. Al pegar revienta (salpicadura.gd). Celeste en el tambor, el redoble y el manotazo; ámbar en el doble y el salto.
 ## Es solo dibujo: le pregunta a sapo.gd cuánto le falta para pegar.
 
 const TINTA := Color(0.106, 0.071, 0.094)
@@ -87,6 +87,12 @@ func _process(delta: float) -> void:
 	_im.surface_end()
 
 
+## Ya pegó, y el agua salta en otro lado (el manotazo).
+func soltar() -> void:
+	_junta = 0.0
+	_brillo = INF
+
+
 ## Con la fuerza justa del golpe, el agua salta alrededor del tambor.
 func golpear(fuerza: float, ambar: bool) -> void:
 	_junta = 0.0
@@ -103,7 +109,9 @@ func caer() -> void:
 func _dibujar_sello() -> void:
 	for i in 2:
 		_sellos[i].visible = _junta > 0.0 and i == int(_ambar)
-	if _junta <= 0.0:
+	if _junta <= 0.0 or sapo.ataque == "manotazo":  # el sello es del tambor
+		for sello in _sellos:
+			sello.hide()
 		return
 	var salta := sapo.ataque == "salto"
 	var tamano := (SELLO_CUERPO if salta else SELLO_TAMBOR) * lerpf(0.45, 1.0, smoothstep(0.0, 1.0, _junta))
