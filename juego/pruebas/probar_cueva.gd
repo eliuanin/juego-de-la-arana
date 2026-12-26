@@ -1,5 +1,6 @@
 extends SceneTree
-## La sala de los portales no tiene huecos, se trepa, y le entran más jefes; la madriguera se aclara cuando tapa.
+## La sala de los portales no tiene huecos, se trepa, y le entran más jefes; la madriguera se aclara cuando tapa,
+## se trepa por afuera sin trabarse ni atravesarla, y por la boca se entra caminando.
 ## godot --headless --path juego --script res://pruebas/probar_cueva.gd
 
 var fallas := 0
@@ -83,5 +84,43 @@ func _probar() -> void:
 	for i in 10:
 		await process_frame
 	_ver("y se aclara si tapa a la araña", cuevita._pieza.escondida)
+	cuevita.get_node("EntradaCueva").free()
+	var se_borra := []
+	for giro in range(0, 360, 30):
+		var hacia := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(giro))
+		var desde := cuevita.to_global(hacia * 7.5)
+		arana.colocar(Vector3(clampf(desde.x, -24, 24), 0, clampf(desde.z, -15, 14.6)))
+		arana.direccion = Vector2.ZERO
+		for i in 20:
+			await physics_frame
+		var d := cuevita.global_position - arana.global_position
+		arana.direccion = Vector2(d.x, d.z).normalized()
+		var trepo := false
+		var arriba := false
+		var baja := 0.0  # trepada, cuánto vuelve para atrás: si se traba en una unión, sube y baja
+		var metida := false
+		var antes := 0.0
+		for i in 240:
+			await physics_frame
+			var p := cuevita.to_local(arana.global_position)
+			trepo = trepo or arana.pegada
+			arriba = arriba or (not arana.en_aire and p.y > 4.5)
+			if arana.pegada:
+				ojo.global_position = arana.global_position + Vector3(-arana.direccion.x * 7.0, 3.0, -arana.direccion.y * 7.0)
+				await process_frame
+				await process_frame
+				if cuevita._pieza.escondida and not giro in se_borra:
+					se_borra.append(giro)
+				baja = maxf(baja, antes - p.y)
+			antes = p.y if arana.pegada else -INF
+			if absf(p.x) < 4.0 and absf(p.z) < 2.4 and p.y < 4.4 and not (absf(p.x) < 2.4 and p.z > -2.4):
+				metida = true
+			if arriba:
+				break
+		if giro in [0, 30, 330]:
+			_ver("de frente entra caminando (%d°)" % giro, not trepo and cuevita.to_local(arana.global_position).length() < 1.4, cuevita.to_local(arana.global_position))
+		else:
+			_ver("por afuera se trepa hasta arriba (%d°)" % giro, trepo and arriba and baja < 0.05 and not metida, [trepo, arriba, baja, metida])
+	_ver("trepándola no se pone translúcida", se_borra.is_empty(), se_borra)
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
 	quit(mini(fallas, 1))

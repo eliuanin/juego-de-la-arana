@@ -1043,6 +1043,11 @@ func _lejos_del_vidrio(punto: Vector3) -> Vector3:
 	return terrario.to_global(p)
 
 
+## Si está trepada, el punto de la superficie donde está agarrada.
+func lugar_trepada() -> Vector3:
+	return _punto_pared
+
+
 func _cabeza() -> Vector3:
 	return Vector3.DOWN if _cabeza_abajo else Vector3.UP
 

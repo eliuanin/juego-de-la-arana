@@ -42,3 +42,11 @@ Cada carga tiene una silueta distinta, para saber cuál viene sin mirar el color
 - `tenaza`: las dos pinzas abiertas en cruz.
 - `coletazo`: se enrosca la cola alrededor del cuerpo como un resorte y la suelta para atrás.
 - El brillo del arma y la arena que revienta los dibuja `juego/jefes/escorpion/fuerza_ataque.gd`.
+
+## Pegarse a él (v1.17)
+- Antes, caminando contra él de frente las armas le pasaban por encima a la araña, y pegada a la cola no lo dejaba girar y se trababa.
+- Pinzas y cola cortan también lo que queda entre su cuerpo y el arma (`Filo.cuerpo`, altura `CUERPO`).
+- Empujón: con la araña metida debajo de las pinzas, las cruza (0,5 s, brillo crema) y embiste. 8 de daño, se desvía; si entra la tira
+  a unos 10 y sigue enseguida con un patrón. Como mucho cada 5 s.
+- Sacudida: el mismo empujón para todos lados, girando de golpe hacia ella, si hace 0,5 s que no puede darse vuelta.
+- Números `EMPUJA_*`, `TRABADO*` y `SACUDE_GIRO` en `ataques_escorpion.gd`. Prueba: `probar_pegada.gd`.

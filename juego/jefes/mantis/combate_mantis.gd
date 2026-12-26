@@ -26,7 +26,7 @@ const GIRO := 7.0
 const FIJA := 0.13
 ## El desenvaine pasa de largo: cuánto más allá de ella, y entre qué distancias.
 const PASA := 5.0
-const CRUZA := Vector2(7.0, 15.0)
+const CRUZA := Vector2(7.0, 20.0)
 ## El golpe de adentro de un combo la aturde menos, así llega a desviar el que sigue.
 const ATURDE := 0.25
 ## Desde este rato antes de un golpe (en tiempo del ataque) ya no lo suelta para parar un corte.
