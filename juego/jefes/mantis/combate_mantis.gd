@@ -357,7 +357,7 @@ func _avanzar(antes: float, delta: float, arana: Arana) -> void:
 func _empezar_golpe(i: int, g: Array) -> void:
 	_terminar_golpe()
 	_cual = i
-	_golpe = Golpe.new(AtaquesMantis.cuanto_saca(g[2], mantis.fase), clampf(g[2] / 12.0, 0.7, 2.0), mantis)
+	_golpe = Golpe.new(g[2], _datos.get("fuerza", clampf(g[2] / 12.0, 0.7, 2.0)), mantis)
 	_golpe.desviable = not _roja(g)
 	_golpe.remata = i == _datos.golpes.size() - 1 or _levanta(g)
 	for lado: String in _filos:
@@ -569,7 +569,7 @@ func anotar_desvio() -> float:
 
 
 func _soltar(que: Array, arana: Arana) -> void:
-	var golpe := Golpe.new(AtaquesMantis.cuanto_saca(que[2], mantis.fase), 1.2, mantis)
+	var golpe := Golpe.new(que[2], 1.2, mantis)
 	golpe.de_lejos = true
 	if que[1] == "piso":
 		golpe.desviable = false

@@ -100,7 +100,8 @@ const FASE2 := {
 	"cruce": {
 		"cruza": true,
 		"quieta": 0.90,
-		"golpes": [[1.53, "LR", 40.0]],
+		"golpes": [[1.53, "LR", 20.0]],  # sacaba 40 y mataba al tercer error (DrSaper)
+		"fuerza": 2.0,
 		"abre": 0.12,
 		"avances": [[1.34, 1.59, 12.0]],
 	},
@@ -164,15 +165,6 @@ const ARREBATOS := {
 
 static func datos(nombre: String) -> Dictionary:
 	return FASE2.get(nombre, FASE1.get(nombre, ARREBATOS.get(nombre, {})))
-
-
-## Lo que saca de verdad: en la fase 2 (y en el último cruce) una parte de lo que dice la tabla. Pedido de DrSaper: con la vida
-## llena mataba al tercer error. La fuerza del golpe no cambia.
-const FASE2_DANO := 0.65
-
-
-static func cuanto_saca(de_tabla: float, fase: int) -> float:
-	return roundf(de_tabla * FASE2_DANO) if fase == 2 else de_tabla
 
 
 static func fuerte(golpe: Array) -> bool:
