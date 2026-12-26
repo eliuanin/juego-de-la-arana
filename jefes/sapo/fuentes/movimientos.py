@@ -272,13 +272,13 @@ def _desinflar():
     return 42,suma(f,lambda t:dict(cad=(.05*math.sin(t*2.4),0,0),papada=.05*math.sin(t*3.)) if 4<t<15 else {}),False
 
 def _girar():
-    """pasos pesados en el lugar: levanta una pata, descarga el peso y levanta la otra"""
-    N=22
+    """dos pasos pesados: agarra el tambor de los costados, lo levanta con cada paso y lo apoya junto con la pata. Las patas
+    van quietas: las mueve el juego (modelo_sapo.gd), que sabe cuánto gira. Primero la izquierda; cada paso, 13 cuadros"""
+    N=26
     def f(t):
-        w=2*math.pi*t/N; s=math.sin(w); L,R=max(0,s),max(0,-s)
-        return {**QUIETO,'cad':(-.30*s,0,.05-.10*math.cos(2*w)),'cad_r':(0,-.08*s,.03*math.cos(w)),'pecho':(.05,.05*s,0),'cab':(.02,.03*s,0),
-                'pie_L':(.05*L,-.1*L,.72*L,-.30*L),'pie_R':(.05*R,-.1*R,.72*R,-.30*R),'mano_L':(.1,.1,.18*L,-.1*L),'mano_R':(.1,.1,.18*R,-.1*R),
-                'tambor':(0,0,.10*abs(s),.03*s),'papada':.04*abs(s),'alza':.15*math.cos(2*w)}
+        w=2*math.pi*t/N; s=math.sin(w); sube=s*s; cae=max(0,math.cos(2*w))**3
+        return {**QUIETO,'cad':(-.26*s,-.05*sube,.10*sube-.12*cae),'cad_r':(.02*cae,.07*s,0),'pecho':(.07+.05*cae-.03*sube,-.04*s,0),'cab':(.02+.04*cae,-.02*s,0),
+                'agarra':1,'tambor':(0,.10*sube,.30*sube,-.05*sube),'aplasta':.05*cae-.03*sube,'papada':.06*cae,'aire':.04*sube,'alza':.22*sube}
     return N,f,True
 
 def _furia():
