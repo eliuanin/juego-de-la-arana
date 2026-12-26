@@ -1,7 +1,7 @@
 class_name MenuPausa
 extends CanvasLayer
 ## Pausa: Esc o el botón Menú del mando congelan el juego y muestran Continuar, Opciones, Reiniciar y
-## Salir, en una hoja de laca con el sello de la araña (el aspecto está en EstiloMenu). Opciones tiene los volúmenes, y de ahí
+## Salir, en una hoja de laca con el sello de la araña (el aspecto está en EstiloMenu). Opciones tiene los volúmenes y el modo inmortal, y de ahí
 ## se va a Cámara y a Controles (ver Ajustes). En Cámara la hoja se corre a un costado y no oscurece, así se ve el cambio en el momento.
 ## Con el mando se elige con la cruceta o la palanca y A, y los deslizadores se mueven a los costados;
 ## B vuelve atrás y Menú sigue jugando.
@@ -34,6 +34,7 @@ var _boton_opciones := Button.new()
 var _primer_deslizador: HSlider
 var _pagina_camara := VBoxContainer.new()
 var _boton_camara := Button.new()
+var _boton_inmortal := Button.new()
 var _desliza_vista: HSlider
 var _centro := CenterContainer.new()
 var _vineta := EstiloMenu.vineta()
@@ -114,6 +115,7 @@ func _armar_opciones() -> void:
 		grilla.add_child(numero)
 		if _primer_deslizador == null:
 			_primer_deslizador = desliza
+	_armar_inmortal(grilla)
 	_espacio(_opciones, 16)
 	var abajo := HBoxContainer.new()
 	abajo.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -124,6 +126,31 @@ func _armar_opciones() -> void:
 	_boton(abajo, Button.new(), "Volver", _ver_opciones.bind(false))
 	for b: Button in abajo.get_children():
 		b.custom_minimum_size.x = 220
+
+
+## Para probar el juego: la araña siente los golpes, pero no pierde vida.
+func _armar_inmortal(grilla: GridContainer) -> void:
+	var nombre := Label.new()
+	nombre.text = "Inmortal (desarrollador)"
+	nombre.add_theme_font_size_override("font_size", 24)
+	grilla.add_child(nombre)
+	_boton_inmortal.theme_type_variation = &"Tecla"
+	_boton_inmortal.toggle_mode = true
+	_boton_inmortal.button_pressed = Ajustes.valor("inmortal") > 0.0
+	_boton_inmortal.custom_minimum_size = Vector2(120, 36)
+	_boton_inmortal.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_boton_inmortal.add_theme_font_size_override("font_size", 20)
+	var mostrar := func(prendido: bool) -> void: _boton_inmortal.text = "Sí" if prendido else "No"
+	mostrar.call(_boton_inmortal.button_pressed)
+	_boton_inmortal.toggled.connect(mostrar)
+	_boton_inmortal.toggled.connect(func(prendido: bool) -> void:
+		Sonidos.tocar(self, "boton", 3.0, 0.8)
+		Ajustes.poner("inmortal", float(prendido))
+		get_tree().call_group("aranas", "actualizar_inmortal"))
+	_boton_inmortal.focus_entered.connect(func() -> void: Sonidos.tocar(self, "boton"))
+	_boton_inmortal.mouse_entered.connect(_boton_inmortal.grab_focus)
+	grilla.add_child(_boton_inmortal)
+	grilla.add_child(Control.new())
 
 
 ## El número al costado de un deslizador.
