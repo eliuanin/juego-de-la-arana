@@ -1,11 +1,18 @@
 class_name MuerteArana
 extends Node
-## Cómo muere la araña: se le doblan las patas, suelta la katana, se da vuelta y queda panza arriba. Las patas se
-## le cierran de a una, con temblores, porque a una araña sin vida se le va la presión que las estira. Al final queda
+## Cómo muere la araña: el último golpe la tira para atrás, la da vuelta en el aire y cae panza arriba, sin la katana.
+## Si no la mató un golpe (el ácido del sapo), se le doblan las patas y se da vuelta sola. Después las patas se le
+## cierran de a una, con temblores, porque a una araña sin vida se le va la presión que las estira. Al final queda
 ## pálida, como la piel recién mudada. Es solo dibujo: moverse y caer lo hace arana.gd.
 
 ## Los momentos, en segundos desde que se queda sin vida. Si estaba en el aire, el vuelco espera a que caiga.
 const VUELCO := 0.62
+## Con un golpe: lo que tarda en darse vuelta, con cuánto sale para arriba, y entre qué velocidades sale para el costado.
+const GOLPE_VUELCA := 0.46
+const GOLPE_SUBE := 7.5
+const GOLPE_EMPUJA := Vector2(5.0, 9.0)
+## Más arriba que esto no suelta la katana hasta caer.
+const SUELTA_HASTA := 3.0
 const VUELCO_DURA := 0.55
 const CIERRA := 1.45           # cuándo empieza a cerrar la primera pata...
 const CIERRA_CADA := 0.13      # ... cada cuánto la siguiente...
@@ -34,7 +41,12 @@ const PRENDA_DURA := 0.75
 var arana: Arana
 var activa := false
 var _t := 0.0
-var _lado := 1.0               # para qué lado se da vuelta
+var _lado := 1.0               # de qué lado le quedan la katana y lo demás
+## El golpe que la mató, o null. Lo pone arana.gd.
+var golpe: Golpe
+var _volcada := false          # la da vuelta el golpe
+var _gira := 0.0               # cuánto hace que la está dando vuelta
+var _hacia := Vector3.LEFT     # para dónde se da vuelta, con los ejes de la araña
 var _patas: PatasArana
 var _huesos: Skeleton3D
 var _desde_cuerpo := Transform3D.IDENTITY    # el cuerpo al morir, respecto del descanso
@@ -67,6 +79,11 @@ func empezar() -> void:
 	_patas.pegada = false
 	# cae para el lado al que la empujaron
 	_lado = -1.0 if arana.global_basis.x.dot(arana.velocity) > 0.0 else 1.0
+	_hacia = Vector3.LEFT * _lado
+	_volcada = golpe != null
+	_gira = 0.0
+	if _volcada:
+		_salir_volando()
 	_desde_cuerpo = _huesos.get_bone_pose(_patas._cuerpo) * _patas._desde_cuerpo
 	_desde_puntas.clear()
 	for p in _patas.patas:
@@ -88,9 +105,25 @@ func empezar() -> void:
 		cam.despedir()
 
 
+## El golpe la levanta y la tira para el lado contrario al que lo dio.
+func _salir_volando() -> void:
+	var plano := Vector3(arana.velocity.x, 0, arana.velocity.z)
+	if plano.length() < 1.0:
+		plano = -arana.global_basis.z
+		if is_instance_valid(golpe.autor) and golpe.autor is Node3D:
+			var lejos := arana.global_position - (golpe.autor as Node3D).global_position
+			if Vector2(lejos.x, lejos.z).length() > 0.1:
+				plano = Vector3(lejos.x, 0, lejos.z).normalized()
+	_hacia = (arana.global_basis.inverse() * plano).normalized()
+	plano = plano.normalized() * clampf(plano.length(), GOLPE_EMPUJA.x, GOLPE_EMPUJA.y)
+	arana.velocity = Vector3(plano.x, maxf(arana.velocity.y, GOLPE_SUBE), plano.z)
+	arana.en_aire = true
+
+
 ## Vuelve a estar entera, parada en el mismo lugar.
 func revivir() -> void:
 	activa = false
+	golpe = null
 	_palidecer(0.0)
 	for p in _patas.patas + _patas.brazos:
 		_huesos.set_bone_pose_scale(p.tibia, Vector3.ONE)
@@ -107,11 +140,15 @@ func revivir() -> void:
 
 func actualizar(delta: float) -> void:
 	_t += delta
-	if arana.en_aire:
+	if _volcada:
+		_gira += delta
+		var cae := VUELCO + VUELCO_DURA
+		_t = minf(_t, cae) if arana.en_aire or _vuelta() < 1.0 else maxf(_t, cae)
+	elif arana.en_aire:
 		_t = minf(_t, VUELCO)
 	if _suelta >= 0.0:
 		_suelta += delta
-	elif _t >= KATANA_CAE and not arana.en_aire:
+	elif _t >= KATANA_CAE and (not arana.en_aire or (_volcada and arana.global_position.y - _patas.suelo_debajo() < SUELTA_HASTA)):
 		_soltar_todo()
 	_patas.transform = _patas._base
 	var cuerpo := _posar_cuerpo()
@@ -126,6 +163,8 @@ func actualizar(delta: float) -> void:
 
 ## De 0 (parada) a 1 (panza arriba).
 func _vuelta() -> float:
+	if _volcada:  # sale de golpe y llega frenando
+		return 1.0 - pow(1.0 - clampf(_gira / GOLPE_VUELCA, 0.0, 1.0), 1.5)
 	var x := clampf((_t - VUELCO) / VUELCO_DURA, 0.0, 1.0)
 	return x * x * (3.0 - 2.0 * x)
 
@@ -138,12 +177,13 @@ func _de_espaldas() -> float:
 ## Dónde va el cuerpo, como un movimiento desde el modelo en descanso.
 func _posar_cuerpo() -> Transform3D:
 	var vuelta := _vuelta()
-	var cede := smoothstep(0.0, VUELCO * 0.85, _t)
+	var cede := 0.0 if _volcada else smoothstep(0.0, VUELCO * 0.85, _t)
 	var alto := lerpf(lerpf(_patas._cuerpo_quieto.origin.y, HUNDIDA, cede), DE_ESPALDAS, vuelta)
-	alto += PASA_POR_ENCIMA * sin(vuelta * PI)
+	if not _volcada:
+		alto += PASA_POR_ENCIMA * sin(vuelta * PI)
 	var giro := vuelta * (PI - LADEADA) + 0.22 * cede * (1.0 - vuelta) + _temblor(1.0, 31.0) * 0.035 * cede * (1.0 - vuelta)
 	var s := _de_espaldas()
-	if s > 0.0:  # se hamaca sobre el lomo y se queda
+	if s > 0.0 and not arana.en_aire:  # se hamaca sobre el lomo y se queda
 		giro += 0.30 * exp(-s * 3.2) * sin(s * 10.0)
 		alto += 0.10 * exp(-s * 7.0) * absf(sin(s * 12.0))
 		if not _golpeo_piso:
@@ -152,9 +192,9 @@ func _posar_cuerpo() -> Transform3D:
 	for e: Vector2 in ESPASMOS:
 		giro += _espasmo(e) * 0.12
 	var cabecea := 0.28 * cede * (1.0 - vuelta) - 0.05 * vuelta
-	var girado := Basis(Vector3.BACK, giro * _lado) * Basis(Vector3.RIGHT, cabecea)
+	var girado := Basis(Vector3.UP.cross(_hacia).normalized(), giro) * Basis(Vector3.RIGHT, cabecea)
 	# al girar rueda para ese lado, no gira en el lugar
-	var medio := Vector3(-_lado * 0.55 * vuelta, alto, 0.0)
+	var medio := _hacia * 0.55 * vuelta + Vector3.UP * alto
 	var meta := Transform3D(girado, medio) * Transform3D(Basis.IDENTITY, -_patas._cuerpo_quieto.origin)
 	var cuerpo := _desde_cuerpo.interpolate_with(meta, smoothstep(0.0, 0.25, _t))
 	_huesos.set_bone_pose(_patas._cuerpo, cuerpo * _patas._cuerpo_quieto)
@@ -263,7 +303,7 @@ func _soltar_todo() -> void:
 		_prenda.reparent(arana.get_parent())
 		_prenda_desde = modelo
 		var de_pie := Basis(Vector3.UP, arana.global_rotation.y + 0.6 * _lado).scaled(modelo.basis.get_scale())
-		var lugar := _en_el_piso(Vector3(-0.5 * _lado, 0.0, 2.1) if arana.sombrero else Vector3(1.5 * _lado, 0.0, -2.5))
+		var lugar := _en_el_piso(Vector3(-0.5 * _lado, 0.0, 2.1) if arana.sombrero else Vector3(2.7 * _lado, 0.0, -0.9))
 		_prenda_hasta = Transform3D(de_pie, lugar - Vector3.UP * _lo_de_abajo(_prenda, de_pie))
 
 

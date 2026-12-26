@@ -694,6 +694,8 @@ func aturdida() -> bool:
 ## Un golpe pasó, entero o frenado: la empuja para atrás. Entero, además la aturde.
 func _al_golpear(golpe: Golpe) -> void:
 	var frenado := golpe.resultado == Golpe.Resultado.GUARDIA
+	if vida.actual <= 0.0:
+		muerte.golpe = golpe
 	var empuje := -global_basis.z
 	if golpe.autor is Node3D:
 		empuje = global_position - (golpe.autor as Node3D).global_position
