@@ -168,14 +168,15 @@ func _cortes() -> void:
 		var contacto := t_golpe
 		await _armar(nombre, 4.9)
 		await _pasar(contacto - 12)
-		esc.postura.gastada = esc.vida.postura() - 0.5  # este desvío se la rompe
 		arana.desvio.pedir()
 		var antes: float = esc.vida.actual
 		var desde := -1
 		var hasta := -1
 		for i in 600:
 			await _pasar(1)
-			if desvios and desde < 0: desde = t
+			if desvios and desde < 0:
+				desde = t
+				esc._perder_postura()  # un desvío solo no alcanza: ver probar_llaves.gd
 			if desvios: arana.katana.atacar()
 			if desde > 0 and esc.estado != esc.Estado.DESVIADO:
 				hasta = t
@@ -328,8 +329,8 @@ func _pelea() -> void:
 	esc.empezo_patron.connect(func(n: String) -> void:
 		orden.append(n)
 		var lista: Dictionary = Ataques.PATRONES[esc.fase - 1]
-		habia_otro.append(lista.keys().any(func(o: String) -> bool:
-			return o != n and lista[o].pasos.all(func(p: String) -> bool: return esc._puede(p)) and esc._le_llega(lista[o].pasos[0]))))
+		habia_otro.append(lista[n].peso > 0.0 and lista.keys().any(func(o: String) -> bool:  # las respuestas no se eligen
+			return o != n and lista[o].peso > 0.0 and lista[o].pasos.all(func(p: String) -> bool: return esc._puede(p)) and esc._le_llega(lista[o].pasos[0]))))
 	var azar := RandomNumberGenerator.new()
 	azar.seed = 11
 	var afuera := 0.0

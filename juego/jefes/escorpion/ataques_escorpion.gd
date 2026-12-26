@@ -12,7 +12,7 @@ const TAMANO := 1.5
 const ARANA := 1.5
 
 ## Los patrones de cada fase: qué golpes hace, siempre en ese orden. Son lo que se aprende de él.
-## Desviar un golpe no lo frena: le gasta la postura (ver POSTURA_ROTA).
+## Desviar un golpe no lo frena: le gasta la postura, pero no se la termina de romper. Eso lo hace solo el golpe LLAVE.
 ## Lo elige por la distancia y el ángulo del primer golpe. peso: qué tan seguido.
 ## Cada comienzo tiene más de un final, así hay que mirar hasta el último golpe.
 const PATRONES := [
@@ -24,7 +24,7 @@ const PATRONES := [
 		"tenaza": {"pasos": ["tenaza"], "peso": 2.0},
 		"embestida_zurda": {"pasos": ["embestida", "zurdazo"], "peso": 3.0},
 		"cola": {"pasos": ["coletazo", "vuelta"], "peso": 6.0},
-		"giro": {"pasos": ["vuelta"], "peso": 0.0}},
+		"giro": {"pasos": ["vuelta", "aguijonazo"], "peso": 0.0}, "codo_L": {"pasos": ["codazo_L", "aguijonazo"], "peso": 0.0}, "codo_R": {"pasos": ["codazo_R", "aguijonazo"], "peso": 0.0}},
 	{  # los mismos comienzos, con un golpe más: el blanco se desvía, del rojo hay que salir
 		"uno_dos_aguijon": {"pasos": ["pinzazo", "pinzazo", "aguijonazo"], "peso": 2.0},
 		"uno_dos_tenaza": {"pasos": ["pinzazo", "pinzazo", "tenaza"], "peso": 3.0},
@@ -34,7 +34,8 @@ const PATRONES := [
 		"zurdas_barrida": {"pasos": ["zurdazo", "zurdazo", "barrida"], "peso": 2.0},
 		"embestida_tenaza": {"pasos": ["embestida", "tenaza"], "peso": 3.0},
 		"cola": {"pasos": ["coletazo", "vuelta"], "peso": 6.0},
-		"giro": {"pasos": ["vuelta"], "peso": 0.0}},
+		"giro": {"pasos": ["vuelta", "tenaza"], "peso": 0.0}, "codo_L": {"pasos": ["codazo_L", "tenaza"], "peso": 0.0}, "codo_R": {"pasos": ["codazo_R", "tenaza"], "peso": 0.0},
+		"dolido": {"pasos": ["barrida"], "peso": 0.0}},  # le tocaron la pinza tierna
 	{  # ya no tiene aguijón: donde estaba, cierra con los látigos. Son siempre LATIGOS, y al final de cada combo se cansa
 		"uno_dos_latigos": {"pasos": ["pinzazo", "pinzazo", "latigos"], "peso": 3.0, "descansa": 1.2},
 		"uno_dos_tenaza": {"pasos": ["pinzazo", "pinzazo", "tenaza"], "peso": 2.5, "descansa": 1.2},
@@ -42,8 +43,18 @@ const PATRONES := [
 		"zurda_tenaza": {"pasos": ["zurdazo", "zurdazo", "tenaza"], "peso": 2.5, "descansa": 1.2},
 		"latigos_tenaza": {"pasos": ["latigos", "tenaza"], "peso": 2.5, "descansa": 1.2},
 		"embestida_latigos": {"pasos": ["embestida", "latigos"], "peso": 3.0, "descansa": 1.2},
-		"latigos": {"pasos": ["latigos"], "peso": 1.0}},
+		"latigos": {"pasos": ["latigos"], "peso": 1.0},
+		"codo_L": {"pasos": ["codazo_L", "latigos"], "peso": 0.0}, "codo_R": {"pasos": ["codazo_R", "latigos"], "peso": 0.0},
+		"furia": {"pasos": ["zurdazo", "pinzazo", "zurdazo", "pinzazo", "latigos", "tenaza"], "peso": 0.0}},  # le mataron las crías
 ]
+## El golpe llave de cada fase: contestado como pide, lo deja abierto, y si ya tiene la postura gastada se la rompe. Los demás
+## la gastan hasta dejarlo al borde y ahí se quedan. 1: el aguijonazo, con un dash al costado (la cola queda clavada). 2: la
+## tenaza, con un dash por entre las pinzas. 3: el tercer látigo, que viene al ras y se salta.
+const LLAVE := ["aguijonazo", "tenaza", "latigos"]
+## Al borde, el patrón que tiene la llave pesa tantas veces más.
+const LLAVE_PESA := 3.0
+## En la primera fase, si le desvían tantos golpes seguidos sin contestar nada de otra manera, el combo termina en la tenaza.
+const REPITE_F := 6
 ## Teniendo de dónde elegir, no vuelve a hacer ninguno de los últimos que hizo.
 const RECUERDA := 2
 ## Los golpes chicos de los combos gastan menos postura al desviarlos; los demás, uno.
@@ -68,6 +79,32 @@ const COLA_ATRAS := 110.0  # grados desde su frente
 const COLA_TIRA := Vector2(12.0, 5.0)
 ## A la que tiene pegada al costado las pinzas no lo dejan girar para encararla: gira pegando con la cola ("giro").
 const COSTADO := 45.0  # grados desde su frente; más de COLA_ATRAS ya es atrás
+## Si la araña se le va al costado en medio de un combo, el golpe que sigue es para ese lado: el giro con la cola o el codazo,
+## uno y uno, y si con eso la tiene adelante sigue con la llave: quedarse ahí no la esconde. El codazo abre el brazo para afuera esto, en radianes.
+const CODO_ABRE := 0.95
+## El segundo coletazo, desde la segunda fase, a veces amaga: se frena en este cuadro, siempre el mismo rato, y recién gira.
+## Las dos primeras veces sale limpio.
+const AMAGA_CUADRO := 12.0
+const AMAGA_DURA := 0.5
+const AMAGA_CADA := 0.5  # probabilidad
+## La pinza tierna. Para que tiente: le duele más, cada corte ahí también le gasta la postura, y si recibe bastante se le
+## quiebra y queda abierto. A cambio la cuida (se para de costado, con la sana adelante) y contesta siempre con una barrida.
+const TIERNA_DUELE := 1.5
+const TIERNA_POSTURA := 0.5
+const TIERNA_AGUANTA := 110.0  # con el daño ya aumentado
+const TIERNA_PERFIL := 26.0    # grados
+const TIERNA_CONTESTA := 0.3   # segundos desde el corte
+const TIERNA_CADA := 4.0
+## Con crías vivas pega más espaciado y más lento: a los descansos les suma esto, y va a esta velocidad.
+const CRIAS_DESCANSO := 1.2
+const CRIAS_RITMO := 0.85
+## Cuando le matan la última: chilla, tira su combo más largo, y queda agotado. Si la araña le contestó al menos FURIA_AGUANTA
+## golpes queda abierto como nunca, y se lo puede rematar; si se escapó, un rato nada más.
+const FURIA_AVISO := 1.1
+const FURIA_RITMO := 1.12
+const FURIA_AGUANTA := 4
+const FURIA_ABRE := 4.6
+const FURIA_CANSA := 1.8
 ## Tomar aire: se queda quieto, agachado, sin girar ni atacar. Es el momento de comer una mosca (1,7 s) o de
 ## pegarle. Son dos en toda la pelea: uno en cada cambio de fase, después del rugido.
 const AIRE_DURA := 3.2    # segundos
@@ -151,6 +188,7 @@ const COLOR_NO_DESVIABLE := Color("ff3b2f")
 ## apunta: hacia dónde pone a la araña mientras avisa, en grados desde su frente (180 = la cola). giro: radianes por segundo.
 ## contorno: cuánto ocupa (adelante, atrás, a los costados), para no atravesar paredes.
 ## se_da_vuelta: el lugar que ocupa se mira con él ya girado, que es como pega.
+## puntos: en vez del contorno, por dónde pasan las puntas (x, z).
 ## encara: gira de una hasta quedar de frente a la araña, y la cola la barre en el camino. Para la izquierda va en espejo.
 ## anima: qué animación usa, si no es la de su nombre. chico: al desviarlo gasta POSTURA_CHICO.
 ## armas: hueso, principio y final de lo que lastima, en ejes del hueso.
@@ -169,6 +207,22 @@ const LISTA := {
 		"acercar": ARANA + 2.6 * TAMANO, "avance": 5.4 * TAMANO, "contorno": Vector3(4.6, 4.0, 2.45) * TAMANO,
 		"apunta": 11.0, "giro": 3.4,
 		"armas": [["pinza_L", Vector3(-0.4, 0.1, 0), Vector3(-0.35, 1.5, 0)], ["pinza_L", Vector3(0.4, 0.1, 0), Vector3(0.35, 1.5, 0)], ["pinza_L", Vector3(0, 0, 0), Vector3(0, 1.6, 0)]]},
+	"codazo_L": {  # la pinza de ese lado, para afuera
+		"anima": "zurdazo",
+		"dano": 12.0, "fuerza": 1.0, "desviable": true, "chico": true,
+		"ritmo_aviso": 1.35, "fija": 17, "pega": Vector2(21, 27),
+		"distancia": Vector2(0, ARANA + 4.6 * TAMANO), "angulo": Vector2(COSTADO - 10.0, 112),
+		"acercar": 0.0, "avance": 0.0, "contorno": Vector3(3.4, 4.0, 4.4) * TAMANO,
+		"apunta": 62.0, "giro": 3.4, "codo": 1.0, "puntos": [Vector2(5.6, 4.7), Vector2(5.0, 3.5), Vector2(2.4, -3.3), Vector2(-5.0, 4.6), Vector2(-1.4, 7.7), Vector2(-0.9, -6.6), Vector2(0.9, -6.6)],
+		"armas": [["pinza_L", Vector3(-0.4, 0.1, 0), Vector3(-0.35, 1.5, 0)], ["pinza_L", Vector3(0.4, 0.1, 0), Vector3(0.35, 1.5, 0)], ["pinza_L", Vector3(0, 0, 0), Vector3(0, 1.6, 0)]]},
+	"codazo_R": {
+		"anima": "pinzazo",
+		"dano": 14.0, "fuerza": 1.0, "desviable": true, "chico": true,
+		"ritmo_aviso": 1.25, "fija": 17, "pega": Vector2(21, 27),
+		"distancia": Vector2(0, ARANA + 4.8 * TAMANO), "angulo": Vector2(COSTADO - 10.0, 112),
+		"acercar": 0.0, "avance": 0.0, "contorno": Vector3(3.4, 4.0, 4.6) * TAMANO,
+		"apunta": -62.0, "giro": 3.4, "codo": -1.0, "puntos": [Vector2(-6.4, 5.3), Vector2(-5.7, 3.3), Vector2(-2.7, -4.1), Vector2(4.7, 4.5), Vector2(1.7, 6.8), Vector2(-0.9, -6.6), Vector2(0.9, -6.6)],
+		"armas": [["pinza_R", Vector3(-0.45, 0.1, 0), Vector3(-0.4, 1.85, 0)], ["pinza_R", Vector3(0.45, 0.1, 0), Vector3(0.4, 1.85, 0)], ["pinza_R", Vector3(0, 0, 0), Vector3(0, 1.9, 0)]]},
 	"aguijonazo": {
 		"dano": 26.0, "fuerza": 1.6, "desviable": true, "veneno": 18.0,  # el veneno entra de a poco (vida.gd)
 		"ritmo_aviso": 1.7, "fija": 21, "pega": Vector2(28, 33),

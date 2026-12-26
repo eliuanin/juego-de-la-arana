@@ -4,13 +4,19 @@ extends Node3D
 
 const SEGMENTOS := 12
 const TAMANO: float = preload("res://jefes/escorpion/ataques_escorpion.gd").TAMANO
-const LARGO := 6.0 * TAMANO
+## Cortas a propósito: más largas se salían de la pantalla y no se veía cuándo iban a pegar. Al pegar sí se estiran.
+const LARGO := 4.6 * TAMANO
 ## Al latigazo se estiran hasta esto, como un látigo de verdad.
 const LARGO_MAX := 8.6 * TAMANO
 const GROSOR := Vector2(0.27, 0.08) * TAMANO    # en la base y en la punta
 const LARGO_AGUIJON := 0.7 * TAMANO
 
-enum Modo { QUIETA, ALZADA, LATIGO, VUELVE }
+## El latigazo al ras: a qué altura del piso va, y cuántos radianes barre para cada lado de la araña.
+const RAS_ALTO := 0.55
+const RAS_ABRE := 1.5
+const RAS_DURA := 0.34
+
+enum Modo { QUIETA, ALZADA, LATIGO, VUELVE, TENDIDA, RAS }
 
 class Latigo:
 	var lado := 1.0
@@ -101,6 +107,17 @@ func actualizar(delta: float, base: Transform3D, objetivo: Vector3) -> void:
 					PisoRoto.golpear(get_parent().get_parent(), l.punta, 1.5)
 					l.modo = Modo.VUELVE
 					l.t = 0.0
+			Modo.TENDIDA:
+				var baja := _al_ras(l, -1.0)
+				l.punta = baja + (l.punta - baja) * exp(-10.0 * delta)
+			Modo.RAS:
+				l.t += delta
+				var s := clampf(l.t / RAS_DURA, 0.0, 1.0)
+				l.punta = _al_ras(l, lerpf(-1.0, 1.0, smoothstep(0.0, 1.0, s)))
+				if s >= 1.0:
+					l.filo.terminar()
+					l.modo = Modo.VUELVE
+					l.t = 0.0
 			Modo.VUELVE:
 				l.t += delta
 				l.punta = meta + (l.punta - meta) * exp(-4.0 * delta)
@@ -118,7 +135,7 @@ func _quieta(l: Latigo) -> Vector3:
 	var lado := arriba.cross(atras).normalized() * l.lado
 	var meceo := sin(_tiempo * 2.3 + l.lado) * 0.35
 	# como una cola de escorpión: arriba y con la punta curvada hacia adelante
-	var p := _base.origin + (arriba * (1.7 + meceo * 0.5) - atras * 1.9 + lado * (1.0 + meceo)) * TAMANO
+	var p := _base.origin + (arriba * (1.05 + meceo * 0.4) - atras * 1.7 + lado * (1.0 + meceo)) * TAMANO
 	if enterrada > 0.0:
 		var piso := _base.origin + (atras * 1.5 + lado * 0.8) * TAMANO
 		piso.y = _base.origin.y - 5.0 * TAMANO
@@ -139,7 +156,7 @@ func _alzada(l: Latigo, objetivo: Vector3) -> Vector3:
 	var lado := Vector3.UP.cross(atras).normalized() * l.lado
 	var hacia := objetivo - _base.origin
 	hacia.y = 0.0
-	return _base.origin + (Vector3.UP * 3.3 + atras * 0.7 + lado * 0.8 - hacia.normalized() * 0.2) * TAMANO
+	return _base.origin + (Vector3.UP * 2.2 + atras * 0.5 + lado * 0.9 - hacia.normalized() * 0.2) * TAMANO
 
 
 func _cuerpo_adelante() -> Vector3:
@@ -152,13 +169,16 @@ func _cuerpo_adelante() -> Vector3:
 func _armar(l: Latigo) -> void:
 	var p0 := _base.origin
 	var lejos := l.punta - p0
-	var largo := LARGO_MAX if l.modo == Modo.LATIGO else LARGO
+	var largo := LARGO_MAX if l.modo in [Modo.LATIGO, Modo.RAS] else LARGO
 	if lejos.length() > largo:
 		l.punta = p0 + lejos.limit_length(largo)
 	var p2 := l.punta
 	# el medio sube por encima de los dos extremos: queda en gancho, como la cola de verdad
 	var plano := Vector3(lejos.x, 0, lejos.z)
 	var p1 := p0 + Vector3.UP * (maxf(lejos.y, 0.0) + 1.6 * TAMANO) + plano * 0.25
+	if l.modo in [Modo.TENDIDA, Modo.RAS]:  # baja enseguida y va tendida: es el tramo que corta
+		p1 = p0.lerp(p2, 0.45)
+		p1.y = p2.y + 0.25
 	l.puntos = PackedVector3Array()
 	for i in SEGMENTOS + 1:
 		var s := float(i) / SEGMENTOS
@@ -210,6 +230,36 @@ func latigazo(i: int, hacia: Vector3, golpe: Golpe) -> void:
 	pasa.y = 0.0
 	l.hacia = hacia + pasa.normalized() * 1.2
 	l.modo = Modo.LATIGO
+	l.t = 0.0
+	l.filo.empezar(golpe)
+
+
+## Dónde va la punta en el latigazo al ras: de -1 (tendida a su costado, el aviso) a 1 (del otro lado).
+func _al_ras(l: Latigo, va: float) -> Vector3:
+	var p := l.hacia.rotated(Vector3.UP, RAS_ABRE * va * -l.lado) + _centro()
+	p.y = _centro().y + RAS_ALTO
+	return p
+
+
+func _centro() -> Vector3:
+	return (get_parent() as Node3D).global_position
+
+
+## Se tiende en el piso a un costado: el aviso de que la que viene se salta.
+func tender(i: int, hacia: Vector3) -> void:
+	var l := latigos[i]
+	l.modo = Modo.TENDIDA
+	apuntar_ras(i, hacia)
+
+
+func apuntar_ras(i: int, hacia: Vector3) -> void:
+	var d := (hacia - _centro()) * Vector3(1, 0, 1)
+	latigos[i].hacia = d.normalized() * clampf(d.length() + 1.0, 4.5, LARGO_MAX)
+
+
+func al_ras(i: int, golpe: Golpe) -> void:
+	var l := latigos[i]
+	l.modo = Modo.RAS
 	l.t = 0.0
 	l.filo.empezar(golpe)
 
