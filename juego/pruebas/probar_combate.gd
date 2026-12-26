@@ -92,20 +92,20 @@ func _probar() -> void:
 	_comprobar(orden == [0, 0], "si pasa un rato, el combo empieza de nuevo %s" % [orden])
 	arana.katana.estamina = arana.estamina
 
-	# estamina: un combo entero sí, dos seguidos no
+	# estamina: dos combos seguidos sí, tres no
 	await _ubicar(2.4)
 	orden.clear()
-	for i in 4:
+	for i in 8:
 		arana.katana.atacar()
-		await _esperar(40)
+		await _esperar(80 if i == 3 else 40)  # el cierre tarda más
 	await _esperar(30)
-	_comprobar(orden == [0, 1, 4, 2] and arana.estamina.actual >= EstaminaArana.DASH, "sale un combo entero y queda para un dash (%.0f)" % arana.estamina.actual)
+	_comprobar(orden == [0, 1, 4, 2, 0, 1, 4, 2] and arana.estamina.actual >= EstaminaArana.DASH, "salen dos combos seguidos y queda para un dash (%.0f)" % arana.estamina.actual)
 	await _ubicar(2.4)
 	orden.clear()
-	for i in 24:  # cuatro segundos apretando a lo loco
+	for i in 36:  # seis segundos apretando a lo loco
 		arana.katana.atacar()
 		await _esperar(20)
-	_comprobar(orden.size() >= 6 and orden.size() <= 8, "apretando a lo loco se cansa: %d cortes en 4 s" % orden.size())
+	_comprobar(orden.size() >= 9 and orden.size() <= 13, "apretando a lo loco se cansa: %d cortes en 6 s" % orden.size())
 	arana.estamina.actual = 5.0
 	await _esperar(130)
 	orden.clear()
@@ -119,10 +119,10 @@ func _probar() -> void:
 	_comprobar(arana.desvio.activo() and arana.estamina.actual <= 5.0, "el parry sale igual, sin gastar")
 	await _ubicar(2.4)
 	await _apretar(300)
-	_comprobar(absf(arana.estamina.actual - 60.0) < 1.0, "el cargado lleno gasta 40 y aguantarlo no recupera (queda %.0f)" % arana.estamina.actual)
+	_comprobar(absf(arana.estamina.actual - 75.0) < 1.0, "el cargado lleno gasta 25 y aguantarlo no recupera (queda %.0f)" % arana.estamina.actual)
 	await _esperar(130)
 	await _ubicar(2.4)
-	arana.estamina.actual = 30.0
+	arana.estamina.actual = 18.0
 	await _apretar(200)
 	await _esperar(20)
 	_comprobar(golpes.size() == 1 and golpes[0].dano < 60.0 and golpes[0].dano > 25.0, "si se acaba cargando, pega con lo que juntó (%.0f)" % (golpes[0].dano if golpes else 0.0))

@@ -6,7 +6,7 @@ extends Node
 const MAXIMO := 100.0
 ## Lo que cuesta cada dash. Con la barra llena salen diez.
 const DASH := 10.0
-## Lo que devuelve un desvío (parry) bien hecho: cuatro dashes, o casi tres cortes.
+## Lo que devuelve un desvío (parry) bien hecho: cuatro dashes, o un combo entero.
 const DESVIO := 40.0
 ## Lo que cuesta frenar un golpe a destiempo: esto por cada punto de daño que traía, y como mínimo lo otro. Si no
 ## alcanza, la guardia se rompe: se queda sin nada y el golpe entra entero.

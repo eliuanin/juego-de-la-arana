@@ -73,7 +73,7 @@ func _probar() -> void:
 	k.apretado = true
 	await _esperar(260)
 	_ver("aguantado un poco más, se vuelve aguijón", k.cargando and k.golpe == KatanaArana.AGUIJON)
-	_ver("y gasta lo mismo", absf(arana.estamina.actual - 60.0) < 1.0, arana.estamina.actual)
+	_ver("y gasta lo mismo", absf(arana.estamina.actual - 75.0) < 1.0, arana.estamina.actual)
 	k.apretado = false
 	await _esperar(30)
 	_ver("pega una vez, 60 y con veneno", golpes.size() == 1 and golpes[0].dano == 60.0 and golpes[0].veneno == KatanaArana.VENENO, golpes.size())
