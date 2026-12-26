@@ -50,3 +50,18 @@ Cada carga tiene una silueta distinta, para saber cuál viene sin mirar el color
   a unos 10 y sigue enseguida con un patrón. Como mucho cada 5 s.
 - Sacudida: el mismo empujón para todos lados, girando de golpe hacia ella, si hace 0,5 s que no puede darse vuelta.
 - Números `EMPUJA_*`, `TRABADO*` y `SACUDE_GIRO` en `ataques_escorpion.gd`. Prueba: `probar_pegada.gd`.
+
+## Tercera fase: los látigos en combos (v1.27)
+- Antes, la mitad de sus ataques eran látigos sueltos, 2 o 3 al azar, sin hueco claro. Ahora son un paso más de los patrones
+  (`PATRONES[2]` en `ataques_escorpion.gd`) y siempre son 3 (`LATIGOS`).
+- Combos: pinzazo, pinzazo, látigos; pinzazo, pinzazo, tenaza; látigos, tenaza; y látigos solos, poco.
+- Al terminar un combo entero descansa 1,5 s (`descansa`). Si la araña se fue y lo cortó, descansa lo de siempre.
+- Prueba: `probar_patrones.gd`.
+
+## Cortarle la pinza y la cola a golpes (v1.27)
+- En la primera fase, 90 de daño en la pinza derecha o su antebrazo se la cortan y pasa a la segunda. En la segunda, 80 en la cola
+  se la cortan y pasa a la tercera (`PARTE_AGUANTA` y `PARTE_ZONAS` en `escorpion.gd`). A la mitad chorrea y cruje.
+- Cortada así queda abierto 2,8 s (`PARTE_ABRE`), sin golpe en la espalda. Si no se apunta ahí, se le caen solas a los dos tercios y al
+  tercio de vida, como antes, y no queda abierto.
+- El filo le dice al golpe en qué zona entró (`Golpe.zona`).
+- Medido con un bot: parada del lado de la pinza la corta en unos 9 s; de frente al medio, en unos 24. Prueba: `probar_partes.gd`.

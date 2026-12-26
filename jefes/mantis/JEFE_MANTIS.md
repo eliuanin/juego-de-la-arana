@@ -105,8 +105,11 @@ y los daños; `efecto_hoz.gd`, las medialunas y las hoces del piso. Los números
 - **Lejos** (v1.17): si la araña se va a más de `RONDA_LEJOS` (11), le da 1,2 s más y se le tira igual; en la fase 1, con el
   desenvaine, que cruza hasta 20.
 - **Fintas** (`FINTAS`): el 40% de los ataques (55% en la fase 2) frena un golpe con las hojas arriba, brilla un instante,
-  espera entre 0,35 y 0,65 s y recién pega, con su aviso de siempre. Mientras amaga la sigue girando.
+  espera medio segundo (`AMAGA`, siempre lo mismo desde la v1.27: antes era al azar) y recién pega, con su aviso de siempre.
+  Mientras amaga la sigue girando.
 - **Finales** (`FINALES`): el 45% de las cadenas (55% en la fase 2) sigue con otra a mitad de camino.
+- **La primera vez va limpio** (v1.27): el primer uso de cada ataque en la pelea no amaga ni cambia el final
+  (`CombateMantis.mostrados`), así se lo ve entero antes de que engañe.
 - **Postura**: aguanta 3. Desviarle un golpe fuerte gasta 1, uno de los chicos 0,3. Al perderla queda 3 s descubierta, y la araña le puede
   clavar la katana en la espalda (`juego/arana/remate.gd`): saca el 20% de la vida (92) y no mata.
 - **Honor**: si le desvían el remate inclina la cabeza; si vence a la araña, la despide con una reverencia.

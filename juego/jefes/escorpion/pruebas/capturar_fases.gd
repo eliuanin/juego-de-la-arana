@@ -58,8 +58,7 @@ func _capturar() -> void:
 	await _foto("f7_colas_y_crias")
 	esc.objetivo = arana
 	arana.colocar(Vector3(0, 0, 6))
-	esc._empezar_latigo()
-	esc._cuantos = 2
+	esc.atacar("latigos")
 	await _esperar(0.42)
 	await _foto("f8_alzada")
 	await _esperar(0.17)

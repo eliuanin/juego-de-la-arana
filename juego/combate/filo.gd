@@ -111,6 +111,7 @@ func _buscar(desde: Vector3, hasta: Vector3, corte: Vector3) -> void:
 	_tocados.append(zona.vida)
 	var golpe := _golpe  # si lo desvían, el autor puede cortar el golpe en el acto
 	golpe.punto = r.position
+	golpe.zona = zona
 	golpe.direccion = corte.normalized()
 	zona.vida.recibir(golpe)
 	impacto.emit(zona, golpe)

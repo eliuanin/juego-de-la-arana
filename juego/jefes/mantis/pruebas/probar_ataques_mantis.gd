@@ -143,6 +143,17 @@ func _probar_varia() -> void:
 		for nombre: String in AtaquesMantis.FINTAS:
 			if not Mantis.ATAQUES[fase - 1].has(nombre):
 				continue
+			# la primera vez va limpio, aunque le toque amagar y cambiar el final
+			mantis.combate.fintas = [1.0, 1.0]
+			mantis.combate.finales = [1.0, 1.0]
+			mantis.combate.mostrados.clear()
+			var limpio := [true]
+			mantis.postura.reponer()
+			await _hacer(nombre, func() -> void:
+				if mantis.estado == "ataque":
+					limpio[0] = limpio[0] and mantis.combate._aguanta <= 0.0 and mantis.combate.nombre == nombre
+				_desviar())
+			_ver("%s: la primera vez va limpio" % nombre, limpio[0])
 			mantis.combate.finales = [0.0, 0.0]
 			var dura := [0.0, 0.0]
 			for con: int in 2:
@@ -152,7 +163,7 @@ func _probar_varia() -> void:
 					dura[con] += 1.0 / 120.0
 					_desviar())
 			var malos := llegan.filter(func(g: Golpe) -> bool: return g.desviable).size()
-			_ver("%s con finta: tarda más y se desvía igual" % nombre, dura[1] - dura[0] > 0.25 and malos <= (2 if nombre == "medialunas" else 0), "%.2f s más, entraron %d" % [dura[1] - dura[0], malos])
+			_ver("%s con finta: tarda más y se desvía igual" % nombre, absf(dura[1] - dura[0] - CombateMantis.AMAGA) < 0.12 and malos <= (2 if nombre == "medialunas" else 0), "%.2f s más, entraron %d" % [dura[1] - dura[0], malos])
 			mantis.combate.fintas = [0.0, 0.0]
 			mantis.combate.finales = [1.0, 1.0]
 			var vistos := {}
@@ -323,7 +334,7 @@ func _probar_pelea() -> void:
 	mantis.ataca = true
 	mantis.combate.fintas = [0.4, 0.55]
 	mantis.combate.finales = [0.45, 0.55]
-	mantis.azar.seed = 8
+	mantis.azar.seed = 9
 	arana.vida.inmortal = true
 	var usados := {}
 	var quieta := 0.0

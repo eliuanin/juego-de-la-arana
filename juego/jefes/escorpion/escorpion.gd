@@ -78,12 +78,19 @@ var estado := Estado.REPOSO
 ## del piso debajo de la araña, con una grieta de aviso que dura siempre lo mismo. Pegada a una pared o al
 ## techo no la alcanza. A un tercio pasa a la tercera: la cola se le parte, del muñón le brotan dos colas
 ## finas que pegan como látigos, y le bajan crías del lomo.
+## La araña se puede adelantar: si le pega bastante a la pinza derecha en la primera, o a la cola en la segunda, se la corta
+## ella (_lastimar_parte). Pasa de fase en ese momento y queda abierto un rato, cosa que no pasa si se le caen por la vida.
 const FASE2_DESDE := 0.66
 const FASE3_DESDE := 0.33
 const FASE2_RAPIDEZ := 1.15        # camina y gira un 15% más rápido
 const FASE3_RAPIDEZ := 1.12        # y en la tercera, otro 12%
 ## Por fase: cada cuánto se deja encoger por un corte (por ENTRE_REACCIONES). En la tercera ya no se encoge.
 const REACCION_FASE := [1.0, 2.0, 1000.0]
+## Cuánto daño aguanta cada parte antes de que se la corten, por fase, y qué zonas cuentan. A la mitad chorrea y cruje.
+const PARTE_AGUANTA := [90.0, 80.0]
+const PARTE_ZONAS := [["zona_pinza_R", "zona_antebrazo_R"], ["zona_cola1", "zona_cola2", "zona_cola3", "zona_cola4", "zona_cola5", "zona_aguijon"]]
+## Cuánto queda abierto cuando se la cortan. No alcanza para el remate del lomo.
+const PARTE_ABRE := 2.8
 ## Al cambiar de fase se queda sacudido este tiempo (y se le puede pegar).
 const CAMBIO_FASE := 1.3
 
@@ -137,6 +144,7 @@ const ENTERRAR_ABRE := 0.6
 const ENTERRAR_RADIO := 1.8
 const ENTERRAR_ALTO := 3.2 * TAMANO
 var fase := 1
+var _dano_parte := 0.0         # lo que lleva recibido la parte que se le puede cortar en esta fase
 var _t_enterrar := 0.0
 var _espera_enterrar := 0.0
 var _donde_sale := Vector3.ZERO
@@ -308,8 +316,6 @@ func _physics_process(delta: float) -> void:
 				_empezar_amenaza()
 			elif _quiere_escupir():
 				_empezar_escupir()
-			elif _pausa <= 0.0 and _quiere_latigo():
-				_empezar_latigo()
 			elif _pausa <= 0.0 and _quiere_enterrar():
 				_empezar_enterrar()
 			elif _pausa <= 0.0 and _la_tiene_pegada(delta):
@@ -318,7 +324,7 @@ func _physics_process(delta: float) -> void:
 				hacer_patron("cola")
 				ritmo = _atacar(delta)
 			elif _pausa <= 0.0 and _elegir():
-				ritmo = _atacar(delta)
+				ritmo = _atacar(delta) if ataque else 1.0  # los látigos arrancan solos
 			else:
 				ritmo = _seguir(delta)
 		Estado.GOLPEADO:
@@ -524,7 +530,7 @@ func _elegir() -> bool:
 	var suma := 0.0
 	for nombre: String in lista:
 		var pasos: Array = lista[nombre].pasos
-		if not pasos.all(func(p: String) -> bool: return p in ataques and _puede(p)) or not _le_llega(pasos[0]):
+		if not pasos.all(func(p: String) -> bool: return (p in ataques or p == "latigos") and _puede(p)) or not _le_llega(pasos[0]):
 			continue
 		pesos[nombre] = lista[nombre].peso * (0.4 if nombre == _ultimo else 1.0)
 		suma += pesos[nombre]
@@ -559,6 +565,8 @@ func _la_tiene_atras() -> bool:
 
 ## Desde donde está, ese golpe le puede llegar a la araña. "perdona" son grados de más hacia los costados.
 func _le_llega(nombre: String, perdona := 0.0) -> bool:
+	if nombre == "latigos":  # van para donde esté
+		return Vector2(objetivo.global_position.x - global_position.x, objetivo.global_position.z - global_position.z).length() < LATIGO_ALCANCE
 	var a: Dictionary = Ataques.LISTA[nombre]
 	var d := objetivo.global_position - global_position
 	var lejos := Vector2(d.x, d.z).length()
@@ -593,6 +601,10 @@ func _es_el_ultimo() -> bool:
 
 
 func _empezar_golpe(nombre: String) -> void:
+	if nombre == "latigos":
+		_empezar_latigo()
+		ataco.emit(nombre)
+		return
 	_soltar_ataque()
 	ataque = nombre
 	cuadro = 0.0
@@ -683,6 +695,9 @@ func tomar_aire() -> void:
 
 ## Terminó un golpe entero: va el que sigue del patrón. Si la araña ya se fue, lo corta y descansa.
 func _seguir_patron() -> void:
+	if _es_el_ultimo() and patron:
+		_descansar(Ataques.PATRONES[fase - 1].get(patron, {}).get("descansa", -1.0))
+		return
 	if _es_el_ultimo() or not _hay_a_quien() or _esta_arriba() or _tapada() or not _le_llega(_pasos[_paso + 1], Ataques.SIGUE_ANGULO):
 		_descansar()
 		return
@@ -858,7 +873,7 @@ func _cubrirse(delta: float) -> float:
 	_mirarla(delta)
 	if _t_cubierto <= 0.0:
 		if colas and colas.crecida >= 1.0:
-			_empezar_latigo()
+			atacar("latigos")
 		else:
 			_descansar(Ataques.DESCANSO_DESVIADO)
 			for nombre: String in ["aguijonazo", "coletazo"]:
@@ -1169,8 +1184,12 @@ func _al_golpear(golpe: Golpe) -> void:
 		estado = Estado.REPOSO
 	_contar_corte(golpe)
 	var cambia := false
-	if fase == 1 and vida.actual <= vida.maxima * FASE2_DESDE:
+	var cortada := _lastimar_parte(golpe)
+	if fase == 1 and (cortada or vida.actual <= vida.maxima * FASE2_DESDE):
 		_fase_dos()
+		cambia = true
+	elif fase == 2 and cortada:
+		_fase_tres()
 		cambia = true
 	if fase == 2 and vida.actual <= vida.maxima * FASE3_DESDE:
 		_fase_tres()
@@ -1188,6 +1207,11 @@ func _al_golpear(golpe: Golpe) -> void:
 		_toca_aire = CON_PAUSAS
 		_sin_reaccion = Ataques.ENTRE_REACCIONES * REACCION_FASE[fase - 1]
 		modelo.reproducir("golpe_recibido", 0.05, true)
+		if cortada:
+			_perder_postura()
+			_rematado = true
+			_t_desviado = Ataques.POSTURA_ROTA - PARTE_ABRE
+			get_tree().call_group("camara_accion", "sacudir", 0.35)
 		return
 	if estado == Estado.AIRE:
 		_cortes_aire += 1
@@ -1207,6 +1231,19 @@ func _al_golpear(golpe: Golpe) -> void:
 	Sonidos.tocar(self, "escorpion_amenaza", 2.0, 1.15)
 	_t_golpe = modelo.animacion.get_animation("golpe_recibido").length
 	modelo.reproducir("golpe_recibido", 0.05, true)
+
+
+## Le pegaron en la parte que se le puede cortar en esta fase. Devuelve si con este golpe se la cortaron.
+func _lastimar_parte(golpe: Golpe) -> bool:
+	if fase > PARTE_AGUANTA.size() or not golpe.zona or String(golpe.zona.name) not in PARTE_ZONAS[fase - 1]:
+		return false
+	var aguanta: float = PARTE_AGUANTA[fase - 1]
+	var antes := _dano_parte
+	_dano_parte += golpe.dano
+	if antes < aguanta / 2.0 and _dano_parte >= aguanta / 2.0 and _dano_parte < aguanta:
+		_chorrear(golpe.punto)
+		Sonidos.tocar(self, "escorpion_quiebra", -5.0, 1.25)
+	return _dano_parte >= aguanta
 
 
 func _morir() -> void:
@@ -1251,6 +1288,7 @@ func _al_pegar_tela(punto: Vector3, normal: Vector3, contra: Node3D) -> void:
 
 func _fase_dos() -> void:
 	fase = 2
+	_dano_parte = 0.0
 	velocidad *= FASE2_RAPIDEZ
 	velocidad_correr *= FASE2_RAPIDEZ
 	giro *= FASE2_RAPIDEZ
@@ -1493,6 +1531,8 @@ func _crecer_pinza(delta: float) -> void:
 
 
 func _puede(nombre: String) -> bool:
+	if nombre == "latigos":
+		return colas and colas.crecida >= 1.0
 	if nombre in ["pinzazo", "tenaza"] and modelo.pinza_derecha < 0.7:
 		return false
 	if nombre in ["aguijonazo", "coletazo"] and fase >= 3:  # ese aguijón ya no está
@@ -1504,6 +1544,7 @@ func _puede(nombre: String) -> bool:
 
 func _fase_tres() -> void:
 	fase = 3
+	_dano_parte = 0.0
 	velocidad *= FASE3_RAPIDEZ
 	velocidad_correr *= FASE3_RAPIDEZ
 	giro *= FASE3_RAPIDEZ
@@ -1547,19 +1588,13 @@ func _mover_colas(delta: float) -> void:
 			z.collision_layer = 4
 
 
-func _quiere_latigo() -> bool:
-	if fase < 3 or not colas or colas.crecida < 1.0 or _arriba or not _hay_a_quien():
-		return false
-	var d := objetivo.global_position - global_position
-	return Vector2(d.x, d.z).length() < LATIGO_ALCANCE and azar.randf() < 0.5
-
-
 func _empezar_latigo() -> void:
+	_soltar_ataque()
 	estado = Estado.LATIGANDO
 	_t_accion = 0.0
 	_hechos = 0
 	_alzados = 0
-	_cuantos = 3 if azar.randf() < 0.35 else 2
+	_cuantos = Ataques.LATIGOS
 	modelo.reproducir("reposo", 0.2)
 
 
@@ -1585,7 +1620,7 @@ func _latiguear(delta: float) -> float:
 		_hechos += 1
 	if _t_accion >= _cuando_pega(_cuantos - 1) + 0.6:
 		colas.soltar_todo()
-		_descansar()
+		_seguir_patron()
 	return 1.0
 
 
