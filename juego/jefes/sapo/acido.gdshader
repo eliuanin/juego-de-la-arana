@@ -36,7 +36,7 @@ void fragment() {
 	float isla = ruido(vec3(lugar.x * 0.8 + TIME * 0.10, 4.0, lugar.z * 0.8 - TIME * 0.07));
 	espuma = max(espuma, smoothstep(0.70, 0.74, isla * 0.8 + g * 0.30) * 0.85);
 	ALBEDO = mix(c, crema, espuma);
-	EMISSION = ALBEDO * mix(0.55, 0.35, espuma);
+	EMISSION = ALBEDO * mix(0.38, 0.20, espuma);
 	SPECULAR = 1.0 - espuma;
 }
 
