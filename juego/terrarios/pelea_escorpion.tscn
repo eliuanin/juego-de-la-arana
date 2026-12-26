@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="PackedScene" path="res://terrarios/arena_desierto.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://arana/arana.tscn" id="2"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://terrarios/pelea.gd" id="5"]
 [ext_resource type="Script" path="res://terrarios/circulo.gd" id="circulo"]
 [ext_resource type="Script" path="res://sonido/ambiente.gd" id="ambiente"]
+[ext_resource type="Script" path="res://sonido/musica.gd" id="musica"]
 
 [node name="PeleaEscorpion" type="Node3D" node_paths=PackedStringArray("jefe")]
 script = ExtResource("5")
@@ -62,3 +63,7 @@ fondo = "desierto"
 sueltos = Array[String](["rafaga"])
 cada = Vector2(7, 15)
 pasos = "paso_arena"
+
+[node name="Musica" type="Node" parent="."]
+script = ExtResource("musica")
+tema = "escorpion"
