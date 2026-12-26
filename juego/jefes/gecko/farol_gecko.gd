@@ -4,8 +4,10 @@ extends Node3D
 ## aunque él esté cabeza abajo en el techo. En un golpe lo lleva combate_gecko.gd con llevar(), y la soga se estira lo que
 ## haga falta: es la bola con cadena. También es la única luz de verdad de la arena: la llama crece antes de pegar.
 
-const CAIDA := 30.0
-const ROCE := 1.6
+const CAIDA := 70.0
+const ROCE := 4.5
+## Lo más rápido que puede ir suelto: en un salto acompaña a la cola, no da vueltas.
+const TOPE := 26.0
 ## Cuánto se separa el fondo del farol de lo que toca, y dónde está su centro desde el nudo.
 const HOLGURA := 0.5
 const CENTRO := 0.85
@@ -116,7 +118,7 @@ func pasar(delta: float) -> void:
 
 func _caer(delta: float) -> void:
 	var ahora := lugar
-	lugar += (lugar - _antes) * exp(-ROCE * delta) + Vector3.DOWN * CAIDA * delta * delta
+	lugar += (lugar - _antes).limit_length(TOPE * delta) * exp(-ROCE * delta) + Vector3.DOWN * CAIDA * delta * delta
 	_antes = ahora
 	soga = move_toward(soga, soga_corta, RECOGE * delta)
 	var de := nace()
