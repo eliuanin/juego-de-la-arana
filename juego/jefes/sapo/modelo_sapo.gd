@@ -57,12 +57,6 @@ var agitado := false
 
 ## De 1 a 0: cuánto le queda de vida cuando se vuelve piedra. En 0 no se mueve más.
 var vivo := 1.0
-## De 0 a 1: se le escapa la lengua y queda colgando. Es otra malla, porque la de la boca es dura y no se dobla.
-var lengua_floja := 0.0
-const FLOJA_COLOR := Color("d8345a")
-## Por dónde pasa: para afuera (desde la mitad de la boca) y para abajo, en unidades del modelo.
-const FLOJA_CURVA: Array[Vector2] = [Vector2(0.9, 0.0), Vector2(1.34, -0.02), Vector2(1.60, -0.16), Vector2(1.68, -0.50), Vector2(1.63, -0.95), Vector2(1.66, -1.30)]
-const FLOJA_ANCHO := 0.38
 ## Los párpados: media bola que baja por delante del ojo. Radio, y desde qué ángulo hasta cuál.
 const PARPADO_RADIO := 0.505
 const PARPADO_BAJA := Vector2(-1.45, 0.50)
@@ -97,7 +91,6 @@ var _parpado := 0.0          # cuánto lleva del parpadeo en curso; < 0 = ojos a
 var _proximo_parpadeo := 2.0
 var _parpados: Array[Node3D] = []
 var _baja_parpado := 0.0
-var _floja: MeshInstance3D
 var _encaje := 0.0
 var _entrecerrado := 0.0
 var _azar := RandomNumberGenerator.new()
@@ -312,8 +305,6 @@ func _gestos(delta: float) -> void:
 	cerrado = 0.0 if _parpados else maxf(cerrado, 0.45 * _entrecerrado)
 	if lengua_afuera:  # la que cuelga de la boca se guarda: la que se ve es la lanzada (lengua.gd)
 		_huesos.set_bone_pose_scale(_lengua, Vector3.ONE * 0.01)
-	if lengua_floja > 0.0:
-		_colgar_lengua()
 	if _parpados:
 		_baja_parpado = minf(_baja_parpado + delta / PARPADO_TARDA, 1.0)
 		for p in _parpados:
@@ -373,51 +364,6 @@ func _poner_parpados() -> void:
 		EstiloComic.agregar_tinta(m, 0, 2.6, 8.0)
 		m.rotation.x = PARPADO_BAJA.x
 		_parpados.append(m)
-
-
-## La lengua colgando: una cinta gruesa que crece por FLOJA_CURVA. Se rehace mientras cae.
-func _colgar_lengua() -> void:
-	if not _floja:
-		_floja = MeshInstance3D.new()
-		_floja.name = "LenguaFloja"
-		_floja.mesh = ArrayMesh.new()
-		_floja.material_override = EstiloComic.pintura(null, FLOJA_COLOR, 0.35, 0.93)
-		_huesos.add_child(_floja)
-	var mide := lengua_floja
-	if _floja.get_meta("mide", -1.0) == mide:
-		return
-	_floja.set_meta("mide", mide)
-	var boca := _huesos.get_bone_global_pose(_lengua).origin
-	var curva := Curve2D.new()
-	for i in FLOJA_CURVA.size():
-		var va := (FLOJA_CURVA[mini(i + 1, FLOJA_CURVA.size() - 1)] - FLOJA_CURVA[maxi(i - 1, 0)]) / 6.0
-		curva.add_point(FLOJA_CURVA[i], -va, va)
-	var hasta := curva.get_baked_length() * maxf(mide, 0.05)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const FILAS := 18
-	const LADOS := 14
-	for i in FILAS + 1:
-		var s := float(i) / FILAS
-		var p := curva.sample_baked(hasta * s)
-		var d := (curva.sample_baked(hasta * minf(s + 0.03, 1.0)) - curva.sample_baked(hasta * maxf(s - 0.03, 0.0))).normalized()
-		var grueso := sqrt(maxf(1.0 - pow(maxf(s - 0.78, 0.0) / 0.22, 2.0), 0.0)) * lerpf(0.85, 1.1, s)
-		for k in LADOS:
-			var a := TAU * k / LADOS
-			var lejos := Vector3(cos(a) * FLOJA_ANCHO, 0, 0) + Vector3(0, d.x, -d.y) * sin(a) * FLOJA_ANCHO * 0.32
-			st.add_vertex(boca + Vector3(0, p.y, p.x) + lejos * grueso)
-	for i in FILAS:
-		for k in LADOS:
-			var a := i * LADOS + k
-			var b := i * LADOS + (k + 1) % LADOS
-			for v: int in [a, a + LADOS, b, b, a + LADOS, b + LADOS]:
-				st.add_index(v)
-	st.generate_normals()
-	(_floja.mesh as ArrayMesh).clear_surfaces()
-	st.commit(_floja.mesh)
-	for viejo in _floja.get_children():
-		viejo.free()
-	EstiloComic.agregar_tinta(_floja, 0, 2.2, 8.0)
 
 
 ## Un golpe suave en el tambor, sin levantar las manos: apenas se le mueve la panza.
