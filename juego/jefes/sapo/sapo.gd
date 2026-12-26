@@ -131,7 +131,7 @@ const HARTO_GOLPES := 5
 const HARTO_RATO := 5.0
 
 ## Cuánto queda descubierto cuando pierde la postura: mareado, con la lengua afuera, sin girar ni atacar.
-const POSTURA_ROTA := 3.0
+const POSTURA_ROTA := 3.6
 ## Dónde le entra la katana del remate, y cuánto más lejos le llega la araña por lo grande que es.
 const LOMO := Vector3(0.8, 6.9, -0.2)
 const ANCHO_REMATE := 8.0
@@ -831,8 +831,8 @@ func salida_remate() -> float:
 
 func dejarse_rematar() -> void:
 	_rematado = true
-	_t = POSTURA_ROTA - RemateArana.DURA - RemateArana.REPONE
-	_enderezarse(RemateArana.DURA + RemateArana.REPONE)
+	_t = POSTURA_ROTA - RemateArana.TOTAL
+	_enderezarse(RemateArana.TOTAL)
 
 
 func _enderezarse(espera: float) -> void:

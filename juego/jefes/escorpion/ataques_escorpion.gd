@@ -48,7 +48,7 @@ const AIRE_DURA := 3.2    # segundos
 ## Aguanta un combo; con este corte se le termina la pausa. O se cura una o se pega.
 const AIRE_CORTES := 4
 ## Cuánto queda descubierto cuando pierde la postura (combate/postura.gd).
-const POSTURA_ROTA := 2.6
+const POSTURA_ROTA := 3.2
 ## Apunta a donde va a estar la araña dentro de estos segundos, contando hasta esta velocidad (caminando).
 ## Con un dash o corriendo se le escapa.
 const ANTICIPA := 0.18

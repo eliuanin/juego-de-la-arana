@@ -98,7 +98,7 @@ const ESQUIVA_ALTO := 2.0
 const ESQUIVA_LEJOS := 6.0
 const ESQUIVA := 28.0
 ## Cuánto queda descubierta cuando pierde la postura.
-const POSTURA_ROTA := 2.4
+const POSTURA_ROTA := 3.0
 ## Dónde le entra la katana del remate (con el tamaño de la fase 1), y cuánto más lejos le llega la araña.
 const LOMO := Vector3(0.0, 1.3, -0.35)
 const ANCHO_REMATE := 1.0
@@ -402,7 +402,7 @@ func salida_remate() -> float:
 func dejarse_rematar() -> void:
 	_rematada = true
 	_t = 0.0
-	_dura = RemateArana.DURA + RemateArana.REPONE
+	_dura = RemateArana.TOTAL
 
 
 # ---- esquivar el ataque en caída

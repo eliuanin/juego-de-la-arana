@@ -38,9 +38,34 @@ func _romper() -> void:
 			jefe.al_ser_desviado(Golpe.new(1.0, 1.0, arana))
 
 
-func _acomodar(lejos: float) -> void:
-	arana.colocar(jefe.global_position + jefe.global_basis.z * lejos)
-	arana.rotation.y = jefe.rotation.y + PI
+## "giro": en grados desde el frente del jefe; 180 es atrás.
+func _acomodar(lejos: float, giro := 180.0) -> void:
+	var lado := jefe.global_basis.z.rotated(Vector3.UP, deg_to_rad(giro))
+	arana.colocar(jefe.global_position + lado * lejos)
+	arana.rotation.y = atan2(-lado.x, -lado.z)
+
+
+func _en_guardia() -> bool:
+	return arana.global_basis.y.y > 0.99 and arana.aturdida() == false
+
+
+## De frente y desde lejos, con una telaraña al jefe. "antes": ataca apenas la tira; si no, al caer.
+func _por_tela(antes: bool) -> Dictionary:
+	_acomodar(DISTANCIA[cual] + 6.0, 0.0)
+	await _esperar(0.3)
+	var tenia: float = jefe.vida.actual
+	arana.tirar_telarana(jefe.lomo())
+	if antes:
+		arana.pedir_ataque()
+	var salio := false
+	for i in 120 * 6:
+		await physics_frame
+		if not salio and not antes and arana.remate.a_tiro():
+			arana.pedir_ataque()
+		salio = salio or arana.remate.activo()
+		if salio and not arana.remate.activo():
+			break
+	return {"salio": salio, "saco": tenia - jefe.vida.actual}
 
 
 ## Aprieta y espera a que termine. Devuelve cuánto le sacó y si alguna vez le pegaron a ella.
@@ -79,6 +104,12 @@ func _probar_jefe() -> void:
 	await _esperar(0.3)
 	_acomodar(lejos + 12.0)
 	_ver("de lejos tampoco", not arana.remate.probar())
+	for giro: float in [0.0, 45.0, -45.0]:
+		_acomodar(lejos, giro)
+		_ver("de frente, a %d grados, no sale" % giro, not arana.remate.probar() and not arana.remate.activo())
+	for giro: float in [75.0, -90.0, 130.0]:
+		_acomodar(lejos, giro)
+		_ver("a %d grados está a tiro" % giro, arana.remate.a_tiro() == jefe)
 	_acomodar(lejos)
 	var r := await _rematar()
 	var toca: float = jefe.vida.maxima * RemateArana.PARTE
@@ -86,11 +117,19 @@ func _probar_jefe() -> void:
 	_ver("clava una vez y saca %d" % toca, r.clavadas == 1 and absf(r.saco - toca) < 0.5, r)
 	_ver("se le sube al lomo", r.arriba > 1.0, r.arriba)
 	_ver("baja al piso, entera y suelta", not arana.en_aire and not arana.agarrada and arana.vida.actual == arana.vida.maxima, [arana.en_aire, arana.agarrada, arana.vida.actual])
+	_ver("cae derecha y lista para pelear", _en_guardia(), [arana.global_basis.y, arana.aturdida()])
 	var d := arana.global_position - jefe.global_position
 	_ver("no queda metida en el jefe", Vector2(d.x, d.z).length() > 2.0, d)
 	_ver("no se repite en el mismo descuido", not arana.remate.probar())
 	await _esperar(1.5)
 	_ver("el jefe se repone", not jefe.se_remata() and jefe.modelo.is_inside_tree())
+	for antes: bool in [true, false]:
+		await _esperar(3.0)
+		_romper()
+		await _esperar(0.2)
+		r = await _por_tela(antes)
+		_ver("de frente con telaraña sale" + (", pedido en el viaje" if antes else ", pedido al llegar"), r.salio and absf(r.saco - toca) < 0.5, r)
+	await _esperar(3.0)
 	_romper()
 	await _esperar(0.3)
 	_acomodar(lejos)

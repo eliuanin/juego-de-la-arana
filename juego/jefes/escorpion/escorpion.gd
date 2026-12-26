@@ -811,7 +811,7 @@ func salida_remate() -> float:
 
 func dejarse_rematar() -> void:
 	_rematado = true
-	_t_desviado = Ataques.POSTURA_ROTA - RemateArana.DURA - RemateArana.REPONE
+	_t_desviado = Ataques.POSTURA_ROTA - RemateArana.TOTAL
 
 
 ## Después de atacar recula hasta que las pinzas no quedan encima de la araña.

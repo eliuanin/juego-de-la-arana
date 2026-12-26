@@ -87,6 +87,11 @@ func tirar(destino: Vector3) -> bool:
 	return true
 
 
+## Hay un hilo volando que todavía no llegó.
+func tirando() -> bool:
+	return _hilos.any(func(h: Hilo) -> bool: return not h.pegado)
+
+
 ## Suelta el hilo: se afloja y desaparece. La tela se borra sola a su tiempo.
 func soltar() -> void:
 	_enganche = null
