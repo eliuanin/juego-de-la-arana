@@ -51,7 +51,7 @@ theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 22
 
 [node name="Salida" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 0, 16.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, 0, 20.2)
 script = ExtResource("circulo")
 destino = "res://terrarios/casa.tscn"
 texto = "Volver"
