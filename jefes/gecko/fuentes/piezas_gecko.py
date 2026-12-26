@@ -6,15 +6,21 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 from formas import *
 
 PIEL, OJO, CARNE, COLA = range(1, 5)        # partes del cuerpo, para pintura_gecko.py
+LARGO = 1.15                                # cuánto se le estira el tronco, entre las patas de adelante y las de atrás
 CORTE = 2.75                                # en qué y se corta la cola
 PUNTA = np.array([0, 8.3, .95])             # la punta de la cola, estirada
 OJOS = np.array([.60, -2.72, 1.44]); R_OJO = .36
-MIRA = np.array([.80, -.59, .08]); MIRA = MIRA / np.linalg.norm(MIRA)      # hacia dónde mira cada ojo
+MIRA = np.array([.74, -.67, .06]); MIRA = MIRA / np.linalg.norm(MIRA)      # hacia dónde mira cada ojo
 # hombro, codo, muñeca y centro de la mano; lo mismo atrás
-BRAZO = np.array([(.62, -1.12, .92), (1.58, -.62, 1.42), (2.02, -1.55, .38), (2.14, -1.86, .17)])
-PATA = np.array([(.48, 1.45, .92), (1.62, .62, 1.50), (2.12, 1.80, .38), (2.28, 2.12, .17)])
+BRAZO = np.array([(.62, -1.20, .92), (1.58, -.86, 1.40), (2.02, -1.90, .38), (2.14, -2.22, .17)])
+PATA = np.array([(.48, 1.45, .92), (1.62, .62, 1.50), (2.12, 1.86, .40), (2.32, 1.62, .17)])
 DEDOS_MANO = [(-.52, -.10), (-.42, -.56), (-.02, -.76), (.44, -.60), (.66, -.12)]
-DEDOS_PIE = [(-.44, -.34), (-.42, .42), (.02, .76), (.52, .60), (.74, .08)]
+DEDOS_PIE = [(-.36, -.56), (.08, -.78), (.52, -.62), (.76, -.14), (.52, .40)]      # abiertos para adelante y para afuera
+
+
+def estirar(v):
+    """alarga el lomo: se aplica al final, a las mallas y a los huesos, cuando ya está pintado"""
+    v = np.array(v, float); v[..., 1] += LARGO * suave(v[..., 1], -.75, .75); return v
 
 
 def _pata(d, p, P, dedos, gordo):
@@ -52,8 +58,8 @@ def cuerpo_sdf(G):
     d = smax(d, -(np.linalg.norm(p - [.15, -4.0, 1.21], axis=-1) - .042), .04)    # narices
     # cuenca y párpado cansado, caído hacia afuera
     d = smax(d, -(e - R_OJO - .012), .03)
-    m = p - OJOS; q = m - .1 * MIRA; pl = (.30 * q[..., 0] + .10 * q[..., 1] + q[..., 2]) / 1.05         # el párpado de arriba
-    d = smax(d, -np.maximum(np.maximum(e - R_OJO - .16, R_OJO * .30 - m @ MIRA), np.maximum(pl - .13, -m[..., 2] - .25)), .06)
+    m = p - OJOS; q = m - .1 * MIRA; pl = (-.33 * q[..., 0] - .30 * q[..., 1] + q[..., 2]) / 1.10         # el párpado de arriba, más bajo del lado del hocico: enojado
+    d = smax(d, -np.maximum(np.maximum(e - R_OJO - .16, R_OJO * .30 - m @ MIRA), np.maximum(pl - .12, -m[..., 2] - .25)), .06)
     # tubérculos: hileras de bolitas en el lomo
     for y in np.arange(-1.9, 2.5, .30):
         for a in (.35, .85, 1.35):
