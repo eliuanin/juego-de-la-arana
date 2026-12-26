@@ -300,7 +300,7 @@ func _probar_cruce() -> void:
 			quieta = 0.0
 		antes = ahora
 	_ver("repite el tajo y cada vez espera distinto", tajos >= 4 and esperas[0] != esperas[1] and esperas[1] != esperas[2], [tajos, esperas])
-	_ver("cada tajo pega fuerte", llegan.size() >= tajos - 1 and llegan.all(func(g: Golpe) -> bool: return g.dano == 40.0), llegan.size())
+	_ver("cada tajo pega fuerte", llegan.size() >= tajos - 1 and llegan.all(func(g: Golpe) -> bool: return g.dano == AtaquesMantis.cuanto_saca(40.0, 2)), llegan.size())
 	_ver("los cortes de mientras rebotan", entraron == 0 and mantis.vida.actual == 1.0)
 	mantis.vida.recibir(Golpe.new(60.0, 2.6, arana))
 	mantis.vida.recibir(Golpe.new(60.0))
