@@ -1,6 +1,7 @@
 extends SceneTree
 ## Filma los combos del sapo, uno por uno, con el nombre escrito arriba. La araña desvía los manotazos. Con --write-movie sale un video:
 ## godot --path juego --fixed-fps 30 --write-movie SALIDA.avi --script res://jefes/sapo/pruebas/capturar_combos_sapo.gd
+## Con "-- 0", "-- 1"... filma solo esa toma.
 
 ## Título, pasos, a qué distancia arranca la araña, y si está enojado.
 const TOMAS := [
@@ -58,7 +59,10 @@ func _filmar() -> void:
 	texto.add_theme_color_override("font_outline_color", Color("1b1218"))
 	capa.add_child(texto)
 	root.add_child(capa)
+	var cuales := OS.get_cmdline_user_args()
 	for toma: Array in TOMAS:
+		if not cuales.is_empty() and str(TOMAS.find(toma)) not in cuales:
+			continue
 		if toma[3] and not sapo.enojado:
 			texto.text = "Con menos de media vida se enoja"
 			sapo.vida.actual = sapo.vida.maxima * Sapo.FURIA_DESDE
@@ -67,6 +71,7 @@ func _filmar() -> void:
 		texto.text = toma[0]
 		sapo.global_position = Vector3(0, 0, 8)
 		sapo.rotation.y = PI
+		await _esperar(0.05)  # que el choque llegue antes que la araña: si no, la escupe como si la tuviera adentro
 		arana.colocar(Vector3(2, 0, 8.0 - toma[2]))
 		arana.rotation.y = 0.0
 		_sigue = (sapo.global_position + arana.global_position) / 2.0
