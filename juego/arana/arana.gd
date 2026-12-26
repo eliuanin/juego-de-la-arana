@@ -212,6 +212,7 @@ var _giro_ataque_vence := 0.0
 var _sin_aire := false         # se quedó sin estamina corriendo: hasta que suelte no vuelve a correr
 var _quieta_en_aire := 0.0     # cuánto hace que está en el aire sin poder moverse (encajada)
 var _lugar_en_aire := Vector3.ZERO
+var _aviso_inmortal: Label     # solo la que maneja el jugador: abajo a la derecha, para no olvidarse de que está prendido
 var _choque_piso: CylinderShape3D
 var _choque_aire := ConvexPolygonShape3D.new()
 
@@ -231,7 +232,7 @@ func _ready() -> void:
 	katana.estamina = estamina
 	if controlada:
 		_poner_barra()
-	vida.inmortal = practica
+	actualizar_inmortal()
 	if controlada:
 		llevar_sombrero(Progreso.sombrero_puesto())
 		llevar_tambor(Progreso.tambor_puesto())
@@ -542,6 +543,14 @@ func _corre(delta: float, d: Vector2) -> bool:
 	return not _sin_aire
 
 
+## No pierde vida si está practicando en la casa o si se prendió Inmortal en Opciones (solo la que maneja el jugador).
+func actualizar_inmortal() -> void:
+	var elegido := controlada and Ajustes.valor("inmortal") > 0.0
+	vida.inmortal = practica or elegido
+	if _aviso_inmortal:
+		_aviso_inmortal.visible = elegido
+
+
 func _poner_barra() -> void:
 	var capa := CanvasLayer.new()
 	capa.name = "Pantalla"
@@ -565,6 +574,19 @@ func _poner_barra() -> void:
 	version.add_theme_constant_override("outline_size", 6)
 	version.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	capa.add_child(version)
+	_aviso_inmortal = Label.new()
+	_aviso_inmortal.text = "INMORTAL"
+	_aviso_inmortal.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+	_aviso_inmortal.offset_top -= 24.0
+	_aviso_inmortal.offset_bottom -= 24.0
+	_aviso_inmortal.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_aviso_inmortal.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_aviso_inmortal.add_theme_font_size_override("font_size", 16)
+	_aviso_inmortal.add_theme_color_override("font_color", Color(0.93, 0.76, 0.40))
+	_aviso_inmortal.add_theme_color_override("font_outline_color", Color(0.106, 0.071, 0.094))
+	_aviso_inmortal.add_theme_constant_override("outline_size", 6)
+	_aviso_inmortal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	capa.add_child(_aviso_inmortal)
 	if OS.has_feature("web"):  # en el navegador muestra también los cuadros por segundo, para saber cómo anda
 		var reloj := Timer.new()
 		reloj.wait_time = 0.5

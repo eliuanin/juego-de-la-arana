@@ -29,6 +29,8 @@ Hecho en Godot 4.8. Para jugar: en Godot, **Import**, elegir `project.godot` de 
 
 En la pausa, Opciones > Cámara cambia la vista desde la normal hasta la misma que queda al fijar a un enemigo, y se ve en el momento. Prueba: `pruebas/probar_vista_libre.gd`.
 
+Para probar el juego, Opciones > Inmortal (desarrollador): los golpes se sienten, pero la araña no pierde vida. Queda guardado, y mientras está prendido se lee INMORTAL abajo a la derecha. Prueba: `pruebas/probar_inmortal.gd`.
+
 Los controles que se cambian en el menú se guardan solos en esa computadora.
 
 ## Dónde está cada cosa
