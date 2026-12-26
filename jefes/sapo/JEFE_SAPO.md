@@ -36,21 +36,33 @@ Cuándo pega cada ataque lo decide `juego/jefes/sapo/sapo.gd`; las animaciones s
 
 En los dos golpes los pies no se mueven. La panza que tiembla, los papeles que se atrasan y la muñeca floja no se animan a mano: los calcula `carne()` en `movimientos.py`, en todo lo que no es bucle. Las poses clave se unen sin frenar en cada una (`_curva`). Los gestos chicos (parpadeo, mirarla, acomodarse) los suma `modelo_sapo.gd` encima.
 
-## Los combos
-Pelea con combos fijos (`COMBOS` y `COMBOS_FURIA` en `sapo.gd`), para que se puedan aprender. Se eligen por la distancia a la araña; los pasos van seguidos y recién al final descansa 1,8 s (1,26 enojado).
+## La pelea nueva (v1.40)
+Pelea con frases de cuatro golpes que caen parejos sobre un pulso (`FRASES` y `FRASES_LLUVIA` en `sapo.gd`). El pulso sale de la música, que va a 66: 1,36 s tranquilo y 0,91 s con lluvia. Con sonido, los golpes además caen a compás de la música (`_a_compas`, `_marcar_golpe`). Al terminar la frase descansa 1,8 s (1,26 enojado).
 
-| Distancia | Tranquilo | Enojado (menos de media vida) |
-|---|---|---|
-| Cerca, menos de 11 | manotazo, manotazo, doble; o manotazo, manotazo, salto; a veces tambor, tambor, doble | redoble; o los de los manotazos; de vez en cuando dos saltos |
-| Media, de 11 a 20 | tambor, lengua; a veces tambor, tambor, doble | redoble, lengua; a veces tambor, lengua, o dos saltos |
-| Lejos, más de 20 | tambor, tambor, doble; a veces un salto solo | el mismo, dos saltos, o redoble y doble |
+Cada golpe avisa medio pulso antes, con un sonido y un color que son siempre los mismos:
 
-- Si la araña se escapa del manotazo, pasa directo al salto. Si la lengua no llega, hace el golpe doble; si ya la tiene encima, un manotazo.
-- Nunca repite el mismo combo tres veces. Inflarse queda aparte: contra quien le pega mucho de cerca.
-- De cerca, el mismo comienzo tiene dos finales: el tamborazo se desvía, del salto hay que salir.
+| Golpe | Suena | Se ve | Qué hace | Se contesta |
+|---|---|---|---|---|
+| `seco` | un toque de madera (`sapo_seco`) | celeste | manotazo de cerca, ola derecha de lejos | F, o correrse |
+| `grave` | un golpe hondo (`sapo_grave`) | ámbar | onda redonda chica, 12 | F, o saltar |
+| `doble` | dos golpes hondos | ámbar, onda más alta y roja | onda redonda grande, 18 | F, o saltar: es la llave de la primera fase |
+| `lengua` | croa y se calla | rosa en la boca | la lengua | F, o dash al costado: es la llave de la segunda |
+| `silencio` | nada | levanta la mano y no la baja | no pega | nada: el que se apura, falla |
+
+- **Todo se desvía con F**, también la caída del salto. Pero desviar solo lo deja al borde de perder la postura (le tiembla la panza); se la rompe la llave contestada a último momento (`al_ser_esquivado`). Si no estaba al borde, queda abierto 1,7 s (2,4 con la lengua pegada) sin remate. Saltar justo un grave gasta postura igual que un desvío; esquivar la lengua en la primera fase, también.
+- Al borde, las frases con la llave salen tres veces más seguido (`LLAVE_PESA`). Después de ocho desvíos sin contestar de otra manera, la frase que sigue trae dos graves (`REPITE_F`).
+- **Con lluvia** el tercer golpe de la frase es siempre el silencio, y la lengua esquivada con un dash al costado se le pega al piso mojado. El redoble y los dos saltos van aparte, con su ritmo.
+- Cada golpe se decide al empezarlo (`_resolver`): el seco es manotazo u ola según la distancia, y si la araña se fue al costado pasa a grave, que es redondo. La lengua que no llega pasa a seco.
+- **Costado de piedra:** el corte entra a la mitad, suena a piedra (`sapo_piedra`), saltan esquirlas grises, el sapo ni se mueve y la araña sale para atrás. Del lado de carne, en cambio, destella entero.
+- **Inflado:** se pone colorado, lo rodea una burbuja roja que late (`burbuja.gdshader`) y se va aclarando cuando está por desinflarse.
+- Los dos tienen un cartel, que sale hasta tres veces por pelea (`CONSEJOS`).
+- Prueba: `pruebas/probar_frases_sapo.gd`.
+
+Otras reglas:
+- Nunca repite la misma frase tres veces. Inflarse queda aparte: contra quien le pega mucho de cerca.
 - Inflado, los cortes comunes rebotan. Un golpe de fuerza 2 o más (el cargado, el aguijón, el coletazo, la ráfaga o una caída de alto) lo pincha: sale para atrás y queda 2,6 s abierto, sin remate en el lomo (`PINCHA_DESDE` y `PINCHADO`).
-- Tiene 920 de vida y aguanta 6 desvíos. Sin postura queda 3,6 s descubierto, y la araña le puede clavar la katana en el lomo desde atrás, de costado o llegando con una telaraña (con lluvia no hay telarañas) (`juego/arana/remate.gd`): saca el 20% de la vida (184) y no mata.
-- El combo se corta si pierde la postura, si se la traga o cuando ruge al enojarse.
+- Tiene 920 de vida y 6 de postura. Sin postura queda 3,6 s descubierto, y la araña le puede clavar la katana en el lomo desde atrás, de costado o llegando con una telaraña (con lluvia no hay telarañas) (`juego/arana/remate.gd`): saca el 20% de la vida (184) y no mata.
+- La frase se corta si pierde la postura, si se la traga o cuando ruge al enojarse.
 - El manotazo hace 14 y se desvía (gasta postura); pega a los 0,70 s, a menos de 11 del centro, del lado de la mano. Por atrás no llega.
 - Enojado hace todo un 25% más rápido, también el salto y la lengua. Con la lluvia, del salto se sale con un dash: corriendo mojada no alcanza.
 

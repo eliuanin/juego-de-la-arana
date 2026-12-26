@@ -365,23 +365,21 @@ func _parte_inflar() -> void:
 		_ver("  y se repone", sapo.ataque == "" and abierto < 3.2, "%.1f s" % abierto)
 
 
-## Al sexto desvío pierde la postura: deja de atacar y de girar un rato, y se le puede pegar.
+## Desviarlo lo deja al borde y no más. Cuando pierde la postura deja de atacar y de girar un rato, y se le puede pegar.
 func _parte_postura() -> void:
-	_ver("por su vida máxima aguanta 6 desvíos", sapo.vida.postura() == 6, sapo.vida.postura())
 	var lugar := Vector3(4, 0, -11)
-	var cayo_en := [0]
-	for n in 6:
+	var borde_en := [0]
+	for n in 8:
 		var listo := [false]
 		await _ataque("golpe_tambor", lugar, func(ondas: Array) -> void:
 			if ondas and not listo[0] and (ondas[0].global_position.distance_to(arana.global_position) - 1.6) / OndaRecta.VELOCIDAD < 0.08:
 				listo[0] = true
 				arana.desvio.pedir()
-			if sapo.ataque == "descubierto" and cayo_en[0] == 0:
-				cayo_en[0] = n + 1)
-	_ver("la pierde al sexto, no antes", cayo_en[0] == 6, cayo_en[0])
+			if sapo.al_borde() and borde_en[0] == 0:
+				borde_en[0] = n + 1)
+	_ver("con cinco desvíos queda al borde, y con más no se cae", borde_en[0] == 5 and sapo.ataque == "", borde_en[0])
 
-	for i in 6:
-		sapo.al_ser_desviado(Golpe.new(10.0, 1.0, sapo))
+	sapo._perder_postura()
 	sapo.ataca = true
 	await _esperar(0.1)
 	var angulo: float = sapo.rotation.y
@@ -398,8 +396,7 @@ func _parte_postura() -> void:
 	# en pleno salto no se cae: recién cuando toca el piso
 	sapo.atacar("salto")
 	await _esperar(Sapo.SALTO_AVISO + 0.4)
-	for i in 6:
-		sapo.al_ser_desviado(Golpe.new(10.0, 1.0, sapo))
+	sapo._sin_postura = true
 	await _esperar(0.1)
 	var volando: bool = sapo._volando and sapo.ataque == "salto"
 	await _esperar(Sapo.SALTO_VUELO)
@@ -469,69 +466,12 @@ func _parte_manotazo() -> void:
 	_ver("atrás de él tampoco", golpes == 0, golpes)
 
 
-## Los pasos que hace hasta que descansa, empezando descansado y con la araña a esa distancia.
-func _un_combo(lejos: float, cada := Callable()) -> Array:
-	sapo.ataque = ""
-	sapo._combo.clear()
-	sapo._combo_largo = false
-	sapo._anteriores.clear()
-	sapo._descanso = 0.6
-	sapo.global_position = CENTRO
-	sapo.rotation.y = PI
-	sapo._espera_inflar = INF
-	sapo._espera_tragar = INF
-	arana.colocar(CENTRO + Vector3(0, 0, -lejos))
-	arana.vida.actual = 100.0
-	sapo.ataca = true
-	var pasos := []
-	var antes := ""
-	for i in 20 * 120:
-		await physics_frame
-		if sapo.ataque != antes and sapo.ataque != "":
-			pasos.append(sapo.ataque)
-			antes = sapo.ataque
-			arana.vida.actual = 100.0
-		elif sapo.ataque == "":
-			antes = ""
-		if cada.is_valid():
-			cada.call()
-		if pasos and sapo.ataque == "" and sapo._combo.is_empty():
-			break
-	sapo.ataca = false
-	_descanso_visto = sapo._descanso
-	await _esperar(1.0)
-	return pasos
-
-
-var _descanso_visto := 0.0
-
-
+## Enojado va más rápido, y se puede seguir esquivando. Las frases, en probar_frases_sapo.gd.
 func _parte_combos() -> void:
-	sapo.azar.seed = 3
 	arana.vida.inmortal = true
-	# quieta donde la dejan los golpes: a cada distancia, siempre alguno de los combos de la lista
-	for furia: bool in [false, true]:
-		if furia:
-			sapo.vida.actual = 461.0
-			sapo.vida.recibir(Golpe.new(5.0, 1.0, null))
-			await _esperar(3.0)
-		var lista: Dictionary = Sapo.COMBOS_FURIA if furia else Sapo.COMBOS
-		for donde: String in lista:
-			var lejos: float = {"cerca": 9.0, "media": 15.0, "lejos": 24.0}[donde]
-			var valen: Array = lista[donde].map(func(o: Array) -> Array: return o[0])
-			var vistos := {}
-			var bien := true
-			for i in 6:
-				# la onda la empuja y el manotazo también: la prueba la deja a la misma distancia
-				var pasos := await _un_combo(lejos, func() -> void:
-					if not sapo._volando and not sapo._agarrada and sapo.ataque != "lengua":
-						arana.global_position = sapo.global_position + (arana.global_position - sapo.global_position).normalized() * lejos)
-				vistos[pasos] = vistos.get(pasos, 0) + 1
-				var medido := pasos
-				if donde == "lejos" and pasos == ["redoble", "golpe_doble"]:  # la lengua no llega
-					medido = ["redoble", "lengua"]
-				bien = bien and medido in valen and (pasos.size() == 1 or _descanso_visto >= Sapo.COMBO_DESCANSO * (Sapo.FURIA_DESCANSO if furia else 1.0) - 0.02)
-			_ver("%s, %s: hace los combos de la lista y después descansa" % ["enojado" if furia else "tranquilo", donde], bien, vistos)
+	sapo.vida.actual = 461.0
+	sapo.vida.recibir(Golpe.new(5.0, 1.0, null))
+	await _esperar(3.0)
 	# enojado, el salto y la lengua salen un cuarto más rápido, y se siguen pudiendo esquivar
 	sapo.ataca = false
 	sapo.atacar("salto")
@@ -558,17 +498,6 @@ func _parte_combos() -> void:
 					arana.salto.pedir())
 		_ver("  mojada, con un dash %.1f s después de que despega se salva" % tarda_en_ver, golpes == 0, [golpes, arana.mojada])
 	arana.corriendo = false
-	# si se escapa después del primer manotazo no pega al aire: salta
-	sapo.enojado = false
-	var se_fue := func() -> void:
-		if sapo.ataque == "manotazo" and sapo._hecho:
-			arana.global_position = CENTRO + Vector3(0, 0, -17)
-	var pasos := []
-	for i in 6:
-		pasos = await _un_combo(9.0, se_fue)
-		if pasos[0] == "manotazo":
-			break
-	_ver("si se aleja del manotazo, va directo al salto", pasos == ["manotazo", "salto"], pasos)
 	arana.vida.inmortal = false
 
 
@@ -580,13 +509,15 @@ func _parte_pelea() -> void:
 	sapo.ataca = true
 	var usados := {}
 	var antes := ""
-	for i in 60 * 120:
+	for i in 100 * 120:
 		await physics_frame
 		if sapo.ataque != antes and sapo.ataque != "":
 			usados[sapo.ataque] = usados.get(sapo.ataque, 0) + 1
 		antes = sapo.ataque
 		if sapo.estomago.adentro:
 			_buscar_la_llaga()
+		elif i % 600 == 0 and not sapo._volando and not sapo._agarrada:  # vuelve a media distancia: a lo lejos no hay lengua
+			arana.colocar(sapo.global_position + (Vector3.ZERO - sapo.global_position).normalized() * 14.0)
 		elif i % 240 == 0:
 			arana.direccion = Vector2.from_angle(i * 0.37) if i % 480 else Vector2.ZERO
 	arana.direccion = Vector2.ZERO

@@ -1,15 +1,16 @@
 extends SceneTree
-## Filma los combos del sapo, uno por uno, con el nombre escrito arriba. La araña desvía los manotazos. Con --write-movie sale un video:
+## Filma las frases del sapo, uno por uno, con el nombre escrito arriba. La araña desvía los manotazos. Con --write-movie sale un video:
 ## godot --path juego --fixed-fps 30 --write-movie SALIDA.avi --script res://jefes/sapo/pruebas/capturar_combos_sapo.gd
 ## Con "-- 0", "-- 1"... filma solo esa toma.
 
 ## Título, pasos, a qué distancia arranca la araña, y si está enojado.
 const TOMAS := [
-	["De cerca: manotazo, manotazo y salto", ["manotazo", "manotazo", "salto"], 9.0, false],
-	["A media distancia: tambor y lengua", ["golpe_tambor", "lengua"], 15.0, false],
-	["De lejos: tambor, tambor y golpe doble", ["golpe_tambor", "golpe_tambor", "golpe_doble"], 22.0, false],
-	["Enojado: redoble y lengua", ["redoble", "lengua"], 15.0, true],
-	["Enojado: dos saltos seguidos", ["salto", "salto"], 12.0, true],
+	["De cerca, y termina con el doble tamborazo", ["seco", "seco", "seco", "doble"], 9.0, false],
+	["A media distancia, y termina con la lengua", ["seco", "seco", "grave", "lengua"], 15.0, false],
+	["De lejos", ["seco", "grave", "seco", "doble"], 22.0, false],
+	["Con lluvia: el tercer golpe no llega", ["seco", "grave", "silencio", "lengua"], 14.0, true],
+	["Con lluvia: redoble y lengua", ["redoble", "lengua"], 15.0, true],
+	["Con lluvia: dos saltos seguidos", ["salto", "salto"], 12.0, true],
 ]
 
 var arana: Arana
@@ -75,8 +76,8 @@ func _filmar() -> void:
 		arana.colocar(Vector3(2, 0, 8.0 - toma[2]))
 		arana.rotation.y = 0.0
 		_sigue = (sapo.global_position + arana.global_position) / 2.0
-		sapo._combo = toma[1].duplicate()
-		sapo._combo_largo = true
+		sapo._combo.assign(toma[1])
+		sapo._combo_largo = false
 		sapo._descanso = 0.6
 		sapo.ataca = true
 		var pidio := false

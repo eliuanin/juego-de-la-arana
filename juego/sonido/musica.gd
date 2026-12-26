@@ -114,6 +114,14 @@ func objetivo(capa: String) -> float:
 	return db + (TAPADO if _tapado and db > APAGADA else 0.0)
 
 
+## En qué segundo va, para pegar a compás (sapo.gd). -1: no hay música, o no suena (las pruebas sin parlantes).
+func lugar() -> float:
+	if _capas.is_empty() or termino or AudioServer.get_driver_name() == "Dummy":
+		return -1.0
+	var p: AudioStreamPlayer = _capas.values()[0]
+	return p.get_playback_position() + AudioServer.get_time_since_last_mix() if p.playing else -1.0
+
+
 func _fase_del_jefe() -> int:
 	if "fase" in jefe:
 		return jefe.fase

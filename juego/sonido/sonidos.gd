@@ -17,6 +17,7 @@ const NIVEL := {
 	"escorpion_veneno": -4.0, "escorpion_veneno_cae": -5.0, "escorpion_agarra": -3.0, "escorpion_cruza": -4.0, "cria": -9.0, "cria_muere": -6.0,
 	"tambor": -4.0, "tambor_doble": -3.0, "sapo_cae": -2.0,
 	"sapo_tambor": -4.0, "sapo_tambor_doble": -3.0, "sapo_croa": -5.0, "sapo_aplasta": -1.0, "sapo_furia": 0.0, "sapo_muerte": -2.0,
+	"sapo_seco": -1.0, "sapo_grave": 0.0, "sapo_piedra": -2.0,
 	"sapo_rebota": -4.0, "estomago": -6.0, "boton": -8.0, "portal": -7.0, "victoria": -5.0, "derrota": -5.0,
 	"desierto": -11.0, "estanque": -8.0, "casa": -9.0, "rafaga": -13.0, "gota": -13.0, "bambu": -13.0, "madera_cruje": -16.0,
 }

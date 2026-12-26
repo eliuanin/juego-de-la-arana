@@ -65,6 +65,8 @@ const PARPADO_COLOR := Color("7d7f41")
 
 ## Mientras la lanza no se le ve también la de adentro de la boca.
 var lengua_afuera := false
+## De 0 a 1: colorado y latiendo, mientras está inflado.
+var alarma := 0.0
 
 var animacion: AnimationPlayer
 var _huesos: Skeleton3D
@@ -92,6 +94,11 @@ var _proximo_parpadeo := 2.0
 var _parpados: Array[Node3D] = []
 var _baja_parpado := 0.0
 var _encaje := 0.0
+var _congela := INF          # en qué segundo de la animación se queda quieto
+var _tono := Color.WHITE     # el color de la piel, sin los destellos
+var _pintado := Color.WHITE
+var _alarma := 0.0
+var _fase_alarma := 0.0
 var _entrecerrado := 0.0
 var _azar := RandomNumberGenerator.new()
 
@@ -131,7 +138,10 @@ func _physics_process(delta: float) -> void:
 		_pisar(delta)
 		_caminar()
 	_huesos.reset_bone_poses()  # los gestos se suman a la animación, no a los del cuadro anterior
-	animacion.advance(_sin_pasarse(delta))
+	if animacion.current_animation == "" or animacion.current_animation_position < _congela:
+		animacion.advance(_sin_pasarse(delta))
+	else:
+		animacion.advance(0.0)
 	_estirado = lerpf(_estirado, estirado, 1.0 - exp(-14.0 * delta))
 	var ancho := 1.0 / sqrt(_estirado)
 	_inflado = lerpf(_inflado, inflado, 1.0 - exp(-7.0 * delta))
@@ -286,6 +296,13 @@ func _gestos(delta: float) -> void:
 		meta = clampf(atan2(l.x, l.z), -CABEZA_GIRO, CABEZA_GIRO)
 	_giro = move_toward(_giro, meta, CABEZA_RAPIDEZ * delta * maxf(absf(meta - _giro), 0.15))
 	_encaje = maxf(_encaje - delta * 1.6, 0.0)
+	_alarma = move_toward(_alarma, alarma, delta * 4.0)
+	var color := _tono.lerp(Color(1.7, 0.42, 0.34), _alarma * (0.55 + 0.35 * sin(_vueltas_alarma(delta))))
+	color = color.lerp(Color(1.9, 1.75, 1.5), 0.6 * smoothstep(0.86, 1.0, _encaje))  # le entró: destella
+	if color != _pintado:
+		_pintado = color
+		for m in _pieles:
+			m.set_shader_parameter("color", color)
 	var pecho := Quaternion(Vector3.LEFT, 0.025 * lleno + 0.06 * _encaje)
 	_huesos.set_bone_pose_rotation(_pecho, _huesos.get_bone_pose_rotation(_pecho) * pecho)
 	var cabeza := Quaternion(Vector3.UP, _giro) * Quaternion(Vector3.LEFT, -0.02 * lleno)
@@ -313,9 +330,15 @@ func _gestos(delta: float) -> void:
 		_huesos.set_bone_pose_scale(ojo, Vector3(1.0, 1.0 - 0.88 * cerrado, 1.0))
 
 
+func _vueltas_alarma(delta: float) -> float:
+	_fase_alarma = fmod(_fase_alarma + delta * 18.0, TAU)
+	return _fase_alarma
+
+
 ## Pasa una animación y después sigue con "despues". Vacío: se queda en el último cuadro.
 ## "desde" la arranca ya empezada, en segundos de la animación.
 func hacer(nombre: String, despues := REPOSO, mezcla := MEZCLA, rapidez := 1.0, desde := 0.0) -> void:
+	_congela = INF
 	animacion.clear_queue()
 	if animacion.current_animation == nombre:
 		animacion.stop(true)  # si es la misma otra vez, arranca de nuevo
@@ -324,6 +347,11 @@ func hacer(nombre: String, despues := REPOSO, mezcla := MEZCLA, rapidez := 1.0, 
 		animacion.seek(desde)
 	if despues != "":
 		animacion.queue(despues)
+
+
+## Se queda con el gesto a medio hacer, desde ese segundo de la animación, hasta que haga otra cosa.
+func congelar(en: float) -> void:
+	_congela = en
 
 
 ## Le pegaron: apenas se acomoda y suelta el aire.
@@ -374,6 +402,7 @@ func latir() -> void:
 ## Suelta lo que esté haciendo y vuelve a respirar.
 func descansar() -> void:
 	animacion.clear_queue()
+	_congela = INF
 	animacion.play(REPOSO, 0.4)
 	estirado = 1.0
 	inflado = 0.0
@@ -388,8 +417,7 @@ func temblar() -> void:
 func enojarse() -> void:
 	agitado = true
 	entrecerrado = 1.0
-	for m in _pieles:
-		create_tween().tween_method(func(c: Color) -> void: m.set_shader_parameter("color", c), Color.WHITE, ENOJADO, 0.6)
+	create_tween().tween_property(self, "_tono", ENOJADO, 0.6)
 
 
 func duracion(nombre: String) -> float:

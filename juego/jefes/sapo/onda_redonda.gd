@@ -26,6 +26,11 @@ var alto := 1.6
 var color := Color("e39a35")
 var autor: Node3D
 var radio := DESDE
+var velocidad := VELOCIDAD
+## La del doble tamborazo: saltada a último momento, lo deja abierto (sapo.gd).
+var llave := false
+## La araña ya desvió la caída que la hizo: a ella no le pega.
+var perdona := false
 
 var _paso := false       # ya cruzó a la araña: no le vuelve a pegar
 var _hasta := 0.0
@@ -51,9 +56,9 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if _filas < SOMBRA_ALTURAS:
 		_mirar_filas(FILAS_POR_CUADRO)
-	radio += VELOCIDAD * delta
+	radio += velocidad * delta
 	_pintar()
-	if not _paso:
+	if not _paso and not perdona:
 		_buscar()
 	if radio > _hasta:
 		queue_free()
@@ -66,6 +71,8 @@ func _buscar() -> void:
 	var lejos := arana.global_position.distance_to(global_position)
 	if radio - ANCHO / 2.0 > lejos:
 		_paso = true
+		if autor is Sapo and not arana.pegada and not _tapada(arana) and Respuesta.acierta(arana, Respuesta.Cual.SALTAR, Vector3.ZERO, 0.0, 0.0):
+			(autor as Sapo).al_ser_saltada(self, arana)
 	elif radio + ANCHO / 2.0 >= lejos and (arana.pegada or not arana.en_aire) and not _tapada(arana):
 		_paso = true
 		var golpe := Golpe.new(dano, fuerza, autor)

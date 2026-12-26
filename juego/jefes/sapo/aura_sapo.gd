@@ -2,7 +2,8 @@ class_name AuraSapo
 extends MeshInstance3D
 ## La fuerza que junta el sapo antes de pegar, igual que el ataque cargado de la araña (arana/aura_carga.gd): hilos que
 ## se meten en la mano levantada, agua que le arde encima, el sello del tambor girando en el piso y un brillo justo
-## antes del golpe. Al pegar revienta (salpicadura.gd). Celeste en el tambor, el redoble y el manotazo; ámbar en el doble y el salto.
+## antes del golpe. Al pegar revienta (salpicadura.gd). Celeste en el tambor, el redoble y el manotazo; ámbar
+## en las ondas redondas y el salto; rosa, en la boca, antes de la lengua. El color dice cómo se contesta, igual que el sonido.
 ## Es solo dibujo: le pregunta a sapo.gd cuánto le falta para pegar.
 
 const TINTA := Color(0.106, 0.071, 0.094)
@@ -10,6 +11,8 @@ const AGUA := Color(0.16, 0.72, 0.76)
 const AGUA_CLARA := Color(0.80, 1.0, 0.96)
 const ORO := Color(1.0, 0.66, 0.16)
 const ORO_CLARO := Color(1.0, 0.97, 0.84)
+const ROSA := Color(0.95, 0.30, 0.42)
+const ROSA_CLARO := Color(1.0, 0.86, 0.86)
 
 ## Dónde está el tambor, y el tamaño del sello del piso debajo de él y debajo del cuerpo (en el salto).
 const TAMBOR := Vector3(0, 0.12, 5.9)
@@ -19,6 +22,7 @@ const SELLO_CUERPO := 7.4
 const EMPIEZA := 0.22
 const BRILLA := 0.74
 const BRILLO_DURA := 0.30
+const BRILLA_BOCA := 0.35     # la lengua no carga nada en la mano: avisa antes
 const HILOS := 26
 const PUNTAS := 11
 
@@ -62,10 +66,11 @@ func _process(delta: float) -> void:
 	_brillo += delta
 	var carga := sapo.carga()
 	if carga > 0.0:
-		_ambar = sapo.ataque in ["golpe_doble", "salto"]
+		_ambar = sapo.ataque in ["grave", "doble", "salto"]
 	var meta := clampf((carga - EMPIEZA) / (BRILLA - EMPIEZA), 0.0, 1.0)
 	_junta = meta if meta > _junta else move_toward(_junta, meta, 7.0 * delta)
-	if _antes < BRILLA and carga >= BRILLA:
+	var brilla := BRILLA_BOCA if sapo.ataque == "lengua" else BRILLA
+	if _antes < brilla and carga >= brilla:
 		_brillo = 0.0
 	_antes = carga
 	_dibujar_sello()
@@ -81,6 +86,12 @@ func _process(delta: float) -> void:
 			_dibujar_fuego(donde, cam)
 		if _brillo < BRILLO_DURA:
 			_dibujar_brillo(donde, cam)
+	if sapo.ataque == "lengua":
+		var boca: Vector3 = sapo.modelo.lugar_boca()
+		if _junta > 0.0:
+			_dibujar_hilos(boca, cam.global_position)
+		if _brillo < BRILLO_DURA:
+			_dibujar_brillo(boca, cam, 4.0)
 	if sapo.ataque == "salto" and _junta > 0.0:
 		_dibujar_hilos(sapo.global_position + Vector3.UP * 2.0, cam.global_position, 2.2)
 	_triangulo(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Color(0, 0, 0, 0))  # una superficie vacía da error
@@ -109,7 +120,7 @@ func caer() -> void:
 func _dibujar_sello() -> void:
 	for i in 2:
 		_sellos[i].visible = _junta > 0.0 and i == int(_ambar)
-	if _junta <= 0.0 or sapo.ataque == "manotazo":  # el sello es del tambor
+	if _junta <= 0.0 or sapo.ataque in ["manotazo", "lengua"]:  # el sello es del tambor
 		for sello in _sellos:
 			sello.hide()
 		return
@@ -158,9 +169,9 @@ func _dibujar_hilos(donde: Vector3, ojo: Vector3, agranda := 1.0) -> void:
 
 
 ## El aviso: un brillo de cuatro puntas en la mano.
-func _dibujar_brillo(donde: Vector3, cam: Camera3D) -> void:
+func _dibujar_brillo(donde: Vector3, cam: Camera3D, adelante := 1.4) -> void:
 	var s := _brillo / BRILLO_DURA
-	donde += (cam.global_position - donde).normalized() * 1.4
+	donde += (cam.global_position - donde).normalized() * adelante
 	var tamano := 4.4 * sin(minf(s * 1.5, 1.0) * PI)
 	var x := cam.global_basis.x.rotated(cam.global_basis.z, 0.4 + s * 0.9)
 	var y := cam.global_basis.z.cross(x)
@@ -173,11 +184,11 @@ func _dibujar_brillo(donde: Vector3, cam: Camera3D) -> void:
 
 
 func _color() -> Color:
-	return ORO if _ambar else AGUA
+	return ROSA if sapo.ataque == "lengua" else ORO if _ambar else AGUA
 
 
 func _claro() -> Color:
-	return ORO_CLARO if _ambar else AGUA_CLARA
+	return ROSA_CLARO if sapo.ataque == "lengua" else ORO_CLARO if _ambar else AGUA_CLARA
 
 
 func _triangulo(a: Vector3, b: Vector3, c: Vector3, color: Color) -> void:

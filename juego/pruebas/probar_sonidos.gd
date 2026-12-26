@@ -142,10 +142,10 @@ func _probar() -> void:
 	arana.controlada = false
 	arana.vida.inmortal = true
 	sapo.ataca = false
-	for nombre: String in ["golpe_tambor", "golpe_doble", "salto", "inflar"]:
+	for nombre: String in ["golpe_tambor", "grave", "salto", "inflar"]:
 		sapo.atacar(nombre)
 		await _pasos(480)
-	_comprobar(_sonaron(["sapo_tambor", "sapo_tambor_doble", "sapo_salta", "sapo_aplasta", "sapo_infla", "sapo_desinfla"]), "tambores, salto e inflada")
+	_comprobar(_sonaron(["sapo_seco", "sapo_grave", "sapo_tambor", "sapo_tambor_doble", "sapo_salta", "sapo_aplasta", "sapo_infla", "sapo_desinfla"]), "tambores, salto e inflada")
 	arana.global_position = sapo.to_global(Vector3(0, 0, 14))
 	sapo.atacar("lengua")
 	await _pasos(300)
