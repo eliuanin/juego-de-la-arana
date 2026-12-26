@@ -132,7 +132,7 @@ func _probar() -> void:
 	_comprobar(arana.katana.golpe == KatanaArana.CLAVADA and arana.katana.en_corte() and toques == 0, "cayendo de alto clava en seguida y baja clavando (altura %.1f, golpe %d, toques %d)" % [arana.global_position.y, arana.katana.golpe, toques])
 	await _esperar(1.0)
 	# y ahora con el escorpión abajo
-	await _colocar(Vector3(3, ALTO_RAMA, -1.24), Vector3.FORWARD)
+	await _colocar(Vector3(3, ALTO_RAMA, -0.24), Vector3.FORWARD)
 	arana.direccion = Vector2(0, -1)
 	arana.salto.pedir()
 	await _esperar(0.25)

@@ -144,8 +144,8 @@ const AGARRA := 1.6
 const SUELTA := 1.2
 ## El corte cayendo pega más cuanto más alto venía: a partir de esta altura sobre el piso empieza a
 ## sumar (un salto común no llega), cada metro más suma esto, y como mucho multiplica por TOPE_CAIDA
-## (desde los 7 metros).
-const CAIDA_DESDE := 2.0
+## (desde los 7,6 metros).
+const CAIDA_DESDE := 2.6
 const CAIDA_POR_METRO := 0.2
 const TOPE_CAIDA := 2.0
 ## Encajada: en el aire, queriendo caer, y sin moverse más que esto en este tiempo. Ahí se la saca a un lugar libre.

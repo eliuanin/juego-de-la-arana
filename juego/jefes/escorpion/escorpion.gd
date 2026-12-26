@@ -59,7 +59,7 @@ const CAPA_ESCENARIO := 32
 ## Todo lo que le corta el paso menos la araña.
 const SIN_ARANA := CAPAS_ESTORBO & ~2
 ## Más arriba que esto la araña está fuera de alcance. Saltando desde el piso no llega.
-const ALTO_FUERA := 2.2
+const ALTO_FUERA := 2.8
 ## Qué tan rápido recula mientras avisa, si tiene a la araña demasiado cerca para ese ataque.
 const RECULA := 4.0
 ## Cuánto se le vencen las patas cuando le desvían un golpe: baja a donde llega la katana de la araña.
