@@ -246,7 +246,7 @@ func _parte_lengua() -> void:
 			if not listo[0] and sapo._t > Sapo.LENGUA_AVISO + (lejos - 3.5) / LenguaSapo.SALE - 0.09:
 				listo[0] = true
 				arana.desvio.pedir())
-		_ver("  desviada, la guarda y sigue como si nada", desvios == 1 and golpes == 0 and sapo._descanso <= Sapo.DESCANSO.lengua and not sapo._lengua.visible, desvios)
+		_ver("  desviada, no le entra", desvios == 1 and golpes == 0, desvios)
 		sapo.postura.reponer()
 	await _ataque("lengua", CENTRO + Vector3(0, 0, -25))
 	_ver("más lejos no llega", golpes == 0, golpes)

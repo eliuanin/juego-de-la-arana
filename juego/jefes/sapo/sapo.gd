@@ -82,6 +82,14 @@ const LLAVE_PESA := 3.0
 const POSTURA_CHICO := 0.5
 ## Con la lengua pegada al piso queda abierto este rato, si todavía le quedaba postura.
 const PEGADA_ABRE := 2.4
+## Si le desvían la lengua con F queda bobo este rato, con la lengua colgando (pedido de DrSaper). Menos que
+## pegada, y sin que se le pueda clavar la katana: esquivarla con la lluvia sigue rindiendo más.
+const BOBO := 2.0
+## La lengua le queda tirada sobre el tambor, con la punta colgando del borde: dónde (visto desde el sapo), cuánto se le
+## hamaca, y cuánto antes de reponerse se la traga.
+const BOBO_CUELGA := Vector3(0, 2.2, 8.7)
+const BOBO_HAMACA := 0.9
+const BOBO_TRAGA := 0.25
 ## En los que no van con el pulso: cuánto después de pegar arranca lo que sigue.
 const ENCADENA := {"salto": 0.6, "redoble": 0.5}
 ## Cuánto descansa al terminar la frase.
@@ -120,8 +128,6 @@ const DESCANSO := {"grave": 0.9, "doble": 1.0, "silencio": 0.5, "golpe_tambor": 
 const PIEDRA_DANO := 0.5
 const PIEDRA_DESDE := 1.2
 const PIEDRA_EMPUJA := 5.0
-## Cuántas veces muestra cada consejo, por pelea.
-const CONSEJOS := 3
 ## Cuánto gira por segundo, en radianes: es pesado, y corriendo alrededor o con una telaraña se le gana el costado.
 ## Gira siempre dando pasos (modelo_sapo.gd): empuja cuando tiene una pata en el aire y casi se frena al apoyarla.
 const GIRO := 0.7
@@ -233,7 +239,6 @@ var _reloj := 0.0
 var _ritmo := 1.0          # con qué rapidez va el golpe de tambor en curso
 var _numero := 0           # por qué golpe del redoble va
 var _telon := ColorRect.new()
-var _consejo := Label.new()
 var estomago := EstomagoSapo.new()
 var _golpe_lengua: Golpe
 var _combo: Array = []            # lo que falta del combo en curso
@@ -245,8 +250,8 @@ var _solo_f := 0                  # cuántos seguidos le desviaron sin contestar
 var _lengua_paso := false         # ya se miró si la lengua pasó de largo
 var _con_llave := false           # lo que le acaban de esquivar o saltar es la llave
 var _pegada := false              # tiene la lengua pegada al piso
+var _bobo := false                # le desviaron la lengua y le cuelga
 var _burbuja := MeshInstance3D.new()
-var _dichos := {}                 # cuántas veces mostró cada consejo
 var _mano := "L"                  # con cuál pega
 var _lengua := LenguaSapo.new()
 var _sombra := MeshInstance3D.new()
@@ -353,6 +358,8 @@ func _physics_process(delta: float) -> void:
 		"descubierto":
 			if _pegada:
 				_tironear(delta)
+			elif _bobo:
+				_babear(delta)
 			if _despedido:
 				_salir_despedido()
 			if _t >= POSTURA_ROTA:
@@ -1022,11 +1029,36 @@ func _contestada(arana: Arana) -> void:
 	Impacto.esquive(arana.get_parent(), arana.global_position + Vector3.UP * 1.2)
 
 
-## Le desviaron un golpe: no lo frena, y solo con eso tampoco pierde la postura.
-func al_ser_desviado(_golpe: Golpe) -> void:
+## Le desviaron un golpe: no lo frena, y solo con eso tampoco pierde la postura. Menos la lengua, que lo deja bobo.
+func al_ser_desviado(golpe: Golpe) -> void:
 	_solo_f += 1
 	if ataque != "descubierto":
 		_gastar_sin_romper(POSTURA_CHICO if "redoble" in [ataque, ataque_anterior] else 1.0)
+	if golpe == _golpe_lengua and ataque == "lengua":
+		_quedar_bobo()
+
+
+## La lengua le rebota: cabezazo atrás, y queda mareado con la lengua colgando.
+func _quedar_bobo() -> void:
+	var punta := _lengua.punta
+	_perder_postura()
+	_rematado = true
+	_t = POSTURA_ROTA - BOBO
+	_bobo = true
+	_lengua.colgar(punta)
+
+
+func _babear(delta: float) -> void:
+	var boca: Vector3 = modelo.lugar_boca()
+	if _t > POSTURA_ROTA - BOBO_TRAGA:
+		_lengua.despegar()
+	else:
+		_lengua.colgar(_lengua.punta, to_global(BOBO_CUELGA + Vector3.RIGHT * sin((_t - POSTURA_ROTA) * 5.0) * BOBO_HAMACA))
+	_lengua.actualizar(delta, boca)
+	if _t >= POSTURA_ROTA:
+		_bobo = false
+		_lengua.guardar()
+		modelo.hacer("lengua_fin", modelo.REPOSO, 0.08)
 
 
 ## Lo que no es la llave lo deja al borde, y ahí se queda.
@@ -1046,6 +1078,7 @@ func _perder_postura() -> void:
 	_rematado = false
 	_sin_postura = false
 	_pegada = false
+	_bobo = false
 	_lengua.guardar()
 	_agarrada = false
 	inflado = false
@@ -1153,8 +1186,6 @@ func _tragar() -> void:
 		_tapar()
 		Sonidos.tocar(self, "sapo_traga")
 		estomago.entrar(arana)
-		_consejo.text = "¡CORTÁ PARA SALIR!"
-		_consejo.show()
 
 
 func _escupir() -> void:
@@ -1163,7 +1194,6 @@ func _escupir() -> void:
 	var sale := _lugar_para_ella(_plano(global_basis.z), 11.0)
 	var lugar := Vector3(global_position.x + sale.x, 0.0, global_position.z + sale.y)
 	_tapar()
-	_consejo.hide()
 	estomago.salir(lugar, rotation.y + PI, self)
 	Sonidos.tocar(self, "sapo_escupe")
 	get_tree().call_group("camara_accion", "sacudir", 0.35)
@@ -1190,14 +1220,6 @@ func _armar_telon() -> void:
 	_telon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_telon.modulate.a = 0.0
 	capa.add_child(_telon)
-	_consejo.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 110)
-	_consejo.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_consejo.add_theme_font_size_override("font_size", 36)
-	_consejo.add_theme_color_override("font_color", Color(1, 0.97, 0.88))
-	_consejo.add_theme_color_override("font_outline_color", Color("1b1218"))
-	_consejo.add_theme_constant_override("outline_size", 10)
-	_consejo.hide()
-	capa.add_child(_consejo)
 	add_child(capa)
 
 
@@ -1215,7 +1237,6 @@ func _inflar() -> void:
 		_espera_inflar = INFLAR_CADA
 		_hartos.clear()
 		Sonidos.tocar(self, "sapo_infla", 4.0)
-		_aconsejar("inflado", "¡SE INFLÓ! NO LE PEGUES: REBOTA", 2.2)
 	if _t >= INFLAR_AVISO + INFLAR_AGUANTA:
 		modelo.inflado = 0.0
 		modelo.hacer("desinflar")
@@ -1234,14 +1255,12 @@ func _defender(golpe: Golpe) -> Golpe.Resultado:
 		_pinchar.call_deferred()
 	elif inflado:
 		golpe.suena_desviado = "sapo_rebota"
-		_aconsejar("rebota", "¡REBOTA! ESPERÁ A QUE SE DESINFLE, O PEGALE FUERTE", 2.2)
 		_rebotar.call_deferred(golpe.autor, minf(golpe.dano * REBOTE_PARTE, REBOTE_TOPE))
 		return Golpe.Resultado.DESVIADO
 	if not golpe.de_lejos and en_la_piedra(golpe.punto):  # la katana contra la piedra entra poco
 		golpe.dano *= PIEDRA_DANO
 		golpe.suena = "sapo_piedra"
 		golpe.duro = true
-		_aconsejar("piedra", "LA PIEDRA LO CUIDA: PEGALE DEL OTRO LADO", 2.2)
 		_frenar_katana.call_deferred(golpe.autor)
 	return Golpe.Resultado.RECIBIDO
 
@@ -1419,18 +1438,6 @@ func _armar_burbuja() -> void:
 	_burbuja.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_burbuja.hide()
 	add_child(_burbuja)
-
-
-## Un cartel corto abajo, las primeras veces.
-func _aconsejar(cual: String, texto: String, segundos: float) -> void:
-	if estomago.adentro or _consejo.visible or _dichos.get(cual, 0) >= CONSEJOS:
-		return
-	_dichos[cual] = _dichos.get(cual, 0) + 1
-	_consejo.text = texto
-	_consejo.show()
-	get_tree().create_timer(segundos, false).timeout.connect(func() -> void:
-		if not estomago.adentro:
-			_consejo.hide())
 
 
 func _armar_sombra() -> void:

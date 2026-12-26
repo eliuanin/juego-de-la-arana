@@ -17,6 +17,9 @@ const CORTA := Vector2(0.06, 0.09)
 const TIJERA_LLEGA := 3.5
 ## Lo mismo para el gancho, que se esquiva con un dash al costado.
 const GANCHO_LLEGA := 7.0
+## Dónde se le tocan las hoces al cruzarlas, y cuánto le brillan cuando ya le dieron los tres cortes.
+const CRUZA_HOJAS := Vector3(0, 2.6, 1.4)
+const HARTA := 0.45
 ## Hasta dónde se acerca, y cuánto puede estirar cada avance si la araña quedó lejos.
 const CERCA := 2.0
 const CERCA_FASE2 := 5.2
@@ -78,6 +81,9 @@ var _filos := {}
 var _brillos := {}
 var _luces := {}            # las hojas encendidas
 var _enciende := 0.0
+var _harta := 0.0
+var _brasas := CPUParticles3D.new()
+var _carril := MeshInstance3D.new()
 var _largo := {}            # cuánto avanza cada tramo, medido cuando arranca
 ## De 0 a 1, qué tan seguido amaga y cambia el final, por fase.
 var fintas := [0.3, 0.4]
@@ -91,7 +97,7 @@ var _aguanta := 0.0         # cuánto le queda quieta en el amague
 var _final := []            # en qué momento deja la cadena, y con cuál sigue
 var _golpe: Golpe
 var _cual := -1
-var _avisos := []           # lo que brilla antes de salir: [cuándo, con qué hoja, si es rojo]
+var _avisos := []           # lo que brilla antes de salir: [cuándo, con qué hoja, si es rojo, si va al ras]
 ## El último cruce: cuánto le falta quieta. La cuenta no corre si la araña está arriba de algo (mantis.gd).
 var espera := 0.0
 
@@ -110,6 +116,7 @@ func _ready() -> void:
 		add_child(_brillos[lado])
 		_luces[lado] = _hoja_de_luz()
 		add_child(_luces[lado])
+	_armar_senales()
 
 
 func empezar(cual: String) -> void:
@@ -142,8 +149,6 @@ func _anunciar(cuanto: float) -> void:
 	if a:
 		_enciende = APAGA + (cuanto if a.has("posa") else ENCIENDE)
 		Sonidos.tocar(mantis, a.suena[0], a.suena[1], a.suena[2])
-	if AtaquesMantis.CONSEJOS.has(nombre):
-		mantis.consejo.decir.callv(AtaquesMantis.CONSEJOS[nombre])
 	if a.has("posa"):
 		_posa = cuanto
 		t = maxf(t, a.posa)
@@ -155,6 +160,7 @@ func _cargar(cual: String, desde: float) -> void:
 	_terminar_golpe()
 	_aguanta = 0.0
 	_posa = 0.0
+	_harta = 0.0
 	nombre = cual
 	_datos = AtaquesMantis.datos(cual)
 	var anima: String = _datos.get("anima", cual)
@@ -164,7 +170,7 @@ func _cargar(cual: String, desde: float) -> void:
 		_avisos.append([g[0], g[1], _roja(g)])
 	for s: Array in _datos.get("suelta", []):
 		if s.size() > 3:
-			_avisos.append([s[0], s[3], s[1] == "baja"])
+			_avisos.append([s[0], s[3], s[1] == "baja", s[1] == "baja"])
 	_avisos.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	t = desde if desde >= 0.0 else _datos.get("desde", 0.0)
 	_hecho.clear()
@@ -264,6 +270,7 @@ func cortar() -> void:
 	for lado: String in _brillos:
 		_brillos[lado].hide()
 		_luces[lado].hide()
+	_senalar(false, 0.0)
 	mantis.modelo.atacar("reposo", 0.2)
 
 
@@ -275,6 +282,11 @@ func quieta() -> void:
 		_filos[lado].mover(h[0], h[1])
 		_brillos[lado].hide()
 		_luces[lado].hide()
+	if _harta > 0.0:
+		_harta -= mantis.get_physics_process_delta_time()
+		for lado: String in _filos:
+			_brillos[lado].mostrar(mantis.modelo.hoja(lado, true)[1], CREMA, _harta / HARTA)
+	_senalar(false, 0.0)
 
 
 ## Un golpe fuerte que termina con las hojas abajo raja el piso.
@@ -367,6 +379,9 @@ func _mover_hojas() -> void:
 	if _cual >= 0:  # las suyas taparían a la araña
 		for z in zonas:
 			z.collision_layer = 0
+	var raspa := false
+	var carril := 0.0
+	var tuerce := 0.0
 	for lado: String in _filos:
 		var h := mantis.modelo.hoja(lado, true)
 		if mantis.fase == 2:
@@ -385,6 +400,13 @@ func _mover_hojas() -> void:
 				color = ROJO if a[2] else CREMA
 				if a[2] and _toca("aviso rojo", 0.0):
 					Sonidos.tocar(mantis, "chispazo", 10.0, 0.5)
+				if a.size() > 3 and a[3]:
+					raspa = true
+				elif a[2] and nombre == "gancho":
+					carril = brilla
+					for g: Array in _datos.golpes:
+						if g[0] == a[0] and g.size() > 3:
+							tuerce = g[3]
 		if _aguanta > 0.0:  # el amague: brilla y se apaga
 			brilla = 0.0
 			for a: Array in _avisos:
@@ -394,8 +416,78 @@ func _mover_hojas() -> void:
 						brilla = 0.75 * maxf(1.0 - (AMAGA - _aguanta) / AMAGA_BRILLA, 0.0)
 					break
 		_brillos[lado].mostrar(h[1], color, brilla)
+	_senalar(raspa, carril, tuerce)
 	for z in zonas:
 		z.collision_layer = Mantis.CAPA_ZONAS
+
+
+## Lo rojo dice en el piso cómo se contesta. La medialuna baja: una hilera de brasas al ras, del ancho que va a barrer.
+## El gancho: una franja angosta hacia adelante, por donde va a pasar.
+func _senalar(raspa: bool, carril: float, tuerce := 0.0) -> void:
+	_brasas.emitting = raspa
+	if raspa and _toca("raspa", 0.0):
+		Sonidos.tocar(mantis, "guardia", 6.0, 0.45)
+	_carril.visible = carril > 0.0
+	var largo := maxf(carril, 0.01) * GANCHO_LLEGA
+	var hacia := Basis(Vector3.UP, tuerce)
+	_carril.transform = Transform3D(hacia * Basis.from_scale(Vector3(1.0, 1.0, largo)), hacia * Vector3(0, 0.04, 0.8 + largo / 2.0))
+
+
+func _armar_senales() -> void:
+	var brasa := SphereMesh.new()
+	brasa.radius = 0.5
+	brasa.height = 1.6
+	brasa.radial_segments = 6
+	brasa.rings = 3
+	var fuego := StandardMaterial3D.new()
+	fuego.albedo_color = Color(0.9, 0.2, 0.1)
+	fuego.emission_enabled = true
+	fuego.emission = ROJO
+	fuego.emission_energy_multiplier = 1.4
+	brasa.material = fuego
+	_brasas.mesh = brasa
+	_brasas.amount = 110
+	_brasas.lifetime = 0.4
+	_brasas.local_coords = false
+	_brasas.emitting = false
+	_brasas.direction = Vector3.UP
+	_brasas.spread = 75.0
+	_brasas.initial_velocity_min = 1.5
+	_brasas.initial_velocity_max = 4.0
+	_brasas.gravity = Vector3(0, -14, 0)
+	_brasas.scale_amount_min = 0.09
+	_brasas.scale_amount_max = 0.24
+	_brasas.particle_flag_align_y = true
+	_brasas.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_brasas.emission_box_extents = Vector3(EfectoHoz.LUNA.x, 0.03, 0.12)
+	_brasas.position = Vector3(0, 0.1, 2.2)
+	_brasas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_brasas)
+	var franja := BoxMesh.new()
+	franja.size = Vector3(1.5, 0.01, 1.0)
+	var rojo := StandardMaterial3D.new()
+	rojo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rojo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rojo.albedo_color = Color(EfectoHoz.ROJO, 0.55)
+	_carril.mesh = franja
+	_carril.material_override = rojo
+	_carril.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_carril.hide()
+	add_child(_carril)
+
+
+## Cruza las hoces delante de la cara: chispazo donde se tocan.
+func chocar_hojas() -> void:
+	var golpe := Golpe.new(0.0, 1.0, mantis)
+	golpe.resultado = Golpe.Resultado.GUARDIA
+	golpe.punto = mantis.to_global(CRUZA_HOJAS)
+	Impacto.mostrar(mantis.get_parent(), golpe)
+
+
+## Las hojas se le encienden un momento.
+func encender_hojas() -> void:
+	_harta = HARTA
+	Sonidos.tocar(mantis, "guardia", 2.0, 1.7)
 
 
 func _hoja_de_luz() -> MeshInstance3D:

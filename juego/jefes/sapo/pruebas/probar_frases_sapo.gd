@@ -2,7 +2,7 @@ extends SceneTree
 ## Las frases del sapo: que los golpes caigan parejos sobre el pulso, que avise siempre igual, que todo se pueda desviar, y que
 ## solo la llave bien contestada le rompa la postura.
 ## godot --headless --path juego --fixed-fps 120 --script res://jefes/sapo/pruebas/probar_frases_sapo.gd
-## Con "-- pulso", "-- contestar", "-- llaves", "-- avisos" o "-- solo_f" corre solo esa parte.
+## Con "-- pulso", "-- contestar", "-- llaves", "-- avisos", "-- bobo" o "-- solo_f" corre solo esa parte.
 
 const CENTRO := Vector3(0, 0, 6)
 
@@ -29,7 +29,7 @@ func _esperar(segundos: float) -> void:
 
 func _probar() -> void:
 	var partes := OS.get_cmdline_user_args()
-	for parte: String in ["pulso", "contestar", "llaves", "avisos", "solo_f"]:
+	for parte: String in ["pulso", "contestar", "llaves", "avisos", "solo_f", "bobo"]:
 		if partes.is_empty() or parte in partes:
 			print("-- ", parte)
 			var e: Node3D = load("res://terrarios/pelea_sapo.tscn").instantiate()
@@ -217,6 +217,30 @@ func _parte_llaves() -> void:
 		_ver("  queda abierto lo que tiene que quedar y la guarda", absf(abierto - (Sapo.POSTURA_ROTA if borde else Sapo.PEGADA_ABRE)) < 0.35 and not sapo._lengua.visible, "%.2f s" % abierto)
 
 
+## Desviarle la lengua con F lo deja bobo, con la lengua colgando: se le puede pegar, pero no clavarle la katana.
+func _parte_bobo() -> void:
+	for fase: int in [1, 2]:
+		if fase == 2:
+			await _enojar()
+		for borde: bool in [false, true]:
+			sapo.postura.gastada = 5.0 if borde else 0.0
+			await _contestar("lengua", 14.0, "f", 0.08)
+			var bobo: bool = sapo.ataque == "descubierto" and sapo._lengua.paso == LenguaSapo.Paso.COLGANDO and sapo._lengua.visible
+			_ver("fase %d%s: desviada con F queda bobo, sin remate" % [fase, " al borde" if borde else ""], bobo and golpes == 0 and desvios == 1 and not sapo.se_remata(), [sapo.ataque, golpes, desvios])
+			await _esperar(0.5)
+			var punta := sapo._lengua.punta - sapo.global_position
+			_ver("  la lengua le cuelga sobre el tambor", punta.y < 2.7 and sapo.to_local(sapo._lengua.punta).z > 7.5, punta)
+			var tenia := sapo.vida.actual
+			sapo.vida.recibir(Golpe.new(10.0, 1.0, null))
+			_ver("  y se le puede pegar", sapo.vida.actual < tenia, tenia - sapo.vida.actual)
+			var falta := Sapo.POSTURA_ROTA - sapo._t
+			await _esperar(falta - 0.1)
+			_ver("  dura lo que tiene que durar", sapo.ataque == "descubierto")
+			await _esperar(0.3)
+			_ver("  después se la traga y sigue", sapo.ataque == "" and not sapo._lengua.visible and not sapo._bobo, sapo.ataque)
+			await _esperar(1.0)
+
+
 ## La piedra y el inflado se tienen que entender.
 func _parte_avisos() -> void:
 	await _acomodar(9.0)
@@ -227,20 +251,19 @@ func _parte_avisos() -> void:
 	golpe.punto = arana.global_position.move_toward(sapo.global_position, 2.0) + Vector3.UP
 	var antes := sapo.vida.actual
 	sapo.vida.recibir(golpe)
-	_ver("en la piedra: duele la mitad, suena a piedra y lo dice", golpe.duro and golpe.suena == "sapo_piedra" and is_equal_approx(antes - sapo.vida.actual, 10.0) and sapo._consejo.visible, sapo._consejo.text)
+	_ver("en la piedra: duele la mitad, suena a piedra", golpe.duro and golpe.suena == "sapo_piedra" and is_equal_approx(antes - sapo.vida.actual, 10.0), antes - sapo.vida.actual)
 	await process_frame
 	_ver("  y la araña sale para atrás", arana.velocity.length() > 3.0, arana.velocity.length())
 	await _esperar(2.5)
-	_ver("  el cartel se va", not sapo._consejo.visible)
 	golpe = Golpe.new(20.0, 1.0, arana)
 	arana.colocar(CENTRO - sapo.global_basis.x * 8.0)
 	await _esperar(0.3)
 	golpe.punto = arana.global_position.move_toward(sapo.global_position, 2.0) + Vector3.UP
 	sapo.vida.recibir(golpe)
-	_ver("del otro lado entra entero y sin cartel", not golpe.duro and not sapo._consejo.visible)
+	_ver("del otro lado entra entero", not golpe.duro)
 	sapo.atacar("inflar")
 	await _esperar(0.7)
-	_ver("inflado: burbuja, colorado y cartel", sapo._burbuja.visible and sapo.modelo.alarma == 1.0 and sapo._consejo.visible, sapo._consejo.text)
+	_ver("inflado: burbuja y colorado", sapo._burbuja.visible and sapo.modelo.alarma == 1.0)
 	await _esperar(4.0)
 	_ver("  desinflado no queda nada", not sapo._burbuja.visible and sapo.modelo.alarma == 0.0 and sapo.modelo._alarma == 0.0)
 
