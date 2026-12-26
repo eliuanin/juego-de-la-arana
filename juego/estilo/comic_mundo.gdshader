@@ -9,6 +9,8 @@ uniform vec3 color : source_color = vec3(1.0);
 uniform bool facetas = false;
 uniform bool por_ejes = false;
 uniform float escala = 0.16;
+// La altura del piso donde se apoya, para ensuciar de sombra lo que tiene pegado.
+uniform float suelo = 0.0;
 // Luces chicas pintadas: x, y, z y alcance (0 = apagada). Las pone EstiloMundo.poner_focos().
 uniform vec4 focos[4];
 uniform vec3 color_foco : source_color = vec3(1.0, 0.56, 0.22);
@@ -38,7 +40,7 @@ void fragment() {
 	}
 	c *= color;
 	// pegado al piso se ensucia de sombra, así cada cosa apoya
-	c *= mix(vec3(0.60, 0.56, 0.70), vec3(1.0), max(smoothstep(-0.1, 1.1, lugar.y), step(0.72, normal_mundo.y)));
+	c *= mix(vec3(0.60, 0.56, 0.70), vec3(1.0), max(smoothstep(-0.1, 1.1, lugar.y - suelo), step(0.72, normal_mundo.y)));
 	ALBEDO = c;
 	vec3 n_mundo = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	EMISSION = c * color_rebote * 0.32 * clamp(0.35 - n_mundo.y, 0.0, 1.0) * (1.0 - smoothstep(1.0, 11.0, lugar.y));
