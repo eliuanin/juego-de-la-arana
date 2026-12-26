@@ -14,6 +14,8 @@ var desviable := true      ## falso = ni desvío ni guardia sirven (la tenaza de
 var de_lejos := false     ## algo que tiró (el veneno): desviarlo no le gasta la postura
 ## Entra aunque la araña esté en el respiro de otro golpe: los que rematan un combo rápido. Igual se desvía y se esquiva.
 var remata := false
+## El remate en el lomo (arana/remate.gd): no hay defensa que valga, y nunca mata.
+var clava := false
 ## Daño que sigue entrando de a poco después del golpe, en total (el aguijón cargado del escorpión).
 var veneno := 0.0
 var resultado := Resultado.RECIBIDO

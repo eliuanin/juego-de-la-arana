@@ -33,7 +33,7 @@ script = ExtResource("1")
 
 [node name="Vida" type="Node" parent="."]
 script = ExtResource("4")
-maxima = 800.0
+maxima = 920.0
 
 [node name="Pecho" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.9, 0)

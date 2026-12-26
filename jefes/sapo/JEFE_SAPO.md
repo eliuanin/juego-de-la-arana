@@ -47,6 +47,7 @@ Pelea con combos fijos (`COMBOS` y `COMBOS_FURIA` en `sapo.gd`), para que se pue
 
 - Si la araña se escapa del manotazo, pasa directo al salto. Si la lengua no llega, hace el golpe doble; si ya la tiene encima, un manotazo.
 - Nunca repite el mismo combo tres veces. Inflarse queda aparte: contra quien le pega mucho de cerca.
+- Tiene 920 de vida y aguanta 6 desvíos. Sin postura queda 3 s descubierto, y la araña le puede clavar la katana en el lomo (`juego/arana/remate.gd`): saca el 20% de la vida (184) y no mata.
 - El combo se corta si pierde la postura, si se la traga o cuando ruge al enojarse.
 - El manotazo hace 14 y se desvía (gasta postura); pega a los 0,70 s, a menos de 11 del centro, del lado de la mano. Por atrás no llega.
 - Enojado hace todo un 25% más rápido, también el salto y la lengua. Con la lluvia, del salto se sale con un dash: corriendo mojada no alcanza.

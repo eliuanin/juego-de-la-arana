@@ -132,6 +132,9 @@ const HARTO_RATO := 5.0
 
 ## Cuánto queda descubierto cuando pierde la postura: mareado, con la lengua afuera, sin girar ni atacar.
 const POSTURA_ROTA := 3.0
+## Dónde le entra la katana del remate, y cuánto más lejos le llega la araña por lo grande que es.
+const LOMO := Vector3(0.8, 6.9, -0.2)
+const ANCHO_REMATE := 8.0
 
 ## Enojado: desde qué parte de la vida, y cuánto más rápido hace todo.
 const FURIA_DESDE := 0.5
@@ -163,6 +166,7 @@ var _volando := false
 var _alto := SALTO_ALTO     # hasta dónde sube en este salto
 var _dura := SALTO_VUELO    # cuánto está en el aire
 var _agarrada := false
+var _rematado := false          # ya le clavaron la katana en este descuido
 var enojado := false
 var inflado := false       # los cortes le rebotan
 var _sin_postura := false  # la perdió, y todavía no cayó
@@ -665,7 +669,7 @@ func _hacer_lugar() -> void:
 ## la trajo la telaraña), la escupe enseguida para afuera, como cuando él le cae encima. Así nunca queda atrapada.
 func _sacarla_de_adentro() -> void:
 	var arana := _rival()
-	if not arana or _volando or _agarrada or estomago.adentro or ataque == "tragar":
+	if not arana or arana.agarrada or _volando or _agarrada or estomago.adentro or ataque == "tragar":
 		return
 	if not adentro_del_cuerpo(arana.global_position):
 		return
@@ -777,6 +781,7 @@ func al_ser_desviado(_golpe: Golpe) -> void:
 
 
 func _perder_postura() -> void:
+	_rematado = false
 	_sin_postura = false
 	_lengua.guardar()
 	_agarrada = false
@@ -791,9 +796,32 @@ func _perder_postura() -> void:
 	get_tree().call_group("camara_accion", "sacudir", 0.25)
 
 
+## Lo que pide el remate de la araña (arana/remate.gd). El lomo queda atrás de la cabeza.
+func se_remata() -> bool:
+	return ataque == "descubierto" and not _rematado and vida.actual > 1.0
+
+
+func lomo() -> Vector3:
+	return to_global(LOMO)
+
+
+func ancho_remate() -> float:
+	return ANCHO_REMATE
+
+
+func salida_remate() -> float:
+	return PI  # para atrás
+
+
+func dejarse_rematar() -> void:
+	_rematado = true
+	_t = POSTURA_ROTA - RemateArana.DURA - RemateArana.REPONE
+	_enderezarse(RemateArana.DURA + RemateArana.REPONE)
+
+
 func _enderezarse(espera: float) -> void:
 	get_tree().create_timer(espera, false).timeout.connect(func() -> void:
-		if vida.actual > 0.0 and ataque in ["", "descubierto"] and modelo.animacion.current_animation == "mareado":
+		if vida.actual > 0.0 and (ataque == "" or ataque == "descubierto" and _t >= POSTURA_ROTA - 0.1) and modelo.animacion.current_animation == "mareado":
 			modelo.descansar())
 
 
@@ -925,8 +953,11 @@ func _rebotar(arana: Arana, dano: float) -> void:
 
 # ---- enojarse
 
-func _al_golpear(_golpe: Golpe) -> void:
+func _al_golpear(golpe: Golpe) -> void:
 	modelo.encajar()
+	if golpe.clava:
+		modelo.temblar()
+		Sonidos.tocar(self, "sapo_croa", 4.0, 0.65)
 	_hartos.append(_reloj)
 	if _hartos.size() > HARTO_GOLPES:
 		_hartos.pop_front()

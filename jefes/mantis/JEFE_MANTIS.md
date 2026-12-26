@@ -32,7 +32,7 @@ Según el dibujo de DrSaper: pierde los dos brazos, las mangas quedan vacías, l
 - Se entra por el círculo violeta del terrario de la casa: `juego/terrarios/pelea_mantis.tscn`. La arena es `arena_tatami.tscn`.
 - Personalidad elegida por DrSaper: entre asesina callada y maestra con honor.
 - `entrada_mantis.gd`: la presentación. Una neblina densa cubre casi toda la arena y ella aparece cerca, con los ojos encendidos; acecha, se va caminando hacia atrás y espera en guardia. Al empezar de nuevo solo inclina la cabeza.
-- `mantis.gd`: la mide caminando en círculo, acecha agazapada, se le aparece al lado de golpe y vuelve a su distancia. Recibe golpes (400 de vida, provisorio) y a media vida pasa a la fase 2, donde hace lo mismo más rápido.
+- `mantis.gd`: la mide caminando en círculo, acecha agazapada, se le aparece al lado de golpe y vuelve a su distancia. Recibe golpes (460 de vida) y a media vida pasa a la fase 2, donde hace lo mismo más rápido.
 - `cambio_mantis.gd`: el cambio de fase, 4,8 segundos (los tiempos y los empujones están arriba del archivo). Empuja a la araña sin sacarle vida, se le caen los brazos y queda vencida; la arena se oscurece, se le encienden los ojos en rojo, junta violeta y estallan las hoces con otro empujón; las cruza en el aire y sigue. Mientras dura no le baja la vida, ni con golpes ni con veneno, y de la fase 1 no se la puede matar de un golpe. Se filma con `filmar_mantis.gd -- CARPETA 6.5 cambio [costado]`.
 - `modelo_mantis.gd`: el aspecto, la mirada, los pies que pisan y la transformación.
 - Pruebas: `pruebas/probar_mantis.gd`, `pruebas/capturar_mantis.gd` y `pruebas/filmar_mantis.gd`.
@@ -107,7 +107,8 @@ y los daños; `efecto_hoz.gd`, las medialunas y las hoces del piso. Los números
 - **Fintas** (`FINTAS`): el 40% de los ataques (55% en la fase 2) frena un golpe con las hojas arriba, brilla un instante,
   espera entre 0,35 y 0,65 s y recién pega, con su aviso de siempre. Mientras amaga la sigue girando.
 - **Finales** (`FINALES`): el 45% de las cadenas (55% en la fase 2) sigue con otra a mitad de camino.
-- **Postura**: aguanta 3. Desviarle un golpe fuerte gasta 1, uno de los chicos 0,3. Al perderla queda 2,4 s descubierta.
+- **Postura**: aguanta 3. Desviarle un golpe fuerte gasta 1, uno de los chicos 0,3. Al perderla queda 2,4 s descubierta, y la araña le puede
+  clavar la katana en la espalda (`juego/arana/remate.gd`): saca el 20% de la vida (92) y no mata.
 - **Honor**: si le desvían el remate inclina la cabeza; si vence a la araña, la despide con una reverencia.
 
 Pruebas: `probar_ataques_mantis.gd -- golpes|desvio|varia|cubre|caida|pegada|lejos|pelea` (se pueden correr a la vez) y `probar_mantis.gd`.

@@ -36,7 +36,7 @@ func _capturar(destino: String) -> void:
 	cam.make_current()
 	await _esperar(1.0)
 	await _foto(destino, "fase1")
-	mantis.vida.actual = 205.0
+	mantis.vida.actual = 235.0
 	mantis.vida.recibir(Golpe.new(10.0))
 	await _esperar(0.3)
 	await _foto(destino, "caen")

@@ -192,6 +192,8 @@ var _cabeza_abajo := false
 @onready var estamina: EstaminaArana = $Estamina
 @onready var seda: SedaArana = $Seda
 @onready var moscas: MoscasArana = $Moscas
+## El golpe fuerte contra un jefe que perdió la postura.
+var remate := RemateArana.new()
 
 var _mira := Vector2.ZERO      # hacia dónde sale el golpe o la telaraña
 var _mirando := 0.0            # cuánto falta para volver a mirar hacia donde camina
@@ -210,6 +212,7 @@ var _choque_aire := ConvexPolygonShape3D.new()
 
 func _ready() -> void:
 	add_to_group("aranas")
+	add_child(remate)
 	_armar_choque_aire()
 	katana.cortando.connect(_impulsar)
 	katana.filo.impacto.connect(func(_z: ZonaGolpeable, _g: Golpe) -> void: _ayuda_lista = true)
@@ -236,6 +239,8 @@ func _physics_process(delta: float) -> void:
 	if controlada:
 		_leer_controles()
 	if agarrada:
+		if remate.activo():
+			remate.actualizar(delta)
 		_estar_agarrada(delta)
 		return
 	_lanzada = _lanzada and en_aire and not _enganchada and not pegada
@@ -662,6 +667,7 @@ func _al_golpear(golpe: Golpe) -> void:
 
 ## Pone a la araña en un lugar, parada y sin nada en curso.
 func colocar(lugar: Vector3) -> void:
+	remate.jefe = null
 	_dejar_de_atravesar()
 	global_position = lugar
 	velocity = Vector3.ZERO
@@ -713,8 +719,9 @@ func lanzar(vuelo: Vector3, de: CharacterBody3D, a_salvo := true) -> void:
 	agarrada = false
 	_lanzada = a_salvo
 	velocity = vuelo
-	_atraviesa = de
-	add_collision_exception_with(de)
+	if de:
+		_atraviesa = de
+		add_collision_exception_with(de)
 	_aturdida = ATURDIDA
 
 
@@ -1361,8 +1368,11 @@ func _apuntar_ataque(cam: Camera3D) -> void:
 
 
 ## Atacar. Trepada a una pared o al techo, se despega y el golpe sale en caída: cuanto más alto, más fuerte.
-## Sin estamina para ese golpe se queda pegada.
+## Sin estamina para ese golpe se queda pegada. Con un jefe descubierto a tiro, sale el remate, que no gasta.
 func pedir_ataque() -> void:
+	if not moscas.comiendo() and remate.probar():
+		_giro_ataque = INF
+		return
 	if pegada:
 		if moscas.comiendo() or not estamina.alcanza(KatanaArana.GOLPES[KatanaArana.EN_CAIDA].estamina):
 			return
