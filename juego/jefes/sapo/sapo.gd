@@ -1,13 +1,15 @@
 class_name Sapo
 extends CharacterBody3D
-## El sapo del tambor. Mira a la araña y elige entre sus ataques:
+## El sapo del tambor. Pelea con combos fijos, que se eligen según a qué distancia está la araña (COMBOS): los pasos van
+## uno atrás del otro y recién al final descansa. Sus ataques:
 ## - golpe_tambor: una onda recta hacia donde está parada (onda_recta.gd). Se esquiva al costado.
 ## - golpe_doble: tres ondas rectas en abanico. Se pasa entre dos, o saltando.
 ## - salto: cae sobre la sombra que marca el piso y larga una onda redonda fuerte (onda_redonda.gd). Se salta.
 ##   En el aire no lo frena nada, pero siempre cae donde entra (_planear_salto).
 ## - lengua: si la agarra, la arrastra hasta él (lengua.gd). Se esquiva al costado o se desvía.
-## Desviarle la lengua o las ondas le gasta la postura (combate/postura.gd): cuando la pierde queda descubierto.
+## Desviarle la lengua, las ondas o el manotazo le gasta la postura (combate/postura.gd): cuando la pierde queda descubierto.
 ##   Cada tanto, además se la traga: hay que cortar para salir de la panza (estomago_sapo.gd).
+## - manotazo: de cerca, la palma contra el piso al costado del tambor donde está ella. Se desvía, o se sale de abajo.
 ## - inflar: infla la panza y los cortes rebotan contra quien pega. Hay que esperar a que se desinfle.
 ## Con menos de media vida se enoja: hace todo más rápido y suma el redoble, cinco golpes de tambor seguidos,
 ## cada uno más rápido que el anterior.
@@ -28,6 +30,41 @@ const TAMBORES := {
 	"golpe_doble": {"pega": 1.4, "abanico": [-36.0, 0.0, 36.0], "dano": 12.0, "fuerza": 1.0, "ambar": true,
 		"sonido": "sapo_tambor_doble"},
 }
+
+## Los combos, según la distancia, y cuánto pesa cada uno al elegir. El primero de cada lista es el de siempre.
+const CERCA := 11.0
+const MEDIA := 20.0
+const COMBOS := {
+	"cerca": [[["manotazo", "manotazo", "salto"], 3.0], [["salto"], 1.0]],
+	"media": [[["golpe_tambor", "lengua"], 3.0], [["golpe_tambor", "golpe_tambor", "golpe_doble"], 1.5]],
+	"lejos": [[["golpe_tambor", "golpe_tambor", "golpe_doble"], 3.0], [["salto"], 1.5]],
+}
+## Enojado: el redoble termina en la lengua, y salta dos veces seguidas.
+const COMBOS_FURIA := {
+	"cerca": [[["manotazo", "manotazo", "salto"], 3.0], [["salto", "salto"], 1.5]],
+	"media": [[["redoble", "lengua"], 3.0], [["golpe_tambor", "lengua"], 1.5], [["salto", "salto"], 1.0]],
+	"lejos": [[["golpe_tambor", "golpe_tambor", "golpe_doble"], 2.0], [["salto", "salto"], 2.0], [["redoble", "lengua"], 1.0]],
+}
+## En medio de un combo no espera a que termine la animación: cuánto después de pegar arranca lo que sigue.
+const ENCADENA := {"golpe_tambor": 0.45, "golpe_doble": 0.7, "manotazo": 0.4, "salto": 0.6, "redoble": 0.5}
+## Cuánto espera como mucho para quedar de frente antes del paso que sigue, y cuánto descansa al terminar el combo.
+const COMBO_GIRA := 0.6
+const COMBO_DESCANSO := 1.8
+
+## Manotazo: cuándo pega la palma, cuánto dura todo, y a quién alcanza: hasta esa distancia del centro, parada para
+## ese lado (el ángulo, desde el frente) y a menos de esa altura.
+const MANOTAZO_PEGA := 0.7
+const MANOTAZO_DURA := 1.65
+const MANOTAZO_ALCANCE := 11.0
+const MANOTAZO_ANGULO := 1.35
+const MANOTAZO_CRUZA := 0.35       # cuánto alcanza para el lado de la otra mano
+const MANOTAZO_ALTO := 2.2
+const MANOTAZO_DANO := 14.0
+## Dónde cae la palma del costado izquierdo (el derecho es el espejo).
+const MANOTAZO_CAE := Vector3(6.4, 0.1, 3.4)
+## Cuánto se corre del frente al apuntar, para que ella quede debajo de la mano.
+const MANOTAZO_LADO := 0.65
+
 ## Cuánto antes del golpe deja de apuntar: lo que se mueva después, ya no lo sigue.
 const APUNTA_HASTA := 0.25
 ## Dónde nace la onda, en el piso o a la altura del parche si la araña está arriba.
@@ -42,7 +79,7 @@ const SALUDO_TAMBOR := 6.0
 const SALUDO := 6.8
 const SALUDO_ESPERA := 1.2
 const DESCANSO := {"golpe_tambor": 0.7, "golpe_doble": 1.0, "salto": 1.6, "lengua": 1.0,
-	"inflar": 1.4, "redoble": 1.8, "tragar": 2.6}
+	"manotazo": 0.9, "inflar": 1.4, "redoble": 1.8, "tragar": 2.6}
 ## El costado izquierdo (+X) es de piedra: un corte de katana ahí hace esta parte del daño. Desde dónde empieza.
 const PIEDRA_DANO := 0.5
 const PIEDRA_DESDE := 1.2
@@ -114,6 +151,7 @@ const RUGIDO := 1.1
 var presentandose := false
 var _saludo: Tween
 var ataque := ""           ## vacío = descansando
+var ataque_anterior := ""
 var azar := RandomNumberGenerator.new()
 var _t := 0.0
 var _descanso := ARRANQUE
@@ -138,7 +176,10 @@ var _telon := ColorRect.new()
 var _consejo := Label.new()
 var estomago := EstomagoSapo.new()
 var _golpe_lengua: Golpe
-var _anteriores: Array[String] = []
+var _combo: Array = []            # lo que falta del combo en curso
+var _combo_largo := false         # era de más de un paso: al final descansa más
+var _anteriores: Array = []       # los dos últimos combos, para no repetir tres veces
+var _mano := "L"                  # con cuál pega
 var _lengua := LenguaSapo.new()
 var _sombra := MeshInstance3D.new()
 var _aura := AuraSapo.new()
@@ -228,6 +269,8 @@ func _physics_process(delta: float) -> void:
 			_redoblar(delta)
 		"tragar":
 			_tragar()
+		"manotazo":
+			_dar_manotazo(delta)
 		"descubierto":
 			if _t >= POSTURA_ROTA:
 				_terminar(0.4)
@@ -245,49 +288,69 @@ func _descansar(delta: float) -> void:
 	modelo.girando = falta > 0.12
 	if _descanso > 0.0:
 		return
-	var elegido := _elegir(arana)
-	if elegido in ["salto", "inflar"] or falta < DE_FRENTE:
-		atacar(elegido)
+	if _combo.is_empty():
+		_combo = _elegir(arana).duplicate()
+		_combo_largo = _combo.size() > 1
+	var paso := _ajustar(_combo[0], arana, falta)
+	if paso in ["salto", "inflar"] or falta < (1.0 if paso == "manotazo" else DE_FRENTE) or (_combo_largo and _descanso < -COMBO_GIRA):
+		_combo.pop_front()
+		atacar(paso)
 
 
-## Según la distancia: cerca prefiere saltar o la lengua; lejos, el tambor o acercarse de un salto.
-func _elegir(arana: Arana) -> String:
-	var lejos := _plano(arana.global_position - global_position).length()
-	var pesos := {"golpe_tambor": 3.0, "golpe_doble": 2.0, "salto": 1.6}
-	if lejos < 11.0:
-		pesos.golpe_tambor = 1.5
-		pesos.golpe_doble = 1.0
-		pesos.salto = 2.5
-	elif lejos > 28.0:
-		pesos.salto = 4.0
-	if lejos > 10.5 and lejos < LENGUA_ALCANCE - 1.0 and arana.global_position.y < 6.0:
-		pesos.lengua = 2.5
+## Qué combo hace, según a qué distancia está. Si le pegan mucho de cerca, se infla.
+func _elegir(arana: Arana) -> Array:
+	var lejos := _lejos(arana)
 	if lejos < 12.0 and _espera_inflar <= 0.0:
-		pesos.inflar = 1.5
-		if _hartos.filter(func(t: float) -> bool: return _reloj - t < HARTO_RATO).size() >= HARTO_GOLPES:
-			return "inflar"
-	if enojado:
-		pesos.redoble = 3.5
+		if _hartos.filter(func(t: float) -> bool: return _reloj - t < HARTO_RATO).size() >= HARTO_GOLPES or azar.randf() < 0.25:
+			return ["inflar"]
+	var donde := "cerca" if lejos < CERCA else "media" if lejos < MEDIA else "lejos"
+	var opciones: Array = (COMBOS_FURIA if enojado else COMBOS)[donde]
 	# nunca tres veces seguidas lo mismo
 	if _anteriores.size() == 2 and _anteriores[0] == _anteriores[1]:
-		pesos.erase(_anteriores[0])
+		opciones = opciones.filter(func(o: Array) -> bool: return o[0] != _anteriores[0])
 	var suma := 0.0
-	for p: float in pesos.values():
-		suma += p
+	for o: Array in opciones:
+		suma += o[1]
 	var n := azar.randf() * suma
-	for nombre: String in pesos:
-		n -= pesos[nombre]
+	var elegido: Array = opciones.back()[0]
+	for o: Array in opciones:
+		n -= o[1]
 		if n <= 0.0:
-			return nombre
-	return pesos.keys().back()
+			elegido = o[0]
+			break
+	_anteriores.append(elegido)
+	if _anteriores.size() > 2:
+		_anteriores.pop_front()
+	return elegido
+
+
+## El combo es siempre el mismo, pero no pega al aire: si ella se escapó del manotazo salta, y si la lengua no
+## llega (o ya la tiene encima) cambia ese paso.
+func _ajustar(paso: String, arana: Arana, falta: float) -> String:
+	var lejos := _lejos(arana)
+	var alta := arana.global_position.y - global_position.y
+	match paso:
+		"manotazo":
+			if lejos > MANOTAZO_ALCANCE + 1.0 or alta > MANOTAZO_ALTO or (falta > MANOTAZO_ANGULO and _descanso < -COMBO_GIRA):
+				_combo.assign(["salto"])
+				return "salto"
+		"lengua":
+			if lejos < LENGUA_TRAE + 0.5:
+				return "manotazo"
+			if lejos > LENGUA_ALCANCE - 0.5 or alta > 6.0:
+				return "golpe_doble"
+	return paso
+
+
+func _lejos(arana: Arana) -> float:
+	return _plano(arana.global_position - global_position).length()
 
 
 ## Empieza un ataque ya mismo.
 func atacar(nombre: String) -> void:
-	_anteriores.append(nombre)
-	if _anteriores.size() > 2:
-		_anteriores.pop_front()
+	var seguido := ataque_anterior == nombre and _combo_largo
 	ataque = nombre
+	ataque_anterior = nombre
 	_t = 0.0
 	_hecho = false
 	_agarrada = false
@@ -297,20 +360,36 @@ func atacar(nombre: String) -> void:
 	_meta = arana.global_position if arana else to_global(Vector3(0, 0, 10))
 	if nombre == "lengua" or (nombre != "inflar" and randf() < 0.5):  # gruñe antes, pero no siempre
 		Sonidos.tocar(self, "sapo_croa", 0.0, 1.12 if enojado else 1.0)
-	if TAMBORES.has(nombre):
-		_ritmo = _rapidez()
-		modelo.hacer(nombre, modelo.REPOSO, 0.15, _ritmo)
+	_ritmo = _rapidez()
 	match nombre:
+		"golpe_tambor":
+			_mano = "R" if seguido and _mano == "L" else "L"  # en un combo, una mano y la otra
+			modelo.hacer(_con_mano(nombre), modelo.REPOSO, 0.15, _ritmo)
+		"golpe_doble":
+			modelo.hacer(nombre, modelo.REPOSO, 0.15, _ritmo)
+		"manotazo":
+			_mano = "L" if to_local(_meta).x > 0.0 else "R"  # del lado donde está ella
+			modelo.hacer(_con_mano(nombre), modelo.REPOSO, 0.15, _ritmo)
 		"salto":
-			modelo.hacer("salto_carga", "")
+			modelo.hacer("salto_carga", "", 0.15, _ritmo)
 		"lengua":
-			modelo.hacer("lengua", "lengua_tira")
+			modelo.hacer("lengua", "lengua_tira", 0.15, _ritmo)
 		"inflar":
 			modelo.hacer("inflar", "inflado")
 
 
+## Termina el ataque y descansa. Con "descanso" (lo tragó, perdió la postura) el combo se corta ahí.
 func _terminar(descanso := -1.0) -> void:
-	_descanso = DESCANSO[ataque] * (FURIA_DESCANSO if enojado else 1.0) if descanso < 0.0 else descanso
+	if descanso >= 0.0 or _por_rugir:
+		_combo.clear()
+	if descanso >= 0.0:
+		_descanso = descanso
+	elif _combo.is_empty():
+		_descanso = maxf(DESCANSO[ataque], COMBO_DESCANSO if _combo_largo else 0.0) * (FURIA_DESCANSO if enojado else 1.0)
+	else:
+		_descanso = 0.0
+	if _combo.is_empty():
+		_combo_largo = false
 	ataque = ""
 	modelo.estirado = 1.0
 	if _por_rugir:
@@ -330,8 +409,49 @@ func _tocar(delta: float) -> void:
 		_aura.golpear(a.fuerza, a.ambar)
 		Sonidos.tocar(self, a.sonido)
 		get_tree().call_group("camara_accion", "sacudir", 0.10 * a.fuerza)
-	if _t >= modelo.duracion(ataque) / _ritmo:
+	if _t >= (modelo.duracion(ataque) if _combo.is_empty() else a.pega + ENCADENA[ataque]) / _ritmo:
 		_terminar()
+
+
+func _con_mano(animacion: String) -> String:
+	return animacion if _mano == "L" else animacion + "_R"
+
+
+## La palma contra el piso, del lado donde estaba ella.
+func _dar_manotazo(delta: float) -> void:
+	var lado := 1.0 if _mano == "L" else -1.0
+	var arana := _rival()
+	if arana and _t < MANOTAZO_PEGA / _ritmo - APUNTA_HASTA:  # no la deja de frente: la deja del lado de la mano
+		var d := _plano(arana.global_position - global_position)
+		if d.length() > 1.0:
+			rotation.y = rotate_toward(rotation.y, atan2(d.x, d.y) - lado * MANOTAZO_LADO, GIRO * delta)
+	if not _hecho and _t >= MANOTAZO_PEGA / _ritmo:
+		_hecho = true
+		var cae := to_global(MANOTAZO_CAE * Vector3(lado, 1.0, 1.0))
+		Salpicadura.corona(get_parent(), cae, 2.4, 2.4)
+		PisoRoto.golpear(get_parent(), cae, 4.0, false)
+		_aura.soltar()
+		Sonidos.tocar(self, "sapo_aplasta", -3.0, 1.25)
+		get_tree().call_group("camara_accion", "sacudir", 0.2)
+		_alcanzar_con_la_mano()
+	if _t >= (MANOTAZO_DURA if _combo.is_empty() else MANOTAZO_PEGA + ENCADENA.manotazo) / _ritmo:
+		_terminar()
+
+
+func _alcanzar_con_la_mano() -> void:
+	var arana := _rival()
+	if not arana or _lejos(arana) > MANOTAZO_ALCANCE or arana.global_position.y - global_position.y > MANOTAZO_ALTO:
+		return
+	var l := to_local(arana.global_position)
+	var lado := 1.0 if _mano == "L" else -1.0
+	var angulo := atan2(l.x * lado, l.z)  # positivo, para el lado de la mano; del otro lado llega apenas
+	if angulo > MANOTAZO_ANGULO or angulo < -MANOTAZO_CRUZA:
+		return
+	var golpe := Golpe.new(MANOTAZO_DANO, 1.4, self)
+	golpe.direccion = (arana.global_position - global_position).normalized()
+	golpe.punto = arana.global_position + Vector3.UP * 0.8
+	arana.vida.recibir(golpe)
+	Impacto.mostrar(get_parent(), golpe)
 
 
 ## Un tamborazo atrás del otro, cada vez más rápido. En cada uno vuelve a apuntar.
@@ -339,7 +459,7 @@ func _redoblar(delta: float) -> void:
 	var a: Dictionary = TAMBORES.golpe_tambor
 	var ritmo: float = REDOBLE[mini(_numero, REDOBLE.size() - 1)]
 	if _numero >= REDOBLE.size():
-		if _t >= 0.9:
+		if _t >= (0.9 if _combo.is_empty() else ENCADENA.redoble):
 			_terminar()
 		return
 	if not _hecho:
@@ -361,9 +481,11 @@ func _redoblar(delta: float) -> void:
 ## Cuánto lleva cargado del golpe que viene, de 0 a 1. 0 si no está por pegar con el tambor ni por saltar.
 func carga() -> float:
 	if ataque == "salto":
-		return 0.0 if _hecho else clampf(_t / SALTO_AVISO, 0.0, 1.0)
+		return 0.0 if _hecho else clampf(_t * _ritmo / SALTO_AVISO, 0.0, 1.0)
 	if ataque == "redoble":
 		return 0.0 if _numero >= REDOBLE.size() else clampf(_t * REDOBLE[_numero] / TAMBORES.golpe_tambor.pega, 0.0, 1.0)
+	if ataque == "manotazo" and not _hecho:
+		return clampf(_t * _ritmo / MANOTAZO_PEGA, 0.0, 1.0)
 	if TAMBORES.has(ataque) and not _hecho:
 		return clampf(_t * _ritmo / TAMBORES[ataque].pega, 0.0, 1.0)
 	return 0.0
@@ -372,8 +494,8 @@ func carga() -> float:
 ## Con qué manos va a pegar en el tambor.
 func manos() -> Array[String]:
 	match ataque:
-		"golpe_tambor":
-			return ["L"]
+		"golpe_tambor", "manotazo":
+			return [_mano]
 		"golpe_doble":
 			return ["L", "R"]
 		"redoble":
@@ -406,10 +528,10 @@ func _saltar() -> void:
 	if not _hecho:
 		modelo.estirado = 0.94
 		_apuntar(get_physics_process_delta_time())
-		if _t >= SALTO_AVISO:
+		if _t >= SALTO_AVISO / _ritmo:
 			_despegar()
 		return
-	var t := _t - SALTO_AVISO
+	var t := _t - SALTO_AVISO / _ritmo
 	var s := clampf(t / _dura, 0.0, 1.0)
 	if _volando:
 		global_position = _en_vuelo(t)
@@ -417,7 +539,7 @@ func _saltar() -> void:
 		(_sombra.material_override as ShaderMaterial).set_shader_parameter("lleno", s)
 		if s >= 1.0:
 			_caer()
-	elif t > _dura + 0.14:
+	elif t > _dura + (0.14 if _combo.is_empty() else ENCADENA.salto):
 		_terminar()
 
 
@@ -433,7 +555,7 @@ func _despegar() -> void:
 	_chocar(false)
 	_sombra.global_position = _cae_en + Vector3.UP * 0.07
 	_sombra.show()
-	modelo.hacer("salto_vuelo", "", 0.05)
+	modelo.hacer("salto_vuelo", "", 0.05, _ritmo)
 	Sonidos.tocar(self, "sapo_salta")
 
 
@@ -448,7 +570,7 @@ func _planear_salto() -> void:
 func _apuntar_vuelo(cae_en: Vector3) -> void:
 	_cae_en = cae_en
 	_meta = cae_en
-	_dura = SALTO_VUELO
+	_dura = SALTO_VUELO / _ritmo
 
 
 func _altura(s: float) -> float:
@@ -457,7 +579,7 @@ func _altura(s: float) -> float:
 
 ## Dónde está a los "t" segundos de despegar: el arco entero, de donde salió a donde cae.
 func _en_vuelo(t: float) -> Vector3:
-	var s := clampf(t / SALTO_VUELO, 0.0, 1.0)
+	var s := clampf(t / _dura, 0.0, 1.0)
 	return _desde.lerp(_meta, s) + Vector3.UP * _altura(s)
 
 
@@ -589,9 +711,9 @@ func _chocar(si: bool) -> void:
 
 func _lamer(delta: float) -> void:
 	if not _hecho:
-		if _t < LENGUA_AVISO - LENGUA_APUNTA_HASTA:
+		if _t < LENGUA_AVISO / _ritmo - LENGUA_APUNTA_HASTA:
 			_apuntar(delta)
-		if _t >= LENGUA_AVISO:
+		if _t >= LENGUA_AVISO / _ritmo:
 			_hecho = true
 			_tirar_lengua()
 		return
@@ -663,6 +785,7 @@ func _perder_postura() -> void:
 	modelo.hacer("postura_rota", "mareado", 0.08)
 	_enderezarse(POSTURA_ROTA)
 	ataque = "descubierto"
+	_combo.clear()
 	_t = 0.0
 	Sonidos.tocar(self, "sapo_croa", 3.0, 0.8)
 	get_tree().call_group("camara_accion", "sacudir", 0.25)
