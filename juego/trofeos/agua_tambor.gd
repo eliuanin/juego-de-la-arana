@@ -1,28 +1,30 @@
 class_name AguaTambor
-## Las piezas de agua del coletazo del tambor (ola, corona, estela, sello, gota), con sus colores.
+## Las piezas de agua del coletazo del tambor (ola, corona, gota, y el charco y el rastro del piso), con sus colores.
 ## Las usan la araña (combate/onda_tambor.gd) y el sapo (jefes/sapo/aura_sapo.gd y onda_recta.gd).
 ## El modelo sale de terrario/fuentes/trofeos/ola.py.
 
 const MODELO := preload("res://trofeos/ola.glb")
 const OLA := preload("res://trofeos/ola.gdshader")
 const ESPUMA := preload("res://trofeos/espuma.gdshader")
-const SELLO := preload("res://trofeos/sello.gdshader")
-const TINTA := Color(0.028, 0.017, 0.030)
-const CLARA := Color(0.27, 0.80, 0.80)
+const CHARCO := preload("res://trofeos/charco.gdshader")
 ## La misma agua en ámbar, para los golpes más fuertes del sapo.
-const AMBAR := Color("e39a35")
-const EN_AMBAR := {"hondo": Color(0.60, 0.19, 0.06), "medio": Color(0.86, 0.40, 0.09), "claro": Color(1.0, 0.66, 0.20),
+const EN_AMBAR := {"hondo": Color(0.60, 0.19, 0.06), "medio": Color(0.86, 0.40, 0.09), "claro": Color(0.98, 0.56, 0.12),
 	"veta": Color(1.0, 0.88, 0.58), "sombra": Color(0.96, 0.76, 0.46)}
 
 static var _mallas := {}
 static var _materiales := {}
 
 
-## Una pieza nueva, con sus colores puestos.
+## Una pieza nueva, con sus colores puestos. "charco" mide 1 de radio, y "rastro" va de 0 a 1 para atrás (-Z).
 static func pieza(nombre: String, ambar := false) -> MeshInstance3D:
 	var p := MeshInstance3D.new()
+	if nombre in ["charco", "rastro"]:
+		p.mesh = _plano(nombre)
+		p.material_override = _material(nombre, ambar)
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return p
 	p.mesh = _malla(nombre)
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if nombre in ["ola", "corona"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in p.mesh.get_surface_count():
 		p.set_surface_override_material(i, _material(p.mesh.surface_get_material(i).resource_name, ambar))
 	return p
@@ -34,7 +36,7 @@ static func forma(p: MeshInstance3D, nace: float, rompe: float) -> void:
 	p.set_blend_shape_value(p.find_blend_shape_by_name("rompe"), rompe * (1.0 - nace))
 
 
-## Cuánto se ve un dibujo plano (el sello, la estela), de 0 a 1.
+## Cuánto se ve el agua del piso (el charco, el rastro), de 0 a 1.
 static func aclarar(p: MeshInstance3D, alfa: float) -> void:
 	p.set_instance_shader_parameter("alfa", alfa)
 
@@ -62,8 +64,19 @@ static func gotas(ambar := false) -> CPUParticles3D:
 	return g
 
 
+static func _plano(nombre: String) -> Mesh:
+	if not _mallas.has(nombre):
+		var plano := PlaneMesh.new()
+		plano.size = Vector2(2.0, 2.0) if nombre == "charco" else Vector2(2.6, 1.0)
+		if nombre == "rastro":
+			plano.center_offset = Vector3(0, 0, -0.5)
+			plano.flip_faces = false
+		_mallas[nombre] = plano
+	return _mallas[nombre]
+
+
 static func _malla(nombre: String) -> Mesh:
-	if _mallas.is_empty():
+	if not _mallas.has("ola"):
 		var modelo := MODELO.instantiate()
 		for m: MeshInstance3D in modelo.find_children("*", "MeshInstance3D", true, false):
 			_mallas[String(m.name)] = m.mesh
@@ -91,15 +104,14 @@ static func _material(nombre: String, ambar := false) -> ShaderMaterial:
 			m.shader = OLA if nombre == "ola_agua" else ESPUMA
 			var borde := ShaderMaterial.new()
 			borde.shader = EstiloComic.TINTA
-			borde.set_shader_parameter("grosor", 2.6)
+			borde.set_shader_parameter("grosor", 1.5 if nombre == "ola_agua" else 1.0)
 			borde.set_shader_parameter("distancia_ref", 10.0)
 			m.next_pass = borde
-			if ambar:
-				for parte: String in EN_AMBAR:
-					m.set_shader_parameter(parte, EN_AMBAR[parte])
 		_:
-			m.shader = SELLO
-			m.set_shader_parameter("color", (AMBAR if ambar else CLARA) if nombre == "sello" else TINTA)
-			m.render_priority = 1 if nombre == "sello" else 0
+			m.shader = CHARCO
+			m.set_shader_parameter("rastro", nombre == "rastro")
+	if ambar:
+		for parte: String in EN_AMBAR:
+			m.set_shader_parameter(parte, EN_AMBAR[parte])
 	_materiales[clave] = m
 	return m

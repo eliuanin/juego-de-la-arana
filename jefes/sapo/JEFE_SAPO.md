@@ -74,10 +74,13 @@ Otras reglas:
 - Prueba: `pruebas/probar_giro_sapo.gd`. Video: `pruebas/capturar_giro_sapo.gd`.
 
 ## El agua de los golpes
-La misma del coletazo de la araña (`juego/trofeos/agua_tambor.gd`, modelada en `terrario/fuentes/trofeos/ola.py`): celeste en el tambor y el redoble, ámbar en el doble y el salto. Es solo dibujo.
-- `aura_sapo.gd`: lo que junta antes de pegar (fuego en la mano, hilos, sello en el piso, brillo de aviso).
-- `salpicadura.gd`: la explosión alrededor del tambor o del cuerpo, y la ola que se deshace.
-- `onda_recta.gd` y `onda_cresta.gdshader`: la ola que va para adelante y la redonda.
+Rehecha en la v1.41, porque DrSaper la veía "muy 2d": antes era color plano con vetas de tinta, sin luz ni sombra. Ahora recibe la luz del terrario, tiene reflejos y hace sombra. Es solo dibujo. Celeste en los golpes secos, ámbar en los graves y el salto, rosa en la lengua.
+- `juego/trofeos/agua.gdshaderinc`: el agua, compartida por todo lo demás (colores por profundidad y ondas chicas). La luz va en escalones, como el resto del juego.
+- `aura_sapo.gd` y `bola_agua.gdshader`: lo que junta antes de pegar, una bola de agua en la mano (o en la boca) con luz propia y gotas que se le meten. Se enciende justo antes del golpe.
+- `salpicadura.gd`: la copa de agua que revienta alrededor del tambor o del cuerpo, y la ola que se deshace. La copa y la ola se modelan en `terrario/fuentes/trofeos/ola.py`.
+- `juego/trofeos/charco.gdshader`: el agua del piso, el charco del tambor y el rastro de la ola.
+- `onda_redonda.gd`: el aro de agua (`onda_cresta.gdshader`), la espuma que lleva (`onda_espuma.gdshader`) y lo mojado en el piso y las paredes (`onda_pared.gdshader`). La forma está en `onda_forma.gdshaderinc`.
+- El coletazo de la araña usa las mismas piezas, así que cambia igual.
 
 ## Huesos
 - `raiz`, `cadera`, `pecho`, `cabeza`, `mandibula`, `lengua`, `ojo_L/R`

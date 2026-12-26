@@ -1,58 +1,44 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled;
-// La cresta de la onda en el piso. La malla es un aro de radio 1: acá se lleva a su tamaño.
-// UV.x: de adentro (0) a afuera (1). UV.y: altura.
+render_mode cull_disabled;
+// La onda redonda: un aro de agua que se abre por el piso. La malla trae el perfil y acá se lleva a su tamaño.
+// UV: el perfil. UV2: el recorrido (0 en el pie de atrás, 1 en el de adelante) y la vuelta.
 #include "res://jefes/sapo/onda_sombra.gdshaderinc"
-uniform float radio = 1.0;
-uniform float ancho = 1.3;
-uniform float alto = 0.75;
-uniform vec3 color : source_color = vec3(0.91, 0.52, 0.14);
-uniform vec3 hondo : source_color = vec3(0.60, 0.19, 0.06);
-uniform vec3 medio : source_color = vec3(0.86, 0.40, 0.09);
-uniform vec3 veta : source_color = vec3(1.0, 0.88, 0.58);
-const vec3 TINTA = vec3(0.028, 0.017, 0.030);
-const vec3 ESPUMA = vec3(1.0, 0.965, 0.870);
-uniform vec3 minimo = vec3(-100.0);
-uniform vec3 maximo = vec3(100.0);
+#include "res://jefes/sapo/onda_forma.gdshaderinc"
+#include "res://trofeos/agua.gdshaderinc"
 varying vec3 lugar;
-
-varying float giro;
-
-// Cuántos dibujos entran en la vuelta: al abrirse se duplican, así no se estiran.
-float vueltas(float medida) {
-	return floor(6.28318530718 * 4.0 / medida) * exp2(floor(log2(max(radio, 4.0) / 4.0)));
-}
+varying float espuma;
 
 void vertex() {
-	vec2 dir = normalize(VERTEX.xz);
-	giro = atan(dir.y, dir.x) / 6.28318530718 + 0.5;
-	float picos = 0.90 + 0.10 * sin(giro * 6.28318530718 * 34.0 + TIME * 9.0);
-	float r = radio + (UV.x - 0.5) * ancho;
-	VERTEX = vec3(dir.x * r, UV.y * alto * picos, dir.y * r);
+	float a = UV2.y;
+	VERTEX = en_onda(UV, a);
+	vec3 al_lado = en_onda(UV, a + 0.01) - VERTEX;
+	vec3 sube = normalize(vec3(cos(a) * NORMAL.x, NORMAL.y, sin(a) * NORMAL.x));
+	vec3 t = normalize(al_lado);
+	NORMAL = normalize(sube - t * dot(sube, t));
 	lugar = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
-	if (tapada(lugar)) {
+	if (tapada(lugar) || afuera(lugar)) {
 		discard;
 	}
-	if (any(lessThan(lugar, minimo)) || any(greaterThan(lugar, maximo))) {
-		discard;
-	}
-	// como ola.gdshader: honda abajo, clara arriba, vetas que suben y la espuma con lenguas que chorrean
 	float h = UV.y;
-	bool panza = UV2.x > 0.56;
-	vec3 c = mix(hondo, medio, step(0.28, h));
-	c = mix(c, color, step(panza ? 0.75 : 0.55, h));
-	float x = giro * vueltas(0.75);
-	float d = abs(fract(x) - 0.5);
-	float fina = 0.13 * smoothstep(-0.5, 0.5, sin(h * 6.0 - TIME * 13.0 + floor(x) * 2.4)) * smoothstep(0.02, 0.3, h);
-	c = mix(c, TINTA, step(d, fina + 0.05) * step(0.02, fina));
-	c = mix(c, veta, step(d, fina));
-	float e = giro * vueltas(1.25);
-	float lengua = pow(abs(sin(e * 3.14159265)), 0.6) * (0.65 + 0.35 * sin(floor(e) * 2.7 + 1.0));
-	float hasta_donde = panza ? 0.86 - 0.22 * lengua : 0.90 - 0.42 * lengua;
-	c = mix(c, TINTA, step(hasta_donde - 0.07, h));
-	c = mix(c, ESPUMA, step(hasta_donde, h));
-	ALBEDO = mix(TINTA, c, step(0.07, h));
+	vec3 afuera_ = vec3(cos(UV2.y), 0.0, sin(UV2.y));
+	vec3 p = lugar * 1.5 - afuera_ * TIME * 6.0 + vec3(0.0, -TIME * 5.0, 0.0);
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(ondular(p), 0.0)).xyz * 0.36);
+	float canto = 1.0 - abs(dot(NORMAL, VIEW));
+	vec3 c = cuerpo_agua(h, canto);
+	bool panza = UV2.x > 0.70;
+	float mancha = ruido(lugar * vec3(2.4, 1.0, 2.4) - afuera_ * TIME * 5.0) * 0.6 + ruido(lugar * 5.5) * 0.25;
+	espuma = smoothstep(0.88, 0.94, mancha + h * (panza ? 0.30 : 0.52));
+	espuma = max(espuma, smoothstep(0.20, 0.02, h) * step(0.42, mancha));   // la orilla
+	ALBEDO = mix(c, vec3(1.0, 0.975, 0.92), espuma);
+	EMISSION = c * (0.06 + 0.16 * h * h) * (1.0 - espuma);
+}
+
+void light() {
+	float cara = dot(NORMAL, LIGHT);
+	float s = smoothstep(0.35, 0.65, ATTENUATION);
+	DIFFUSE_LIGHT += (smoothstep(-0.05, 0.10, cara) * 0.42 + smoothstep(0.35, 0.60, cara) * 0.33) * s * LIGHT_COLOR / PI;
+	SPECULAR_LIGHT += smoothstep(0.945, 0.965, dot(NORMAL, normalize(LIGHT + VIEW))) * s * LIGHT_COLOR * 0.32 * (1.0 - espuma);
 }

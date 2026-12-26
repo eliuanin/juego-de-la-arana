@@ -8,11 +8,18 @@ extends Node3D
 ## queda la sombra de esa cosa, como si el sapo fuera una lámpara. Ahí la araña está a cubierto.
 
 const CRESTA := preload("res://jefes/sapo/onda_cresta.gdshader")
+const ESPUMA := preload("res://jefes/sapo/onda_espuma.gdshader")
 const PARED := preload("res://jefes/sapo/onda_pared.gdshader")
 const VELOCIDAD := 14.0
 const DESDE := 4.5
 const ANCHO := 1.2
 const LADOS := 192
+## El perfil de la ola, de atrás hacia adelante: a lo ancho (en ANCHOS) y a lo alto. Y en cuántos puntos se parte.
+const PERFIL: Array[Vector2] = [Vector2(-1.7, 0.0), Vector2(-1.1, 0.10), Vector2(-0.55, 0.34), Vector2(-0.05, 0.68), Vector2(0.36, 0.93),
+	Vector2(0.70, 1.0), Vector2(0.96, 0.90), Vector2(1.08, 0.70), Vector2(0.92, 0.70), Vector2(0.76, 0.56), Vector2(0.70, 0.30), Vector2(0.88, 0.0)]
+const FILAS := 26
+const BOLAS := 420
+const GOTAS := 70
 ## Lo que la corta: los estorbos (piedras, faroles, torii) y lo que hay para trepar. El terrario no.
 const CAPAS_TAPAN := 8 | 16
 ## Cuántas direcciones mira al salir, para saber hasta dónde llega por cada una: alrededor y hacia arriba.
@@ -34,9 +41,11 @@ var perdona := false
 
 var _paso := false       # ya cruzó a la araña: no le vuelve a pegar
 var _hasta := 0.0
+static var _mallas := {}
 var _materiales: Array[ShaderMaterial] = []
 var _sombra: ImageTexture   # hasta dónde llega por cada dirección
 var _mapa: Image
+var _gotas: CPUParticles3D
 var _filas := 0             # cuántas filas del mapa ya miró
 
 
@@ -131,16 +140,21 @@ func _mirar_filas(cuantas: int) -> void:
 func _pintar() -> void:
 	for m in _materiales:
 		m.set_shader_parameter("radio", radio)
+	_gotas.emission_ring_radius = radio + ANCHO * 0.5
+	_gotas.emission_ring_inner_radius = radio - ANCHO * 0.3
 
 
 func _material(shader: Shader) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = shader
 	m.set_shader_parameter("ancho", ANCHO)
-	m.set_shader_parameter("color", color)
 	m.set_shader_parameter("centro", global_position)
 	m.set_shader_parameter("sombra", _sombra)
 	m.set_shader_parameter("hasta", _hasta)
+	# el agua va del color de la onda: más oscura en el fondo, más clara en lo fino
+	m.set_shader_parameter("hondo", color.darkened(0.62).lerp(Color("5a1408"), 0.45))
+	m.set_shader_parameter("medio", color.darkened(0.22).lerp(Color("b8420c"), 0.35))
+	m.set_shader_parameter("claro", color.lerp(Color("ff8a1c"), 0.4))
 	_materiales.append(m)
 	return m
 
@@ -154,25 +168,116 @@ func _malla(malla: Mesh, material: Material) -> MeshInstance3D:
 	return nodo
 
 
-## Un aro con perfil de ola: sube por el lomo, hace el rulo hacia afuera y vuelve por la panza. UV: adentro-afuera y alto;
-## UV2.x: el recorrido, de 0 en el pie de atrás a 1 en el de adelante.
+## El aro de agua, la espuma que lleva encima y las gotas que va soltando.
 func _cresta(zona: AABB) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var perfil := [Vector2(-0.35, 0.0), Vector2(0.05, 0.22), Vector2(0.32, 0.62), Vector2(0.58, 0.94), Vector2(0.84, 1.0), Vector2(1.06, 0.82),
-		Vector2(0.86, 0.80), Vector2(0.72, 0.52), Vector2(0.78, 0.22), Vector2(1.0, 0.0)]
-	for i in LADOS:
-		for k in perfil.size() - 1:
-			for v: Array in [[i, k], [i + 1, k], [i + 1, k + 1], [i, k], [i + 1, k + 1], [i, k + 1]]:
-				st.set_uv(perfil[v[1]])
-				st.set_uv2(Vector2(v[1] / float(perfil.size() - 1), 0.0))
-				st.add_vertex(Vector3.RIGHT.rotated(Vector3.UP, TAU * v[0] / LADOS))
-	var m := _material(CRESTA)
-	m.set_shader_parameter("alto", alto)
-	m.set_shader_parameter("minimo", zona.position - Vector3.ONE * 0.05)
-	m.set_shader_parameter("maximo", zona.end)
-	var nodo := _malla(st.commit(), m)
-	nodo.custom_aabb = AABB(Vector3(-120, -1, -120), Vector3(240, 4, 240))  # el tamaño real lo pone el shader
+	for shader: Shader in [CRESTA, ESPUMA]:
+		var m := _material(shader)
+		m.set_shader_parameter("alto", alto)
+		m.set_shader_parameter("minimo", zona.position - Vector3.ONE * 0.05)
+		m.set_shader_parameter("maximo", zona.end)
+		var nodo := _malla(_aro() if shader == CRESTA else _bolas(), m)
+		nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		nodo.custom_aabb = AABB(Vector3(-120, -1, -120), Vector3(240, 5, 240))  # el tamaño real lo pone el shader
+	_gotas = AguaTambor.gotas(true)
+	_gotas.position = Vector3.UP * alto * 0.8
+	_gotas.amount = GOTAS
+	_gotas.lifetime = 0.55
+	_gotas.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	_gotas.emission_ring_axis = Vector3.UP
+	_gotas.emission_ring_height = 0.3
+	_gotas.direction = Vector3.UP
+	_gotas.spread = 40.0
+	_gotas.initial_velocity_min = 2.5
+	_gotas.initial_velocity_max = 3.5 + 2.0 * alto
+	_gotas.scale_amount_min = 0.06
+	_gotas.scale_amount_max = 0.17
+	add_child(_gotas)
+	_gotas.emitting = true
+
+
+## El perfil dado vuelta alrededor del centro: el lomo sube despacio de atrás, hace el rulo y vuelve por la panza.
+## UV: el perfil. UV2: el recorrido y la vuelta. La normal va en (hacia afuera, arriba).
+static func _aro() -> ArrayMesh:
+	if _mallas.has("aro"):
+		return _mallas.aro
+	var curva := Curve2D.new()
+	for i in PERFIL.size():
+		var tira: Vector2 = (PERFIL[mini(i + 1, PERFIL.size() - 1)] - PERFIL[maxi(i - 1, 0)]) / 6.0
+		curva.add_point(PERFIL[i], -tira, tira)
+	var filas := PackedVector2Array()
+	for k in FILAS:
+		filas.append(curva.sample_baked(curva.get_baked_length() * k / (FILAS - 1.0), true))
+	var puntos := PackedVector3Array()
+	var normales := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var orden := PackedInt32Array()
+	for i in LADOS + 1:
+		for k in FILAS:
+			var t := (filas[mini(k + 1, FILAS - 1)] - filas[maxi(k - 1, 0)]).normalized()
+			puntos.append(Vector3.RIGHT)
+			normales.append(Vector3(-t.y, t.x, 0.0))
+			uv.append(filas[k])
+			uv2.append(Vector2(k / (FILAS - 1.0), TAU * i / LADOS))
+			if i < LADOS and k < FILAS - 1:
+				var a := i * FILAS + k
+				orden.append_array([a, a + FILAS + 1, a + FILAS, a, a + 1, a + FILAS + 1])
+	_mallas.aro = _armar(puntos, normales, uv, uv2, orden)
+	return _mallas.aro
+
+
+## Todas las bolas de espuma en una malla: apretadas sobre el rulo, algunas en el lomo y otras al pie.
+static func _bolas() -> ArrayMesh:
+	if _mallas.has("bolas"):
+		return _mallas.bolas
+	var azar := RandomNumberGenerator.new()
+	azar.seed = 9
+	var bola := SphereMesh.new()
+	bola.radius = 1.0
+	bola.height = 2.0
+	bola.radial_segments = 8
+	bola.rings = 4
+	var una := bola.get_mesh_arrays()
+	var puntos := PackedVector3Array()
+	var normales := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var orden := PackedInt32Array()
+	for i in BOLAS:
+		var lugar := Vector2(azar.randf_range(0.72, 1.04), 0.0)
+		lugar.y = 1.0 - absf(lugar.x - 0.72) * 0.75
+		var tam := azar.randf_range(0.05, 0.15)
+		if i % 5 == 3:  # en el lomo
+			lugar = Vector2(azar.randf_range(0.10, 0.60), 0.0)
+			lugar.y = 0.62 + 0.62 * lugar.x
+			tam *= 0.6
+		elif i % 5 == 4:  # al pie
+			lugar = Vector2(azar.randf_range(0.78, 1.05), 0.03)
+			tam *= 0.8
+		var a := TAU * (i + azar.randf_range(-0.8, 0.8)) / BOLAS
+		var desde := puntos.size()
+		puntos.append_array(una[Mesh.ARRAY_VERTEX])
+		normales.append_array(una[Mesh.ARRAY_NORMAL])
+		for v in una[Mesh.ARRAY_VERTEX].size():
+			uv.append(lugar)
+			uv2.append(Vector2(a, tam))
+		for v: int in una[Mesh.ARRAY_INDEX]:
+			orden.append(desde + v)
+	_mallas.bolas = _armar(puntos, normales, uv, uv2, orden)
+	return _mallas.bolas
+
+
+static func _armar(puntos: PackedVector3Array, normales: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array, orden: PackedInt32Array) -> ArrayMesh:
+	var datos := []
+	datos.resize(Mesh.ARRAY_MAX)
+	datos[Mesh.ARRAY_VERTEX] = puntos
+	datos[Mesh.ARRAY_NORMAL] = normales
+	datos[Mesh.ARRAY_TEX_UV] = uv
+	datos[Mesh.ARRAY_TEX_UV2] = uv2
+	datos[Mesh.ARRAY_INDEX] = orden
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, datos)
+	return m
 
 
 ## Una cara del terrario, apenas adentro, donde se ve la franja.
@@ -182,6 +287,7 @@ func _cara(zona: AABB, eje: int, final: bool) -> void:
 	var plano := BoxMesh.new()
 	plano.size = medida
 	var m := _material(PARED)
+	m.set_shader_parameter("piso", eje == 1 and not final)
 	var nodo := _malla(plano, m)
 	var lugar := zona.get_center()
 	lugar[eje] = zona.end[eje] - 0.04 if final else zona.position[eje] + 0.04
