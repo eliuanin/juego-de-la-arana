@@ -8,6 +8,12 @@ const MAXIMO := 100.0
 const DASH := 10.0
 ## Lo que devuelve un desvío (parry) bien hecho: cuatro dashes, o casi tres cortes.
 const DESVIO := 40.0
+## Lo que cuesta frenar un golpe a destiempo: esto por cada punto de daño que traía, y como mínimo lo otro. Si no
+## alcanza, la guardia se rompe: se queda sin nada y el golpe entra entero.
+const GUARDIA_POR_DANO := 1.5
+const GUARDIA_MINIMO := 14.0
+## Lo que cuesta cada toque de más cuando se aprieta el desvío sin parar. Un toque solo es gratis, acierte o no.
+const DESVIO_SIN_PARAR := 8.0
 
 ## Cuánto recupera por segundo, y cuánto espera después de gastar antes de empezar.
 @export var recarga := 30.0
@@ -28,6 +34,15 @@ func gastar(cuanto: float) -> bool:
 	actual -= cuanto
 	esperar()
 	return true
+
+
+## Frenar un golpe a destiempo. Falso si no le alcanzó: le rompieron la guardia.
+func aguantar(dano: float) -> bool:
+	if gastar(maxf(dano * GUARDIA_POR_DANO, GUARDIA_MINIMO)):
+		return true
+	actual = 0.0
+	esperar()
+	return false
 
 
 ## Vuelve a contar la pausa antes de recargar.

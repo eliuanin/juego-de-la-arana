@@ -13,6 +13,8 @@ const AVISA := 0.35
 const AVISA_ROJA := 0.62
 ## La hoja corta desde un poco antes hasta un poco después del momento del golpe.
 const CORTA := Vector2(0.06, 0.09)
+## Hasta qué distancia de su centro alcanza la tijera, para saber si el salto la pasó de verdad (fase 1).
+const TIJERA_LLEGA := 3.5
 ## Hasta dónde se acerca, y cuánto puede estirar cada avance si la araña quedó lejos.
 const CERCA := 2.0
 const CERCA_FASE2 := 5.2
@@ -167,6 +169,11 @@ func pasar(delta: float, arana: Arana) -> bool:
 			_empezar_golpe(i, g)
 		if _cual == i and t >= g[0] and _datos.has("empuja"):
 			_empujar(arana)
+		if _cual == i and nombre == "tijera" and _roja(g):  # se le salta por arriba
+			var d := mantis.global_position - arana.global_position
+			if Respuesta.acierta(arana, Respuesta.Cual.SALTAR, d, Vector2(d.x, d.z).length(), TIJERA_LLEGA):
+				Respuesta.premiar(arana, mantis)
+				return false
 		if _cual == i and t > g[0] + CORTA.y:
 			_terminar_golpe()
 	for s: Array in _datos.get("suelta", []):

@@ -125,7 +125,9 @@ func _brotar() -> void:
 	PisoRoto.golpear(get_parent(), global_position, RADIO * 1.5)
 	if _golpe and is_instance_valid(_arana):
 		var d := _arana.global_position - global_position
-		if Vector2(d.x, d.z).length() < RADIO + BROTE.x and d.y < BROTE.y:
+		if d.y < BROTE.y and Respuesta.acierta(_arana, Respuesta.Cual.SALIR, d, Vector2(d.x, d.z).length(), RADIO + BROTE.x):
+			Respuesta.premiar(_arana, _golpe.autor)
+		elif Vector2(d.x, d.z).length() < RADIO + BROTE.x and d.y < BROTE.y:
 			_pegar()
 	for i in 3:
 		var hoz := _pieza("hoz_del_piso")

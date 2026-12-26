@@ -637,6 +637,8 @@ func _caer() -> void:
 	if vida.actual <= 0.0:  # lo vencieron en el aire
 		_vencido()
 		return
+	if ataque == "descubierto":  # se le fue de abajo justo a tiempo: cae mal y no hay onda
+		return
 	var onda := OndaRedonda.new()
 	onda.autor = self
 	onda.position = global_position
@@ -652,6 +654,8 @@ func _hacer_lugar() -> void:
 	# al costado que tenga más cerca; el tambor sobresale por delante
 	var lado := d.normalized() if d.length() > 0.3 else _plano(global_basis.x)
 	var libre := 10.0 if lado.dot(_plano(global_basis.z)) > 0.5 else 8.0
+	if vida.actual > 0.0 and arana.global_position.y < 4.0 and Respuesta.acierta(arana, Respuesta.Cual.SALIR, arana.global_position - global_position, d.length(), SALTO_APLASTA):
+		Respuesta.premiar(arana, self)
 	if d.length() > libre or arana.global_position.y > 4.0:
 		return
 	if vida.actual > 0.0 and d.length() <= SALTO_APLASTA:
@@ -794,6 +798,18 @@ func _perder_postura() -> void:
 	_t = 0.0
 	Sonidos.tocar(self, "sapo_croa", 3.0, 0.8)
 	get_tree().call_group("camara_accion", "sacudir", 0.25)
+
+
+## Se le fueron de abajo del salto a último momento: cuenta como un desvío, y queda abierto un rato.
+func al_ser_esquivado() -> bool:
+	if ataque != "salto":
+		return false
+	var rota := postura.gastar()
+	_perder_postura()
+	if not rota:
+		_rematado = true
+		_t = POSTURA_ROTA - Respuesta.ABRE
+	return true
 
 
 ## Lo que pide el remate de la araña (arana/remate.gd). El lomo queda atrás de la cabeza.

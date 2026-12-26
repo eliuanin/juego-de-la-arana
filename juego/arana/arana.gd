@@ -20,6 +20,9 @@ const MOJADA := 0.7
 ## La ayuda para apuntar el ataque en el aire (AYUDA_CAIDA).
 @export var ayuda_caida := true
 
+## Esquivó un golpe rojo de este jefe como había que hacerlo (combate/respuesta.gd).
+signal esquivo_rojo(jefe: Node)
+
 ## Hacia dónde ir en el mundo (x, z), largo de 0 a 1.
 var direccion := Vector2.ZERO
 ## Quiere correr (dash mantenido: Shift o B; o L3). Corre de verdad mientras le quede estamina: ver _corre().
