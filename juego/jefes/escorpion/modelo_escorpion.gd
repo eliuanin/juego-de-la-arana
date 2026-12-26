@@ -89,6 +89,9 @@ const GIRO_BAJA := [-0.95, 0.0, 0.6, 0.4, 0.0, -0.4]
 const ALTO_COLA := 5.6 * TAMANO
 ## De 0 a 1: la cola estirada para atrás, a ras del piso, para pasar por un lugar bajo (la entrada).
 var cola_tendida := 0.0
+## De 0 a 1: la cola encogida, para barrer en redondo sin llegar al vidrio.
+var cola_corta := 0.0
+const CORTA := 0.7
 var esqueleto: Skeleton3D
 var animacion: AnimationPlayer
 ## Zona de la que no puede salir un pie, en el mundo. Sin tamaño = sin límite.
@@ -110,6 +113,7 @@ func _ready() -> void:
 	animacion.deterministic = true
 	for nombre: String in EN_BUCLE:
 		animacion.get_animation(nombre).loop_mode = Animation.LOOP_LINEAR
+	_espejar("pinzazo", "zurdazo")
 	for malla: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		_vestir(malla)
 	_cuerpo = esqueleto.find_bone("cuerpo")
@@ -127,6 +131,62 @@ func _ready() -> void:
 	_poner_sombrero()
 	apoyar()
 	animacion.play("reposo")
+
+
+## Arma una animación nueva que es otra en espejo: lo que hacía un lado lo hace el otro. Se arma una sola vez; la comparten
+## todos los que cargan el modelo.
+func _espejar(de: String, nombre: String) -> void:
+	var libro := animacion.get_animation_library(&"")
+	if libro.has_animation(nombre):
+		return
+	var original := animacion.get_animation(de)
+	var nueva := Animation.new()
+	nueva.length = original.length
+	var ruta := String(original.track_get_path(0)).get_slice(":", 0) + ":"
+	var espejo := func(b: Basis) -> Basis: return Basis.FLIP_X * b * Basis.FLIP_X
+	var pistas := {}
+	for p in original.get_track_count():
+		var hueso := String(original.track_get_path(p)).get_slice(":", 1)
+		if original.track_get_type(p) == Animation.TYPE_ROTATION_3D:
+			pistas[hueso] = p
+	var giros := {}  # hueso -> su pista en la nueva
+	for h in esqueleto.get_bone_count():
+		var i := nueva.add_track(Animation.TYPE_ROTATION_3D)
+		nueva.track_set_path(i, ruta + esqueleto.get_bone_name(h))
+		giros[h] = i
+	var t := 0.0
+	while t < nueva.length + 0.001:
+		var globales: Array[Basis] = []  # la original, sin escala: los huesos vienen ordenados, el padre antes
+		for h in esqueleto.get_bone_count():
+			var nombre_h := esqueleto.get_bone_name(h)
+			var giro := Basis(original.rotation_track_interpolate(pistas[nombre_h], t)) if pistas.has(nombre_h) else esqueleto.get_bone_rest(h).basis.orthonormalized()
+			var padre := esqueleto.get_bone_parent(h)
+			globales.append(globales[padre] * giro if padre >= 0 else giro)
+		var espejados: Array[Basis] = []
+		for h in esqueleto.get_bone_count():
+			var otro := esqueleto.find_bone(_del_otro_lado(esqueleto.get_bone_name(h)))
+			var movido := globales[otro] * esqueleto.get_bone_global_rest(otro).basis.orthonormalized().inverse()
+			espejados.append((espejo.call(movido) as Basis) * esqueleto.get_bone_global_rest(h).basis.orthonormalized())
+			var padre := esqueleto.get_bone_parent(h)
+			var suyo := espejados[padre].inverse() * espejados[h] if padre >= 0 else espejados[h]
+			nueva.rotation_track_insert_key(giros[h], t, suyo.get_rotation_quaternion())
+		t += 1.0 / 30.0
+	for p in original.get_track_count():
+		if original.track_get_type(p) != Animation.TYPE_POSITION_3D:
+			continue
+		var i := nueva.add_track(Animation.TYPE_POSITION_3D)
+		nueva.track_set_path(i, original.track_get_path(p))
+		for k in original.track_get_key_count(p):
+			nueva.position_track_insert_key(i, original.track_get_key_time(p, k), original.track_get_key_value(p, k) * Vector3(-1, 1, 1))
+	libro.add_animation(nombre, nueva)
+
+
+func _del_otro_lado(hueso: String) -> String:
+	if hueso.ends_with("_L"):
+		return hueso.trim_suffix("_L") + "_R"
+	if hueso.ends_with("_R"):
+		return hueso.trim_suffix("_R") + "_L"
+	return hueso
 
 
 ## Crea una zona golpeable pegada a cada parte del cuerpo. Todas comparten la misma vida.
@@ -300,7 +360,7 @@ func _estirar_cola() -> void:
 	var previo := Vector3.ONE
 	for i in _cola.size():
 		var pose := esqueleto.get_bone_pose(_cola[i])
-		var estirada: Vector3 = COLA_ESTIRADA[i]
+		var estirada: Vector3 = COLA_ESTIRADA[i] * Vector3(1.0, lerpf(1.0, CORTA, smoothstep(0.0, 1.0, cola_corta)), 1.0)
 		var giro := pose.basis.orthonormalized()
 		if i == 0 and enterrada > 0.0:
 			giro = giro * Basis(Vector3.RIGHT, -GIRO_ENTERRADA * smoothstep(0.0, 1.0, enterrada))

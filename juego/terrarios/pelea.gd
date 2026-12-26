@@ -24,7 +24,7 @@ const ESPERA_CARTEL := 1.4
 const CARTEL_ARRIBA := 110.0
 
 var cartel := Label.new()
-var _termino := INF
+var _otra_lista := false
 var _barra: BarraJefe
 ## Se empezó de nuevo: la entrada del jefe ya se vio, va la corta.
 static var _de_nuevo := false
@@ -100,7 +100,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 
 ## La pelea terminó y pide otra con un solo botón.
 func _otra(evento: InputEvent) -> bool:
-	if not evento.is_pressed() or evento.is_echo() or Time.get_ticks_msec() / 1000.0 - _termino < ESPERA_OTRA:
+	if not evento.is_pressed() or evento.is_echo() or not _otra_lista:
 		return false
 	if evento is InputEventKey:
 		return evento.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]
@@ -110,7 +110,7 @@ func _otra(evento: InputEvent) -> bool:
 func _terminar(mensaje: String) -> void:
 	if cartel.visible:
 		return
-	_termino = Time.get_ticks_msec() / 1000.0
+	create_tween().set_ignore_time_scale().tween_callback(func() -> void: _otra_lista = true).set_delay(ESPERA_OTRA)
 	var vencida := arana.vida.actual <= 0.0
 	var otra := "\nEnter%s: pelear de nuevo" % ("" if Input.get_connected_joypads().is_empty() else (" o A" if vencida else " o Vista"))
 	cartel.text = mensaje + otra
