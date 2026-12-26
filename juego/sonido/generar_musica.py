@@ -1,0 +1,615 @@
+"""Genera la música de los jefes, desde cero, como generar.py los sonidos (no usa grabaciones de nadie).
+Uso: python generar_musica.py [escorpion sapo mantis]   (desde juego/sonido; necesita numpy, scipy y ffmpeg)
+
+Cada jefe tiene un tema hecho de capas que duran lo mismo y se repiten sin corte (el eco del final ya
+está sumado al principio). musica.gd las hace sonar todas juntas, siempre en el mismo punto, y sube o
+baja cada una según cómo va la pelea:
+  fondo    desde que se entra al terrario
+  pulso    cuando el jefe termina de presentarse y empieza la pelea
+  furia    en la segunda fase
+  tercera  en la tercera fase (solo el escorpión tiene)
+Los tambores de la música son de otro tono y otro color que los que avisan un ataque (el tambor del
+sapo, las pinzas del escorpión, las hoces de la mantis), para que no se confundan con ellos.
+Se guardan en musica/<jefe>_<capa>.ogg."""
+import os, sys, subprocess, tempfile, wave, zlib
+import numpy as np
+from scipy import signal
+import generar as g
+from generar import SR, T, banda, cae, modos, granos, garganta, tono, sumar
+
+NOTAS = {'C': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3, 'E': 4, 'F': 5, 'F#': 6, 'Gb': 6, 'G': 7,
+         'G#': 8, 'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10, 'B': 11}
+
+
+def hz(nombre):
+    """'Eb3' -> 155.6"""
+    letra, octava = nombre[:-1], int(nombre[-1])
+    return 440 * 2 ** ((NOTAS[letra] + 12 * (octava + 1) - 69) / 12)
+
+
+def al(a, b): return g.azar.uniform(a, b)
+def ruido(dur): return g.azar.standard_normal(int(SR * dur))
+
+
+# ---- la pista: un rollo que se cierra sobre sí mismo
+
+class Pista:
+    def __init__(s, bpm, compases, por_compas=4):
+        s.pulso = 60 / bpm; s.por_compas = por_compas
+        s.largo = compases * por_compas * s.pulso
+        s.n = int(round(s.largo * SR))
+        s.seco = np.zeros((2, s.n)); s.envio = np.zeros((2, s.n))
+
+    def en(s, pulso):
+        """segundos de un pulso (contados desde el principio)"""
+        return pulso * s.pulso
+
+    def t(s):
+        return np.arange(s.n) / SR
+
+    def poner(s, x, en, vol=1., pan=0., eco=.3, humano=.006):
+        """un sonido que empieza en "en" segundos; lo que pasa del final sigue en el principio"""
+        x = np.asarray(x, float) * vol * al(.88, 1.0)
+        i = int(round((en + al(-humano, humano)) * SR)) % s.n
+        izq, der = np.cos((pan + 1) * np.pi / 4), np.sin((pan + 1) * np.pi / 4)
+        hecho = 0
+        while hecho < len(x):
+            cuanto = min(len(x) - hecho, s.n - i)
+            parte = x[hecho:hecho + cuanto]
+            for c, v in ((0, izq), (1, der)):
+                s.seco[c, i:i + cuanto] += parte * v
+                s.envio[c, i:i + cuanto] += parte * v * eco
+            hecho += cuanto; i = 0
+
+    def tocar(s, x, pulso, **k):
+        s.poner(x, s.en(pulso), **k)
+
+    def sonar(s, sala=2.2, brillo=5000):
+        """seco + eco de templo, en vuelta: el eco del final cae al principio"""
+        sale = s.seco.copy()
+        for c in range(2):
+            t = T(sala * 1.3)
+            ir = banda(g.azar.standard_normal(len(t)), 150, brillo) * np.exp(-6.9 * t / sala)
+            ir[:int(SR * .018)] = 0
+            for _ in range(9): ir[int(SR * al(.018, .09))] += al(-1, 1) * 8
+            ir /= np.sqrt(np.sum(ir ** 2))
+            sale[c] += np.fft.irfft(np.fft.rfft(s.envio[c]) * np.fft.rfft(ir, s.n), s.n)
+        # sin lo que no se oye: dos vueltas para que el filtro arranque asentado
+        dos = np.concatenate([sale, sale], 1)
+        dos = signal.sosfilt(signal.butter(2, 32, 'high', fs=SR, output='sos'), dos)
+        return dos[:, s.n:]
+
+
+def sube_baja(t, sube, baja, total):
+    return np.minimum(1, t / max(sube, 1e-4)) * np.clip((total - t) / max(baja, 1e-4), 0, 1)
+
+
+def vuelta(p, periodo, fase=0.):
+    """0 a 1 a 0, que da vueltas enteras en la pista (para que no salte al repetirse)"""
+    veces = max(1, round(p.largo / periodo))
+    return .5 - .5 * np.cos(2 * np.pi * (p.t() / p.largo * veces + fase))
+
+
+# ---- instrumentos
+
+def cuerda(f, dur=1.5, t60=1.5, brillo=5000, golpe=.5, zumbido=0., pos=.18):
+    """cuerda pulsada (oud, koto, shamisen, biwa): Karplus-Strong. zumbido: el chirrido de la cuerda que
+    roza el puente (sawari) del shamisen y la biwa"""
+    dur = min(dur, t60 * 1.2)
+    n = int(SR * dur); N = max(2, int(round(SR / f - .5)))
+    exc = banda(g.azar.standard_normal(N), 60, brillo)
+    exc -= np.roll(exc, max(1, int(N * pos)))
+    x = np.zeros(n); x[:N] = exc
+    a = np.zeros(N + 2); a[0] = 1; per = 10 ** (-3 / (f * t60)); a[N] -= per / 2; a[N + 1] -= per / 2
+    y = signal.lfilter([1.], a, x); y /= np.max(np.abs(y)) + 1e-9
+    if zumbido:
+        y = (1 - zumbido) * y + zumbido * banda(np.tanh(y * 5), 600, 7000) * .7
+    if golpe:
+        y += banda(ruido(dur), 1200, 7000) * cae(T(dur), 160, .0004) * golpe * .35
+    y[-int(SR * .02):] *= np.linspace(1, 0, int(SR * .02))
+    return y
+
+
+def parche(f, dur=.9, apaga=8., baja=1.6, chasquido=.25, brillo=1500):
+    """cuero de tambor con la mano: el tono cae apenas después del golpe"""
+    t = T(dur); fr = f * (1 + (baja - 1) * np.exp(-t * 28))
+    x = tono(fr) * cae(t, apaga, .0012)
+    x += .3 * tono(fr * 1.59) * cae(t, apaga * 1.8) + .14 * tono(fr * 2.14) * cae(t, apaga * 2.6)
+    x += banda(ruido(dur), 120, brillo) * cae(t, 50, .0005) * chasquido
+    return x
+
+
+def tek(f=700, brillo=6000):
+    """el borde del darbuka"""
+    t = T(.25)
+    return (modos(.25, [(f, 1, 42), (f * 1.73, .5, 60), (f * 2.9, .3, 80)]) * .6
+            + banda(ruido(.25), 2200, brillo) * cae(t, 130, .0003))
+
+
+def madera(f=330, dur=.35):
+    """mokugyo: el pez de madera hueco de los templos"""
+    return modos(dur, [(f, 1, 24), (f * 2.62, .3, 42), (f * 4.3, .12, 70)]) + banda(ruido(dur), 1500, 5000) * cae(T(dur), 300, .0002) * .3
+
+
+def campana(f, dur=7., apaga=.6):
+    """campana grande de templo: parciales que no son armónicos y que baten de a pares"""
+    lista = []
+    for r, v, k in [(1, 1, 1), (2.0, .6, 1.6), (2.76, .45, 2.2), (4.07, .25, 3.2), (5.4, .2, 4), (8.9, .08, 6)]:
+        lista += [(f * r, v, k * apaga), (f * r * 1.0035, v * .7, k * apaga * 1.1)]
+    golpe = banda(ruido(dur), 200, 1500) * cae(T(dur), 30, .002) * .15
+    return modos(dur, lista, .001) + golpe
+
+
+def cuenco(f, dur=8.):
+    """cuenco de metal que canta"""
+    return modos(dur, [(f, 1, .45), (f * 1.004, .8, .5), (f * 2.71, .45, .8), (f * 2.716, .35, .9), (f * 5.15, .18, 1.4)], .0005)
+
+
+def kane(f=880, dur=1.6):
+    """gong chiquito de mano"""
+    return modos(dur, [(f, 1, 3), (f * 1.48, .7, 4), (f * 2.17, .5, 5), (f * 3.31, .35, 7), (f * 4.76, .2, 9)], .01)
+
+
+def soplo(notas, pulso, aire_=.25, vibrato=.007, armonicos=(1, .3, .12, .05), muraiki=0., glisa=.06):
+    """flauta de caña (ney, shakuhachi) o cuerda frotada si lleva muchos armónicos. notas:
+    (pulso en que empieza, cuántos pulsos dura, nota, fuerza), contados desde la primera"""
+    fin = max(e + d for e, d, _, _ in notas) * pulso + .6
+    n = int(SR * fin); t = np.arange(n) / SR
+    f = np.full(n, hz(notas[0][2])); amp = np.zeros(n); vib = np.zeros(n); sopla = np.zeros(n)
+    for e, d, nombre, fu in notas:
+        i0 = int(e * pulso * SR); i1 = min(n, int((e + d) * pulso * SR))
+        f[i0:] = hz(nombre)
+        largo = (i1 - i0) / SR; tt = np.arange(n - i0) / SR
+        env = np.minimum(1, tt / .09) * np.where(tt < largo, 1 - .15 * tt / max(largo, .1), np.exp(-(tt - largo) * 9))
+        amp[i0:] = np.maximum(amp[i0:], env * fu)
+        vib[i0:i1] = np.clip((tt[:i1 - i0] - .35) / .6, 0, 1)
+        if muraiki:  # el golpe de aire al empezar la nota
+            sopla[i0:] += np.exp(-tt / .07) * np.minimum(1, tt / .01) * muraiki * fu
+    a = 1 - np.exp(-1 / (glisa * SR)); f = signal.lfilter([a], [1, a - 1], f, zi=[f[0] * (1 - a)])[0]
+    amp = signal.lfilter([.004], [1, -.996], amp)
+    f = f * (1 + vibrato * vib * np.sin(2 * np.pi * 5.1 * t) + .002 * np.sin(2 * np.pi * .7 * t))
+    fase = 2 * np.pi * np.cumsum(f) / SR
+    son = sum(v * np.sin((i + 1) * fase) for i, v in enumerate(armonicos))
+    son = son * (f < 7000)
+    aliento = banda(ruido(fin), 400, 6500)
+    x = son * (1 - aire_) * amp + aliento * (.5 + .5 * np.sin(fase)) * aire_ * amp * 1.4
+    return x + banda(ruido(fin), 800, 6000) * sopla * .5
+
+
+def bordon(f, dur, voces=3, cents=7, corte=700, abre=None):
+    """nota tenida de serrucho (armonio, cuerno, caña libre): voces apenas desafinadas.
+    abre: de 0 a 1, cuánto se abre el filtro en cada momento"""
+    t = T(dur); x = np.zeros(len(t))
+    for v in range(voces):
+        c = (v - (voces - 1) / 2) * cents * 2 / max(voces - 1, 1)
+        x += signal.sawtooth(2 * np.pi * f * 2 ** (c / 1200) * t + al(0, 6.28))
+    cerrado = banda(x, None, corte * .5); abierto = banda(x, None, corte * 1.6)
+    if abre is None: abre = .5
+    return (cerrado * (1 - abre) + abierto * abre) / voces
+
+
+VOCALES = {'o': [(400, 80, 1), (780, 90, .6), (2450, 120, .12)], 'a': [(720, 90, 1), (1150, 100, .55), (2600, 130, .15)],
+           'u': [(320, 70, 1), (700, 90, .35), (2350, 120, .07)]}
+
+
+def coro(f, dur, vocal='o', voces=4, vib=.005):
+    """voces de hombre tenidas, sin palabras"""
+    t = T(dur); x = np.zeros(len(t))
+    for v in range(voces):
+        fr = f * 2 ** (al(-9, 9) / 1200) * (1 + vib * np.sin(2 * np.pi * al(4.2, 5.4) * t + al(0, 6.28))
+                                             + .003 * np.sin(2 * np.pi * al(.1, .3) * t + al(0, 6.28)))
+        x += g.unir(garganta(dur, fr, VOCALES[vocal], aire_=.12))
+    return x / voces
+
+
+def golpe_grave(f=42, dur=2.2):
+    """golpe hondo de tambor enorme, con arena que vuela"""
+    return parche(f, dur, 3.2, 2.2, .45, 700) + banda(ruido(dur), 300, 2500) * cae(T(dur), 7, .03) * .12
+
+
+def cascabel(dur, cuantos, fuerza=1.):
+    """sonajero seco"""
+    return granos(dur, cuantos, 3000, 9500, 900) * fuerza
+
+
+def tremolo(p, notas, desde, hasta, cada=.25, vol=.2, pan=.3, brillo=6000, t60=.5, sube=True):
+    """la misma cuerda pulsada muy seguido (qanun, koto): notas se alternan"""
+    k = 0; pulso = desde
+    while pulso < hasta - 1e-6:
+        fu = (.5 + .5 * (pulso - desde) / (hasta - desde)) if sube else 1
+        p.tocar(cuerda(hz(notas[k % len(notas)]), .5, t60, brillo, .25), pulso, vol=vol * fu * al(.7, 1), pan=pan, eco=.4, humano=.003)
+        k += 1; pulso += cada
+
+
+def frase(p, notas, empieza, **k):
+    p.tocar(soplo(notas, p.pulso, **{a: b for a, b in k.items() if a not in ('vol', 'pan', 'eco')}), empieza,
+            vol=k.get('vol', .5), pan=k.get('pan', 0.), eco=k.get('eco', .45), humano=0)
+
+
+def cuerdas(p, notas, vol, pan, **k):
+    """notas: (pulso, nota, fuerza); varias notas en un mismo pulso salen rasgueadas"""
+    for pulso, nombres, fu in notas:
+        for i, nombre in enumerate(nombres.split('+')):
+            p.poner(cuerda(hz(nombre), **k), p.en(pulso) + i * .028, vol=vol * fu, pan=pan, eco=k.get('eco_', .3))
+
+
+# ---- instrumentos de cada jefe
+
+def cana(notas, pulso, agudo=False):
+    """caña doble del desierto (duduk grave, zurna aguda): nasal, con mucho armónico y poco aire"""
+    arm = (1, .85, .7, .6, .5, .42, .35, .3, .24, .18, .13, .1) if agudo else (1, .7, .45, .3, .2, .13, .08, .05)
+    x = soplo(notas, pulso, aire_=.08, vibrato=.012 if agudo else .008, armonicos=arm, muraiki=.25, glisa=.05)
+    return banda(x, 180, 5200 if agudo else 3000)
+
+
+def huesos(k=1.):
+    """dos placas de caparazón que chocan: más agudo y más seco que la pinza de verdad (_chas en generar.py)"""
+    b = al(.95, 1.05) * k
+    return (modos(.12, [(1650 * b, 1, 95), (2870 * b, .55, 130), (4300 * b, .3, 170)])
+            + banda(ruido(.12), 2500, 9000) * cae(T(.12), 260, .0002) * .5)
+
+
+def bendir(f=88, fuerte=1.):
+    """el tambor de marco del desierto, con la tripa que zumba debajo del cuero"""
+    x = parche(f, .7, 9, 1.25, .25, 1800)
+    zumba = banda(ruido(.7), 1800, 7000) * cae(T(.7), 22, .003) * .25
+    return (x + zumba) * fuerte
+
+
+def gimbri(f, dur=1.1):
+    """bajo de tres cuerdas con caja de cuero (gnawa): la chapa de metal le pone el chirrido de arena"""
+    return sumar((cuerda(f, dur, .7, 1700, .9, .5, .12), 0, 1), (parche(f * 1.5, .25, 18, 1.1, .1, 600), 0, .35))
+
+
+def arena_cae(dur, fuerza=1.):
+    """arena que se escurre: siseo que se hincha y se va"""
+    t = T(dur)
+    return g.aire(dur, lambda tt: 2600 + 1400 * np.sin(np.pi * np.clip(tt / dur, 0, 1)), 1.1,
+                  lambda tt: np.sin(np.pi * np.clip(tt / dur, 0, 1)) ** 1.5) * fuerza * .25
+
+
+def desde_abajo(dur=1.6):
+    """lo que viene de abajo de la arena: un rumor que se junta y revienta en un golpe hondo"""
+    t = T(dur)
+    rumor = banda(ruido(dur), 30, 260) * (t / dur) ** 3 * .7 + granos(dur, 70, 300, 1800, 160, lambda n: np.sqrt(g.azar.random(n)))[:len(t)] * .2
+    return np.concatenate([rumor, golpe_grave(40, 2.0) * 1.2])
+
+
+def latigo(dur=.4):
+    """la cola fina que restalla: un zumbido que corta el aire y el chasquido"""
+    t = T(dur); i = int(SR * .12)
+    silba = g.aire(.12, lambda tt: 1500 + 9000 * tt / .12, .7, lambda tt: (tt / .12) ** 2) * .4
+    chas = banda(ruido(dur - .12), 2500, 10000) * cae(T(dur - .12), 140, .0002)
+    return np.concatenate([silba, chas])
+
+
+def enjambre(dur, cuantos):
+    """las crías que corren por todos lados: patitas chiquitas"""
+    return granos(dur, cuantos, 3800, 9500, 1800)
+
+
+def croac(nota, dur=.6, golpes=11., boca=.8):
+    """el sapo canta su sutra croando: la bolsa se llena y suelta, en la nota"""
+    f = hz(nota)
+    return g._croar(dur, f, f * .94, golpes, boca)
+
+
+def garganta_baja(nota, dur, ronco=.18):
+    """canto de garganta, como de monje: la misma garganta del sapo (generar.py), tenida y en la nota"""
+    f = hz(nota); d = dur
+    x = g._bestia(d, g.curva(d, (0, f * .97), (.15, f), (.85, f), (1, f * .96)), g.PECHO, ronco, .25, .05, 1.6)
+    return x * sube_baja(T(d), .5, .9, d)
+
+
+def ranita(f):
+    """rana chica en la lluvia: kerok"""
+    d = al(.12, .2)
+    return g._croar(d, f, f * 1.15, al(28, 40), al(1.6, 2.2)) * .6
+
+
+def gota_koto(nota):
+    """gota que cae en la cuerda: koto agudo y corto"""
+    return cuerda(hz(nota), .6, .35, 7000, .15, 0, .3)
+
+
+def trueno(dur=6.):
+    t = T(dur)
+    x = banda(ruido(dur), 22, 220, 4) * (np.minimum(1, t / 1.2) * np.exp(-np.maximum(t - 1.2, 0) * .8))
+    x *= 1 + .6 * banda(ruido(dur), None, 3) * 8
+    return sumar((x, 0, 1), (granos(dur * .5, 40, 120, 700, 60), 0, .15))
+
+
+def lluvia_cae(dur):
+    return banda(ruido(dur), 1200, 9000) * .2 + granos(dur, int(dur * 220), 2500, 9000, 2200)[:int(SR * dur)] * .5
+
+
+def hyoshigi():
+    """las dos tablas que se golpean en el teatro antes de que pase algo"""
+    una = lambda: modos(.25, [(2250 * al(.98, 1.02), 1, 55), (3650, .5, 75), (5300, .3, 105)]) + banda(ruido(.25), 3000, 9000) * cae(T(.25), 300, .0002) * .6
+    return sumar((una(), 0, 1), (una(), .11, .8))
+
+
+def paso_tatami():
+    """un paso en el tatami: casi nada"""
+    t = T(.18)
+    return banda(ruido(.18), 500, 2600) * cae(t, 26, .015) + parche(140, .18, 30, 1.1, 0, 300) * .2
+
+
+def subida(dur, centro=2000, octavas=1.):
+    """un soplo que crece y se corta: las hoces que pasan"""
+    return g.aire(dur, lambda tt: centro * (.5 + tt / dur), octavas, lambda tt: (np.clip(tt / dur, 0, 1)) ** 3) * .5
+
+
+def fantasma(nota, dur, baja=.03):
+    """voces que no son de nadie: aparecen al revés y se van cayendo de tono"""
+    f = hz(nota); t = T(dur)
+    x = np.zeros(len(t))
+    for v in range(3):
+        fr = f * 2 ** (al(-12, 12) / 1200) * (1 - baja * t / dur) * (1 + .006 * np.sin(2 * np.pi * al(4, 6) * t))
+        x += g.unir(garganta(dur, fr, VOCALES['u'], aire_=.25))
+    return x / 3 * (t / dur) ** 2 * np.clip((dur - t) / .08, 0, 1)
+
+
+def campanita(nota, dur=2.5):
+    """armónico de koto: casi una campanita"""
+    f = hz(nota)
+    return modos(dur, [(f, 1, 1.6), (f * 2, .3, 2.5), (f * 3, .1, 4)], .001)
+
+
+# ---- El Viejo Rey de la Arena
+# Un escorpión viejo que se cree rey: sale de una cueva de arena con sombrero de paja, amenaza alzándose y
+# haciendo chasquear las pinzas, camina con ocho patas, escupe veneno. En la segunda fase pierde el sombrero
+# y ataca desde abajo de la arena (la cola enterrada); en la tercera la cola se le parte en dos látigos y le
+# bajan crías del lomo. Re hijaz (D Eb F# G A Bb C), el modo del desierto.
+# El compás es de 7 (2+2+3): un paso que renguea, como ocho patas que no caen parejas.
+
+REY = [(0, 6, 'D3', 1), (6, 4, 'Eb3', .85), (10, 4, 'F#3', .9), (14, 3, 'Eb3', .8), (17, 10, 'D3', 1)]
+REY_RESPUESTA = [(0, 6, 'A2', .9), (6, 4, 'Bb2', .85), (10, 4, 'A2', .8), (14, 3, 'G2', .8), (17, 10, 'A2', 1)]
+
+
+def escorpion():
+    def pista(): return Pista(285, 24, 7)   # pulso = corchea; compás de 7
+    C = 7
+    capas = {}
+
+    # fondo: la cueva. La arena tiembla, se escurre, y el tema del rey suena hondo, como si saliera de abajo
+    p = pista()
+    hincha = vuelta(p, p.largo / 3)
+    p.poner(bordon(hz('D1'), p.largo, 3, 9, 260, hincha) * (.6 + .4 * hincha), 0, .7, 0, .25, 0)
+    p.poner(bordon(hz('D2'), p.largo, 3, 7, 420, 1 - hincha) * .5, 0, .45, .15, .3, 0)
+    for c in range(0, 24, 4):
+        p.tocar(arena_cae(3.2), c * C + 2, vol=.6, pan=-.5 if c % 8 else .5, eco=.3)
+    p.tocar(cana(REY, p.pulso), 0, vol=.42, pan=-.1, eco=.55, humano=0)
+    p.tocar(cana(REY_RESPUESTA, p.pulso), 12 * C, vol=.36, pan=.1, eco=.55, humano=0)
+    for c in range(2, 24, 6):  # el caparazón cruje
+        p.tocar(granos(.5, 26, 220, 900, 90), c * C + 3, vol=.35, pan=al(-.6, .6), eco=.4)
+    capas['fondo'] = p
+
+    # pulso: la pelea. Placas de caparazón en 7, el tambor de marco y el bajo con chirrido de arena
+    p = pista()
+    for c in range(24):
+        b = c * C
+        for q, fu, pan in ((0, 1, -.3), (2, .7, .3), (4, .95, -.3), (5, .35, .3), (6, .45, .3)):
+            p.tocar(huesos(1 if pan < 0 else 1.12), b + q, vol=.32 * fu, pan=pan, eco=.2)
+        p.tocar(bendir(84), b, vol=.6, eco=.25)
+        p.tocar(bendir(110, .6), b + 4, vol=.5, pan=.1, eco=.25)
+    riff = [(0, 'D2'), (2, 'D2'), (4, 'F#2'), (5, 'G2'), (7, 'A2'), (9, 'G2'), (10, 'F#2'), (11, 'Eb2'), (12, 'D2')]
+    for c in range(0, 24, 2):
+        sube = 'G' if c in (12, 14) else None  # a mitad de vuelta el riff sube una cuarta y vuelve
+        for q, n in riff:
+            if sube: n = {'D2': 'G2', 'F#2': 'B2', 'G2': 'C3', 'A2': 'D3', 'Eb2': 'Ab2'}[n]
+            p.tocar(gimbri(hz(n)), c * C + q, vol=.95, pan=-.05, eco=.2)
+    p.tocar(cana(REY, p.pulso), 8 * C, vol=.45, pan=-.15, eco=.5, humano=0)
+    p.tocar(cana(REY_RESPUESTA, p.pulso), 20 * C, vol=.4, pan=.15, eco=.5, humano=0)
+    capas['pulso'] = p
+
+    # furia: sin sombrero y con la cola bajo la arena. Golpes que suben de abajo, más placas, el tema en zurna
+    p = pista()
+    for c in range(0, 24, 2):
+        x = desde_abajo(1.6)
+        p.poner(x, p.en(c * C) - 1.6, vol=.7, pan=0, eco=.45, humano=0)
+    for c in range(24):
+        for q in (1, 3):
+            p.tocar(huesos(1.25), c * C + q, vol=.2, pan=.45, eco=.2)
+        for q in (5.5, 6.5):
+            p.tocar(huesos(1.35), c * C + q, vol=.14, pan=-.45, eco=.2)
+    zurna = [(0, 4, 'D4', 1), (4, 2, 'Eb4', .9), (6, 4, 'F#4', 1), (10, 2, 'G4', .9), (12, 2, 'F#4', .85), (14, 3, 'Eb4', .9), (17, 10, 'D4', 1)]
+    alto = [(0, 4, 'A4', 1), (4, 2, 'Bb4', .95), (6, 3, 'A4', .9), (9, 2, 'G4', .85), (11, 3, 'F#4', .9), (14, 3, 'G4', .9), (17, 3, 'F#4', .85), (20, 7, 'Eb4', .9)]
+    for c, frase_ in ((0, zurna), (6, alto), (12, zurna), (18, alto)):
+        p.tocar(cana(frase_, p.pulso, True), c * C, vol=.34, pan=.2, eco=.5, humano=0)
+    for c in range(1, 24, 4):
+        p.tocar(arena_cae(2.0, 1.3), c * C + 4, vol=.5, pan=al(-.7, .7), eco=.3)
+    capas['furia'] = p
+
+    # tercera: dos colas como látigos, cada una a su ritmo, y las crías corriendo
+    p = pista()
+    for c in range(24):
+        for q in (0, 3.5):
+            p.tocar(latigo(), c * C + q, vol=.55, pan=-.55, eco=.35)
+        for q in (2, 5):
+            p.tocar(latigo(), c * C + q, vol=.48, pan=.55, eco=.35)
+    x = enjambre(p.largo - .1, int(p.largo * 160))
+    x = x[:p.n] * (.35 + .65 * vuelta(p, p.largo / 24))[:len(x)]
+    p.poner(x, 0, .3, -.3, .35, 0)
+    p.poner(enjambre(p.largo - .1, int(p.largo * 130))[:p.n] * (.35 + .65 * vuelta(p, p.largo / 24, .5))[:len(x)], 0, .26, .35, .35, 0)
+    for k, par in enumerate([('Eb5', 'D5'), ('Eb5', 'D5'), ('Bb5', 'A5'), ('Eb5', 'D5')]):
+        tremolo(p, par, k * 6 * C, k * 6 * C + 6 * C, .5, .2, .4, 6500, .35)
+    for c in range(0, 24, 2):
+        p.tocar(golpe_grave(46, 1.6), c * C + 4, vol=.18, eco=.4)
+    capas['tercera'] = p
+    return capas, dict(sala=2.0, brillo=4200)
+
+
+# ---- El sapo del tambor
+# Un sapo gordo de mitología japonesa: solemne como un monje (se presenta con una reverencia, junta las
+# palmas, vive en una sala de templo con tatamis, ranas de piedra, faroles y la soga sagrada) pero es un
+# depredador que se come a la araña. Croa desde la panza, se infla, saca la lengua, toca el tambor para
+# atacar. En la segunda fase ruge, toca el tambor y se larga a llover.
+# La música es un sutra: el pez de madera marca el paso y el sapo lo canta croando, con su garganta.
+# Ningún tambor de cuero: el único tambor es el suyo, el que avisa. Mi in (E F A B C).
+
+def sapo():
+    def pista(): return Pista(66, 10)
+    capas = {}
+
+    # fondo: la sala del templo. La campana grande y el canto de garganta, hondo y lento
+    p = pista()
+    for c in (0, 5):
+        p.tocar(campana(hz('E2'), 9, .45), c * 4, vol=.6, pan=-.15 if c else .15, eco=.6)
+    canto = [(0, 7.5, 'E2'), (8, 7.5, 'E2'), (16, 3.5, 'F2'), (20, 7.5, 'E2'), (28, 3.5, 'B1'), (32, 7.5, 'E2')]
+    for q, d, n in canto:
+        p.tocar(garganta_baja(n, d * p.pulso), q, vol=.5, pan=-.1, eco=.55, humano=0)
+        p.tocar(garganta_baja(n[0] + str(int(n[1]) + 1), d * p.pulso, .12), q + .05, vol=.16, pan=.2, eco=.55, humano=0)
+    p.poner(bordon(hz('E1'), p.largo, 2, 5, 200) * (.6 + .4 * vuelta(p, p.largo / 5)), 0, .35, 0, .3, 0)
+    capas['fondo'] = p
+
+    # pulso: el sutra. Pez de madera parejo, el sapo croa el tema, y la campanita del altar
+    p = pista()
+    for c in range(10):
+        for pulso in range(4):
+            p.tocar(madera(al(300, 312) if pulso else 290), c * 4 + pulso, vol=.42 if pulso == 0 else .3, pan=-.25, eco=.35, humano=.002)
+    tema = [(0, 'E2', .9, 1), (1.5, 'E2', .35, .6), (2, 'F2', .8, .9), (3, 'E2', .8, .85),
+            (4, 'B1', 1.3, 1), (6, 'C2', .5, .7), (6.5, 'B1', .9, .8)]
+    for c in range(0, 10, 2):
+        for q, n, d, fu in tema:
+            n_ = {'E2': 'A2', 'F2': 'B2', 'B1': 'E2', 'C2': 'F2'}[n] if c == 6 else n   # una vuelta más arriba
+            p.tocar(croac(n_, d * p.pulso * 1.1, 10.5), c * 4 + q, vol=.55 * fu, pan=.05, eco=.4)
+    for c in range(0, 10, 2):
+        p.tocar(kane(hz('B5'), 2.2), c * 4 + 2.5, vol=.16, pan=.45, eco=.5)
+    cuerdas(p, [(c * 4 + 3, n, .8) for c, n in ((1, 'B3'), (3, 'C4'), (5, 'A3'), (7, 'B3'), (9, 'F3'))],
+            .3, .35, dur=2.0, t60=1.8, brillo=4500, golpe=.4)
+    capas['pulso'] = p
+
+    # furia: la lluvia. Gotas en las cuerdas, ranas chicas que croan juntas, truenos lejos, y el shakuhachi
+    p = pista()
+    p.poner(lluvia_cae(p.largo - .1)[:p.n], 0, .35, 0, .3, 0)
+    escala = ['E5', 'F5', 'A5', 'B5', 'C6', 'E6', 'B4', 'A4']
+    for k in range(int(p.largo * 4.5)):
+        p.poner(gota_koto(escala[g.azar.integers(len(escala))]), al(0, p.largo), vol=al(.12, .3), pan=al(-.8, .8), eco=.45, humano=0)
+    for c in range(10):  # kero kero: tres ranas que se contestan
+        for q, f, pan in ((0, 420, -.6), (.5, 520, .6), (1.5, 470, -.2), (2, 420, -.6), (2.5, 560, .6), (3.5, 470, -.2)):
+            p.tocar(ranita(f * al(.97, 1.03)), c * 4 + q, vol=.32, pan=pan, eco=.35)
+    for c in (2, 7):
+        p.tocar(trueno(7.), c * 4 + 1, vol=.55, pan=al(-.4, .4), eco=.5)
+    sh = dict(aire_=.27, vibrato=.014, muraiki=.8, vol=.28, pan=.15, eco=.5, glisa=.12)
+    frase(p, [(0, 3, 'B4', .9), (3, 1, 'C5', .85), (4, 3.5, 'B4', 1)], 0, **sh)
+    frase(p, [(0, 1.5, 'E5', 1), (1.5, .5, 'F5', .85), (2, 2, 'E5', .9), (4, 3.5, 'B4', 1)], 12, **sh)
+    frase(p, [(0, 2, 'A4', .85), (2, 2, 'F4', .9), (4, 3, 'E4', 1)], 24, **sh)
+    for c in range(10):
+        for k in range(8):
+            if k % 2:
+                p.tocar(madera(al(420, 440), .25), c * 4 + k * .5, vol=.13, pan=.4, eco=.3)
+    capas['furia'] = p
+    return capas, dict(sala=3.0, brillo=3800)
+
+
+# ---- La Mantis
+# Una mantis ninja, entre asesina callada y maestra con honor: aparece de la neblina con los ojos
+# encendidos, acecha agachada y quieta, se mueve en círculo, amaga golpes (frena, brilla y recién pega),
+# desvía y contesta, se inclina si le desvían el remate. En la segunda fase la arena se oscurece, se le
+# ponen rojos los ojos y le salen dos hoces fantasma violetas.
+# Casi todo es silencio. Lo que suena, suena de a poco y a veces se corta antes de terminar, como sus
+# amagues. Re in (D Eb G A Bb).
+
+def mantis():
+    def pista(): return Pista(63, 9)
+    capas = {}
+
+    # fondo: la neblina. Aire que pasa, un shakuhachi muy lejos y armónicos de koto
+    p = pista()
+    niebla = g.aire(p.largo, lambda tt: 700 + 300 * np.sin(2 * np.pi * tt / p.largo * 3), 1.4, 1.)
+    p.poner(niebla[:p.n] * (.4 + .6 * vuelta(p, p.largo / 3)), 0, .022, 0, .5, 0)
+    p.poner(bordon(hz('D2'), p.largo, 2, 4, 300) * (.5 + .5 * vuelta(p, p.largo)), 0, .22, -.1, .4, 0)
+    lejos = dict(aire_=.38, vibrato=.006, muraiki=.5, vol=.3, pan=-.25, eco=.7, glisa=.2)
+    frase(p, [(0, 4, 'D4', .8), (4, 2.5, 'Eb4', .9), (6.5, 4, 'D4', .7)], 1, **lejos)
+    frase(p, [(0, 3, 'A3', .8), (3, 1.5, 'Bb3', .85), (4.5, 5, 'A3', .7)], 21, **lejos)
+    for c, n in ((0, 'A5'), (3, 'D6'), (6, 'Eb6')):
+        p.tocar(campanita(n), c * 4 + 2.5, vol=.18, pan=.4, eco=.6)
+    capas['fondo'] = p
+
+    # pulso: la pelea. Pasos que se cortan, las tablas del teatro, biwa de a una nota, y el corazón
+    p = pista()
+    pasos = [(0, 0), (0, .5), (0, 1), (1, 2), (1, 2.5), (2, 0), (2, .5), (2, 1), (2, 1.5), (3, 3), (4, 0), (4, .5),
+             (5, 1), (5, 1.5), (5, 2), (6, 3), (6, 3.5), (7, 0), (7, .5), (7, 1), (8, 2.5)]
+    for c, q in pasos:
+        p.tocar(paso_tatami(), c * 4 + q, vol=.32, pan=al(-.5, .5), eco=.35)
+    for c in (0, 4):
+        p.tocar(hyoshigi(), c * 4, vol=.3, pan=.2, eco=.6)
+    biwa = [(1, 'D3', 1), (1.75, 'Eb3', .8),                       # amaga: dos notas y se corta
+            (6, 'D3', 1), (6.75, 'Eb3', .8), (7.5, 'G3', .9), (8, 'A3', 1),   # ahora sí
+            (13, 'Bb2', .9), (15.5, 'A2', .85),
+            (18, 'D3', 1), (18.75, 'Eb3', .8),
+            (22, 'D3+A3', 1), (25, 'G2', .9), (26, 'A2', .85), (27, 'Bb2', .9), (27.5, 'A2', .8),
+            (30, 'D3', 1), (30.75, 'Eb3', .8), (31.5, 'G3', .9), (32, 'A3', 1), (34, 'Eb3', .9)]
+    cuerdas(p, biwa, .45, -.2, dur=2.4, t60=2.0, brillo=3000, golpe=1., zumbido=.45, pos=.08)
+    for c in range(9):
+        p.tocar(parche(50, .9, 7, 1.3, .04, 400), c * 4, vol=.32, eco=.3)
+        p.tocar(parche(50, .7, 8, 1.3, .04, 400), c * 4 + .35, vol=.2, eco=.3)
+    sh = dict(aire_=.3, vibrato=.01, muraiki=.9, vol=.34, pan=.2, eco=.5, glisa=.06)
+    frase(p, [(0, .75, 'Eb5', 1), (.75, .6, 'D5', .9)], 10, **sh)                         # amague
+    frase(p, [(0, .75, 'Eb5', 1), (.75, 1.25, 'D5', .9), (2, 2.5, 'A4', 1)], 14, **sh)    # golpe
+    frase(p, [(0, .75, 'Eb5', 1), (.75, .6, 'D5', .9)], 26, **sh)
+    frase(p, [(0, .75, 'Eb5', 1), (.75, 1.25, 'D5', .9), (2, 1, 'Bb4', .9), (3, 2.5, 'A4', 1)], 29.5, **sh)
+    capas['pulso'] = p
+
+    # furia: oscuro, ojos rojos, hoces fantasma. Voces que aparecen al revés, dos soplos que se cruzan
+    # como las dos hoces, el corazón al doble y un roce de cuerdas que no se resuelve
+    p = pista()
+    p.poner((bordon(hz('D1'), p.largo, 2, 3, 220) + bordon(hz('Eb1'), p.largo, 2, 3, 220) * .8)
+            * (.5 + .5 * vuelta(p, p.largo / 3)), 0, .4, 0, .4, 0)
+    for c in range(0, 9, 2):
+        p.tocar(fantasma('D4', 3.4), c * 4, vol=.26, pan=-.35, eco=.6, humano=0)
+        p.tocar(fantasma('A4', 3.0, .05), c * 4 + 1.5, vol=.2, pan=.35, eco=.6, humano=0)
+    for c in range(9):
+        d = 1.1
+        p.poner(subida(d, 2400) * np.linspace(1, .3, int(SR * d)), p.en(c * 4 + 2) - d, vol=.3, pan=-.6, eco=.5, humano=0)
+        p.poner(subida(d, 3000) * np.linspace(.3, 1, int(SR * d)), p.en(c * 4 + 3) - d, vol=.3, pan=.6, eco=.5, humano=0)
+        p.tocar(cuenco(hz('A5'), 1.6) * cae(T(1.6), 3), c * 4 + 2, vol=.12, pan=-.6, eco=.5)
+        p.tocar(cuenco(hz('Bb5'), 1.6) * cae(T(1.6), 3), c * 4 + 3, vol=.12, pan=.6, eco=.5)
+        for q in (0, .35, .5, .85, 1, 1.35, 1.5, 1.85, 2, 2.35, 2.5, 2.85, 3, 3.35, 3.5, 3.85):
+            if q % .5 == 0:
+                p.tocar(parche(48, .6, 9, 1.3, .04, 400), c * 4 + q, vol=.2 if q % 1 else .3, eco=.3)
+    for k in range(1, 9, 2):
+        tremolo(p, ('D5', 'Eb5'), k * 4, k * 4 + 4, .125, .1, .45, 6500, .3)
+    capas['furia'] = p
+    return capas, dict(sala=3.4, brillo=3600)
+
+
+TEMAS = {'escorpion': escorpion, 'sapo': sapo, 'mantis': mantis}
+## Qué tan fuerte queda todo junto (de 0 a 1): el volumen en el juego se ajusta en musica.gd.
+NIVEL = .8
+## Cuánto más fuerte que el fondo se oye cada capa, en decibeles (medido como se oye, no por el pico).
+ENCIMA = {'fondo': 0., 'pulso': 1.5, 'furia': 0., 'tercera': -1.}
+
+
+def fuerza(x):
+    """qué tan fuerte se oye: casi lo más fuerte de a ratos de 0,4 segundos, sin contar los graves"""
+    m = signal.sosfilt(signal.butter(2, 60, 'high', fs=SR, output='sos'), x.mean(0))
+    v = int(SR * .4); k = len(m) // v
+    return 20 * np.log10(np.percentile(np.sqrt((m[:k * v].reshape(k, v) ** 2).mean(1)), 90) + 1e-9)
+
+
+def ogg(ruta, x):
+    with tempfile.TemporaryDirectory() as d:
+        w = os.path.join(d, 'x.wav')
+        with wave.open(w, 'wb') as f:
+            f.setnchannels(2); f.setsampwidth(2); f.setframerate(SR)
+            f.writeframes((np.clip(x.T, -1, 1) * 32767).astype('<i2').tobytes())
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', w, '-c:a', 'libvorbis', '-q:a', '4', ruta], check=True)
+
+
+if __name__ == '__main__':
+    aca = os.path.dirname(os.path.abspath(__file__))
+    os.makedirs(os.path.join(aca, 'musica'), exist_ok=True)
+    for jefe in sys.argv[1:] or TEMAS:
+        g.azar = np.random.default_rng(zlib.crc32(jefe.encode()))
+        capas, eco = TEMAS[jefe]()
+        sonando = {nombre: p.sonar(**eco) for nombre, p in capas.items()}
+        base = fuerza(sonando['fondo'])
+        sonando = {nombre: x * 10 ** ((base + ENCIMA[nombre] - fuerza(x)) / 20) for nombre, x in sonando.items()}
+        todo = sum(sonando.values())
+        cuanto = NIVEL / np.max(np.abs(todo))
+        for nombre, x in sonando.items():
+            ogg(os.path.join(aca, 'musica', f'{jefe}_{nombre}.ogg'), x * cuanto)
+            rms = np.sqrt(np.mean((x * cuanto) ** 2))
+            print(f'{jefe}_{nombre}: {x.shape[1] / SR:.1f} s, {20 * np.log10(rms + 1e-9):.1f} dB rms')
