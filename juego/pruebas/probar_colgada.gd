@@ -117,8 +117,6 @@ func _probar() -> void:
 		_ver("mantener apretado no carga", not arana.katana.cargando and arana.pegada)
 		arana.katana.apretado = false
 		await _esperar(0.8)
-		if not techo:
-			_ver("después queda otra vez con la cabeza para arriba", arana.lugar_colgada().basis.z.y > 0.95, arana.lugar_colgada().basis.z)
 		# dash
 		for lado: Vector3 in [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(-1, 0, 0) if techo else Vector3(1, 0, 0)]:
 			var desde := arana._punto_pared

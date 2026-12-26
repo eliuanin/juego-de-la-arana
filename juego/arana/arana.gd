@@ -1113,7 +1113,7 @@ func _probar_trepar(delta: float, d: Vector2) -> void:
 
 
 ## Colgada: camina (más despacio si corta o tiene la katana levantada), o se desliza con el dash. Mientras pelea mira al
-## enemigo; después, en la pared vuelve a quedar con la cabeza para donde trepaba.
+## enemigo.
 func _moverse_colgada(delta: float, d: Vector2) -> void:
 	if salto.esquivando():
 		var v := salto.velocidad()
@@ -1128,8 +1128,6 @@ func _moverse_colgada(delta: float, d: Vector2) -> void:
 		_mirando_colgada -= delta
 	if _mirando_colgada > 0.0:
 		_armar_pared(_frente_colgada)
-	elif _normal_pared.y > -0.5:
-		_armar_pared(_cabeza())
 
 
 ## Gira sobre la superficie hacia ese lado (en el mundo).
@@ -1147,6 +1145,25 @@ func mirar_colgada(hacia: Vector3) -> void:
 		mirar_hacia(Vector2(hacia.x, hacia.z))
 
 
+## Apretando esa dirección, hacia dónde va por la superficie donde está agarrada.
+func sobre_la_pared(d: Vector2) -> Vector3:
+	var n := _normal_pared
+	if _sigue_igual(d):
+		return _sigue_dir - n * n.dot(_sigue_dir)
+	var d3 := Vector3(d.x, 0, d.y)
+	if n.y < -0.5:
+		return d3
+	var plano := Vector3(n.x, 0, n.z).normalized()
+	var costado := Vector3.UP.cross(plano)
+	# hacia la pared es para donde trepaba: arriba, o abajo si entró bajando del techo
+	return costado * d3.dot(costado) + _cabeza() * d3.dot(-plano)
+
+
+## Pasó de una superficie a otra y sigue apretando lo mismo.
+func _sigue_igual(d: Vector2) -> bool:
+	return _sigue_entrada != Vector2.ZERO and d.normalized().dot(_sigue_entrada) > 0.8
+
+
 ## Pegada: camina por la superficie. Pasa de la pared al techo y del techo a la pared, da la vuelta a
 ## las esquinas de lo que trepa (un saliente, una roca) y arriba se para encima; al llegar abajo baja al
 ## piso, y si se acaba el techo se cae.
@@ -1160,18 +1177,9 @@ func _trepar(delta: float, d: Vector2, rapidez := 0.0) -> void:
 		_sigue_entrada = Vector2.ZERO
 		return
 	var n := _normal_pared
-	var mov: Vector3
-	if _sigue_entrada != Vector2.ZERO and d.normalized().dot(_sigue_entrada) > 0.8:
-		mov = _sigue_dir - n * n.dot(_sigue_dir)
-	else:
+	if not _sigue_igual(d):
 		_sigue_entrada = Vector2.ZERO
-		if n.y < -0.5:
-			mov = d3
-		else:
-			var plano := Vector3(n.x, 0, n.z).normalized()
-			var costado := Vector3.UP.cross(plano)
-			# hacia la pared es para donde mira la cabeza: arriba, o abajo si entró bajando del techo
-			mov = costado * d3.dot(costado) + _cabeza() * d3.dot(-plano)
+	var mov := sobre_la_pared(d)
 	if mov.length() < 0.05:
 		return
 	if rapidez > 0.0:
@@ -1222,7 +1230,7 @@ func _trepar(delta: float, d: Vector2, rapidez := 0.0) -> void:
 		_punto_pared = antes
 		return
 	_normal_pared = abajo.normal.normalized()
-	_armar_pared(hacia if _normal_pared.y < -0.5 else _cabeza())
+	_armar_pared(_pared.basis.z if rapidez > 0.0 else hacia)  # mira para donde camina; el dash no la da vuelta
 	global_position = _lugar_pegada()
 
 
@@ -1266,7 +1274,7 @@ func _pasar_a(punto: Vector3, normal: Vector3, sigue: Vector3, d: Vector2) -> vo
 	_sigue_entrada = d.normalized()
 	if absf(_normal_pared.y) < 0.5 and absf(_sigue_dir.y) > 0.5:  # del techo o del piso a la pared
 		_cabeza_abajo = _sigue_dir.y < 0.0
-	_armar_pared(_sigue_dir if _normal_pared.y < -0.5 else _cabeza())
+	_armar_pared(_sigue_dir)
 	global_position = _lugar_pegada()
 
 
