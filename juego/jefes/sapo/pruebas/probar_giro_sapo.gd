@@ -127,8 +127,8 @@ func _probar() -> void:
 
 	# y si nunca la encuentra, salta
 	await _poner(120.0, 9.0)
-	sapo._combo = ["golpe_tambor", "golpe_doble"]
-	sapo._combo_largo = true
+	sapo._combo = ["seco", "grave"]
+	sapo._combo_largo = false
 	sapo._descanso = 0.0
 	sapo.ataca = true
 	var espera := 0.0

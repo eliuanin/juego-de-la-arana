@@ -13,7 +13,7 @@ const BORDE := preload("res://jefes/sapo/lengua_tinta.gdshader")
 ## Lo que sobresale la punta enroscada desde donde termina el tallo: el lugar que agarra ("punta") le queda en el medio.
 const MEDIA_PUNTA := 0.9
 
-enum Paso { GUARDADA, SALIENDO, VOLVIENDO }
+enum Paso { GUARDADA, SALIENDO, VOLVIENDO, PEGADA }
 
 var paso := Paso.GUARDADA
 var punta := Vector3.ZERO
@@ -99,6 +99,18 @@ func volver() -> void:
 		paso = Paso.VOLVIENDO
 
 
+## Se quedó pegada al piso mojado, estirada desde la boca.
+func pegar(donde: Vector3) -> void:
+	paso = Paso.PEGADA
+	punta = donde
+	show()
+
+
+func despegar() -> void:
+	if paso == Paso.PEGADA:
+		paso = Paso.VOLVIENDO
+
+
 func guardar() -> void:
 	paso = Paso.GUARDADA
 	_baba.emitting = false
@@ -113,7 +125,7 @@ func actualizar(delta: float, boca: Vector3) -> void:
 		punta = punta.move_toward(_hasta, SALE * delta)
 		if punta.is_equal_approx(_hasta):
 			paso = Paso.VOLVIENDO
-	else:
+	elif paso == Paso.VOLVIENDO:
 		punta = punta.move_toward(boca, VUELVE * delta)
 		if punta.distance_to(boca) < 0.3:
 			guardar()
@@ -124,7 +136,7 @@ func actualizar(delta: float, boca: Vector3) -> void:
 func _dibujar(delta: float, boca: Vector3) -> void:
 	_t += delta
 	var vuelve := paso == Paso.VOLVIENDO
-	_suelta = move_toward(_suelta, 1.0 if vuelve else 0.0, 5.0 * delta)
+	_suelta = move_toward(_suelta, 1.0 if vuelve else (0.5 + 0.5 * sin(_t * 9.0)) * 0.5 if paso == Paso.PEGADA else 0.0, 5.0 * delta)  # pegada, tironea
 	_agarra = move_toward(_agarra, 1.0 if vuelve else 0.0, 11.0 * delta)
 	var tramo := punta - boca
 	var eje := tramo.normalized() if tramo.length() > 0.06 else Vector3.FORWARD

@@ -666,6 +666,24 @@ def casa():
 def rafaga():
     d = al(2.4, 3.2); return aire(d, lambda t: 380 + 700 * lomo(t, d * .45, d * .2), .5, lambda t: np.sin(np.pi * (t / d).clip(0, 1)) ** 2) * .6 + aire(d, 4800, .5, lambda t: np.sin(np.pi * (t / d).clip(0, 1)) ** 4) * .13
 
+@sonido('sapo', 3, 1.)
+def sapo_seco():
+    """avisa un golpe derecho: el palo en el borde de madera del tambor, seco y sin cola"""
+    f = al(610, 680)
+    return sala(sumar((duro(modos(.3, [(f, 1, 30), (f * 1.71, .7, 44), (f * 2.9, .45, 70), (f * 4.6, .25, 95)]), 2.6), 0, 1.), (_hueso(16, .03, 2.2), 0, .5), (_mazazo(170, 30, .2), 0, .45)), .35, .16, 3600)
+
+@sonido('sapo', 3, 1.)
+def sapo_grave():
+    """avisa la onda redonda: el centro del cuero, tan hondo que se siente en el piso"""
+    f = al(37, 40); t = T(.9)
+    return sala(sumar((duro(tono(f * (1 + 1.1 * np.exp(-t * 16))) * cae(t, 4.2, .006), 5.), 0, 1.), (_taiko(.9, f * 1.5, 5, 1.6, .1), 0, .4), (_bestia(.7, curva(.7, (0, 62), (1, 40)), PECHO, .8, .4) * _sube(.7, .05), .02, .3)), 1.2, .3, 900)
+
+@sonido('sapo', 3, 1.)
+def sapo_piedra():
+    """la katana pica en la piedra: chilla el filo, salta la cascarilla y no entra"""
+    f = al(1750, 2100)
+    return sala(sumar((duro(modos(.5, [(f, 1, 16), (f * 1.47, .8, 21), (f * 2.33, .6, 30), (f * 3.7, .35, 46)]), 2.4), 0, .8), (_mazazo(120, 26, .25), 0, .8), (granos(.45, 60, 900, 4200, 220, lambda n: azar.beta(1.1, 3, n)), .01, .8), (_raspa(.12, 1500, 420) * cae(T(.12), 24), 0, .5)), .6, .2, 5200)
+
 @sonido('ambiente', 4, .45)
 def gota():
     f = al(620, 1150); n = int(SR * .07); return sala(sumar((tono(np.linspace(f, f * 2.1, n)) * cae(T(.07)[:n], 32), 0, .8), (tono(np.linspace(f * 1.3, f * 2.3, n)) * cae(T(.07)[:n], 40), al(.09, .16), .35)), 1.2, .45, 5000)

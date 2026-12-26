@@ -23,6 +23,12 @@ static func mostrar(en: Node, golpe: Golpe) -> void:
 			i._estallar("guardia", 1.0, 0.45, [Color("1b1218"), Color("8d8794"), Color("cfc9d2")])
 			i._chispas(7, Color("b9b2bf"), 3.0)
 			sacudon = 0.05
+		_ when golpe.duro:  # la hoja pica: gris, con esquirlas que saltan, y casi sin pausa
+			i._estallar(golpe.suena, 1.0, 1.7, [Color("1b1218"), Color("5b606c"), Color("d5dae0")], 0.24)
+			i._chispas(16, Color("ffe45c"), 10.0, Vector3(0.05, 0.42, 0.05))
+			i._chispas(22, Color("3a3d46"), 9.0, Vector3(0.22, 0.26, 0.20))
+			i._pausar(0.03)
+			sacudon = 0.16
 		_:
 			i._estallar(golpe.suena, sqrt(golpe.fuerza), golpe.fuerza, [Color("1b1218"), Color("f6b52e"), Color("fff7e0")])
 			i._pausar(0.045 + 0.035 * golpe.fuerza)
@@ -87,10 +93,10 @@ func _estallar(sonido: String, grave: float, tamano: float, colores: Array, huec
 	t.tween_callback(queue_free)
 
 
-func _chispas(cuantas: int, color: Color, rapidez: float) -> void:
+func _chispas(cuantas: int, color: Color, rapidez: float, tamano := Vector3(0.022, 0.20, 0.022)) -> void:
 	var p := CPUParticles3D.new()
 	var m := BoxMesh.new()
-	m.size = Vector3(0.022, 0.20, 0.022)
+	m.size = tamano
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = color
