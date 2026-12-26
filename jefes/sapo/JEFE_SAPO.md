@@ -28,7 +28,7 @@ Cuándo pega cada ataque lo decide `juego/jefes/sapo/sapo.gd`; las animaciones s
 | `postura_rota`, `mareado` (bucle) | 0,60 + 1,60 s | perdió la postura: cabezazo atrás, y queda bamboleándose con la lengua afuera |
 | `traga`, `escupe` | 1,20 + 0,93 s | boca al cielo y traga (cierra a 0,40 s); la larga con una arcada y sigue `mareado` |
 | `inflar`, `inflado` (bucle), `desinflar` | 0,57 + 1,20 + 1,40 s | traga aire, aguanta redondo, lo larga y queda cansado |
-| `girar` | 0,73 s, en bucle | pasos pesados en el lugar |
+| `girar` | 0,87 s, en bucle | dos pasos: levanta el tambor con cada uno y lo apoya con la pata. Las patas las mueve el juego (ver "El giro") |
 | `furia` | 1,60 s | se levanta con los brazos abiertos y ruge |
 | `reverencia` | 2,00 s | palmas juntas y se inclina: al empezar de nuevo, y cuando vence a la araña |
 | `saludo` | 6,80 s | la presentación: se yergue, junta las palmas, se inclina hondo y se queda abajo, y apoya las manos en el tambor (suena a los 6,00 s) |
@@ -53,6 +53,13 @@ Pelea con combos fijos (`COMBOS` y `COMBOS_FURIA` en `sapo.gd`), para que se pue
 - El combo se corta si pierde la postura, si se la traga o cuando ruge al enojarse.
 - El manotazo hace 14 y se desvía (gasta postura); pega a los 0,70 s, a menos de 11 del centro, del lado de la mano. Por atrás no llega.
 - Enojado hace todo un 25% más rápido, también el salto y la lengua. Con la lluvia, del salto se sale con un dash: corriendo mojada no alcanza.
+
+## El giro
+- Gira a 0,7 radianes por segundo (40 grados; `GIRO` en `sapo.gd`), siempre dando pasos, también mientras apunta. Corriendo alrededor, o con un dash o una telaraña, se le gana el costado; caminando no.
+- Las patas quedan clavadas en el piso mientras gira el cuerpo y se levantan de a una (`_pisar` y `_poner_patas` en `modelo_sapo.gd`). Si se cambia `GIRO`, `PASO_ADELANTA` tiene que ser la mitad de lo que gira en un paso (`GIRO * PASO / 2`).
+- Las ondas y la lengua salen para adelante, torcidas a lo sumo 40 grados (`TUERCE`): parada de costado no le llegan. El manotazo sí, si está del lado de la mano.
+- Si en 2 s no la puede poner de frente (`PACIENCIA`), salta, y se da vuelta en el aire.
+- Prueba: `pruebas/probar_giro_sapo.gd`. Video: `pruebas/capturar_giro_sapo.gd`.
 
 ## El agua de los golpes
 La misma del coletazo de la araña (`juego/trofeos/agua_tambor.gd`, modelada en `terrario/fuentes/trofeos/ola.py`): celeste en el tambor y el redoble, ámbar en el doble y el salto. Es solo dibujo.
