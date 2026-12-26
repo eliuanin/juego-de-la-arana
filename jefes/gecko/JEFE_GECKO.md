@@ -13,7 +13,7 @@ Cuarto jefe, elegido por DrSaper: un gecko soldado que sigue de guardia porque n
 
 En Blender mira hacia -Y; en Godot, hacia +Z. El origen está en el piso. Está hecho en la medida del juego, con escala 1. El tronco se alarga al final (`LARGO` en `piezas_gecko.py`).
 
-Pedido por DrSaper: mirada enojada y no triste (el párpado baja del lado del hocico), más distancia entre las patas de adelante y las de atrás, y los dedos de atrás apuntando para adelante.
+Pedido por DrSaper: mirada enojada y no triste (el párpado baja del lado del hocico), más distancia entre las patas de adelante y las de atrás, y los dedos de atrás apuntando para adelante. La bolita de la punta de la cola (`R_BOLA`) es idea suya: hace de tope para que el farol no se salga.
 
 ## Mallas
 - `cuerpo` (termina en el muñón) y `ojos`, aparte para encenderlos.

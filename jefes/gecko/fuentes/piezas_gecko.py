@@ -98,12 +98,16 @@ def ojo(s):
 
 
 N_COLA = 7
+R_BOLA = .25
 def cola():
     """gorda en la base, con anillos, y fina en la punta"""
     n = 150; t = np.linspace(0, 1, n); c = curva([(0, CORTE + .01, .93), (0, 4.6, .93), (0, 6.6, .94), PUNTA], n)
-    r = np.interp(t, [0, .10, .30, .60, .85, 1], [.41, .47, .43, .27, .15, .085]); r = r * (1 + .06 * (1 - np.abs((t * 15) % 1 * 2 - 1)))
+    r = np.interp(t, [0, .10, .30, .60, .85, 1], [.41, .47, .43, .27, .16, .11]); r = r * (1 + .06 * (1 - np.abs((t * 15) % 1 * 2 - 1)))
     r = puntas(r, n, .006, .02); a = barrido(COLA, c, r * 1.06, r * .94, (0, 0, 1), 28); q = np.clip(a.datos[:, 1] * N_COLA, .5, N_COLA - .5)
-    a.w = {f'cola{k + 1}': np.clip(1 - np.abs(q - k - .5), 0, 1) for k in range(N_COLA)}; return a
+    a.w = {f'cola{k + 1}': np.clip(1 - np.abs(q - k - .5), 0, 1) for k in range(N_COLA)}
+    # la bolita de la punta: el tope para que el nudo del farol no se salga
+    b = barrido(COLA, PUNTA + np.outer(-np.cos(np.linspace(0, np.pi, 19)), [0, R_BOLA, 0]) + [0, .20, 0], R_BOLA * np.sin(np.linspace(0, np.pi, 19)) + .002, R_BOLA * np.sin(np.linspace(0, np.pi, 19)) + .002, (0, 0, 1), 24)
+    b.datos[:, 1] = 1.; b.datos[:, 2] = 2.; return juntar([a, b.hueso(f'cola{N_COLA}')])
 
 
 # ---------- lo que lleva puesto: x, y, ancho, alto en su textura (0 a 1) ----------
