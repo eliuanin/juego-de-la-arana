@@ -94,7 +94,7 @@ rota = ExtResource("gekko_rota")
 
 [node name="Kiyohime" type="Node3D" parent="Terrario/Portales"]
 script = ExtResource("portal")
-destino = "res://jefes/serpiente/ver_kiyohime.tscn"
+destino = "res://terrarios/pelea_serpiente.tscn"
 texto = "Kiyohime"
 color = Color(0.1, 0.78, 0.7, 1)
 

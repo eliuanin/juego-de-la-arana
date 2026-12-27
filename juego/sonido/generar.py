@@ -711,6 +711,35 @@ def madera_cruje():
     d = al(.25, .5); return sala(granos(d, 24, 260, 900, 95, lambda n: np.sort(azar.beta(1.5, 1.5, n))), .5, .3, 2500)
 
 
+# ---- Kiyohime, la serpiente
+
+@sonido('serpiente', 3, .6)
+def serpiente_sisea():
+    """aire que sale entre los dientes, con un fondo de garganta grande"""
+    d = al(.8, 1.0); t = T(d); f = al(.92, 1.08)
+    e = _sube(d, .12, .5) * (1 + .25 * np.sin(2 * np.pi * al(17, 23) * t))
+    return sala(sumar((banda(ruido(d), 2600 * f, 9000) * e, 0, .8), (banda(ruido(d), 180 * f, 520) * e, 0, .5)), .7, .25, 7000)
+
+@sonido('serpiente', 3, .8)
+def serpiente_muerde():
+    """el envión y las mandíbulas que se cierran"""
+    return sala(sumar((aire(.26, lambda t: 260 * 2 ** (t * 9), 1., lambda t: lomo(t, .12, .06)), 0, .8),
+                      (_mazazo(al(74, 86), 24, .5), .15, .9), (_hueso(5, .06, .8), .15, .7)), .4, .15, 5000)
+
+@sonido('serpiente', 3, .9)
+def serpiente_campana():
+    """campana de templo: grave, larga y apenas desafinada, que late"""
+    f = al(96, 102)
+    c = modos(3.4, [(f, 1., 1.1), (f * 1.007, .7, 1.1), (f * 2.02, .8, 1.6), (f * 2.74, .5, 2.4), (f * 3.93, .35, 3.4), (f * 5.4, .22, 6.), (f * 8.2, .12, 11.)], .002)
+    return sala(sumar((c, .004, 1.), (_mazazo(62, 18, .5), 0, .7)), 2.2, .3, 3500)
+
+@sonido('serpiente', 3, .45)
+def serpiente_escamas():
+    """el cuerpo pesado que se arrastra"""
+    d = al(.7, .9); e = _sube(d, .15, .35)
+    return sumar((granos(d, 150, 1400, 5200, 420)[:int(SR * d)] * e, 0, .7), (banda(ruido(d), 120, 900) * e, 0, .5))
+
+
 # ---- guardar
 
 def guardar(ruta, x, nivel, repite):
