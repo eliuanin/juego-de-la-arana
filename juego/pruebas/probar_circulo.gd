@@ -85,7 +85,7 @@ func _probar() -> void:
 	await _a_la_cueva()
 
 	var portales := current_scene.get_node("Terrario/Portales").get_children()
-	_ver("hay un portal por jefe, cada uno con su estatua", portales.size() == 4 and portales.all(func(p: PortalJefe) -> bool: return p.estatua != null))
+	_ver("hay un portal por jefe, y solo a Kiyohime le falta la estatua", portales.size() == 5 and portales.all(func(p: PortalJefe) -> bool: return (p.estatua != null) == (p.name != &"Kiyohime")))
 	for i in portales.size():
 		for j in i:
 			if portales[i].estatua and portales[j].estatua:
@@ -113,5 +113,18 @@ func _probar() -> void:
 		await _esperar(1.5)
 		_ver("y de ahí se vuelve al terrario", current_scene.name == "Casa", current_scene.name)
 		_ver("que recupera su tamaño", Terrario.INTERIOR.size == Vector3(52, 11.2, 34))
+	# Kiyohime todavía no pelea: su portal lleva a la pecera vacía
+	await _a_la_cueva()
+	await _ir((current_scene.get_node("Terrario/Portales/Kiyohime") as Node3D).global_position)
+	await _esperar(1.5)
+	_ver("el portal de Kiyohime lleva a la pecera vacía", current_scene.name == "VerKiyohime", current_scene.name)
+	if current_scene.name == "VerKiyohime":
+		_ver("y usa su tamaño", Terrario.INTERIOR.size == Vector3(64, 20, 52))
+		var ella: Arana = current_scene.get_node("Arana")
+		await _ir(Vector3(-40, 0, 22), 6.0)
+		_ver("el vidrio la frena", ella.global_position.x > -32.0, ella.global_position)
+		await _ir(current_scene.get_node("Salida").position, 20.0)
+		await _esperar(1.5)
+		_ver("y de ahí se vuelve al terrario", current_scene.name == "Casa", current_scene.name)
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
 	quit(mini(fallas, 1))

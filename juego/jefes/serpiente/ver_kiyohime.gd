@@ -1,5 +1,5 @@
 extends Node3D
-## Para mirar a Kiyohime mientras no pelea: abrir ver_kiyohime.tscn y apretar F6. Sola, va alternando entre quedarse enroscada
+## Para mirar a Kiyohime mientras no pelea, en la pecera vacía: se entra por su portal. Sola, va alternando entre quedarse enroscada
 ## en su campana y salir a dar una vuelta. 1: que se enrosque. 2: que se deslice. 3: que abra la boca.
 ## La araña camina entre medio, pero todavía la atraviesa: no hay golpes ni choque del cuerpo.
 
