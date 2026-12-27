@@ -52,6 +52,13 @@ A media vida se le caen el casco y la armadura, y suelta la cola. Arranca siempr
 
 Pruebas: `juego/jefes/gecko/pruebas/` (cada ataque con su respuesta, a 30, 60 y 120 cuadros, y una pelea entera con semilla) y `juego/pruebas/probar_gecko.gd`. Fotos: `juego/pruebas/capturar_ataques_gecko.gd` y `capturar_fase2_gecko.gd`.
 
+## La música (v1.59)
+`juego/sonido/generar_musica.py` (`gecko`) la arma desde cero: una marcha para un ejército de uno. Va en cinco por compás, como contaba las noches (el quinto golpe es la raya que cruza), en escala ritsu (D E G A B).
+- Fondo: el shō (órgano de boca de la corte) es la luna, el viento entra por los agujeros del papel y lejos una caracola de guerra llama a una tropa que no está.
+- Fase 1: el tambor grande con mazo blando marca el paso, la armadura suena con cada paso, la flauta fue lleva el tema y abajo la chirimía. Después pasa lista: llama tres veces y no contesta nadie; contesta la caracola, que es él.
+- Fase 2: la marcha se desarma (`pulso_hasta = 2` en el nodo Musica): el tambor pierde la cuenta, el kokyū llora el tema en hirajōshi (D E F A Bb), la caracola se queda sin aire y una nota fina que tiembla es la llama del farol.
+Ningún chasquido en la música: los suyos avisan sus ataques.
+
 Falta: la estatua, el premio, el trofeo, la muerte y seguir puliendo cómo se mueve (pedido de DrSaper).
 
 ## Elegido por Claude, sin confirmar
