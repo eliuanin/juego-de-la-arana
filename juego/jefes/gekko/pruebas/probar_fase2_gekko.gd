@@ -87,20 +87,20 @@ func _hacer(cual: String, con: String) -> Dictionary:
 		gekko._poner(gekko.sobre(Vector3(0, 8, -19), Vector3.BACK), Vector3.BACK, Vector3.DOWN)
 	gekko.atacar(cual)
 	var van := 0
-	var antes: float = {"F": 0.09, "salta": 0.20, "dash": 0.14, "dash antes": 0.27, "costado": 0.2}.get(con, 0.0)
+	var antes: float = {"F": 0.09, "salta": 0.20, "dash": 0.14, "dash antes": 0.27, "dash con tiempo": 0.45, "dash apenas avisa": 0.62, "costado": 0.2}.get(con, 0.0)
 	for i in TICS * 6:
 		await physics_frame
 		Engine.time_scale = 1.0
 		if gekko.estado != "ataque":
 			break
-		if con and _falta(cual, van) <= antes and not (cual == "picotazo" and van > 0):
+		if con and _falta(cual, van) <= antes and not (cual in ["picotazo", "caida"] and van > 0):
 			van += 1
 			match con:
 				"F":
 					arana.desvio.pedir()
 				"salta":
 					arana.salto.pedir()
-				"dash", "dash antes", "costado":
+				"dash", "dash antes", "dash con tiempo", "dash apenas avisa", "costado":
 					arana.salto.pedir(Vector3.RIGHT)
 	for i in 10:
 		await physics_frame
@@ -150,7 +150,7 @@ func _de_el() -> void:
 	_ver("la caída le pega fuerte", c.dano >= 30.0, c)
 	c = await _hacer("caida", "F")
 	_ver("y no se desvía", c.F == 0 and c.dano >= 30.0, c)
-	for con: String in ["dash", "dash antes"]:
+	for con: String in ["dash", "dash antes", "dash con tiempo", "dash apenas avisa"]:
 		c = await _hacer("caida", con)
 		_ver("con un %s queda panza arriba" % con, c.dano == 0.0 and c.bien == 1 and gekko.estado == "abierto" and gekko._con_panza, [c, gekko.estado])
 

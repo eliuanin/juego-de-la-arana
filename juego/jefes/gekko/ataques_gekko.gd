@@ -94,17 +94,20 @@ const REBOTE_VUELA := 42.0
 const REBOTE_DANO := 13.0
 const REBOTE_FINAL := 20.0
 ## La lengua: cuándo pega cada lengüetazo, cuánto tarda en salir y en volver. Va derecha a donde estaba ella.
-const LENGUA := [0.90, 1.70]
+const LENGUA := [1.20, 2.35]
+## Cuánto antes la asoma y le suena la garganta, y cuánto antes la guarda: ese silencio es el aviso de que sale.
+const LENGUA_AVISA := 0.80
+const LENGUA_GUARDA := 0.22
 const LENGUA_SALE := 0.12
 const LENGUA_VUELVE := 0.38
 const LENGUA_DANO := 14.0
 ## La llave: la sigue por el techo con tres chasquidos y se deja caer. Cuándo deja de seguirla, cuándo se suelta y cuánto
-## tarda en caer. Hay que salir con un dash a último momento: cae mal y queda panza arriba.
+## tarda en caer. Desde que se fija, un dash para salir lo hace caer mal y queda panza arriba.
 const CAIDA := [0.55, 1.10, 1.65]
-const CAIDA_FIJA := 1.85
-const CAIDA_SALE := 1.95
-const CAIDA_CAE := 0.28
-const CAIDA_ANCHO := 2.8
+const CAIDA_FIJA := 1.65
+const CAIDA_SALE := 2.10
+const CAIDA_CAE := 0.32
+const CAIDA_ANCHO := 2.6
 ## Saliendo con un dash alcanza con haberse corrido esto.
 const CAIDA_ZAFA := 1.3
 const CAIDA_DANO := 30.0

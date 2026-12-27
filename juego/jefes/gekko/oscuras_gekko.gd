@@ -3,8 +3,10 @@ extends CombateGekko
 ## Los ataques de Yamori en la fase 2, ya sin farol: salta desde la oscuridad, muerde y se va. Los números, en ataques_gekko.gd.
 
 const PANZA := 1.9
-## La sombra que hace en el piso antes de dejarse caer: de cuánto a cuánto se cierra.
-const SOMBRA := Vector2(5.5, 3.0)
+## La sombra que hace en el piso antes de dejarse caer: de cuánto a cuánto se cierra mientras la sigue. Al fijarse queda
+## justo del tamaño del golpe.
+const SOMBRA := Vector2(5.5, 3.6)
+const LATE := 0.14
 
 var _tramo := 0
 var _desde := Vector3.ZERO
@@ -45,7 +47,7 @@ func empezar(cual: String) -> void:
 			gekko.modelo.hacer("acecho", 0.2)
 		_:
 			gekko.modelo.hacer("apunta", 0.12)
-	if cual != "mordida":
+	if cual not in ["mordida", "lengua"]:  # la lengua tiene su propio aviso
 		Sonidos.tocar(gekko, "escorpion_chasquido", 14.0, 1.2)  # el chasquido de siempre: ahí está
 
 
@@ -161,7 +163,7 @@ func _lenguear(delta: float, arana: Arana) -> bool:
 	var fuera := clampf((t - pega + AtaquesGekko.LENGUA_SALE) / AtaquesGekko.LENGUA_SALE, 0.0, 1.0)
 	fuera *= 1.0 - smoothstep(pega + 0.12, pega + AtaquesGekko.LENGUA_VUELVE, t)
 	if fuera <= 0.01:
-		lengua.hide()
+		_asomar(boca, pega)
 		return true
 	if _una_vez("sale %d" % vez):
 		gekko.modelo.hacer("apunta", 0.03, 0.3)
@@ -174,6 +176,23 @@ func _lenguear(delta: float, arana: Arana) -> bool:
 	elif _una_vez("fin lengua %d" % vez, t >= pega + 0.12):
 		_antes.clear()
 	return true
+
+
+## Antes de tirarla le cuelga de la boca, latigueando, y le gorgotea la garganta. La guarda de golpe y ahí sale.
+func _asomar(boca: Vector3, pega: float) -> void:
+	var lengua := gekko.modelo.lengua
+	var desde := pega - AtaquesGekko.LENGUA_AVISA
+	var guarda := pega - AtaquesGekko.LENGUA_GUARDA
+	if t < desde:
+		lengua.hide()
+		return
+	if _una_vez("garganta %.2f" % pega):
+		Sonidos.tocar(gekko, "gekko_lengua")
+	var afuera := smoothstep(desde, desde + 0.25, t) * (1.0 - smoothstep(guarda - 0.08, guarda, t))
+	if afuera <= 0.02:
+		lengua.hide()
+		return
+	lengua.colgar(boca, (_blanco - boca).normalized(), gekko.global_basis.x, afuera, t)
 
 
 # ---- la llave: se deja caer del techo
@@ -190,12 +209,19 @@ func _dejarse_caer(delta: float, arana: Arana) -> bool:
 		if t < AtaquesGekko.CAIDA_FIJA:
 			_blanco = arana.global_position * Vector3(1, 0, 1)
 			gekko.seguir_en_el_techo(_blanco, delta * 2.2)
+		elif _una_vez("fija"):  # al tercer chasquido ya no la sigue: cae ahí
+			gekko.modelo.hacer("encoge", 0.06, 0.0, (sale - t) / Gekko.RAPIDEZ)
+			Sonidos.tocar(gekko, "escorpion_amenaza", 4.0, 0.8)
 	if t < pega:
 		_peligro(t / sale)
-		var cierra := smoothstep(0.2, pega, t)
+		var fija := t >= AtaquesGekko.CAIDA_FIJA
+		var cierra := smoothstep(0.2, AtaquesGekko.CAIDA_FIJA, t)
+		var ancho := lerpf(SOMBRA.x, SOMBRA.y, cierra)
+		if fija:
+			ancho = lerpf(ancho, AtaquesGekko.CAIDA_ANCHO, smoothstep(0.0, LATE, t - AtaquesGekko.CAIDA_FIJA))
 		_sombra.show()
-		_sombra.global_transform = Transform3D(Basis.from_scale(Vector3(1, 1, 1) * lerpf(SOMBRA.x, SOMBRA.y, cierra)), Vector3(gekko.global_position.x, 0.04, gekko.global_position.z))
-		((_sombra.mesh as CylinderMesh).material as StandardMaterial3D).albedo_color = Color(0.42, 0.02, 0.02, lerpf(0.2, 0.8, cierra))
+		_sombra.global_transform = Transform3D(Basis.from_scale(Vector3(1, 1, 1) * ancho), Vector3(gekko.global_position.x, 0.04, gekko.global_position.z))
+		((_sombra.mesh as CylinderMesh).material as StandardMaterial3D).albedo_color = Color(0.75, 0.03, 0.02, 0.85) if fija else Color(0.42, 0.02, 0.02, lerpf(0.15, 0.4, cierra))
 	if t < sale:
 		return true
 	if _una_vez("cae"):
@@ -203,7 +229,6 @@ func _dejarse_caer(delta: float, arana: Arana) -> bool:
 		_llega = gekko.parado(gekko.global_position * Vector3(1, 0, 1), Vector3.UP, (arana.global_position - gekko.global_position) * Vector3(1, 0, 1))
 		gekko.collision_layer = 0
 		gekko.modelo.hacer("aire", 0.05)
-		Sonidos.tocar(gekko, "escorpion_amenaza", 2.0, 1.7)
 	var s := clampf((t - sale) / AtaquesGekko.CAIDA_CAE, 0.0, 1.0)
 	if s < 1.0:
 		gekko.global_position = _sale.origin.lerp(_llega.origin, s * s)
@@ -220,7 +245,8 @@ func _dejarse_caer(delta: float, arana: Arana) -> bool:
 		get_tree().call_group("camara_accion", "sacudir", 0.28)
 		var d := (arana.global_position - _llega.origin) * Vector3(1, 0, 1)
 		var arriba := arana.global_position.y > 3.0
-		if not arriba and Respuesta.acierta(arana, Respuesta.Cual.SALIR, -d, d.length(), AtaquesGekko.CAIDA_ZAFA):
+		var aviso := (pega - AtaquesGekko.CAIDA_FIJA) / Gekko.RAPIDEZ
+		if not arriba and Respuesta.acierta(arana, Respuesta.Cual.SALIR, -d, d.length(), AtaquesGekko.CAIDA_ZAFA, aviso):
 			_anotar("otra")
 			gekko.contestada(arana, AtaquesGekko.FUERTE)
 			gekko.caer_panza_arriba.call_deferred()

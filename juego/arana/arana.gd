@@ -79,6 +79,10 @@ const SALIDA_DASH_AIRE := 6.0
 const HILO_TRABADO := 0.12
 ## Lo mismo si solo roza algo de costado: más rato, porque dar la vuelta contra una pared también tarda.
 const HILO_ROZANDO := 0.35
+## Con un bicho grande así de cerca, de su cuerpo al de ella, la tela se le pega pero no la tira: no hay a dónde ir.
+const HILO_AL_LADO := 0.9
+## Hasta acá, y parada más abajo que donde pegó, la tela la arrima por el piso en vez de subírsela al lomo.
+const HILO_ARRIMA := 4.0
 const AVANCE_MINIMO := 0.3
 const GRAVEDAD := 26.0
 ## Cuánto pierde de envión por segundo en el aire, si nadie la empuja.
@@ -986,6 +990,15 @@ func _defender(golpe: Golpe) -> Golpe.Resultado:
 # ---- telaraña: engancharse, volar y caer
 
 func _enganchar(punto: Vector3, normal: Vector3, contra: Node3D) -> void:
+	if contra is CharacterBody3D and normal.y > -0.5:
+		var hacia_ella := (global_position - punto) * Vector3(1, 0, 1)
+		var lejos := hacia_ella.length()
+		var sube := punto.y - global_position.y
+		if lejos < RADIO + HILO_AL_LADO and absf(sube) < ALTO:
+			telarana.soltar()
+			return
+		if lejos < HILO_ARRIMA and sube > 0.0 and sube < ALTO:
+			normal = hacia_ella / lejos
 	_dejar_de_atravesar()
 	pegada = false
 	_arriba = Vector3.INF
