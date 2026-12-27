@@ -64,6 +64,7 @@ func armar(huesos: Skeleton3D, papel: MeshInstance3D) -> void:
 	_papel.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_papel.albedo_texture = (papel.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture
 	papel.material_override = _papel
+	papel.extra_cull_margin = 4.0  # se aleja del cuerpo: si no, de cerca desaparece
 	papel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_luz.light_color = LUZ
 	_luz.omni_range = ALCANCE

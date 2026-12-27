@@ -1,7 +1,7 @@
 extends SceneTree
 ## Cómo muere cada jefe: la cámara lo muestra, sale del terrario, recién ahí aparece el cartel, y después la araña
 ## vuelve a ser del jugador. También que se pueda saltear y que cada muerte haga lo suyo.
-## godot --headless --fixed-fps 60 --path juego --script res://pruebas/probar_despedida.gd -- [sapo|mantis|escorpion]
+## godot --headless --fixed-fps 60 --path juego --script res://pruebas/probar_despedida.gd -- [sapo|mantis|escorpion|gekko|gekko_salteada]
 
 var fallas := 0
 
@@ -58,7 +58,7 @@ func _entera(e: Node3D) -> float:
 			salio_con_cartel = true
 			_ver(_afuera(e), "el cartel aparece con la cámara afuera del terrario")
 			_ver(e.jefe.adios.lista, "y ya terminó de morir")
-	_ver(salio_con_cartel and dura < 28.0, "la escena termina sola (%.1f s)" % dura)
+	_ver(salio_con_cartel and dura < (31.0 if e.jefe is Gekko else 28.0), "la escena termina sola (%.1f s)" % dura)
 	_ver(arana.controlada and not arana.vida.inmortal, "la araña vuelve a ser del jugador")
 	await _esperar(2.0)
 	_ver(not _afuera(e) and e.cartel.visible and e._otra_lista, "la cámara volvió con ella, y Enter empieza de nuevo")
@@ -77,7 +77,7 @@ func _saltear(cual: String) -> void:
 	_ver(e.cartel.visible and e.arana.controlada, "Enter la saltea: cartel y control ya")
 	await _esperar(1.0)
 	_ver(not is_instance_valid(e.despedida) and not _afuera(e), "y la cámara está con la araña")
-	await _esperar(12.0)
+	await _esperar(24.0 if cual == "gekko" else 12.0)  # el gekko camina entero hasta la ventana
 	_ver(e.jefe.adios.lista, "la muerte siguió sola hasta el final")
 	e.free()
 
@@ -99,6 +99,11 @@ func _probar() -> void:
 		print("---- ", cual)
 		await call("_" + cual)
 		await _saltear(cual)
+	if not pide or "gekko" in pide:
+		print("---- gekko")
+		await _gekko()
+	if not pide or "gekko_salteada" in pide:
+		await _saltear("gekko")
 	print("suelta")
 	var e: Node3D = load("res://terrarios/pelea_sapo.tscn").instantiate()
 	root.add_child(e)
@@ -209,6 +214,44 @@ func _mantis() -> void:
 		var lejos := jefe.global_position.distance_to(e.arana.global_position)
 		_ver(absf(lejos - MuerteMantis.FRENTE_A) < 1.5, "la araña se le acercó (quedó a %.1f)" % lejos)
 		_ver(jefe.modelo.hunde > 0.8 and jefe.modelo.encima["cadera"].z < -0.4 and not jefe.modelo.con_hoces(), "quedó tirada de costado y sin hoces")
+		e.free()
+
+
+## Llega a su puesto lo venzan donde lo venzan: en el piso, con la araña en el medio, y en el techo.
+func _gekko() -> void:
+	for caso: Array in [["en el piso", Vector3(-14, 0, 12), Vector3.UP, Vector3(-10, 0, 5)], ["en el techo", Vector3(12, 0, -14), Vector3.DOWN, Vector3(4, 0, -17)]]:
+		print(caso[0])
+		var e := await _armar("gekko")
+		var jefe: Gekko = e.jefe
+		jefe.vida.defensa = jefe._defender
+		jefe.vida.recibir(Golpe.new(99999.0, 1.0, e.arana))
+		while jefe.fase == 1:
+			await physics_frame
+		await _esperar(0.5)
+		jefe.vida.defensa = Callable()
+		jefe.se_mueve = false
+		jefe._poner(jefe.sobre(caso[1], caso[2]), caso[2], Vector3.BACK)
+		jefe._pasar("ronda", INF)
+		e.arana.colocar(caso[3])
+		await _esperar(0.3)
+		var menos := [INF]
+		var medir := func() -> void:
+			if jefe.adios and jefe.adios._paso == "yendo":
+				menos[0] = minf(menos[0], jefe.global_position.distance_to(e.arana.global_position))
+		physics_frame.connect(medir)
+		await _entera(e)
+		physics_frame.disconnect(medir)
+		var pared := Terrario.INTERIOR.position.z
+		var p := jefe.global_position
+		_ver(absf(p.z - pared) < 0.05 and Vector2(p.x, p.y).distance_to(jefe.adios._puesto()) < 0.1 and jefe.global_basis.y.dot(Vector3.BACK) > 0.99, "quedó pegado a la ventana %v" % p)
+		_ver(menos[0] > 3.0, "la araña le abrió paso (pasó a %.1f)" % menos[0])
+		_ver(not jefe.cola.modelo.farol.prendido and jefe.modelo.ojos.fuerza == 0.0, "el farol y los ojos se apagaron")
+		var pata: Transform3D = jefe.modelo._huesos.get_bone_global_pose(5)
+		await _esperar(1.0)
+		_ver(pata.is_equal_approx(jefe.modelo._huesos.get_bone_global_pose(5)), "no se mueve más")
+		var tablero: Node3D = e.get_node("Terrario/Modelo/ParedDerecha/Vista")
+		_ver(absf(absf((tablero.get_child(-1) as Node3D).rotation.y) - PI) < 0.02, "su tablita quedó dada vuelta")
+		_ver(e.get_node("Terrario/Modelo/ParedFondo").visible, "la pared de la ventana está en su lugar")
 		e.free()
 
 

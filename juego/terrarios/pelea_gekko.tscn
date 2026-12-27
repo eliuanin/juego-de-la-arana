@@ -16,8 +16,8 @@ nombre = "Yamori, el Último Centinela"
 nombre_propio = true
 barra = 0
 trofeo = "gekko"
-afuera_desde = Vector3(34, 13, 66)
-afuera_mira = Vector3(0, 14, 0)
+afuera_desde = Vector3(13, 9, -60)
+afuera_mira = Vector3(1, 7, -23)
 
 [node name="Terrario" parent="." instance=ExtResource("1")]
 

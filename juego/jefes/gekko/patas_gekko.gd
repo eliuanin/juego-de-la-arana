@@ -43,6 +43,10 @@ const DEDOS_SIGUEN := 32.0
 
 ## Cuántas patas apoyó en este paso.
 var apoyo := 0
+## Las que no pisan: cuál, y dónde está colgando, en los ejes del modelo.
+var sueltas := {}
+## Si dice algo, dónde se apoya una pata que iba a ese lugar del mundo: para el rincón entre el piso y la pared.
+var apoya: Callable
 
 var _huesos: Skeleton3D
 var _patas := []            # por cada una: sus huesos y cómo pisa parado
@@ -115,6 +119,12 @@ func pasar(delta: float, manda: bool) -> void:
 		_mover_dedos(i, hasta, delta)
 
 
+## El peso las lleva a la rastra, sin despegarlas.
+func arrastrar(cuanto: Vector3) -> void:
+	for i in 4:
+		_pisa[i] += cuanto
+
+
 ## Qué tan rápido va y gira el cuerpo.
 func _medir(delta: float) -> void:
 	var aca := _huesos.global_position
@@ -141,11 +151,15 @@ func _dar_pasos(delta: float) -> void:
 	var lejos: Array[float] = []
 	var adelante: Array[float] = []
 	for i in 4:
-		var falta := _huesos.to_global(_patas[i][1]) - _pisa[i]
+		var falta := _parada(i) - _pisa[i]
 		lejos.append(falta.length() + absf(falta.dot(piso)) * 4.0)  # la que quedó en el aire baja ya
 		adelante.append(-falta.dot(_rapidez.normalized()))
 	var tope := lerpf(PASO.x, PASO.y, corre)
 	for i in 4:
+		if sueltas.has(i):
+			_pisa[i] = _pisa[i].lerp(_huesos.to_global(sueltas[i]), 1.0 - exp(-12.0 * delta))
+			_va[i] = 1.0
+			continue
 		var otras := 1 - i / 2  # las dos de la otra diagonal
 		var puede := _va[otras * 2] >= 0.6 and _va[otras * 2 + 1] >= 0.6 and maxf(adelante[otras * 2], adelante[otras * 2 + 1]) <= maxf(ADELANTA * ALTERNA * corre, 0.3)
 		var le_toca := lejos[i] >= maxf(lejos[otras * 2], lejos[otras * 2 + 1]) * 0.8
@@ -160,7 +174,7 @@ func _dar_pasos(delta: float) -> void:
 			apoyo += int(_va[i] >= 1.0)
 			var u := _va[i]
 			var s := smoothstep(0.0, 1.0, u)
-			var parada := _huesos.to_global(_patas[i][1])
+			var parada := _parada(i)
 			var va := (_rapidez + _gira.cross(parada - aca)).slide(piso)  # lo que se le mueve el lugar a esta pata
 			var hasta := parada + va * dura * (1.0 - u) + va.limit_length(CORRIENDO) / CORRIENDO * ADELANTA
 			var afuera := _huesos.global_basis.x.normalized() * signf(_patas[i][1].x)
@@ -170,6 +184,11 @@ func _dar_pasos(delta: float) -> void:
 			var cae := 0.65 * sin(PI * minf(u * 1.6, 1.0)) - 0.30 * sin(PI * maxf(u * 1.6 - 0.6, 0.0))
 			var derecha := _huesos.global_basis.get_rotation_quaternion() * Quaternion(Vector3.RIGHT, cae * lerpf(0.5, 1.0, corre)) * (_patas[i][2] as Quaternion)
 			_mira[i] = _mira_de[i].slerp(derecha, s)
+
+
+func _parada(i: int) -> Vector3:
+	var p := _huesos.to_global(_patas[i][1])
+	return apoya.call(p) if apoya.is_valid() else p
 
 
 ## Qué parte de su largo está usando una pata.

@@ -16,6 +16,10 @@ extends CharacterBody3D
 
 signal se_presento
 
+## Jugando muere a su manera (muerte_gekko.gd); lo prende pelea.gd. En una prueba se desploma donde está.
+var con_despedida := false
+var adios: MuerteGekko
+
 const CAPA := 8
 ## A qué distancia da la vuelta, a qué velocidad, y cuánto tiempo.
 const RONDA := 8.5
@@ -179,7 +183,12 @@ func _physics_process(delta: float) -> void:
 			_comportarse(delta, arana)
 	else:
 		combate.quieta()
-	modelo.velocidad = velocity if estado in ["ronda", "acerca", "pared", "techo", "descanso"] or combate.nombre == "pendulo" else Vector3.ZERO
+		if adios:
+			adios.pasar(delta)
+			if adios.duro:
+				modelo.ojos.pasar(delta)
+				return
+	modelo.velocidad = velocity if adios or estado in ["ronda", "acerca", "pared", "techo", "descanso"] or combate.nombre == "pendulo" else Vector3.ZERO
 	modelo.pasar(delta)
 
 
@@ -849,10 +858,11 @@ func _caer() -> void:
 	modelo.panza = 0.0
 	modelo.lamer(1.0)
 	combate.cortar()
-	if cola:
-		cola.apagarse()
-	modelo.farol.prendido = false
-	modelo.apagar_ojos(1.5)
+	if not con_despedida:
+		if cola:
+			cola.apagarse()
+		modelo.farol.prendido = false
+		modelo.apagar_ojos(1.5)
 	if cara != Vector3.UP or estado == "salto":  # se despega y cae
 		var p := sobre(global_position, Vector3.UP)
 		var dura := maxf(sqrt(2.0 * (global_position.y - p.y) / GRAVEDAD), 0.12)
@@ -870,6 +880,10 @@ func _desplomarse() -> void:
 	modelo.hacer("cae", 0.04)
 	Sonidos.tocar(self, "sapo_cae", 2.0, 1.2)
 	get_tree().call_group("camara_accion", "sacudir", 0.22)
+	if con_despedida:
+		adios = MuerteGekko.new()
+		add_child(adios)
+		adios.empezar(self)
 
 
 func _pasar(cual: String, dura: float) -> void:

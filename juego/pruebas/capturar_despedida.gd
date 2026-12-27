@@ -1,9 +1,9 @@
 extends SceneTree
 ## Filma cómo muere un jefe y la cámara que sale del terrario, con la cámara del juego.
-## godot --path juego --fixed-fps 30 --write-movie SALIDA.avi --script res://pruebas/capturar_despedida.gd -- [sapo|mantis|escorpion] [crias=2] [desde=x,z] [araña=x,z]
+## godot --path juego --fixed-fps 30 --write-movie SALIDA.avi --script res://pruebas/capturar_despedida.gd -- [sapo|mantis|escorpion|gekko] [crias=2] [desde=x,z] [araña=x,z]
 ## Con "fotos=CARPETA:1,2.5,4" en vez de filmar guarda una foto en cada uno de esos segundos.
 
-const FASE_FINAL := {"mantis": 0.45, "escorpion": 0.3, "sapo": 0.4}
+const FASE_FINAL := {"mantis": 0.45, "escorpion": 0.3, "sapo": 0.4, "gekko": 0.4}
 
 
 func _initialize() -> void:
@@ -62,6 +62,12 @@ func _filmar() -> void:
 		for i in range(crias, vivas.size()):
 			vivas[i].vida.recibir(Golpe.new(10.0))
 		await _esperar(1.0)
+	elif cual == "gekko":
+		while jefe.fase == 1:
+			await physics_frame
+		jefe.se_mueve = false
+		jefe._poner(jefe.sobre(suyo if suyo.is_finite() else Vector3(2, 0, 0), Vector3.UP), Vector3.UP, Vector3.BACK)
+		jefe._pasar("ronda", 99.0)
 	if suyo.is_finite():
 		jefe.global_position = suyo
 	if de_ella.is_finite():
