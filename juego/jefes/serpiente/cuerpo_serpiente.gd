@@ -30,6 +30,9 @@ const RAMPA := 0.5
 ## A los que están más cerca que esto por el cuerpo no se les sube encima.
 const VECINAS := 6
 const BAJA := 7.0
+## Cuántas vértebras del final son la cola que pega, y qué tan empinado cuelga el cuerpo al salir de la rosca.
+const COLA := 13
+const CUELGA := 0.9
 
 ## Dónde quedó cada vértebra, mirando hacia la cabeza (+Z), y la cabeza.
 var vertebras: Array[Transform3D] = []
@@ -52,11 +55,21 @@ var recorrido := 0.0
 var enroscado := 0.0
 ## Alrededor de qué se enrosca: el cuello lo esquiva. INF: nada.
 var tesoro := Vector2.INF
+## Peleando. Cuánto se le estira el cuello, para llegar al techo.
+var estira := 1.0
+## Dónde va la cola: recibe de 0 (donde sale del cuerpo) a 1 (la punta) y devuelve el lugar. cola_peso, de 0 a 1.
+var cola := Callable()
+var cola_peso := 0.0
+## El anillo con el que abraza: dónde está el centro, y cuánto se cerró (1: abierto).
+var anillo := Vector2.INF
+var aprieta := 1.0
 
 var _huella := PackedVector2Array()
 var _alto := PackedFloat32Array()
 var _curva := 1.5
 var _angulo := INF
+var _recorria := 0.0
+var _casa := {}                        # cómo estaba enroscada antes de salir, para volver igual
 
 
 func _init() -> void:
@@ -78,6 +91,8 @@ static func radio(m: float) -> float:
 
 ## La pone entera, de golpe, estirada detrás de este punto.
 func estirar(donde: Vector2, hacia: Vector2) -> void:
+	_casa = {}
+	_recorria = 0.0
 	guia = donde
 	rumbo = hacia.normalized()
 	recorrido = 0.0
@@ -96,6 +111,7 @@ func enroscada(centro: Vector2, sale: float) -> void:
 	ondula = 0.0
 	while enroscar(0.02, centro, 6.0):
 		pass
+	_casa = {"huella": _huella.size(), "guia": guia, "rumbo": rumbo, "recorrido": recorrido, "enroscado": enroscado}
 	_asentar()
 
 
@@ -104,6 +120,51 @@ func avanzar(delta: float, destino: Vector2, rapidez: float) -> void:
 	_angulo = INF
 	enroscado = 0.0
 	_ir(delta, destino, rapidez, GIRO)
+
+
+## Sale de la rosca sin desarmarla: el cuerpo se va desenrollando atrás de la cabeza.
+func salir(delta: float, destino: Vector2, rapidez: float) -> void:
+	_ir(delta, destino, rapidez, GIRO)
+
+
+## Da la vuelta alrededor de alguien, del lado que le queda más a mano.
+func rodear(delta: float, centro: Vector2, r: float, rapidez: float) -> void:
+	var d := guia - centro
+	var lado := 1.0 if d.cross(rumbo) >= 0.0 else -1.0
+	var ve := d.angle() + lado * clampf(1.6 / r, 0.0, 0.6)
+	if d.length() > r + 2.0:
+		ve = d.angle() + lado * acos(clampf(r / d.length(), -1.0, 1.0))
+	_ir(delta, centro + Vector2.from_angle(ve) * r, rapidez, r * 0.6)
+
+
+## Corre los últimos metros de la huella: el anillo sigue al que está adentro.
+func correr(metros: float, cuanto: Vector2) -> void:
+	guia += cuanto
+	var n := _huella.size()
+	for i in range(maxi(n - int((metros + 10.0) / HUELLA), int(_casa.huella)), n):
+		_huella[i] += cuanto * smoothstep(metros + 10.0, metros, (n - i) * HUELLA)
+
+
+## Cuánto cuerpo tiene afuera de la rosca.
+func afuera() -> float:
+	return maxf(recorrido - _casa.recorrido, 0.0) if _casa else 0.0
+
+
+## Vuelve para atrás por donde salió. Devuelve si todavía le falta.
+func volver(delta: float, rapidez: float) -> bool:
+	recorrido -= rapidez * delta
+	var saca := int(afuera() / HUELLA) + int(_casa.huella)
+	if recorrido <= _casa.recorrido or _huella.size() <= _casa.huella:
+		_huella.resize(_casa.huella)
+		guia = _casa.guia
+		rumbo = _casa.rumbo
+		recorrido = _casa.recorrido
+		return false
+	if saca < _huella.size():
+		_huella.resize(saca)
+	guia = _huella[-1]
+	rumbo = (_huella[-1] - _huella[-3]).normalized()
+	return true
 
 
 ## Da vueltas alrededor de un punto, cada vez más cerrado. Devuelve si todavía le falta.
@@ -162,11 +223,17 @@ func acomodar(delta: float) -> void:
 	plano.resize(CUANTAS)
 	for i in range(AIRE, CUANTAS):
 		plano[i] = _en_huella(i - AIRE)
+		if aprieta < 1.0:
+			var d := plano[i] - anillo
+			plano[i] = anillo + d * lerpf(1.0, aprieta, smoothstep(9.0, 6.0, d.length()))
 	_apoyar(delta, plano)
 	var puntos := PackedVector3Array()
 	puntos.resize(CUANTAS)
 	for i in range(AIRE, CUANTAS):
 		puntos[i] = Vector3(plano[i].x, _alto[i], plano[i].y)
+		if cola_peso > 0.0 and i >= CUANTAS - COLA:
+			var u := float(i - CUANTAS + COLA + 1) / COLA
+			puntos[i] = puntos[i].lerp(cola.call(u), cola_peso * smoothstep(0.0, 0.3, u))
 	for i in range(AIRE, CUANTAS):
 		var hacia := puntos[maxi(i - 1, AIRE)] - puntos[mini(i + 1, CUANTAS - 1)]
 		if i == AIRE:
@@ -174,7 +241,7 @@ func acomodar(delta: float) -> void:
 			hacia = Vector3(frente.x, (puntos[i].y - puntos[i + 1].y) * frente.length(), frente.y)
 		elif i == CUANTAS - 1:
 			var frente := _en_huella(i - AIRE - 0.4) - _en_huella(i - AIRE + 0.4)
-			hacia = Vector3(frente.x, 0, frente.y)
+			hacia = Vector3(frente.x, 0, frente.y) if cola_peso == 0.0 else puntos[i - 1] - puntos[i]
 		vertebras[i] = Transform3D(_mirando(hacia, Vector3.UP), puntos[i])
 	_levantar(rapidez_cuello * delta if delta > 0.0 else INF)
 
@@ -198,11 +265,16 @@ func _apoyar(delta: float, plano: PackedVector2Array) -> void:
 			k += 1
 	for i in range(AIRE + 1, CUANTAS):
 		alto[i] = maxf(alto[i], alto[i - 1] - RAMPA)
+	if afuera() > 0.0:  # y lo que sale de la rosca cuelga: no cae a pique
+		for i in range(CUANTAS - 2, AIRE - 1, -1):
+			alto[i] = maxf(alto[i], alto[i + 1] - CUELGA)
 	for vez in 2:
 		var antes := alto.duplicate()
 		for i in range(AIRE + 1, CUANTAS - 1):
 			alto[i] = maxf(radios[i], (antes[i - 1] + antes[i] * 2.0 + antes[i + 1]) / 4.0)
-	var sigue := 1.0 - exp(-BAJA * delta)
+	var va := clampf((recorrido - _recorria) / maxf(delta, 0.0001), 0.0, 60.0)
+	_recorria = recorrido
+	var sigue := 1.0 - exp(-(BAJA + va * 1.2) * delta)
 	for i in range(AIRE, CUANTAS):
 		_alto[i] = alto[i] if _alto[i] < 0.0 else lerpf(_alto[i], alto[i], sigue)
 
@@ -212,7 +284,7 @@ func _levantar(tope: float) -> void:
 	var p := vertebras[AIRE].origin
 	var t := vertebras[AIRE].basis.z
 	var mira := cabeza_mira.normalized()
-	var mide := CUELLO - CABEZA
+	var mide := (CUELLO - CABEZA) * estira
 	var h := p + (_esquivar(cabeza_en, 1.5) - p).limit_length(mide * 0.95)
 	var atras := -Vector3(mira.x, 0, mira.z).normalized()
 	var hacia := (Vector3.UP * 0.9 + atras * arquea)
@@ -224,7 +296,7 @@ func _levantar(tope: float) -> void:
 	var curva := PackedVector3Array()
 	var largos := PackedFloat32Array()
 	var menos := 0.0
-	var mas := 16.0
+	var mas := 16.0 * estira
 	var suelta := clampf((mide - p.distance_to(h)) / 2.0, 0.3, 1.0)  # bien estirada, sale más derecho para donde va
 	var fijos: Array[Vector3] = [p, p + t * 2.2 * suelta, p + (t * 3.0 + Vector3.UP * 0.3) * suelta, h - mira * 4.2 * suelta, h - mira * 2.2 * suelta, h]
 	for vez in 11:  # cuánto se tiene que arquear para medir justo eso
@@ -255,7 +327,7 @@ func _levantar(tope: float) -> void:
 	var arriba := vertebras[AIRE].basis.y
 	var antes := t
 	for i in range(AIRE - 1, -2, -1):  # la última vuelta es la cabeza
-		var s := (CUELLO - (VERTEBRA + i if i >= 0 else CABEZA)) * escala
+		var s := (CUELLO - (VERTEBRA + i if i >= 0 else CABEZA)) * estira * escala
 		while tramo < TRAMOS - 1 and largos[tramo + 1] < s:
 			tramo += 1
 		var x := curva[tramo].lerp(curva[tramo + 1], clampf((s - largos[tramo]) / maxf(largos[tramo + 1] - largos[tramo], 0.0001), 0.0, 1.0))

@@ -6,6 +6,8 @@ extends Node3D
 
 const TINTA := 2.4
 const OJOS := Color(1.15, 1.0, 0.85)
+const OJOS_PELIGRO := Color(2.2, 0.25, 0.15)
+const CALIENTE := Color(1.0, 0.34, 0.24)
 ## Respira hondo y lento, y la respiración viaja por el cuerpo.
 const RESPIRA := 0.022
 const RESPIRA_RITMO := 1.5
@@ -45,6 +47,12 @@ var mirar_a := Vector3.INF
 var boca := 0.0
 ## De 0 a 1: quieta del todo, sin respirar ni sacar la lengua. Es la calma de antes de atacar.
 var quietud := 0.0
+## Peleando, la cabeza la lleva quien ataca: dónde va (en los ejes de este nodo) y hacia dónde mira. INF: se maneja sola.
+var lleva := Vector3.INF
+var lleva_mira := Vector3.BACK
+## De 0 a 1: el cuello que tiembla de rabia, y el calor que avisa que lo que viene no se puede desviar.
+var temblor := 0.0
+var peligro := 0.0
 var azar := RandomNumberGenerator.new()
 
 var _huesos: Skeleton3D
@@ -64,6 +72,9 @@ var _ala := Vector2.ZERO
 var _ala_va := Vector2.ZERO
 var _recorrido := 0.0
 var _guia := Vector2.ZERO
+var _pinturas: Array[ShaderMaterial] = []
+var _brillo: StandardMaterial3D
+var _caliente := -1.0
 
 
 func _ready() -> void:
@@ -89,8 +100,10 @@ func _vestir(malla: MeshInstance3D) -> void:
 		brillo.albedo_texture = original.albedo_texture
 		brillo.albedo_color = OJOS
 		malla.material_override = brillo
+		_brillo = brillo
 	else:
 		malla.material_override = EstiloComic.pintura(original.albedo_texture)
+		_pinturas.append(malla.material_override)
 	if malla.name == "cara":
 		malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED  # que no entre luz por la raya de la boca
 	EstiloComic.agregar_tinta_animada(malla, TINTA, 14.0)
@@ -175,6 +188,8 @@ func posar(delta: float) -> void:
 	if delta > 0.0:
 		var sigue := 1.0 - exp(-MIRA_VA * delta)
 		var quiere := _hacia_donde()
+		if lleva.is_finite():
+			quiere = cuerpo.cabeza_mira
 		if cuerpo.cabeza_mira.dot(quiere) < -0.98:  # justo atrás: que elija un lado
 			quiere = quiere.rotated(Vector3.UP, 0.3)
 		cuerpo.cabeza_mira = cuerpo.cabeza_mira.slerp(quiere, sigue).normalized()
@@ -182,6 +197,11 @@ func posar(delta: float) -> void:
 		if not _enroscada:  # va con el cuerpo; lo que llega tarde es lo demás
 			cuerpo.cabeza_en += Vector3(cuerpo.guia.x - _guia.x, 0, cuerpo.guia.y - _guia.y)
 		_guia = cuerpo.guia
+		if lleva.is_finite():
+			cuerpo.cabeza_mira = lleva_mira.normalized()
+			cuerpo.cabeza_en = lleva + Vector3(sin(_tiempo * 61.0), sin(_tiempo * 47.0), sin(_tiempo * 53.0)) * 0.16 * temblor
+			_cabeza_va = Vector3.ZERO
+	if delta > 0.0 and not lleva.is_finite():
 		var falta := _lugar_cabeza() + Vector3.UP * 0.10 * sin(_tiempo * 1.1) * (1.0 - quietud) - cuerpo.cabeza_en
 		_cabeza_va += (falta * CABEZA_VA * CABEZA_VA - _cabeza_va * CABEZA_VA * 2.0) * delta
 		_cabeza_va = _cabeza_va.limit_length(CABEZA_TOPE)
@@ -199,6 +219,11 @@ func posar(delta: float) -> void:
 	_huesos.set_bone_pose(_h["cabeza"], _raiz * cuerpo.cabeza * Transform3D(Basis.IDENTITY, Vector3(0, 0, CuerpoSerpiente.CABEZA)) * _huesos.get_bone_global_rest(_h["cabeza"]))
 	_mover_boca(delta)
 	_colgar(delta)
+	if peligro != _caliente:
+		_caliente = peligro
+		for p in _pinturas:
+			p.set_shader_parameter("color", Color.WHITE.lerp(CALIENTE, peligro))
+		_brillo.albedo_color = OJOS.lerp(OJOS_PELIGRO, peligro)
 
 
 ## Gira un hueso en los ejes del modelo estirado, y lo corre.
@@ -279,3 +304,8 @@ func _colgar_cinta(k: int, delta: float) -> void:
 		var hueso := Transform3D(Basis(Quaternion((lleva * reposo.basis.y).normalized(), (p[i + 1] - p[i]).normalized())) * lleva * reposo.basis, p[i])
 		_huesos.set_bone_pose(b, padre.affine_inverse() * hueso)
 		padre = hueso
+
+
+## Se le apagan los ojos en este tiempo.
+func apagar_ojos(dura: float) -> void:
+	create_tween().tween_property(_brillo, "albedo_color", Color(0.10, 0.09, 0.09), dura)
