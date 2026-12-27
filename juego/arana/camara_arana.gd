@@ -259,11 +259,18 @@ func _avisar() -> void:
 	_marca.visible = fijado != null
 
 
+## Un enemigo que no se deja ver (el gekko camuflado) se suelta solo, y no se lo puede fijar.
+func _escondido(enemigo: Node) -> bool:
+	return enemigo.has_method("se_esconde") and enemigo.se_esconde()
+
+
 func _mas_cercano() -> Node3D:
 	var mejor: Node3D
 	var lejos := ALCANCE_FIJAR
 	for zona: ZonaGolpeable in get_tree().get_nodes_in_group("objetivos"):
 		if objetivo.is_ancestor_of(zona) or not zona.vida or zona.vida.actual <= 0.0:
+			continue
+		if _escondido(zona.vida.get_parent()):
 			continue
 		var d := zona.global_position.distance_to(objetivo.global_position)
 		if d < lejos:
@@ -389,7 +396,7 @@ func _process(delta: float) -> void:
 	if _falta_mira <= 0.0:
 		_falta_mira = CADA_MIRA
 		_revisar_mira()
-	if fijado and (not is_instance_valid(fijado) or (_vida_fijado and _vida_fijado.actual <= 0.0)):
+	if fijado and (not is_instance_valid(fijado) or (_vida_fijado and _vida_fijado.actual <= 0.0) or _escondido(fijado)):
 		soltar()
 	_centro_meta = objetivo.global_position + VISTA_ARANA.centro if siguiendo else _guardada.centro
 	if fijado:

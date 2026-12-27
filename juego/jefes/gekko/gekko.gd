@@ -412,6 +412,11 @@ func _toca_camuflarse() -> bool:
 	return fase == 2 and _sin_camuflar <= 0 and se_mueve and not al_borde()
 
 
+## Lo pregunta la cámara: camuflado no se lo puede tener fijado.
+func se_esconde() -> bool:
+	return estado == "camufla"
+
+
 ## Se borra contra la pared, y sin ruido se corre para el lado que tiene más lugar.
 func _camuflarse() -> void:
 	_sin_camuflar = azar.randi_range(CAMUFLA_CADA.x, CAMUFLA_CADA.y)
