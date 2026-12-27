@@ -25,7 +25,6 @@ func cortar() -> void:
 	super()
 	for c in jefe.cintas:
 		c.curva = Callable()
-	cuerpo().latigo_va = Vector2.ZERO
 
 
 ## Suelta no tiene cuerpo que ahorrar: va a donde haga falta, y si la tiene encima se echa para atrás.
@@ -224,7 +223,8 @@ func _barrer(g: Dictionary, delta: float, arana: Arana) -> bool:
 	var hacia := Vector3(sin(a), 0, cos(a))
 	var donde := base + hacia * _largo
 	donde.y = _alto
-	var mira := (hacia + Vector3(cos(a), 0, -sin(a)) * g.va * 0.8).normalized()
+	var va_lado: float = g.va
+	var mira := (hacia + Vector3(cos(a), 0, -sin(a)) * va_lado * 0.8).normalized()
 	if falta > VIENE:
 		var va := 1.0 - exp(-9.0 * delta)
 		donde = _cabeza.lerp(donde, va)

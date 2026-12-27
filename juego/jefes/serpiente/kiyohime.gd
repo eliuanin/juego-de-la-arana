@@ -77,6 +77,8 @@ var _enojo := 0.0            # cuánta vida le sacaron desde la última vez que 
 var _ultimo := ""
 var _antes_de_ese := ""
 var _encadeno := false
+var _cuantos := 0            # cuántos combos lleva, y en cuál hizo cada uno por última vez
+var _cuando := {}
 var _rematada := false
 var _acostada := Vector3.ZERO  # dónde queda la cabeza en el piso
 var _mira := Vector3.BACK
@@ -239,6 +241,8 @@ func _decidir(arana: Arana) -> void:
 func atacar(cual: String) -> void:
 	_antes_de_ese = _ultimo
 	_ultimo = cual
+	_cuantos += 1
+	_cuando[cual] = _cuantos
 	_pasar("ataque", 0.0)
 	combate.empezar(cual, _combos()[cual])
 
@@ -322,6 +326,7 @@ func _cambiar(delta: float) -> void:
 		combate = FuriaKiyohime.new(self)
 		add_child(combate)
 		c.soltar()
+		modelo._enroscada = false
 		c.tesoro = Vector2.INF
 		c.limite = Rect2(adentro(Vector2(-999, -999)), adentro(Vector2(999, 999)) - adentro(Vector2(-999, -999)))
 		_ultimo = ""
@@ -379,7 +384,7 @@ func _rondar(delta: float, arana: Arana) -> void:
 	c.rapidez_cuello = 60.0
 
 
-## Como en la fase 1: según dónde está la araña. Nunca repite el último si le queda otro.
+## Como en la fase 1: según dónde está la araña. De los que sirven ahí, el que hace más que no usa.
 func _decidir_furiosa(arana: Arana) -> void:
 	var ella := to_local(arana.global_position)
 	var lejos := Vector2(ella.x, ella.z).distance_to(modelo.cuerpo.guia)
@@ -394,10 +399,7 @@ func _decidir_furiosa(arana: Arana) -> void:
 		puede = ["cobra", "cintas"]
 	if _parte() < ABRAZA and not arana.pegada and _antes_de_ese != "abrazo":
 		puede.push_front("abrazo")
-	for cual in puede:
-		if cual != _ultimo:
-			atacar(cual)
-			return
+	puede.sort_custom(func(a: String, b: String) -> bool: return _cuando.get(a, 0) < _cuando.get(b, 0))
 	atacar(puede[0])
 
 
