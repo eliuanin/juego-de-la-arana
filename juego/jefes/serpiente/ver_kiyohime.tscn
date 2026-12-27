@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://terrarios/arena_vacia.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://terrarios/arena_serpiente.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://arana/arana.tscn" id="2"]
 [ext_resource type="Script" path="res://arana/camara_arana.gd" id="3"]
 [ext_resource type="PackedScene" path="res://jefes/serpiente/kiyohime.tscn" id="4"]
@@ -16,11 +16,13 @@ script = ExtResource("5")
 [node name="Terrario" parent="." instance=ExtResource("1")]
 
 [node name="Arana" parent="." instance=ExtResource("2")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 22)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 20)
 
 [node name="Kiyohime" parent="." instance=ExtResource("4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -20)
 
 [node name="Campana" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -20)
 script = ExtResource("7")
 
 [node name="Malla" parent="Campana" instance=ExtResource("6")]
@@ -38,7 +40,7 @@ giro_inicial = 0.0
 altura_inicial = -3.0
 
 [node name="Salida" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0, 22)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28, 0, 26)
 script = ExtResource("8")
 destino = "res://terrarios/casa.tscn"
 texto = "Volver"
