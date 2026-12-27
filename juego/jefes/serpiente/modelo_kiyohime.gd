@@ -13,6 +13,7 @@ const RESPIRA := 0.022
 const RESPIRA_RITMO := 1.5
 ## Al avanzar, los músculos empujan: una onda que va de la cabeza a la cola.
 const EMPUJA := 0.030
+const CAPUCHA := 1.9
 ## Hasta dónde abre la boca, en radianes.
 const ABRE := 1.05
 ## La cabeza: cuánto se adelanta y a qué altura va, paseando y enroscada; y qué tan rápido llega.
@@ -53,6 +54,8 @@ var lleva_mira := Vector3.BACK
 ## De 0 a 1: el cuello que tiembla de rabia, y el calor que avisa que lo que viene no se puede desviar.
 var temblor := 0.0
 var peligro := 0.0
+## De 0 a 1: la capucha de cobra, que es el cuello ensanchado. Hasta que tenga la suya en el modelo.
+var capucha := 0.0
 var azar := RandomNumberGenerator.new()
 
 var _huesos: Skeleton3D
@@ -214,7 +217,8 @@ func posar(delta: float) -> void:
 	for i in CuerpoSerpiente.CUANTAS:
 		var x := cuerpo.vertebras[i]
 		var gordo := 1.0 + RESPIRA * (1.0 - quietud) * sin(_tiempo * RESPIRA_RITMO - i * 0.09) * smoothstep(3.0, 14.0, i) + empuja * sin(cuerpo.recorrido * 1.4 + i * 1.1)
-		x.basis = x.basis.scaled_local(Vector3(gordo, gordo, 1.0))
+		var abre := capucha * smoothstep(0.0, 2.5, i) * smoothstep(9.0, 5.0, i)
+		x.basis = x.basis.scaled_local(Vector3(gordo * (1.0 + CAPUCHA * abre), gordo * (1.0 - 0.30 * abre), 1.0))
 		_huesos.set_bone_pose(_vertebra[i], _raiz * x * _reposo[i])
 	_huesos.set_bone_pose(_h["cabeza"], _raiz * cuerpo.cabeza * Transform3D(Basis.IDENTITY, Vector3(0, 0, CuerpoSerpiente.CABEZA)) * _huesos.get_bone_global_rest(_h["cabeza"]))
 	_mover_boca(delta)
@@ -325,3 +329,21 @@ func _colgar_cinta(k: int, delta: float) -> void:
 ## Se le apagan los ojos en este tiempo.
 func apagar_ojos(dura: float) -> void:
 	create_tween().tween_property(_brillo, "albedo_color", Color(0.10, 0.09, 0.09), dura)
+
+
+## Deja de mostrar esas mallas (antifaz, cordon, obi).
+func esconder(cuales: Array) -> void:
+	for n: String in cuales:
+		(find_child(n, true, false) as Node3D).hide()
+
+
+## La misma pieza, suelta y centrada en su nodo, para que caiga.
+func pedazo(cual: String) -> MeshInstance3D:
+	var de := find_child(cual, true, false) as MeshInstance3D
+	var suelta := MeshInstance3D.new()
+	var malla := MeshInstance3D.new()
+	malla.mesh = de.mesh
+	malla.material_override = de.material_override
+	malla.position = -de.mesh.get_aabb().get_center()
+	suelta.add_child(malla)
+	return suelta

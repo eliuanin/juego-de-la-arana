@@ -47,6 +47,21 @@ Cómo llega: `salir()` desenrolla el cuerpo atrás de la cabeza y `volver()` lo 
 
 Si la cabeza queda a menos de 7 de donde se levanta el cuello, el cuello se quiebra: por eso `CUELLO_JUNTO` y `CERCA` en `combate_kiyohime.gd`.
 
+## La pelea, fase 2
+A media vida se le cae la máscara, se le desata el obi y abre la capucha. Deja la campana y le da vueltas a la araña, alzada, hasta que ataca. De los combos que sirven a esa distancia hace el que lleva más sin usar.
+
+| Combo | Cuándo | Golpes |
+|---|---|---|
+| cobra | cerca, o colgada | picada, picada, pausa, picada fuerte |
+| cintas | cerca o a media distancia, o colgada | una punta del obi, la otra, picada |
+| persecucion | media distancia o lejos | embestida, y el cuerpo que le pasó al lado le pega de costado (se salta) |
+| campana | lejos | campana arrojada (desviada le vuelve y le saca 40), embestida, caída roja a lo largo (dash al costado) |
+| abrazo | con menos de un cuarto de la vida | cinta, cinta, cabeza a ras, abrazo rojo |
+
+La cola le queda muy lejos de la cabeza cuando está desenrollada: por eso acá no hay coletazos. `latigo_en` y `latigo_va` (en `cuerpo_serpiente.gd`) son el cuerpo que pega de costado; `retroceder()` la echa para atrás por su huella; `limite` es el vidrio.
+
+Provisorio, hasta que esté el modelo de la cobra: la capucha son vértebras ensanchadas, y las puntas del obi (`cinta_kiyohime.gd`) y los ojos falsos (`ojos_capucha.gd`) se arman por código.
+
 ## La música
 `juego/sonido/generar_musica.py`, `serpiente()`: `python3 generar_musica.py serpiente` rehace `sonido/musica/serpiente_*.ogg`. Es la obra Dōjōji del teatro Nō, la de la leyenda de Kiyohime y la campana.
 - La tónica es sol, la nota del campanazo que avisa (unos 98 Hz). La flauta del Nō (nōkan) da vueltas alrededor de ese sol, como ella alrededor de la campana, y termina siempre en la bemol, medio tono arriba, sin posarse. El que lo toca es su campanazo. En la fase 2 la flauta por fin cae en el sol. Escala in: G Ab C D Eb.
@@ -54,4 +69,4 @@ Si la cabeza queda a menos de 7 de donde se levanta el cuello, el cuello se quie
 - `pulso`: el ranbyōshi. El tambor de hombro (kotsuzumi) solo, los gritos de los músicos (yoo, ho, iya) y silencios largos: ella quieta antes de atacar. Cada ciclo dura 8 segundos.
 - `furia`, para la fase 2: el baile rápido (kyū-no-mai) con el tambor de palillos, la flauta que chilla y cae en el sol, el fuego que ruge abajo y la campana que se derrite. Va con `pulso_hasta = 2` en el nodo Musica: el ranbyōshi se va.
 - Para no confundir con sus avisos: ningún golpe de campana, nada de siseos largos, nada grave y seco como la mordida, y ningún crujido como el de las escamas.
-- En `terrarios/pelea_serpiente.tscn` el nodo `Musica` lleva `tema = "serpiente"` y `pulso_hasta = 2`. Hasta que exista la fase 2, suenan el fondo y el ranbyōshi.
+- En `terrarios/pelea_serpiente.tscn` el nodo `Musica` lleva `tema = "serpiente"` y `pulso_hasta = 2`.
