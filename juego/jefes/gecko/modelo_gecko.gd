@@ -16,8 +16,8 @@ const OJOS := Color(1.15, 1.0, 0.82)
 ## Cuánto avanza en una vuelta de la animación de andar, y desde qué velocidad camina.
 const VUELTA := 4.0
 const CAMINA := 0.3
-## Girando en el lugar también mueve las patas: a cuánta velocidad equivale cada radián por segundo.
-const GIRANDO := 1.9
+## Con estos gestos, y siempre que no camine derecho por el piso, las patas las lleva patas_gecko.gd: pisa y no se desliza.
+const PISA := ["", "cuelga", "acecho", "apunta", "lame"]
 ## Hasta dónde gira la cabeza para seguirla: al costado, y para arriba y abajo. Y qué tan rápido.
 const MIRA := Vector2(1.15, 0.8)
 const MIRA_RAPIDEZ := 11.0
@@ -60,6 +60,7 @@ var encima: Callable
 var panza := 0.0
 
 var _huesos: Skeleton3D
+var _patas: PatasGecko
 var _animacion: AnimationPlayer
 var _cuello: int
 var _cabeza: int
@@ -82,6 +83,7 @@ var _para_donde := 1.0
 func _ready() -> void:
 	_huesos = find_children("*", "Skeleton3D", true, false)[0]
 	_animacion = find_children("*", "AnimationPlayer", true, false)[0]
+	_patas = PatasGecko.new(_huesos)
 	_cuello = _huesos.find_bone("cuello")
 	_cabeza = _huesos.find_bone("cabeza")
 	for nombre: String in ["reposo", "andar", "aire", "cuelga", "mareado"]:
@@ -150,8 +152,8 @@ func pasar(delta: float) -> void:
 	_frente = global_basis
 	var ritmo := rapidez
 	if not _gesto:
-		var va := velocidad.length() + (gira * GIRANDO if gira < 12.0 else 0.0)
-		if va > CAMINA:
+		var va := velocidad.length()
+		if va > CAMINA and global_basis.y.y > 0.9:
 			if _animacion.current_animation != "andar":
 				_animacion.play("andar", 0.08)
 			ritmo = va / VUELTA * dura("andar") * (-1.0 if velocidad.dot(global_basis.z) < -0.5 * velocidad.length() - 0.1 else 1.0)
@@ -164,6 +166,13 @@ func pasar(delta: float) -> void:
 	_contrapesar(delta)
 	_serpentear(delta)
 	_mirar(delta)
+	if not solo:
+		var dobla := _patas.culebreo()
+		torcer("cadera", Vector3.UP, dobla.y)
+		torcer("lomo", Vector3.UP, -(dobla.y - dobla.x) * 0.5)
+		torcer("pecho", Vector3.UP, -(dobla.y - dobla.x) * 0.5)
+		torcer("cuello", Vector3.UP, -dobla.x * 0.7)
+		_patas.pasar(delta, _gesto in PISA and _animacion.current_animation != "andar" and panza <= 0.0)
 	if encima.is_valid():
 		encima.call()
 	_apuntar(delta)
