@@ -14,6 +14,7 @@ var campana := INF
 var estira := Vector2(INF, 0)
 var piso := INF
 var salto := 0.0
+var dobla := 0.0
 
 
 func _initialize() -> void:
@@ -44,6 +45,8 @@ func _paso(antes: Array[Transform3D]) -> void:
 			patina = maxf(patina, absf(va.dot(lado)) / va.length())
 		for j in range(i + CuerpoSerpiente.VECINAS, CuerpoSerpiente.CUANTAS):
 			se_mete = minf(se_mete, x.origin.distance_to(c.vertebras[j].origin) / (c.radios[i] + c.radios[j]))
+	for i in range(1, CuerpoSerpiente.AIRE):  # el doblez de cada junta del cuello, en grados
+		dobla = maxf(dobla, rad_to_deg((c.vertebras[i - 1].origin - c.vertebras[i].origin).angle_to(c.vertebras[i].origin - c.vertebras[i + 1].origin)))
 	estira = Vector2(minf(estira.x, largo), maxf(estira.y, largo))
 
 
@@ -54,6 +57,7 @@ func _correr(segundos: float) -> void:
 	estira = Vector2(INF, 0)
 	piso = INF
 	salto = 0.0
+	dobla = 0.0
 	for i in int(segundos / PASO):
 		var antes: Array[Transform3D] = k.cuerpo.vertebras.duplicate()
 		ver._physics_process(PASO)
@@ -65,6 +69,7 @@ func _revisar(donde: String) -> void:
 	_ver(donde + ": no se atraviesa", se_mete > 0.75, "%.2f" % se_mete)
 	_ver(donde + ": no se mete en la campana", campana > -0.35, "%.2f" % campana)
 	_ver(donde + ": el cuello mide siempre lo mismo", estira.x > 10.9 and estira.y < 11.9, estira)
+	_ver(donde + ": el cuello no se quiebra", dobla < 32.0, "%.0f grados" % dobla)
 	_ver(donde + ": no se hunde en el piso", piso > -0.05, "%.2f" % piso)
 	_ver(donde + ": nada pega saltos", salto < 0.45, "%.2f por cuadro" % salto)
 
@@ -94,8 +99,8 @@ func _probar() -> void:
 	while k.cuerpo.enroscado < CuerpoSerpiente.VUELTAS * TAU and tarda < 40.0:
 		_correr(1.0)
 		tarda += 1.0
-		if se_mete < 0.75 or campana < -0.35 or salto > 0.45:
-			_ver("al enroscarse, segundo %d" % tarda, false, [se_mete, campana, salto])
+		if se_mete < 0.75 or campana < -0.35 or salto > 0.45 or dobla > 32.0:
+			_ver("al enroscarse, segundo %d" % tarda, false, [se_mete, campana, salto, dobla])
 	_ver("se enrosca sola", tarda < 40.0, "%d s" % tarda)
 	_correr(3.0)
 	_revisar("enroscada otra vez")
@@ -105,7 +110,7 @@ func _probar() -> void:
 		arana.global_position = Vector3(sin(i / 480.0 * TAU), 0, cos(i / 480.0 * TAU)) * 14.0
 		if i % 60 == 0:
 			_correr(1.0)
-			_ver("mirando alrededor, %d grados" % (i * 0.75), estira.x > 10.5 and salto < 0.6, [estira, salto])
+			_ver("mirando alrededor, %d grados" % (i * 0.75), estira.x > 10.5 and salto < 0.6 and dobla < 32.0, [estira, salto, dobla])
 	var va := Time.get_ticks_usec()
 	for i in 300:
 		k.posar(PASO)

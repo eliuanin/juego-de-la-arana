@@ -2,7 +2,7 @@ class_name CuerpoSerpiente
 ## Por dónde pasa el cuerpo de Kiyohime. La guía va por el piso dejando una huella, y cada tramo del cuerpo pasa por el mismo
 ## lugar que el de adelante: así se desliza de verdad y nunca patina de costado. Donde se cruza a sí misma, se apoya encima
 ## (así se arma y se desarma sola la pila cuando se enrosca). Los metros de adelante van en el aire: hacen una S entre el
-## piso y la cabeza, siempre del mismo largo, y se estira o se junta según qué tan lejos esté la cabeza.
+## piso y la cabeza, siempre del mismo largo, y se estira o se junta según qué tan lejos esté la cabeza (ver _levantar).
 ## Trabaja en los ejes de su dueño, con el piso en y = 0. No sabe nada de mallas ni de pelear.
 
 const LARGO := 80.0
@@ -30,6 +30,25 @@ const RAMPA := 0.5
 ## A los que están más cerca que esto por el cuerpo no se les sube encima.
 const VECINAS := 6
 const BAJA := 7.0
+## El cuello: lo más que dobla en cada vértebra, y la cabeza contra el cuello (radianes).
+const DOBLA := 0.42
+const DOBLA_CABEZA := 0.55
+## Cuánto puede girar cada tramo por segundo, por cada metro por segundo que se mueve la cabeza.
+const GIRA_CUELLO := 0.35
+## Tirando un mordisco puede doblar más, y estirarse hasta estos metros.
+const DOBLA_APURO := 0.65
+const ESTIRON := 6.0
+## Qué tan duro es, cuánto se arquea para arriba, y cuántas veces por cuadro se acomoda. ASIENTA: al ponerla de golpe.
+const DURA := 0.45
+const ARCO := 0.05
+const VUELTAS_VARA := 9
+const ASIENTA := 40
+## Qué tan rápido se destuerce, por segundo, y desde cuánto le conviene darse vuelta para el otro lado.
+const TUERCE_VA := 4.0
+const TUERCE_TOPE := 4.2
+## Cuántas vértebras del final son la cola que pega, y qué tan empinado cuelga el cuerpo al salir de la rosca.
+const COLA := 13
+const CUELGA := 0.9
 
 ## Dónde quedó cada vértebra, mirando hacia la cabeza (+Z), y la cabeza.
 var vertebras: Array[Transform3D] = []
@@ -52,11 +71,27 @@ var recorrido := 0.0
 var enroscado := 0.0
 ## Alrededor de qué se enrosca: el cuello lo esquiva. INF: nada.
 var tesoro := Vector2.INF
+## Peleando. Cuánto se le estira el cuello, para llegar al techo.
+var estira := 1.0
+## Dónde va la cola: recibe de 0 (donde sale del cuerpo) a 1 (la punta) y devuelve el lugar. cola_peso, de 0 a 1.
+var cola := Callable()
+var cola_peso := 0.0
+## El anillo con el que abraza: dónde está el centro, y cuánto se cerró (1: abierto).
+var anillo := Vector2.INF
+var aprieta := 1.0
 
 var _huella := PackedVector2Array()
 var _alto := PackedFloat32Array()
-var _curva := 1.5
+## La vara del cuello: la cabeza, las AIRE vértebras y la base. Y lo que recuerda de un cuadro al otro.
+var _vara: Array[Vector3] = []
+var _iba: Array[Vector3] = []
+var _base := Vector3.ZERO
+var _cabeza_real := Vector3.ZERO
+var _tuerce := 0.0
+var _apuro := 0.0
 var _angulo := INF
+var _recorria := 0.0
+var _casa := {}                        # cómo estaba enroscada antes de salir, para volver igual
 
 
 func _init() -> void:
@@ -78,6 +113,8 @@ static func radio(m: float) -> float:
 
 ## La pone entera, de golpe, estirada detrás de este punto.
 func estirar(donde: Vector2, hacia: Vector2) -> void:
+	_casa = {}
+	_recorria = 0.0
 	guia = donde
 	rumbo = hacia.normalized()
 	recorrido = 0.0
@@ -96,6 +133,7 @@ func enroscada(centro: Vector2, sale: float) -> void:
 	ondula = 0.0
 	while enroscar(0.02, centro, 6.0):
 		pass
+	_casa = {"huella": _huella.size(), "guia": guia, "rumbo": rumbo, "recorrido": recorrido, "enroscado": enroscado}
 	_asentar()
 
 
@@ -104,6 +142,51 @@ func avanzar(delta: float, destino: Vector2, rapidez: float) -> void:
 	_angulo = INF
 	enroscado = 0.0
 	_ir(delta, destino, rapidez, GIRO)
+
+
+## Sale de la rosca sin desarmarla: el cuerpo se va desenrollando atrás de la cabeza.
+func salir(delta: float, destino: Vector2, rapidez: float) -> void:
+	_ir(delta, destino, rapidez, GIRO)
+
+
+## Da la vuelta alrededor de alguien, del lado que le queda más a mano.
+func rodear(delta: float, centro: Vector2, r: float, rapidez: float) -> void:
+	var d := guia - centro
+	var lado := 1.0 if d.cross(rumbo) >= 0.0 else -1.0
+	var ve := d.angle() + lado * clampf(1.6 / r, 0.0, 0.6)
+	if d.length() > r + 2.0:
+		ve = d.angle() + lado * acos(clampf(r / d.length(), -1.0, 1.0))
+	_ir(delta, centro + Vector2.from_angle(ve) * r, rapidez, r * 0.6)
+
+
+## Corre los últimos metros de la huella: el anillo sigue al que está adentro.
+func correr(metros: float, cuanto: Vector2) -> void:
+	guia += cuanto
+	var n := _huella.size()
+	for i in range(maxi(n - int((metros + 10.0) / HUELLA), int(_casa.huella)), n):
+		_huella[i] += cuanto * smoothstep(metros + 10.0, metros, (n - i) * HUELLA)
+
+
+## Cuánto cuerpo tiene afuera de la rosca.
+func afuera() -> float:
+	return maxf(recorrido - _casa.recorrido, 0.0) if _casa else 0.0
+
+
+## Vuelve para atrás por donde salió. Devuelve si todavía le falta.
+func volver(delta: float, rapidez: float) -> bool:
+	recorrido -= rapidez * delta
+	var saca := int(afuera() / HUELLA) + int(_casa.huella)
+	if recorrido <= _casa.recorrido or _huella.size() <= _casa.huella:
+		_huella.resize(_casa.huella)
+		guia = _casa.guia
+		rumbo = _casa.rumbo
+		recorrido = _casa.recorrido
+		return false
+	if saca < _huella.size():
+		_huella.resize(saca)
+	guia = _huella[-1]
+	rumbo = (_huella[-1] - _huella[-3]).normalized()
+	return true
 
 
 ## Da vueltas alrededor de un punto, cada vez más cerrado. Devuelve si todavía le falta.
@@ -150,7 +233,7 @@ func _en_huella(atras: float) -> Vector2:
 
 
 func _asentar() -> void:
-	_curva = 1.5
+	_vara.clear()
 	for i in CUANTAS:
 		_alto[i] = -1.0
 	acomodar(0.0)
@@ -162,11 +245,17 @@ func acomodar(delta: float) -> void:
 	plano.resize(CUANTAS)
 	for i in range(AIRE, CUANTAS):
 		plano[i] = _en_huella(i - AIRE)
+		if aprieta < 1.0:
+			var d := plano[i] - anillo
+			plano[i] = anillo + d * lerpf(1.0, aprieta, smoothstep(9.0, 6.0, d.length()))
 	_apoyar(delta, plano)
 	var puntos := PackedVector3Array()
 	puntos.resize(CUANTAS)
 	for i in range(AIRE, CUANTAS):
 		puntos[i] = Vector3(plano[i].x, _alto[i], plano[i].y)
+		if cola_peso > 0.0 and i >= CUANTAS - COLA:
+			var u := float(i - CUANTAS + COLA + 1) / COLA
+			puntos[i] = puntos[i].lerp(cola.call(u), cola_peso * smoothstep(0.0, 0.3, u))
 	for i in range(AIRE, CUANTAS):
 		var hacia := puntos[maxi(i - 1, AIRE)] - puntos[mini(i + 1, CUANTAS - 1)]
 		if i == AIRE:
@@ -174,9 +263,9 @@ func acomodar(delta: float) -> void:
 			hacia = Vector3(frente.x, (puntos[i].y - puntos[i + 1].y) * frente.length(), frente.y)
 		elif i == CUANTAS - 1:
 			var frente := _en_huella(i - AIRE - 0.4) - _en_huella(i - AIRE + 0.4)
-			hacia = Vector3(frente.x, 0, frente.y)
+			hacia = Vector3(frente.x, 0, frente.y) if cola_peso == 0.0 else puntos[i - 1] - puntos[i]
 		vertebras[i] = Transform3D(_mirando(hacia, Vector3.UP), puntos[i])
-	_levantar(rapidez_cuello * delta if delta > 0.0 else INF)
+	_levantar(delta)
 
 
 ## La altura de cada tramo: en el piso, o arriba de lo que ya estaba ahí. De la cola a la cabeza, que es como fue llegando.
@@ -198,81 +287,152 @@ func _apoyar(delta: float, plano: PackedVector2Array) -> void:
 			k += 1
 	for i in range(AIRE + 1, CUANTAS):
 		alto[i] = maxf(alto[i], alto[i - 1] - RAMPA)
+	if afuera() > 0.0:  # y lo que sale de la rosca cuelga: no cae a pique
+		for i in range(CUANTAS - 2, AIRE - 1, -1):
+			alto[i] = maxf(alto[i], alto[i + 1] - CUELGA)
 	for vez in 2:
 		var antes := alto.duplicate()
 		for i in range(AIRE + 1, CUANTAS - 1):
 			alto[i] = maxf(radios[i], (antes[i - 1] + antes[i] * 2.0 + antes[i + 1]) / 4.0)
-	var sigue := 1.0 - exp(-BAJA * delta)
+	var va := clampf((recorrido - _recorria) / maxf(delta, 0.0001), 0.0, 60.0)
+	_recorria = recorrido
+	var sigue := 1.0 - exp(-(BAJA + va * 1.2) * delta)
 	for i in range(AIRE, CUANTAS):
 		_alto[i] = alto[i] if _alto[i] < 0.0 else lerpf(_alto[i], alto[i], sigue)
 
 
-## La parte que va en el aire: una curva del piso a la cabeza que mide siempre lo mismo. Lo que sobra hace la S.
-func _levantar(tope: float) -> void:
-	var p := vertebras[AIRE].origin
-	var t := vertebras[AIRE].basis.z
+## La parte que va en el aire es una vara elástica: la sostiene el piso de un lado y la cabeza del otro, siempre mide lo
+## mismo y reparte la curva entre todas las vértebras. Arranca de cómo estaba en el cuadro anterior, así nunca cambia de
+## forma de golpe. Al final se arma de la base a la cabeza con el doblez de cada junta limitado: si no llega, no llega la
+## cabeza, pero el cuello no se quiebra.
+func _levantar(delta: float) -> void:
+	var base := vertebras[AIRE].origin
+	var abajo := (base - vertebras[AIRE + 1].origin).normalized()
 	var mira := cabeza_mira.normalized()
-	var mide := CUELLO - CABEZA
-	var h := p + (_esquivar(cabeza_en, 1.5) - p).limit_length(mide * 0.95)
-	var atras := -Vector3(mira.x, 0, mira.z).normalized()
-	var hacia := (Vector3.UP * 0.9 + atras * arquea)
-	if tesoro != Vector2.INF:  # por afuera de lo que tiene en el medio
-		var del_centro := Vector3(p.x - tesoro.x, 0, p.z - tesoro.y)
-		hacia += del_centro.normalized() * 0.7 * smoothstep(9.0, 4.0, del_centro.length())
-	var con: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, hacia, hacia * 0.95, Vector3.ZERO, Vector3.ZERO]
-	const TRAMOS := 44
-	var curva := PackedVector3Array()
-	var largos := PackedFloat32Array()
-	var menos := 0.0
-	var mas := 16.0
-	var suelta := clampf((mide - p.distance_to(h)) / 2.0, 0.3, 1.0)  # bien estirada, sale más derecho para donde va
-	var fijos: Array[Vector3] = [p, p + t * 2.2 * suelta, p + (t * 3.0 + Vector3.UP * 0.3) * suelta, h - mira * 4.2 * suelta, h - mira * 2.2 * suelta, h]
-	for vez in 11:  # cuánto se tiene que arquear para medir justo eso
-		curva.clear()
-		largos.clear()
-		var total := 0.0
-		for i in TRAMOS + 1:
-			var q := float(i) / TRAMOS
-			var r := 1.0 - q
-			var pesos := [r * r * r * r * r, 5.0 * q * r * r * r * r, 10.0 * q * q * r * r * r, 10.0 * q * q * q * r * r, 5.0 * q * q * q * q * r, q * q * q * q * q]
-			var x := Vector3.ZERO
-			for k in 6:
-				x += (fijos[k] + con[k] * _curva) * pesos[k]
-			if i:
-				total += x.distance_to(curva[-1])
-			curva.append(x)
-			largos.append(total)
-		if absf(total - mide) < 0.02:
-			break
-		if total > mide:
-			mas = _curva
-		else:
-			menos = _curva
-		var prueba := _curva + (mide - total) * 0.45
-		_curva = prueba if prueba > menos and prueba < mas else (menos + mas) / 2.0
-	var escala := largos[-1] / mide
-	var tramo := 0
-	var arriba := vertebras[AIRE].basis.y
-	var antes := t
-	for i in range(AIRE - 1, -2, -1):  # la última vuelta es la cabeza
-		var s := (CUELLO - (VERTEBRA + i if i >= 0 else CABEZA)) * escala
-		while tramo < TRAMOS - 1 and largos[tramo + 1] < s:
-			tramo += 1
-		var x := curva[tramo].lerp(curva[tramo + 1], clampf((s - largos[tramo]) / maxf(largos[tramo + 1] - largos[tramo], 0.0001), 0.0, 1.0))
-		var d := (curva[mini(tramo + 2, TRAMOS)] - curva[maxi(tramo - 1, 0)]).normalized() if i >= 0 else mira
+	var de_golpe := delta <= 0.0 or _vara.is_empty()
+	_apuro = maxf(smoothstep(30.0, 80.0, rapidez_cuello), 0.0 if de_golpe else _apuro - 2.5 * delta)  # tirando un mordisco
+	var apuro := smoothstep(0.0, 1.0, _apuro)
+	if de_golpe:
+		_vara.clear()
+		for i in AIRE + 1:  # sube derecho y después va para donde mira
+			var sube := smoothstep(0.0, 1.0, float(AIRE - i) / AIRE)
+			_vara.append(base + abajo * (AIRE - i) * 0.25 + (Vector3.UP * sube * 6.0) + mira * sube * 2.0)
+		_vara.append(base)
+		_base = base
+		_cabeza_real = cabeza_en
+	var lleva := base - _base
+	_base = base
+	for i in AIRE + 1:
+		_vara[i] += lleva
+	_vara[AIRE + 1] = base
+	_cabeza_real = _cabeza_real.move_toward(_esquivar(cabeza_en, 1.5), INF if de_golpe else rapidez_cuello * delta)
+	var h := base + (_cabeza_real - base).limit_length((CUELLO - CABEZA) * estira * 0.97)
+
+	# para dónde se arquea lo que le sobra: para arriba, para atrás y para afuera de lo que tiene en el medio
+	var arco := Vector3.UP * 0.9 - Vector3(mira.x, 0, mira.z).normalized() * arquea
+	if tesoro != Vector2.INF:
+		var del_centro := Vector3(base.x - tesoro.x, 0, base.z - tesoro.y)
+		arco += del_centro.normalized() * 0.7 * smoothstep(9.0, 4.0, del_centro.length())
+	var cerca := PackedInt32Array()  # los tramos apoyados con los que se puede chocar
+	for j in range(AIRE + VECINAS, CUANTAS):
+		if vertebras[j].origin.distance_squared_to(base) < 196.0:
+			cerca.append(j)
+	for paso in ASIENTA if de_golpe else 1:
+		for i in range(1, AIRE + 1):
+			var q := float(i) / (AIRE + 1)
+			_vara[i] += arco * ARCO * 4.0 * q * (1.0 - q)
+		for vez in VUELTAS_VARA * (1 + roundi(apuro)):
+			_vara[0] = h
+			_vara[1] = _vara[1].lerp(h - mira * (VERTEBRA - CABEZA) * estira, 0.5)
+			_vara[2] = _vara[2].lerp(h - mira * (VERTEBRA - CABEZA + 1.0) * estira, 0.3)
+			_vara[AIRE] = _vara[AIRE].lerp(base + abajo, 0.5)
+			for i in range(1, AIRE + 1):  # que se enderece: la curva se reparte
+				var falta := ((_vara[i - 1] + _vara[i + 1]) * 0.5 - _vara[i]) * DURA
+				_vara[i] += falta
+				if i > 1:
+					_vara[i - 1] -= falta * 0.5
+				if i < AIRE:
+					_vara[i + 1] -= falta * 0.5
+			for i in range(AIRE, -1, -1):  # y que cada tramo mida lo que mide
+				var d := _vara[i] - _vara[i + 1]
+				var sobra := d * (1.0 - _mide(i) * estira / maxf(d.length(), 0.001))
+				if i == AIRE:
+					_vara[i] -= sobra
+				else:
+					_vara[i] -= sobra * 0.5
+					_vara[i + 1] += sobra * 0.5
+			if vez % 3 == 2:
+				_apartar(cerca)
+
+	# la arma de la base a la cabeza
+	var gira := (rapidez_cuello * GIRA_CUELLO + 40.0 * apuro) * delta
+	var dobla := lerpf(DOBLA, DOBLA_APURO, apuro) * estira
+	_iba.resize(AIRE + 1)
+	var va := abajo
+	var punto := base
+	for i in range(AIRE, -1, -1):
+		var quiere := (_vara[i] - punto).normalized()
+		if not de_golpe:
+			quiere = _hasta(_iba[i], quiere, gira)
+		va = _hasta(va, quiere, dobla)
+		_iba[i] = va
+		punto += va * _mide(i) * estira
+		punto.y = maxf(punto.y, radios[maxi(i - 1, 0)])
+		_vara[i] = punto
+	if apuro > 0.0:  # el mordisco tiene que llegar justo: lo que falta lo pone el cuello, estirándose apenas
+		var falta := (h - punto).limit_length(ESTIRON) * apuro
+		for i in AIRE + 1:
+			_vara[i] += falta * smoothstep(0.0, 1.0, float(AIRE + 1 - i) / (AIRE + 1))
+	var arriba := vertebras[AIRE + 1].basis.y
+	var antes := vertebras[AIRE + 1].basis.z
+	for i in range(AIRE, -1, -1):
+		var d := (_vara[i] - (_vara[i + 2] if i < AIRE else vertebras[AIRE + 1].origin)).normalized()
 		arriba = Quaternion(antes, d) * arriba  # lleva el lomo sin retorcerlo
 		antes = d
-		if i >= 0:
-			x = _esquivar(x, radios[i])
-			x.y = maxf(x.y, radios[i])
-			vertebras[i] = Transform3D(_mirando(d, arriba), vertebras[i].origin.move_toward(x, tope))
-		else:
-			cabeza = Transform3D(_mirando(mira, Vector3.UP), cabeza.origin.move_toward(h, tope))
-	# lo que quedó torcido contra la cabeza se reparte antes de llegar al moño, que queda derecho
-	var tuerce := arriba.signed_angle_to(cabeza.basis.y, mira)
+		vertebras[i] = Transform3D(_mirando(d, arriba), _vara[i + 1])
+	cabeza = Transform3D(_mirando(_hasta(antes, mira, DOBLA_CABEZA), Vector3.UP), _vara[0])
+	arriba = Quaternion(antes, cabeza.basis.z) * arriba
+	# lo que quedó torcido contra la cabeza se reparte antes de llegar al moño, que queda derecho. Sigue contando pasada la
+	# media vuelta, para no dar un latigazo.
+	var tuerce := arriba.signed_angle_to(cabeza.basis.y, cabeza.basis.z)
+	var cambia := wrapf(tuerce - _tuerce, -PI, PI)
+	_tuerce += cambia if de_golpe else clampf(cambia, -TUERCE_VA * delta, TUERCE_VA * delta)
+	if absf(_tuerce) > TUERCE_TOPE:
+		_tuerce = wrapf(_tuerce, -PI, PI)
 	for i in AIRE:
 		var b := vertebras[i].basis
-		vertebras[i].basis = b.rotated(b.z, tuerce * smoothstep(0.0, 1.0, (AIRE - i) / (AIRE - 3.0)))
+		vertebras[i].basis = b.rotated(b.z, _tuerce * smoothstep(0.0, 1.0, (AIRE - i) / (AIRE - 3.0)))
+
+
+## Cuánto mide el tramo de la vara que sale de ese punto para atrás.
+static func _mide(i: int) -> float:
+	return VERTEBRA - CABEZA if i == 0 else 1.0
+
+
+## Gira de una dirección a la otra, sin pasarse de ese ángulo.
+static func _hasta(de: Vector3, a: Vector3, tope: float) -> Vector3:
+	var cuanto := de.angle_to(a)
+	if cuanto <= tope:
+		return a
+	var eje := de.cross(a)
+	if eje.length() < 0.001:
+		eje = Vector3.UP if absf(de.y) < 0.9 else Vector3.RIGHT
+	return de.rotated(eje.normalized(), tope)
+
+
+## Saca el cuello del piso, de la campana y del resto del cuerpo.
+func _apartar(cerca: PackedInt32Array) -> void:
+	for i in range(1, AIRE + 1):
+		var gordo := radios[i - 1]
+		var x := _esquivar(_vara[i], gordo)
+		for j in cerca:
+			var d := x - vertebras[j].origin
+			var junto := (gordo + radios[j]) * APLASTA
+			var lejos := d.length_squared()
+			if lejos < junto * junto and lejos > 0.0001:
+				x += d * (junto / sqrt(lejos) - 1.0)
+		x.y = maxf(x.y, gordo)
+		_vara[i] = x
 
 
 ## Lo saca de adentro de lo que está abrazando.
