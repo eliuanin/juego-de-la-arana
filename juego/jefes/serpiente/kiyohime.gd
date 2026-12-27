@@ -6,7 +6,7 @@ extends CharacterBody3D
 ## Pelea en combos fijos, que se aprenden, y elige según dónde está la araña: a media distancia la muerde con desprecio; a un
 ## costado la barre con la cola; pegada a la campana la echa a campanazos; si se queda lejos le tira piedras; y si le
 ## pegaron mucho pierde la paciencia. Si le desviaron algún golpe del combo, la cabeza queda en el piso: ese es el turno de
-## la araña. Si no, vuelve enseguida a su campana. En el cuerpo la hoja pica. Los combos van apareciendo de a poco.
+## la araña. Si no, sigue peleando. En el cuerpo la hoja pica. Los combos van apareciendo de a poco.
 ## A media vida se le cae la máscara, se le desata el obi y abre la capucha: suelta la campana y la persigue por todo el
 ## terrario, siempre alzada como una cobra. Cada tantos combos vuelve a la campana a descansar, y ahí se le puede pegar gratis.
 ## Los movimientos están en combate_kiyohime.gd y furia_kiyohime.gd, y los números en ataques_kiyohime.gd.
@@ -243,12 +243,7 @@ func _comportarse(delta: float, arana: Arana) -> void:
 			if _t >= _dura:
 				_cansada = false
 				Sonidos.tocar(self, "serpiente_escamas", 3.0)
-				modelo.cuerpo.rapidez_cuello = 40.0
-				if fase == 2:
-					_lado = -_lado
-					_pasar("ronda", lerpf(ESPERA2.y, ESPERA2.x, _parte() * 2.0))
-					return
-				_volver_a_vigilar()
+				_levantarse()
 
 
 # ---- elegir
@@ -309,15 +304,20 @@ func _termino_combo(arana: Arana) -> void:
 		if estado == "ataque":
 			return
 	_encadeno = false
-	if fase == 1 and not _desviada:  # nadie la frenó: no se queda ahí, vuelve a su tesoro
-		_volver_a_vigilar()
+	if not _desviada:  # nadie la frenó: no se queda ahí
+		_levantarse()
 		return
 	_acostar(0.0)
 	_pasar("descanso", descansa)
 
 
-func _volver_a_vigilar() -> void:
+## Vuelve a su tesoro; suelta, a darle vueltas a la araña.
+func _levantarse() -> void:
 	modelo.cuerpo.rapidez_cuello = 40.0
+	if fase == 2:
+		_lado = -_lado
+		_pasar("ronda", lerpf(ESPERA2.y, ESPERA2.x, _parte() * 2.0))
+		return
 	modelo.lleva = Vector3.INF
 	_pasar("vigila", lerpf(ESPERA.y, ESPERA.x, _parte()))
 

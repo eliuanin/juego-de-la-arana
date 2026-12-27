@@ -265,8 +265,10 @@ func _furia() -> void:
 		var rojos := golpes.filter(func(g: Dictionary) -> bool: return g.get("rojo", false)).size()
 		var c := await _hacer(cual, "", DONDE2[cual])
 		_ver("%s le pega a la que se queda quieta" % cual, c.golpes >= golpes.size() - 1, c)
+		_ver("  sin parry no se queda en el piso", c.estado == "ronda", c.estado)
 		c = await _hacer(cual, "F", DONDE2[cual])
 		_ver("  y se desvía entero", c.F == golpes.size() - rojos and c.golpes == rojos, c)
+		_ver("  con parry sí", c.estado == "descanso", c.estado)
 		if rojos:
 			c = await _hacer(cual, "dash", DONDE2[cual])
 			_ver("  y lo rojo se esquiva con un dash, y vale", c.rojo == 1, c)
