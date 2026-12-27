@@ -15,10 +15,10 @@ const PISO := {
 		"golpes": [[0.50, "boca", 10.0, false, CHICO], [1.05, "boca", 10.0, false, CHICO], [2.0, "farol", 20.0, false, FUERTE]],
 		"avances": [[0.36, 0.50, 3.4], [0.92, 1.05, 3.0]],
 	},
-	# Gira entero con el farol al ras: se salta. La vuelta a veces viene a media altura, y esa se desvía.
+	# Gira entero con el farol al ras: se desvía o se salta. La vuelta a veces viene a media altura, y esa solo se desvía.
 	"barrida": {
 		"dura": 2.5,
-		"golpes": [[0.87, "soga", 16.0, true, FUERTE], [1.77, "soga", 16.0, true, FUERTE]],
+		"golpes": [[0.87, "soga", 16.0, false, FUERTE], [1.77, "soga", 16.0, false, FUERTE]],
 		"giros": [[0.20, 0.70, -0.55], [0.72, 1.02, TAU + 0.55], [1.20, 1.60, 0.55], [1.62, 1.92, -TAU - 0.55]],
 		"avances": [],
 		"gira_hasta": 0.2,
@@ -29,6 +29,7 @@ const PISO := {
 		"golpes": [[1.0, "cuerpo", 24.0, true, FUERTE]],
 		"avances": [[0.83, 1.17, 15.0]],
 		"derecho": true,
+		"lento": [0.28, 0.74, 0.5],  # se menea agazapado, sin apuro: es el aviso
 		"gira_hasta": 0.70,
 	},
 }

@@ -15,6 +15,8 @@ const ABRE_SOGA := Vector2(0.15, 0.15)
 const AVISA := 0.34
 const AVISA_ROJO := 0.55
 const CRECE := 0.75
+## Lo que no se desvía avisa antes: se pone todo rojo.
+const CRECE_ROJO := 1.15
 ## Cuánto antes de pegar deja de seguirla.
 const FIJA := 0.15
 const GIRO := 7.0
@@ -28,6 +30,8 @@ const SOGA := 0.25
 ## La barrida: a qué altura va el farol cuando va al ras y cuando vuelve a media altura, y cuánto se estira.
 const RAS := 0.62
 const MEDIA := 1.55
+## Si la segunda viene alta, antes levanta la cola y el farol hasta acá: se ve de lejos que esa no es al ras.
+const LEVANTA := 5.0
 const BARRE := 11.0
 ## La cola va adelante y el farol atrás: cuánto en la barrida (radianes), y en el farolazo, cuándo sale el farol (la cola ya
 ## salió). En los del techo la cola es un látigo: cuánto más tarde que la base va la punta (segundos); en el péndulo, cuánto se
@@ -125,11 +129,15 @@ func cortar() -> void:
 func quieta() -> void:
 	_brillo.hide()
 	gekko.modelo.farol.llama = 0.0
+	gekko.modelo.farol.peligro = 0.0
+	gekko.modelo.ojos.peligro = 0.0
 
 
 func pasar(delta: float, arana: Arana) -> bool:
 	var farol := gekko.modelo.farol
 	farol.llama = 0.0
+	farol.peligro = 0.0
+	gekko.modelo.ojos.peligro = 0.0
 	_brillo.hide()
 	var sigue := false
 	match nombre:
@@ -160,6 +168,10 @@ func _en_el_piso(delta: float, arana: Arana) -> bool:
 		_girar(delta, arana)
 	else:
 		var antes := t
+		var lento: Array = _datos.get("lento", [])
+		if lento and t >= lento[0] and t < lento[1]:
+			delta *= lento[2]
+			gekko.modelo.rapidez *= lento[2]
 		t += delta
 		_girar(delta, arana)
 		_mover(antes, delta, arana)
@@ -167,6 +179,8 @@ func _en_el_piso(delta: float, arana: Arana) -> bool:
 		_por_arriba(arana)
 	elif nombre == "barrida":
 		_al_ras()
+	elif nombre == "embestida" and t > 0.25 and _una_vez("bufa"):
+		Sonidos.tocar(gekko, "escorpion_amenaza", 6.0, 0.9)
 	for i in _datos.golpes.size():
 		var g: Array = _datos.golpes[i]
 		if nombre == "barrida" and i == 1 and _media:
@@ -183,6 +197,9 @@ func _en_el_piso(delta: float, arana: Arana) -> bool:
 
 ## Cuánto le falta quedarse con el farol en alto antes de ese momento.
 func frena(cuando: float) -> float:
+	var lento: Array = _datos.get("lento", [])
+	if lento and cuando > lento[1]:
+		return maxf(lento[1] - maxf(t, lento[0]), 0.0) * (1.0 / lento[2] - 1.0)
 	return maxf(_espera, 0.0) if cuando > TARDA_EN else 0.0
 
 
@@ -260,11 +277,12 @@ func _al_ras() -> void:
 		return
 	var alto := RAS
 	if _media:
-		alto = lerpf(RAS, MEDIA, smoothstep(1.15, 1.45, t))
+		alto = lerpf(RAS, LEVANTA, smoothstep(1.08, 1.34, t))
+		alto = lerpf(alto, MEDIA, smoothstep(1.56, 1.70, t))
 	var tira := sin(clampf((t - 0.68) / 0.34, 0.0, 1.0) * PI) - sin(clampf((t - 1.58) / 0.34, 0.0, 1.0) * PI)
 	var amaga := smoothstep(0.2, 0.5, t) * (1.0 - smoothstep(0.64, 0.74, t)) - smoothstep(1.15, 1.4, t) * (1.0 - smoothstep(1.54, 1.64, t))
 	var cola := ADELANTA * tira - 0.45 * amaga  # se carga para el lado contrario, y sale primero
-	gekko.modelo.cola_a = gekko.to_global(Vector3(-sin(cola) * BARRE, alto + 0.5, -cos(cola) * BARRE))
+	gekko.modelo.cola_a = gekko.to_global(Vector3(-sin(cola) * BARRE, alto * 1.6 + 0.5 if _media and t > 1.05 else alto + 0.5, -cos(cola) * BARRE))
 	var atrasa := -ATRASA * tira
 	var medio := Vector3(-sin(atrasa) * BARRE, alto, -cos(atrasa) * BARRE)
 	if t < 0.66:
@@ -273,6 +291,8 @@ func _al_ras() -> void:
 		gekko.modelo.farol.llevar(_adentro(gekko.to_global(medio)))
 	else:
 		_puesto = gekko.to_local(gekko.modelo.farol.centro())
+	if t > 1.3 and _una_vez("otra vuelta"):
+		_desviado = false
 	if t > 1.58 and t < 1.92:
 		_sembrar_fuego()
 	for cuando: float in [0.72, 1.62]:
@@ -433,7 +453,10 @@ func _chasquear(arana: Arana) -> bool:
 			var cuando: float = AtaquesGekko.CHASQUIDOS[i]
 			if t >= cuando and _una_vez("chasquido %d" % i):
 				Sonidos.tocar(gekko, "escorpion_chasquido", 14.0, 1.0 + 0.16 * i)
-			_brillo_en(gekko.modelo.punto_cabeza(Vector3(0, 1.75, 2.9)), ROJO if i == 2 else CREMA, (t - cuando) / 0.3)
+			_brillo_en(gekko.modelo.punto_cabeza(Vector3(0, 1.75, 2.9)), ROJO, (t - cuando) / 0.3)
+		_peligro(t / AtaquesGekko.CHASQUIDOS_SALE)
+	else:
+		_peligro(1.0)
 	return _tirarse(arana, AtaquesGekko.CHASQUIDOS_SALE, AtaquesGekko.CHASQUIDOS_VUELA, [0.0, "boca", AtaquesGekko.CHASQUIDOS_DANO, true, AtaquesGekko.FUERTE])
 
 
@@ -510,7 +533,7 @@ func _filo(con: String) -> Array[Vector3]:
 func _golpear(cual: String, g: Array, arana: Arana, sobra := 0.0) -> void:
 	if _hecho.has(cual) or arana.vida.actual <= 0.0:
 		return
-	if g[3] and g[1] in ["soga", "cuerpo"]:
+	if g[1] == "cuerpo" or g[1] == "soga" and not (_media and t > 1.3):  # la vuelta al ras también se salta
 		var d := (gekko.global_position - arana.global_position).slide(gekko.cara)
 		var como := Respuesta.Cual.SALTAR if g[1] == "soga" else Respuesta.Cual.COSTADO
 		if _le_pasa_cerca(g, arana) and Respuesta.acierta(arana, como, d, 0.0, 1.0):
@@ -591,12 +614,21 @@ func _avisar(g: Array, falta: float) -> void:
 	var con_farol: bool = g[1] in ["farol", "soga"]
 	if con_farol and falta < CRECE:
 		gekko.modelo.farol.llama = maxf(gekko.modelo.farol.llama, 1.0 - falta / CRECE)
+	if g[3] and falta < CRECE_ROJO:
+		_peligro(1.0 - falta / CRECE_ROJO)
 	var antes := AVISA_ROJO if g[3] else AVISA
 	if falta > antes:
 		return
 	if g[3] and _una_vez("rojo %s" % g[0]):
 		Sonidos.tocar(gekko, "chispazo", 10.0, 0.5)
 	_brillo_en(gekko.modelo.farol.centro() if con_farol else gekko.modelo.punto_cabeza(Vector3(0, 1.2, 4.3)), ROJO if g[3] else CREMA, 1.0 - falta / antes)
+
+
+## Viene algo que no se desvía: el farol, la luz que tira y los ojos se le ponen rojos. Es lo único que se ve rojo.
+func _peligro(cuanto: float) -> void:
+	gekko.modelo.farol.peligro = smoothstep(0.0, 0.3, cuanto)
+	gekko.modelo.farol.llama = maxf(gekko.modelo.farol.llama, cuanto)
+	gekko.modelo.ojos.peligro = gekko.modelo.farol.peligro
 
 
 func _brillo_en(lugar: Vector3, color: Color, avance: float) -> void:

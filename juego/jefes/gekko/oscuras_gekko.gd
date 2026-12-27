@@ -57,6 +57,7 @@ func quieta() -> void:
 
 func pasar(delta: float, arana: Arana) -> bool:
 	_brillo.hide()
+	gekko.modelo.ojos.peligro = 0.0
 	if nombre == "mordida":
 		return _en_el_piso(delta, arana) and nombre != ""
 	t += delta
@@ -185,15 +186,16 @@ func _dejarse_caer(delta: float, arana: Arana) -> bool:
 			var cuando: float = AtaquesGekko.CAIDA[i]
 			if t >= cuando and _una_vez("chasquido %d" % i):
 				Sonidos.tocar(gekko, "escorpion_chasquido", 14.0, 1.0 + 0.16 * i)
-			_brillo_en(gekko.modelo.punto_cabeza(Vector3(0, 1.75, 2.9)), ROJO if i == 2 else CREMA, (t - cuando) / 0.3)
+			_brillo_en(gekko.modelo.punto_cabeza(Vector3(0, 1.75, 2.9)), ROJO, (t - cuando) / 0.3)
 		if t < AtaquesGekko.CAIDA_FIJA:
 			_blanco = arana.global_position * Vector3(1, 0, 1)
 			gekko.seguir_en_el_techo(_blanco, delta * 2.2)
 	if t < pega:
+		_peligro(t / sale)
 		var cierra := smoothstep(0.2, pega, t)
 		_sombra.show()
 		_sombra.global_transform = Transform3D(Basis.from_scale(Vector3(1, 1, 1) * lerpf(SOMBRA.x, SOMBRA.y, cierra)), Vector3(gekko.global_position.x, 0.04, gekko.global_position.z))
-		((_sombra.mesh as CylinderMesh).material as StandardMaterial3D).albedo_color = Color(0.01, 0.01, 0.03, lerpf(0.15, 0.75, cierra))
+		((_sombra.mesh as CylinderMesh).material as StandardMaterial3D).albedo_color = Color(0.42, 0.02, 0.02, lerpf(0.2, 0.8, cierra))
 	if t < sale:
 		return true
 	if _una_vez("cae"):

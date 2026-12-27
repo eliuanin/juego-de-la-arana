@@ -15,7 +15,7 @@ func _capturar(a: PackedStringArray) -> void:
 	arana.controlada = false
 	arana.vida.inmortal = true
 	gekko.ataca = false
-	gekko.combate.fuerza_variante = "ras"
+	gekko.combate.fuerza_variante = "media" if "media" in OS.get_cmdline_user_args() else "ras"
 	RenderingServer.render_loop_enabled = false  # necesita --fixed-fps; sacarlo si el juego pasa a usar partículas de GPU
 	arana.colocar(Vector3(0, 0, 3))
 	if a[1] in ["pendulo", "pesca"]:
@@ -45,6 +45,8 @@ func _capturar(a: PackedStringArray) -> void:
 		await process_frame
 	gekko.atacar(a[1])
 	for m: String in a.slice(3):
+		if m == "media":
+			continue
 		for i in 600:
 			if gekko.estado != "ataque" or gekko.combate.t >= m.to_float():
 				break
