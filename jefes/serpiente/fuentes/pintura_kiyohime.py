@@ -83,6 +83,30 @@ def tela():
     A = np.asarray(im, np.float32).copy(); yy, xx = np.mgrid[0:n, 0:n]; mezclar(A, (xx + yy) % 16 < 3, (10, 60, 60), .10); return A
 
 
+def capucha():
+    """la mitad izquierda es el dorso, con los ojos falsos; la derecha, la panza y el cobre encendido de adentro. Arriba es la cabeza"""
+    W, H = 2048, 2048; w = W // 2; e = 2; im = Image.new('RGB', (w * e, H * e), HUESO); d = ImageDraw.Draw(im); pol = lambda P, c: d.polygon([(x * w * e, y * H * e) for x, y in P], fill=c)
+    for s in (0, 1):
+        a = lambda x: x if s == 0 else 1 - x; pol([(a(0), 0), (a(.07), 0), (a(.07), 1), (a(0), 1)], MANCHA)
+        for k in range(9): y = .03 + k * .115; pol([(a(.06), y), (a(.15), y + .04), (a(.06), y + .085)], MANCHA)
+    pol([(.44, 0), (.56, 0), (.555, .16), (.532, .5), (.5, 1), (.468, .5), (.445, .16)], MANCHA); pol([(.5, .60), (.52, .69), (.5, .80), (.48, .69)], ACENTO)
+    for s in (-1, 1):
+        P = lambda L: [(.5 + s * (.235 + x), .40 + y) for x, y in L]
+        pol(P([(-.165, .10), (-.11, -.10), (.03, -.20), (.17, -.17), (.165, .02), (.06, .17), (-.07, .19)]), MANCHA)
+        pol(P(suavizado([(-.13, .075), (-.06, -.055), (.05, -.12), (.145, -.105), (.12, .03), (.03, .115), (-.06, .125)])), (196, 84, 28)); pol(P(suavizado([(-.105, .065), (-.045, -.035), (.05, -.09), (.12, -.08), (.10, .02), (.02, .09), (-.05, .10)])), OJO)
+        pol(P([(.055 * np.cos(q), .075 * np.sin(q)) for q in np.linspace(0, 6.28, 40)]), OJO_CLARO); pol(P([(.024 * np.sin(t) * abs(np.sin(t)) ** .3, -.108 * np.cos(t)) for t in np.linspace(0, 6.28, 50)]), (14, 18, 22)); pol(P([(-.035 + .013 * np.cos(q), -.035 + .017 * np.sin(q)) for q in np.linspace(0, 6.28, 20)]), (255, 248, 232))
+        pol(P([(-.18, -.02), (-.09, -.15), (.05, -.255), (.19, -.235), (.05, -.205), (-.07, -.115)]), COBRE); pol(P([(-.14, .19), (-.02, .24), (.10, .17), (-.02, .215)]), JADE)
+    A = np.asarray(im.resize((w, H), Image.LANCZOS), np.float32).copy(); yy, xx = np.mgrid[0:H, 0:w]; r1, r2 = (xx / (w / 26) + yy / (H / 24)) % 1, (xx / (w / 26) - yy / (H / 24)) % 1; lin = (np.minimum(r1, 1 - r1) < .045) | (np.minimum(r2, 1 - r2) < .045); osc = A.sum(2) < 200; mezclar(A, lin & (A.sum(2) > 690), (150, 138, 120), .5); mezclar(A, lin & osc, (62, 104, 102), .55)
+    im = Image.new('RGB', (w * e, H * e), (104, 56, 40)); d = ImageDraw.Draw(im)
+    for r, c in ((.47, (140, 74, 44)), (.40, (190, 104, 56)), (.30, (232, 142, 78))): pol([(.5 + r * np.sin(t), .44 - 1.19 * r * np.cos(t)) for t in np.linspace(0, 6.283, 90)], c)
+    for k in range(17):
+        for s in (-1, 1): y = k * .062; pol([(.5 + s * .15, y + .020), (.5 + s * .49, y - .045), (.5 + s * .49, y - .030), (.5 + s * .15, y + .034)], (84, 46, 38))
+    pol([(.34, 0), (.66, 0), (.655, .45), (.68, 1), (.32, 1), (.345, .45)], PANZA)
+    for k in range(24): y = k * .043; pol([(.33, y), (.5, y + .012), (.67, y), (.67, y + .007), (.5, y + .021), (.33, y + .007)], (190, 160, 120))
+    for a, b in ((0, .035), (.965, 1)): pol([(a, 0), (b, 0), (b, 1), (a, 1)], MANCHA)
+    return np.concatenate([A, np.asarray(im.resize((w, H), Image.LANCZOS), np.float32)], 1)
+
+
 def piezas():
     """la máscara arriba y la franja de colores lisos abajo"""
     n = 1536; im = Image.new('RGB', (n, n), MASCARA); d = ImageDraw.Draw(im); pp = lambda x, y: ((x / 2.4 + .5) * n, (1 - (.1 + .9 * (y / 2.4 + .5))) * n); neg, som = (22, 40, 42), (126, 62, 38)

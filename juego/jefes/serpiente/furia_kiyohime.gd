@@ -23,8 +23,8 @@ var _pasa := Vector2.ZERO
 
 func cortar() -> void:
 	super()
-	for c in jefe.cintas:
-		c.curva = Callable()
+	for k in 2:
+		jefe.modelo.puntas[k] = Callable()
 
 
 ## Suelta no tiene cuerpo que ahorrar: va a donde haga falta, y si la tiene encima se echa para atrás.
@@ -86,7 +86,9 @@ func _barrido(falta: float, viene: float, sigue: float, lado: float) -> float:
 func _latiguear(g: Dictionary, delta: float, arana: Arana) -> bool:
 	var falta: float = g.a - t
 	var ella := _medio(arana)
-	var nace: Vector3 = jefe.nudo()
+	var cual := 0 if g.va > 0.0 else 1
+	var nace := jefe.modelo.nace_punta(cual)
+	var punta := jefe.modelo.puntas_en[cual]
 	if falta > AtaquesKiyohime.FIJA:
 		_por = atan2(ella.x - nace.x, ella.z - nace.z)
 		_largo = clampf(Vector2(ella.x - nace.x, ella.z - nace.z).length() + 2.0, 6.0, 19.0)
@@ -94,24 +96,23 @@ func _latiguear(g: Dictionary, delta: float, arana: Arana) -> bool:
 	if falta > 0.25:
 		_acercar(ella, 13.0, falta, 99.0, delta)
 	_alzada(delta, ella, 7.5)
-	var cinta: CintaKiyohime = jefe.cintas[0 if g.va > 0.0 else 1]
 	_angulo_va = _barrido(falta, AtaquesKiyohime.CINTA_VIENE, AtaquesKiyohime.CINTA_SIGUE, g.va)
 	if falta < AtaquesKiyohime.CINTA_VIENE + 0.35:
 		var lado: float = g.va
-		cinta.curva = func(u: float) -> Vector3:
+		jefe.modelo.puntas[cual] = func(u: float) -> Vector3:
 			var a := _angulo_va - lado * 0.5 * u * u  # la punta llega tarde
 			var s := smoothstep(0.0, 0.55, u)
 			return nace + Vector3(sin(a), 0, cos(a)) * _largo * u + Vector3.UP * ((_alto - nace.y) * s + 1.2 * sin(u * PI))
 	if falta < AtaquesKiyohime.CINTA_VIENE and _una_vez("latigo %d" % _i):
 		Sonidos.tocar(jefe, "corte_cargado", 4.0, 1.25 if g.va > 0.0 else 1.1)
-	_avisar(g, falta, jefe.to_global(cinta.puntos[-1]))
+	_avisar(g, falta, jefe.modelo.to_global(punta[-1]))
 	if falta < 0.07 and falta > -0.14:
 		var filo: Array[Vector3] = []
-		for i in range(CintaKiyohime.PUNTOS / 3, CintaKiyohime.PUNTOS):
-			filo.append(jefe.to_global(cinta.puntos[i]))
+		for i in range(punta.size() / 3, punta.size()):
+			filo.append(jefe.modelo.to_global(punta[i]))
 		_tocar("cinta %d pega" % _i, g, filo, ARANA + CINTA_GORDA, arana)
 	if falta <= -AtaquesKiyohime.CINTA_SIGUE:
-		cinta.curva = Callable()
+		jefe.modelo.puntas[cual] = Callable()
 		return false
 	return true
 
@@ -250,10 +251,10 @@ func _tirar_campana(g: Dictionary, delta: float, arana: Arana) -> bool:
 	var sale: float = g.a - AtaquesKiyohime.CAMPANA_VUELA
 	if t < sale:
 		var s := (t - _ini) / (sale - _ini)
-		var nace: Vector3 = jefe.nudo()
 		var asa := jefe.campana.position + Vector3.UP * 7.6
-		for c in jefe.cintas:
-			c.curva = func(u: float) -> Vector3:
+		for k in 2:
+			var nace := jefe.modelo.nace_punta(k)
+			jefe.modelo.puntas[k] = func(u: float) -> Vector3:
 				return nace.lerp(asa, u * smoothstep(0.0, 0.35, s)) + Vector3.DOWN * 3.0 * sin(u * PI) * smoothstep(0.7, 0.2, s)
 		if s > 0.35 and _una_vez("agarra"):
 			Sonidos.tocar(jefe, "tela_pega", 6.0, 0.6)
@@ -263,8 +264,8 @@ func _tirar_campana(g: Dictionary, delta: float, arana: Arana) -> bool:
 		_alzada(delta, ella if s < 0.15 or s > 0.7 else asa, 8.0)
 	else:
 		if _una_vez("vuela"):
-			for c in jefe.cintas:
-				c.curva = Callable()
+			for k in 2:
+				jefe.modelo.puntas[k] = Callable()
 			Sonidos.tocar(jefe, "serpiente_campana", 0.0, 1.3)
 			Sonidos.tocar(jefe, "corte_cargado", 4.0, 0.6)
 			jefe.lanzar_campana(ella - Vector3.UP * 3.0, falta, 3.5)

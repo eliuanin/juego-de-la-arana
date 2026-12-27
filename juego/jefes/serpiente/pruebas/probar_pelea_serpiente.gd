@@ -229,7 +229,7 @@ func _cambio() -> void:
 	await _armar(Vector3(0, 0, 14))
 	await _enfurecer(Vector3(0, 0, 14))
 	_ver("a media vida cambia de fase", ella.fase == 2 and ella.estado == "ronda", ella.estado)
-	_ver("  con la capucha abierta y las dos cintas sueltas", ella.modelo.capucha > 0.9 and ella.cintas.size() == 2, ella.modelo.capucha)
+	_ver("  con la capucha abierta y las dos cintas sueltas", ella.modelo.capucha > 0.9 and ella.modelo.desatada, ella.modelo.capucha)
 	var de := ella.modelo.cuerpo.guia
 	for i in 480:
 		await physics_frame

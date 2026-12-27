@@ -176,10 +176,12 @@ def vuelta(m0, inc, sale, n=72):
 
 def cordones():
     P = [tubo(vuelta(m, .30, .07), [0, 0, 1.], .05, .05, 9, 'cordon', 'cabeza') for m in (2.72, 2.86)]
-    for m, h in ((FAJA[0] + .12, .20), (FAJA[1] - .12, .20), (NUDO + .55, .155), (NUDO - .75, .155)):       # los que atan la tela
-        C = vuelta(m, 0, h); q = tubo(C, [0, 0, 1.], .085, .085, 9, 'cordon', 'x'); q.w = de_vertebras(-q.v[:, 2]); P.append(q)
     c = vuelta(2.79, .30, .10)[10]; P.append(bola(c, .12, 'cobre', 'cabeza'))
     return P
+def atadura(m, h):
+    """un cordón que ata la tela al cuerpo"""
+    q = tubo(vuelta(m, 0, h), [0, 0, 1.], .085, .085, 9, 'cordon', 'x'); q.w = de_vertebras(-q.v[:, 2]); return q
+def cordones_faja(): return [atadura(m, .20) for m in (FAJA[0] + .12, FAJA[1] - .12)] + [atadura(m, .155) for m in (NUDO + .55, NUDO - .75)]
 
 
 # ---------- el obi ----------
@@ -219,6 +221,36 @@ def COLGANTE(s):
     B = base_mono(); return [B + np.array(p) for p in ((s * .1, -.05, -.15), (s * .85, -.35, -.5), (s * 1.45, -1.5, -.62), (s * 1.75, -2.9, -.60), (s * 1.95, -4.3, -.50))]
 
 
+# ---------- la fase 2: la capucha de cobra y las puntas del obi ----------
+CAPUCHA = (3.8, 12.6)  # de dónde a dónde, en metros desde el hocico
+def capucha():
+    """devuelve la malla cerrada, pegada al cuello, y dónde va cada punto cuando está abierta. La vuelta arranca en el medio de la panza;
+    en la textura el dorso es la mitad izquierda y la panza la derecha"""
+    n, k = 56, 41; q = np.linspace(0, 1, n); m = CAPUCHA[0] + q * (CAPUCHA[1] - CAPUCHA[0]); u = np.linspace(0, 1, k // 2 + 1); u = 1 - (1 - u) ** 1.35
+    U = np.r_[u, u[::-1][1:], -u[1:], -u[::-1][1:]]; lomo = np.r_[np.zeros(len(u)), np.ones(2 * len(u) - 2), np.zeros(len(u) - 1)] > 0      # panza, dorso de lado a lado, panza
+    w0, hu, hd = (x[:, None] for x in medidas(m)); an = .80 + 3.1 * np.sin(np.pi * q ** .62).clip(0) ** .85; an = an[:, None]; au = np.abs(U)[None]
+    bulto = np.sqrt(np.clip(1 - np.minimum(au * an / w0, 1) ** 2, 0, None)); fino = .15 * np.sqrt(np.clip(1 - au ** 2, 0, None))
+    y = -.26 * an * au ** 2 + np.where(lomo, hu * bulto + fino + .07, -hd * bulto - fino - .07); abierta = np.stack([U * an, y, np.broadcast_to(-m[:, None], y.shape)], -1)
+    a = np.where(lomo, np.pi / 2 - U * np.pi / 2, -np.pi / 2 + U * np.pi / 2); x, y = seccion(a[None], w0 + .05, hu + .05, hd + .05); cerrada = np.stack([x, y, np.broadcast_to(-m[:, None], x.shape)], -1)
+    uv = np.stack(np.broadcast_arrays(np.where(lomo, U * .25 + .25, U * .25 + .75)[None], 1 - q[:, None]), -1); W = de_vertebras(np.repeat(m, len(U)))
+    return Pieza(cerrada, grilla(n, len(U), True), uv, W), abierta
+
+PUNTAS, TRAMO = 14, 1.15                                                # huesos de cada punta, y cuánto mide cada uno
+LAZO = 12.35                                                            # dónde está atada
+def base_punta(s): return np.array([s * .35, medidas(LAZO)[1] + .16, -LAZO])
+def puntas():
+    P = [atadura(LAZO + q, .17) for q in (-.42, .42)]; P[0].uv[:] = P[1].uv[:] = [.1, .02]
+    m = np.linspace(LAZO - .42, LAZO + .42, 10); k = 57; a = np.linspace(0, 2 * np.pi, k); A, M = np.meshgrid(a, m); w, hu, hd = (x[:, None] for x in medidas(m)); x, y = seccion(A, w, hu, hd); q = (M - m[0]) / (m[-1] - m[0]); d = nz(np.stack([x, y], -1)); sale = .13 + .03 * np.sin(q * 12 + 2 * np.sin(A * 2))
+    P.append(Pieza(np.stack([x + d[..., 0] * sale, y + d[..., 1] * sale, -M], -1), grilla(len(m), k, True), np.stack([A / (2 * np.pi) * 6, q], -1), de_vertebras(M.ravel())))
+    for s, l in ((1, 'L'), (-1, 'R')):
+        b = base_punta(s); X, Z = np.array([s * 1., 0, 0]), np.array([0, 0, 1.]); L = PUNTAS * TRAMO
+        def h(t, l=l):
+            q = np.clip(t * PUNTAS - .5, 0, PUNTAS - 1); i = np.minimum(q.astype(int), PUNTAS - 2); f = suave(q - i, 0, 1); return {f'punta{j:02d}_{l}': np.where(i == j, 1 - f, 0) + np.where(i == j - 1, f, 0) for j in range(PUNTAS)}
+        P += cinta([b + X * L * q for q in np.linspace(0, 1, 8)], [Z * q for q in (.34, .60, .66, .68, .68, .68, .66, .60)], 84, lambda t: .10 * campana(t, 0, .07) + .025, h)
+    n, k = 14, 24; t, a = np.meshgrid(np.linspace(0, np.pi, n), np.linspace(0, 2 * np.pi, k), indexing='ij'); v = np.stack([np.sin(t) * np.cos(a) * .55, np.cos(t) * .34, np.sin(t) * np.sin(a) * .52], -1).reshape(-1, 3) + [0, medidas(LAZO)[1] + .22, -LAZO]
+    P.append(Pieza(v, grilla(n, k), np.stack([a / np.pi, t / np.pi], -1), de_vertebras(-v[:, 2]))); return P
+
+
 # ---------- los huesos: nombre, cabeza, punta, padre ----------
 def huesos():
     H = [('raiz', (0, 0, 0), (0, 1, 0), None), ('cabeza', (0, 0, -3.2), (0, 0, -.2), 'raiz'), ('mandibula', (0, -.25, -BOCA - .1), (0, -.35, -.2), 'cabeza'), ('lengua1', (0, -.12, -1.6), (0, -.12, -.1), 'cabeza'), ('lengua2', (0, -.12, -.1), (0, -.12, .6), 'lengua1'), ('lengua3', (0, -.12, .6), (0, .02, 1.3), 'lengua2')]
@@ -228,6 +260,7 @@ def huesos():
     for s, l in ((1, 'L'), (-1, 'R')):
         H += [(f'ala1_{l}', B + [.15 * s, 0, 0], B + [1.7 * s, .75, -.1], 'nudo'), (f'ala2_{l}', B + [1.7 * s, .75, -.1], B + [3.2 * s, 1.0, -.2], f'ala1_{l}')]; C, _ = curva(COLGANTE(s), 41); a = 'nudo'
         for i, (p, q) in enumerate(((3, 15), (15, 28), (28, 40))): H.append((f'cinta{i + 1}_{l}', C[p], C[q], a)); a = f'cinta{i + 1}_{l}'
+        for i in range(PUNTAS): b = base_punta(s) + [s * TRAMO * i, 0, 0]; H.append((f'punta{i:02d}_{l}', b, b + [s * TRAMO * .9, 0, 0], 'raiz'))
     return [(n, np.array(a, float), np.array(b, float), p) for n, a, b, p in H]
 
 

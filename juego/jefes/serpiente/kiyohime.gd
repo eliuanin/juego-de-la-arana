@@ -62,7 +62,6 @@ const ESPERA2 := Vector2(0.95, 0.5)
 const CERCA2 := 14.0
 const LEJOS2 := 23.0
 const ABRAZA := 0.25
-const NUDO := 2
 
 @export var se_mueve := true
 @export var ataca := true
@@ -91,8 +90,6 @@ var _suena_campana := 0.0
 var _hizo := 0               # cuánto va del cambio de fase
 var _lado := 1.0             # para dónde le da la vuelta
 var _vuelo := {}             # la campana en el aire: de, a, t, dura, arco, luego
-var cintas: Array[CintaKiyohime] = []
-var ojos: OjosCapucha
 
 var zonas := ZonasKiyohime.new()
 var combate: CombateKiyohime
@@ -148,12 +145,6 @@ func _physics_process(delta: float) -> void:
 		_aflojar(delta)
 	modelo.posar(delta)
 	zonas.pasar()
-	for k in cintas.size():
-		var x := modelo.cuerpo.vertebras[NUDO]
-		var lado := 1.0 if k == 0 else -1.0
-		cintas[k].pasar(delta, nudo(), (x.basis.x * lado - x.basis.z * 0.6).normalized())
-	if ojos:
-		ojos.pasar(modelo.cuerpo, modelo.capucha)
 	_chocar(arana)
 	_mover_campana(delta)
 	# lo que mira la cámara: entre la campana y la cabeza, sin seguirle cada sacudón
@@ -304,16 +295,9 @@ func _cambiar(delta: float) -> void:
 	elif _hizo == 1 and _t >= MUDA_OBI:
 		_hizo = 2
 		Sonidos.tocar(self, "tela_tira", 6.0, 0.5)
-		modelo.esconder(["obi"])
-		for k in 2:
-			var cinta := CintaKiyohime.new()
-			add_child(cinta)
-			cinta.soltar(nudo())
-			cintas.append(cinta)
+		modelo.soltar("obi")
 	elif _hizo == 2 and _t >= MUDA_CAPUCHA:
 		_hizo = 3
-		ojos = OjosCapucha.new()
-		add_child(ojos)
 		create_tween().tween_property(modelo, "capucha", 1.0, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		Sonidos.tocar(self, "serpiente_sisea", 10.0, 0.6)
 		sonar_campana()
@@ -337,7 +321,7 @@ func _cambiar(delta: float) -> void:
 
 func _tirar_mascara() -> void:
 	var suelta := modelo.pedazo("antifaz")
-	modelo.esconder(["antifaz", "cordon"])
+	modelo.soltar("mascara")
 	add_child(suelta)
 	var x := modelo.cuerpo.cabeza
 	var de := x.origin + x.basis.x * 1.2
@@ -349,12 +333,6 @@ func _tirar_mascara() -> void:
 		suelta.position = de.lerp(hasta, s) * Vector3(1, 0, 1) + Vector3.UP * lerpf(de.y, hasta.y, s * s)
 		suelta.rotation = Vector3(-PI * 0.5 * s, 5.0 * s, 0), 0.0, 1.0, 0.7)
 	cae.tween_callback(Sonidos.tocar.bind(self, "golpe_caparazon", 2.0, 1.2))
-
-
-## De dónde salen las cintas: la nuca.
-func nudo() -> Vector3:
-	var x := modelo.cuerpo.vertebras[NUDO]
-	return x.origin + x.basis.y * modelo.cuerpo.radios[NUDO] * 0.8
 
 
 ## Le da vueltas alzada, sin sacarle los ojos de encima.
