@@ -69,15 +69,15 @@ const ESPERA2 := Vector2(0.95, 0.5)
 const CERCA2 := 14.0
 const LEJOS2 := 23.0
 const ABRAZA := 0.25
-## Cada cuántos combos vuelve a la campana a descansar y cuánto se queda; y cómo le da la vuelta: el radio, qué tan rápido,
-## cuánto gira por lo menos, y cuánto puede tardar.
+## Cada cuántos combos vuelve a la campana a descansar y cuánto se queda; y cómo se le enrosca: el radio al empezar y al terminar,
+## qué tan rápido, cuánto gira por lo menos, y cuánto puede tardar.
 const DESCANSA_CADA := 3
 const DESCANSA := 2.0
-const VUELTA_RADIO := 5.4
-const VUELTA_VA := 24.0
-const VUELTA_ACELERA := 40.0
-const VUELTA_CUANTO := 2.2
-const VUELTA_TOPE := 6.0
+const VUELTA_RADIO := Vector2(4.4, 3.6)
+const VUELTA_VA := 32.0
+const VUELTA_ACELERA := 50.0
+const VUELTA_CUANTO := TAU * 2.6
+const VUELTA_TOPE := 7.0
 
 @export var se_mueve := true
 @export var ataca := true
@@ -460,20 +460,21 @@ func _decidir_furiosa(arana: Arana) -> void:
 	atacar(puede[0])
 
 
-## Va hasta su campana, la rodea como antes, y termina mirando para afuera.
+## Va hasta su campana, se le enrosca entera, y termina mirando para afuera.
 func _volver_a_la_campana(delta: float) -> void:
 	var c := modelo.cuerpo
 	var centro := Vector2(campana.position.x, campana.position.z)
 	var antes := c.guia - centro
 	c.acelera = VUELTA_ACELERA
-	c.ondula = move_toward(c.ondula, 0.2, delta)
-	c.rodear(delta, centro, VUELTA_RADIO, VUELTA_VA)
+	c.ondula = move_toward(c.ondula, 0.0, delta)
+	var radio := lerpf(VUELTA_RADIO.x, VUELTA_RADIO.y, minf(_rodeo / VUELTA_CUANTO, 1.0))
+	c.rodear(delta, centro, radio, VUELTA_VA)
 	var ahora := c.guia - centro
-	if ahora.length() < VUELTA_RADIO + 2.0:
+	if ahora.length() < radio + 2.0:
 		_rodeo += absf(antes.angle_to(ahora))
 	var frente := Vector3(c.rumbo.x, 0, c.rumbo.y)
 	var base := Vector3(c.guia.x, c.vertebras[CuerpoSerpiente.AIRE].origin.y, c.guia.y)
-	var cansada := smoothstep(0.0, PI, _rodeo)  # la cabeza se le va cayendo
+	var cansada := smoothstep(VUELTA_CUANTO - TAU, VUELTA_CUANTO, _rodeo)  # la cabeza se le va cayendo
 	var donde := base + frente * lerpf(4.0, 6.5, cansada) + Vector3.UP * lerpf(7.0, 4.0, cansada)
 	var va := 1.0 - exp(-6.0 * delta)
 	modelo.lleva = (modelo.lleva if modelo.lleva.is_finite() else c.cabeza_en).lerp(donde, va)

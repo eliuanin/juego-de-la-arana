@@ -67,6 +67,13 @@ const BISAGRA := 1.0
 const SALE: Array[float] = [0.0, 2.17, 2.77, 2.9, 2.73, 2.37, 1.85, 1.23, 0.52, 0.0]
 const CAE := 0.26
 const JUNTAS := 0.55
+## Si no entra abierta, se cierra entera y pareja, no costilla por costilla: cuánto puede plegarse una de más.
+const PLIEGUE := 0.5
+## Las que salen menos que esto (abajo, donde el cuello apoya y dobla) no cierran a las demás: se pliegan solas, hasta PUNTA.
+const ANCHA := 2.0
+const PUNTA := 0.15
+## Qué parte del cuello tapa la capucha, en metros desde el hocico (CAPUCHA en piezas_kiyohime.py, sin los bordes).
+const TAPA := Vector2(4.1, 11.8)
 const PLIEGA := 14.0
 const DESPLIEGA := 6.0
 ## Las mallas que se van con cada pieza.
@@ -121,6 +128,10 @@ var _punta_reposo := [[], []]
 var _ala_hueso := [PackedInt32Array(), PackedInt32Array()]
 var _ala_reposo := [[], []]
 var _ala_abre: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array()]
+var _abierta := 1.0                    # cuánto de la capucha entra con el cuello como está
+var _piel: Mesh                       # la del cuerpo, y la misma sin lo que tapa la capucha
+var _piel_abierta: Mesh
+var _gordo := PackedFloat32Array()     # cuánto se hincha cada vértebra del cuello, respirando
 var _capuchas: Array[MeshInstance3D] = []  # la malla y su tinta
 var _pinturas: Array[ShaderMaterial] = []
 var _brillo: StandardMaterial3D
@@ -149,7 +160,10 @@ func _ready() -> void:
 			_ala_hueso[k].append(b)
 			_ala_reposo[k].append(Transform3D(Basis.IDENTITY, Vector3(0, 0, CuerpoSerpiente.VERTEBRA + i)) * _huesos.get_bone_global_rest(b))
 			_ala_abre[k].append(1.0)
+	_gordo.resize(COSTILLAS)
 	_capuchas.assign([_malla("capucha"), _malla("capucha_tinta")])
+	_piel = _malla("cuerpo").mesh
+	_piel_abierta = _sin_cuello(_piel)
 	_mostrar("capucha", false)
 	_mostrar("puntas", false)
 	enroscada(Vector2.ZERO)
@@ -162,6 +176,23 @@ func _malla(cual: String) -> MeshInstance3D:
 func _mostrar(cual: String, se_ve: bool) -> void:
 	_malla(cual).visible = se_ve
 	_malla(cual + "_tinta").visible = se_ve
+
+
+## La capucha tapa el cuello por todos lados: lo de abajo no va, porque a medio abrir asomaría por el medio.
+func _sin_cuello(entera: Mesh) -> ArrayMesh:
+	var datos := entera.surface_get_arrays(0)
+	var puntos: PackedVector3Array = datos[Mesh.ARRAY_VERTEX]
+	var van := PackedInt32Array()
+	var todos: PackedInt32Array = datos[Mesh.ARRAY_INDEX]
+	for t in range(0, todos.size(), 3):
+		var m := -puntos[todos[t]].z
+		if m < TAPA.x or m > TAPA.y:
+			van.append_array(todos.slice(t, t + 3))
+	datos[Mesh.ARRAY_INDEX] = van
+	var malla := ArrayMesh.new()
+	malla.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, datos)
+	malla.surface_set_material(0, entera.surface_get_material(0))
+	return malla
 
 
 ## Se queda sin la "mascara" (con su cordón) o sin el "obi", que se desata y deja las dos puntas colgando.
@@ -329,6 +360,8 @@ func posar(delta: float) -> void:
 		var x := cuerpo.vertebras[i]
 		var gordo := 1.0 + RESPIRA * (1.0 - quietud) * sin(_tiempo * RESPIRA_RITMO - i * 0.09) * smoothstep(3.0, 14.0, i) + empuja * sin(cuerpo.recorrido * 1.4 + i * 1.1)
 		x.basis = x.basis.scaled_local(Vector3(gordo, gordo, 1.0))
+		if i < COSTILLAS:
+			_gordo[i] = gordo
 		_huesos.set_bone_pose(_vertebra[i], _raiz * x * _reposo[i])
 	_huesos.set_bone_pose(_h["cabeza"], _raiz * cuerpo.cabeza * Transform3D(Basis.IDENTITY, Vector3(0, 0, CuerpoSerpiente.CABEZA)) * _huesos.get_bone_global_rest(_h["cabeza"]))
 	_mover_boca(delta)
@@ -339,10 +372,12 @@ func posar(delta: float) -> void:
 		_colgar(delta)
 	if (capucha > 0.0) != _capuchas[0].visible:
 		_mostrar("capucha", capucha > 0.0)
+		for n: String in ["cuerpo", "cuerpo_tinta"]:
+			_malla(n).mesh = _piel_abierta if capucha > 0.0 else _piel
 	if capucha > 0.0:
 		_plegar_capucha(delta)
 	for malla in _capuchas:
-		malla.set_blend_shape_value(0, capucha)
+		malla.set_blend_shape_value(0, capucha * _abierta)
 	if peligro != _caliente:
 		_caliente = peligro
 		for p in _pinturas:
@@ -563,9 +598,10 @@ func _vestir_punta(k: int) -> void:
 
 ## Cada ala se cierra lo que haga falta para que sus costillas no se crucen ni se metan en el piso, y vuelve a abrirse sola.
 func _plegar_capucha(delta: float) -> void:
+	var cabe: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array()]
+	var entera := 1.0
 	for k in 2:
 		var lado := 1.0 if k == 0 else -1.0
-		var cabe := PackedFloat32Array()
 		for i in COSTILLAS:
 			var x := cuerpo.vertebras[i]
 			var antes := cuerpo.cabeza if i == 0 else cuerpo.vertebras[i - 1]
@@ -580,18 +616,19 @@ func _plegar_capucha(delta: float) -> void:
 			var baja := x.basis.y.y * cae - x.basis.x.y * lado * SALE[i]
 			if baja > 0.0:
 				entra = minf(entra, (x.origin.y + x.basis.x.y * lado * BISAGRA - 0.12) / baja)
-			cabe.append(clampf(entra, 0.08, 1.0))
-		for vez in 2:  # parejo a lo largo del cuello
-			var eran := cabe.duplicate()
-			for i in COSTILLAS:
-				var vecinas := (eran[maxi(i - 1, 0)] + eran[mini(i + 1, COSTILLAS - 1)]) * 0.5
-				cabe[i] = minf(eran[i], (eran[i] + vecinas) * 0.5)
+			cabe[k].append(clampf(entra, 0.0, 1.0))
+			if SALE[i] > ANCHA:
+				entera = minf(entera, cabe[k][i] / PLIEGUE)
+	_abierta = lerpf(_abierta, entera, 1.0 - exp(-(PLIEGA if entera < _abierta else DESPLIEGA) * delta)) if delta > 0.0 else entera
+	for k in 2:
+		var lado := 1.0 if k == 0 else -1.0
 		var abre := _ala_abre[k]
 		for i in COSTILLAS:
-			var va := PLIEGA if cabe[i] < abre[i] else DESPLIEGA
-			abre[i] = lerpf(abre[i], cabe[i], 1.0 - exp(-va * delta)) if delta > 0.0 else cabe[i]
-			var s := lerpf(1.0, abre[i], clampf(capucha, 0.0, 1.0))
-			var pliega := Transform3D(Basis.from_scale(Vector3(s, s, 1.0)), Vector3(BISAGRA * lado * (1.0 - s), 0, 0))
+			var queda := clampf(cabe[k][i] / maxf(_abierta, 0.05), PLIEGUE if SALE[i] > ANCHA else PUNTA, 1.0)
+			abre[i] = lerpf(abre[i], queda, 1.0 - exp(-(PLIEGA if queda < abre[i] else DESPLIEGA) * delta)) if delta > 0.0 else queda
+		for i in COSTILLAS:
+			var s := lerpf(1.0, (abre[maxi(i - 1, 0)] + abre[i] * 2.0 + abre[mini(i + 1, COSTILLAS - 1)]) / 4.0, clampf(capucha, 0.0, 1.0))
+			var pliega := Transform3D(Basis.from_scale(Vector3(s, s, 1.0) * Vector3(_gordo[i], _gordo[i], 1.0)), Vector3(BISAGRA * lado * (1.0 - s) * _gordo[i], 0, 0))
 			_huesos.set_bone_pose(_ala_hueso[k][i], _raiz * cuerpo.vertebras[i] * pliega * _ala_reposo[k][i])
 		_ala_abre[k] = abre
 
