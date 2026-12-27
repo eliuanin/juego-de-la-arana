@@ -36,7 +36,7 @@ Encima de los gestos, `modelo_gecko.gd` agrega movimiento por código. No cambia
 - `_arrastrar`: la cola llega tarde al girar y sigue de largo al frenar.
 - `_contrapesar`: colgado del techo, el cuerpo hace contrapeso con la cola.
 
-### La cola manda, el farol la sigue (v1.61)
+### La cola manda, el farol la sigue (v1.62)
 Regla de DrSaper: "tiene que ser esta la que elija para donde ataca el faro no la cadena". En cada golpe con el farol, el ataque pone `modelo.cola_a` (a dónde apunta la cola) antes de mover el farol, y `_apuntar` arquea la cola entera hasta ahí.
 - Farolazo: la cola se para en línea con la araña, pega el chicotazo, y el farol sale después (`SUELTA`) con `farol.chicotear`.
 - Barrida: la cola gira adelantada (`ADELANTA`) y el farol viene atrás (`ATRASA`).
