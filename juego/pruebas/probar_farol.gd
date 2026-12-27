@@ -1,6 +1,6 @@
 extends SceneTree
-## El farol del gekko: se gana, se pone y se deja en el terrario, y con él el cargado que se sigue apretando barre con el farol
-## en forma de hoz y deja fuego en el piso.
+## El farol del gekko: se gana, se pone y se deja en el terrario, y con él el cargado que se sigue apretando da la vuelta
+## entera con el farol y deja fuego en el piso.
 ## godot --headless --path juego --fixed-fps 120 --script res://pruebas/probar_farol.gd -- [premio|farolazo|jefes]
 
 const ARCHIVO := "user://progreso_farol.cfg"
@@ -144,24 +144,36 @@ func _farolazo() -> void:
 
 	await _ubicar(muneco, Vector3(6, 0, 0))
 	await _esperar(120)
-	_ver("en descanso la argolla queda donde el poste entrega el farol", arana.farol._cola.punta().distance_to(arana.lugar_farol().origin) < 0.5, arana.farol._cola.to_local(arana.farol._cola.punta()))
+	_ver("quieta, el farol queda atrás de ella, en el piso", _a_la_rastra(), arana.to_local(arana.farol._peso))
+	for i in 240:
+		arana.global_position.x -= 0.035 if i < 120 else -0.035
+		await _esperar(1)
+	_ver("caminando lo lleva a la rastra", _a_la_rastra(), arana.to_local(arana.farol._peso))
+	for i in 180:
+		arana.global_position.y = 6.0
+		arana.velocity = Vector3.ZERO
+		await _esperar(1)
+	_ver("en el aire cuelga", arana.farol._peso.y > 3.0 and arana.farol._cuelga.y < -0.8, arana.farol._cuelga)
+	await _ubicar(muneco, Vector3(6, 0, 0))
+	await _esperar(120)
+	_ver("a la rastra no quema ni pega", golpes.is_empty() and get_nodes_in_group("fuego_farol").is_empty())
 	k.atacar()
 	k.apretado = true
 	await _esperar(240)
 	_ver("aguantado un poco más, junta el farol atrás y crece", k.cargando and k.golpe == KatanaArana.FAROLAZO and arana.farol.va == FarolArana.Va.JUNTA and arana.farol.tamano() > FarolArana.CHICO * 1.4, arana.farol.tamano())
 	var atras := arana.to_local(arana.farol._nudo)
-	_ver("lo espera atrás de ella, con la cola para ese lado", atras.z < -0.8 and arana.to_local(arana.farol._cola.punta()).z < -1.0, atras)
+	_ver("lo espera atrás de ella, en el piso", atras.z < -0.8 and atras.y < 1.0, atras)
 	_ver("y gasta lo mismo", absf(arana.estamina.actual - 75.0) < 1.0, arana.estamina.actual)
 	_ver("cargando no pega ni quema", golpes.is_empty() and get_nodes_in_group("fuego_farol").is_empty(), _danos())
 	k.apretado = false
 	await _esperar(24 + 26)
-	_ver("barre de la cola, no de la katana: la cadena sale de la argolla y llega al farol", arana.farol._cadena._puntos[0].distance_to(arana.farol._cola.punta()) < 0.3 and arana.farol._cadena._puntos[-1].distance_to(arana.farol._nudo) < 0.01 and k.filo.punta().distance_to(arana.farol._cola.punta()) > 0.5)
+	_ver("la cadena sale del lomo, no de la katana, y llega al farol", arana.to_local(arana.farol._cadena._puntos[0]).distance_to(FarolArana.PEGANDO) < 0.9 and arana.farol._cadena._puntos[-1].distance_to(arana.farol._nudo) < 0.01)
 	await _esperar(40)
 	_ver("al soltar le pega a 6 metros, una vez", _danos().count(GOLPE) == 1, _danos())
-	_hoz()
+	_vuelta()
 	await _esperar(520)
 	_ver("el fuego lo quema cuatro veces aunque pise varias manchas, y se apaga", _suma() == 90.0 and get_nodes_in_group("fuego_farol").is_empty(), _danos())
-	_ver("el farol vuelve a colgar de la cola, chico", arana.farol.va == FarolArana.Va.COLGADO and is_equal_approx(arana.farol.tamano(), FarolArana.CHICO) and not k.atacando())
+	_ver("el farol vuelve atrás de ella, chico", arana.farol.va == FarolArana.Va.SUELTO and is_equal_approx(arana.farol.tamano(), FarolArana.CHICO) and not k.atacando())
 
 	await _ubicar(muneco, Vector3(2.6, 0, 0))
 	await _apretar(800)
@@ -190,7 +202,7 @@ func _farolazo() -> void:
 	await _esperar(5)
 	k.apretado = false
 	await _esperar(150)
-	_ver("un dash lo corta y el farol vuelve", golpes.is_empty() and not k.atacando() and arana.farol.va == FarolArana.Va.COLGADO, _danos())
+	_ver("un dash lo corta y el farol vuelve", golpes.is_empty() and not k.atacando() and arana.farol.va == FarolArana.Va.SUELTO, _danos())
 
 	# contra el vidrio no se va afuera
 	arana.colocar(Vector3(23.5, 0, 0))
@@ -217,20 +229,19 @@ func _farolazo() -> void:
 	await process_frame
 
 
-## El fuego queda como una medialuna adelante de ella: nada atrás, lejos en el medio y cerca en las puntas.
-func _hoz() -> void:
+func _a_la_rastra() -> bool:
+	var p := arana.to_local(arana.farol._peso)
+	return p.z < -2.0 and p.length() < 4.5 and arana.farol._peso.y < arana.global_position.y + 0.8
+
+
+## El fuego la rodea: hay manchas para los ocho lados.
+func _vuelta() -> void:
+	var lados := {}
 	var manchas := get_nodes_in_group("fuego_farol")
-	var adelante := true
-	var medio := 0.0
-	var puntas := 0.0
 	for f: Node3D in manchas:
 		var p := arana.to_local(f.global_position)
-		adelante = adelante and p.z > -0.5
-		if absf(p.x) < 1.2:
-			medio = maxf(medio, p.z)
-		if absf(p.x) > 2.2:
-			puntas = maxf(puntas, p.z)
-	_ver("y deja una medialuna de fuego adelante", manchas.size() >= 5 and adelante and medio > 5.0 and puntas < medio, [manchas.size(), medio, puntas])
+		lados[posmod(roundi(atan2(p.x, p.z) / (TAU / 8.0)), 8)] = true
+	_ver("y deja fuego en toda la vuelta", lados.size() == 8, manchas.size())
 
 
 func _jefes() -> void:
