@@ -23,6 +23,19 @@ Pedido por DrSaper: mirada enojada y no triste (el párpado baja del lado del ho
 ## La cadena (v1.58, pedida por DrSaper)
 El farol está enganchado a una argolla de hierro en la punta de la cola con una cadena. En el juego la hace `juego/jefes/gecko/cadena_gecko.gd`: va sola de la argolla (hueso `soga`) al farol, cuelga, se tensa y suelta más eslabones si el farol se aleja. Para una animación nueva se mueven la cola (`cola1` a `cola7`) y el farol (`farol.llevar(punto)`), y la cadena los sigue. La malla `cadena` del modelo es para verla en Blender y en el juego se esconde. El largo colgando es `LARGO_SOGA`, en `piezas_gecko.py`.
 
+Desde la v1.60 los eslabones son más grandes, y la cadena mide siempre lo mismo (`TOTAL`): la que no está afuera va enroscada en la punta de la cola. Al tirar el farol se desenrosca, y al volver se enrosca sola.
+
+## Las animaciones (v1.60, pedidas por DrSaper)
+Los gestos salen de `fuentes/movimientos_gecko.py`. Para cambiarlos se toca ahí y se rehace el modelo.
+- Un ataque es una lista de poses con su segundo y su modo de llegar: `g` de golpe, `f` frenando, `o` se pasa y vuelve, `s` suave, `l` parejo. Los segundos de los golpes son los de `ataques_gecko.gd`.
+- `claves` suma el resto: la cadera sale primero, la cabeza después y la cola al final (`ATRASO`); tras un golpe todo tiembla y se acomoda (`REBOTE`); la pata que cambia de lugar da el paso por el aire.
+- El cuerpo no se mete en el piso: `clave`, en `armar_gecko.py`, lo endereza. Al armar imprime cuánto se metía cada gesto.
+
+Encima de los gestos, `modelo_gecko.gd` agrega movimiento por código. No cambia por dónde pasan los golpes:
+- `_serpentear`: la cola ondula siempre, pega un latigazo cada tanto, y el pecho respira. Se apaga en los golpes.
+- `_arrastrar`: la cola llega tarde al girar y sigue de largo al frenar.
+- `_revolear`: colgado del techo, dobla la cola hacia el farol y hace contrapeso con el cuerpo.
+
 ## Huesos
 - `raiz`, `cadera`, `lomo`, `pecho`, `cuello`, `cabeza`, `mandibula`, `yelmo` (el casco)
 - `cola0` (el muñón), `cola1` a `cola7`, `soga` y `cuelga` (el farol)
@@ -51,6 +64,13 @@ A media vida se le caen el casco y la armadura, y suelta la cola. Arranca siempr
 - La llave es la `caida`: la sigue por el techo con tres chasquidos y una sombra en el piso, y se deja caer. No se desvía. Con un dash a último momento queda panza arriba, y al borde pierde la postura.
 
 Pruebas: `juego/jefes/gecko/pruebas/` (cada ataque con su respuesta, a 30, 60 y 120 cuadros, y una pelea entera con semilla) y `juego/pruebas/probar_gecko.gd`. Fotos: `juego/pruebas/capturar_ataques_gecko.gd` y `capturar_fase2_gecko.gd`.
+
+## La música (v1.59)
+`juego/sonido/generar_musica.py` (`gecko`) la arma desde cero: una marcha para un ejército de uno. Va en cinco por compás, como contaba las noches (el quinto golpe es la raya que cruza), en escala ritsu (D E G A B).
+- Fondo: el shō (órgano de boca de la corte) es la luna, el viento entra por los agujeros del papel y lejos una caracola de guerra llama a una tropa que no está.
+- Fase 1: el tambor grande con mazo blando marca el paso, la armadura suena con cada paso, la flauta fue lleva el tema y abajo la chirimía. Después pasa lista: llama tres veces y no contesta nadie; contesta la caracola, que es él.
+- Fase 2: la marcha se desarma (`pulso_hasta = 2` en el nodo Musica): el tambor pierde la cuenta, el kokyū llora el tema en hirajōshi (D E F A Bb), la caracola se queda sin aire y una nota fina que tiembla es la llama del farol.
+Ningún chasquido en la música: los suyos avisan sus ataques.
 
 Falta: la estatua, el premio, el trofeo, la muerte y seguir puliendo cómo se mueve (pedido de DrSaper).
 

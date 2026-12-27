@@ -21,6 +21,25 @@ const GIRANDO := 1.9
 ## Hasta dónde gira la cabeza para seguirla: al costado, y para arriba y abajo. Y qué tan rápido.
 const MIRA := Vector2(1.15, 0.8)
 const MIRA_RAPIDEZ := 11.0
+## Lo que arrastra cuando camina o está parado: al girar, la cola llega tarde y el lomo se curva hacia adentro; al arrancar
+## se estira y al frenar la cola sigue de largo para arriba. Es un resorte: cuánto lo mueve cada cosa, dureza, freno y tope.
+const ARRASTRE_GIRO := 0.075
+const ARRASTRE_FRENO := 0.004
+const RESORTE := 95.0
+const RESORTE_FRENO := 11.0
+const ARRASTRE_TOPE := Vector2(0.26, 0.14)
+## La cola nunca está quieta: serpentea de la base a la punta, y cada tanto pega un latigazo nervioso. Más amplio y más rápido
+## cuanto más apurado va. El lomo acompaña.
+const SERPENTEA := 0.17
+const SERPENTEA_RITMO := 2.6
+const LATIGAZO := 0.42
+const LATIGAZO_DURA := 0.55
+## Colgado, revolea el farol con la cola: la dobla hacia donde está, adelantándose en los envíones, y hace contrapeso con el
+## cuerpo. Al farol lo lleva el ataque, así que esto no cambia por dónde pasa.
+const REVOLEO := 0.21
+const REVOLEO_ADELANTA := 0.10
+const REVOLEO_TOPE := 1.15
+const CONTRAPESO := 0.16
 
 ## La velocidad sobre la superficie donde está, en el mundo.
 var velocidad := Vector3.ZERO
@@ -44,6 +63,16 @@ var _cabeza: int
 var _gesto := ""            # la animación que manda; vacío, camina o descansa
 var _vista := Vector2.ZERO
 var _frente := Basis.IDENTITY
+var _arrastre := Vector2.ZERO  # al costado y para arriba, en cada tramo de la cola
+var _arrastre_va := Vector2.ZERO
+var _iba := 0.0
+var _revoleo := Vector2.ZERO   # hacia adelante y al costado
+var _revoleo_va := Vector2.ZERO
+var _tira := Vector2.ZERO
+var _vida := 0.0            # cuánto serpentea
+var _onda := 0.0
+var _latigazo := 2.0        # cuánto falta para el próximo; negativo, cuánto hace que arrancó
+var _para_donde := 1.0
 
 
 func _ready() -> void:
@@ -111,7 +140,9 @@ func haciendo() -> String:
 func pasar(delta: float) -> void:
 	if delta <= 0.0:
 		return
-	var gira := (_frente.inverse() * global_basis).get_rotation_quaternion().get_angle() / delta
+	var giro := (_frente.inverse() * global_basis).get_rotation_quaternion()
+	var gira := giro.get_angle() / delta
+	_arrastrar(delta, giro.get_euler().y / delta if gira < 12.0 else 0.0)
 	_frente = global_basis
 	var ritmo := rapidez
 	if not _gesto:
@@ -125,10 +156,75 @@ func pasar(delta: float) -> void:
 	_animacion.advance(delta * ritmo)
 	position = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * temblor + Vector3.UP * panza * PANZA
 	rotation.z = panza * PI
+	_doblar_cola()
+	_revolear(delta)
+	_serpentear(delta)
 	_mirar(delta)
 	if encima.is_valid():
 		encima.call()
 	farol.pasar(delta)
+
+
+func _arrastrar(delta: float, gira: float) -> void:
+	var va := velocidad.dot(global_basis.z)
+	var frena := clampf((_iba - va) / delta, -60.0, 60.0)
+	_iba = va
+	var meta := Vector2.ZERO
+	if not _gesto:  # los gestos ya traen su propio arrastre
+		meta = Vector2(-gira * ARRASTRE_GIRO, frena * ARRASTRE_FRENO).clamp(-ARRASTRE_TOPE, ARRASTRE_TOPE)
+	_arrastre_va += ((meta - _arrastre) * RESORTE - _arrastre_va * RESORTE_FRENO) * delta
+	_arrastre = (_arrastre + _arrastre_va * delta).clamp(-ARRASTRE_TOPE * 1.3, ARRASTRE_TOPE * 1.3)
+
+
+func _doblar_cola() -> void:
+	if _arrastre.length() < 0.004:
+		return
+	for i in range(1, 7):
+		torcer("cola%d" % i, Vector3.UP, _arrastre.x)
+		torcer("cola%d" % i, Vector3.RIGHT, _arrastre.y)
+	torcer("lomo", Vector3.UP, -_arrastre.x * 0.6)
+	torcer("pecho", Vector3.UP, -_arrastre.x * 0.6)
+
+
+func _revolear(delta: float) -> void:
+	var meta := Vector2.ZERO
+	if _gesto == "cuelga":
+		var d := to_local(farol.lugar) - to_local(hueso("cola2"))
+		var tira := Vector2(atan2(d.z, maxf(d.y, 1.0)), -atan2(d.x, maxf(d.y, 1.0)))
+		meta = (tira + ((tira - _tira) / delta).limit_length(9.0) * REVOLEO_ADELANTA).limit_length(REVOLEO_TOPE)
+		_tira = tira
+	_revoleo_va += ((meta - _revoleo) * RESORTE * 1.6 - _revoleo_va * RESORTE_FRENO * 1.3) * delta
+	_revoleo += _revoleo_va * delta
+	if _revoleo.length() < 0.004:
+		return
+	for h: Array in [["lomo", -CONTRAPESO], ["pecho", -CONTRAPESO]] + range(2, 8).map(func(i: int) -> Array: return ["cola%d" % i, REVOLEO]):
+		torcer(h[0], Vector3.RIGHT, _revoleo.x * h[1])
+		torcer(h[0], Vector3.BACK, _revoleo.y * h[1])
+
+
+## En los golpes la cola la maneja la animación. La cola suelta tiene su propio vaivén, en cola_gecko.gd.
+func _serpentear(delta: float) -> void:
+	var viva := 0.0 if solo else 1.0 if not _gesto or _gesto in ["lame", "acecho"] else 0.45 if _gesto in ["cuelga", "mareado"] else 0.0
+	_vida = lerpf(_vida, viva, 1.0 - exp((-5.0 if viva > _vida else -14.0) * delta))
+	_onda += delta * (SERPENTEA_RITMO + minf(velocidad.length(), 9.0) * 0.45)
+	_latigazo -= delta
+	if _latigazo < -LATIGAZO_DURA - 0.5:
+		_latigazo = randf_range(1.1, 3.2)
+		_para_donde = -_para_donde if randf() < 0.7 else _para_donde
+	if _vida < 0.01:
+		return
+	for i in range(1, 8):
+		var punta := i / 7.0
+		var costado := SERPENTEA * (0.45 + 0.75 * punta) * sin(_onda - i * 0.8)
+		var tarda := (-_latigazo - 0.05 * i) / LATIGAZO_DURA  # el latigazo viaja de la base a la punta
+		if tarda > 0.0 and tarda < 1.0:
+			costado += LATIGAZO * _para_donde * punta * sin(tarda * TAU) * (1.0 - tarda)
+		torcer("cola%d" % i, Vector3.UP, costado * _vida)
+		torcer("cola%d" % i, Vector3.RIGHT, 0.08 * sin(_onda * 0.63 - i * 0.7) * _vida)
+	torcer("lomo", Vector3.UP, 0.05 * sin(_onda + 0.9) * _vida)
+	torcer("pecho", Vector3.UP, -0.07 * sin(_onda + 0.4) * _vida)
+	torcer("pecho", Vector3.RIGHT, 0.035 * sin(_onda * 1.3) * _vida)  # respira
+	torcer("cuello", Vector3.RIGHT, -0.05 * sin(_onda * 1.3 - 0.5) * _vida)
 
 
 func _mirar(delta: float) -> void:
