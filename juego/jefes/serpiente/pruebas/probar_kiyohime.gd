@@ -82,7 +82,8 @@ func _fase_2(huesos: Skeleton3D) -> void:
 	_correr(3.0)
 	_revisar("cobra")
 	_ver("la máscara y el obi se fueron, con su tinta", not (["antifaz", "cordon", "obi", "lazo", "cordon_obi", "antifaz_tinta", "obi_tinta", "lazo_tinta"].any(se_ve)))
-	_ver("la capucha está abierta", se_ve.call("capucha") and (k.find_child("capucha", true, false) as MeshInstance3D).get_blend_shape_value(0) == 1.0)
+	var abierta := (k.find_child("capucha", true, false) as MeshInstance3D).get_blend_shape_value(0)
+	_ver("la capucha está abierta", se_ve.call("capucha") and abierta > 0.85, abierta)
 	var arana: Node3D = ver.arana
 	var tuerce := 0.0
 	var largo := 0.0

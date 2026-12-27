@@ -38,7 +38,7 @@ Para la fase 2:
 - `soltar("mascara")` y `soltar("obi")` sacan las piezas; al soltar el obi aparecen las puntas. `pedazo("antifaz")` da una máscara suelta para tirarla al piso.
 - Las puntas cuelgan como tela. En un golpe, `puntas[k]` es una función que dice dónde va cada parte, de 0 a 1; al sacarla vuelven a colgar. `puntas_en[k]` es dónde quedó y `nace_punta(k)` de dónde sale.
 - Por adentro es cobre y no roja: el rojo avisa lo que no se desvía.
-- Las alas tienen huesos propios (`capa00` a `capa09`, `_L/R`). `_plegar_capucha` las cierra donde el cuello dobla mucho o está contra el piso, para que no se crucen las costillas; se vuelven a abrir solas.
+- Las alas tienen huesos propios (`capa00` a `capa09`, `_L/R`). Si el cuello dobla mucho o está contra el piso, `_plegar_capucha` cierra la capucha entera y pareja (`_abierta`), no costilla por costilla, y se vuelve a abrir sola. Las costillas angostas de abajo se pliegan aparte. Mientras se ve la capucha, el cuerpo va sin la piel que ella tapa (`TAPA`), para que no asome.
 - Para mirarla: `ver_kiyohime.tscn`, tecla 4.
 
 Los largos y grosores están dos veces, en `piezas_kiyohime.py` (`medidas`, `VERTEBRA`, `LARGO`) y en `cuerpo_serpiente.gd` (`radio` y las constantes): si cambia uno, cambiar el otro.
@@ -72,7 +72,7 @@ A media vida se le cae la máscara, se le desata el obi y abre la capucha. Deja 
 | caida | lejos | embestida, caída roja a lo largo (dash al costado) |
 | abrazo | con menos de un cuarto de la vida | cinta, cinta, cabeza a ras, abrazo rojo |
 
-Cada tres combos (`DESCANSA_CADA`) vuelve a la campana, le da la vuelta y descansa dos segundos con la cabeza en el piso, jadeando: ahí se le pega gratis (pedido de DrSaper, en lugar de la campana arrojada). Un campanazo grave avisa que se echó. Después de un combo queda en el piso solo si le hicieron parry, como en la fase 1; si no, vuelve a dar vueltas.
+Cada tres combos (`DESCANSA_CADA`) vuelve a la campana, se le enrosca con más de dos vueltas (`VUELTA_CUANTO`) y descansa dos segundos con la cabeza en el piso, jadeando: ahí se le pega gratis (pedido de DrSaper, en lugar de la campana arrojada). Un campanazo grave avisa que se echó. Después de un combo queda en el piso solo si le hicieron parry, como en la fase 1; si no, vuelve a dar vueltas.
 
 La cola le queda muy lejos de la cabeza cuando está desenrollada: por eso acá no hay coletazos. `latigo_en` y `latigo_va` (en `cuerpo_serpiente.gd`) son el cuerpo que pega de costado; `retroceder()` la echa para atrás por su huella; `limite` es el vidrio.
 
