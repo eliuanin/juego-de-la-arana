@@ -186,7 +186,7 @@ func _clavada() -> void:
 
 func _salto() -> void:
 	await _abrir("sapo")
-	for caso: Array in [["el salto del sapo, saliendo a último momento", 0.12, true], ["el salto del sapo, saliendo mucho antes", 0.6, false]]:
+	for caso: Array in [["el salto del sapo, saliendo a último momento", 0.12], ["el salto del sapo, saliendo mucho antes", 0.6]]:
 		jefe.global_position = Vector3(0, 0, 8)
 		await _esperar(0.05)
 		_acomodar(16.0)
@@ -201,10 +201,8 @@ func _salto() -> void:
 		await _esperar(dura - 0.3 - caso[1])
 		arana.salto.pedir(Vector3.RIGHT)
 		await _esperar(caso[1] + 0.1)
-		_acerto(caso[0], caso[2])
-		if caso[2]:
-			_ver("  no larga la onda", escena.get_children().filter(func(n: Node) -> bool: return n is OndaRedonda).is_empty())
-			_ver("  queda descubierto", jefe.ataque == "descubierto" and not jefe.se_remata(), jefe.ataque)
+		_acerto(caso[0], false)
+		_ver("  no queda bobo: solo cuentan los desvíos", jefe.ataque != "descubierto", jefe.ataque)
 		await _esperar(3.5)
 
 
