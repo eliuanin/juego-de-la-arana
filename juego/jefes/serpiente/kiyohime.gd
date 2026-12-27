@@ -7,7 +7,9 @@ extends CharacterBody3D
 ## costado la barre con la cola; pegada a la campana la echa a campanazos; si se queda lejos le tira piedras; y si le
 ## pegaron mucho pierde la paciencia. Al terminar un combo la cabeza queda en el piso: ese es el turno de la araña. En el
 ## cuerpo la hoja pica. Los combos van apareciendo de a poco.
-## Los movimientos están en combate_kiyohime.gd y los números en ataques_kiyohime.gd.
+## A media vida se le cae la máscara, se le desata el obi y abre la capucha: suelta la campana y la persigue por todo el
+## terrario, siempre alzada como una cobra.
+## Los movimientos están en combate_kiyohime.gd y furia_kiyohime.gd, y los números en ataques_kiyohime.gd.
 
 signal se_presento
 
@@ -47,6 +49,19 @@ const ROSCA := 5.0
 const TRAMOS := 14
 const TRAMO := 4
 const ANCHO_REMATE := 2.4
+## El cambio de fase: desde qué parte de la vida, cuánto dura, y cuándo cae la máscara, se desata el obi y abre la capucha.
+const FASE2_DESDE := 0.5
+const MUDA := 3.3
+const MUDA_MASCARA := 0.55
+const MUDA_OBI := 1.15
+const MUDA_CAPUCHA := 1.75
+## La fase 2: a cuánto le da vueltas y qué tan rápido, cuánto espera, y desde qué parte de la vida abraza.
+const RONDA := 14.0
+const RONDA_VA := 10.0
+const ESPERA2 := Vector2(0.95, 0.5)
+const CERCA2 := 14.0
+const LEJOS2 := 23.0
+const ABRAZA := 0.25
 
 @export var se_mueve := true
 @export var ataca := true
@@ -61,6 +76,8 @@ var _enojo := 0.0            # cuánta vida le sacaron desde la última vez que 
 var _ultimo := ""
 var _antes_de_ese := ""
 var _encadeno := false
+var _cuantos := 0            # cuántos combos lleva, y en cuál hizo cada uno por última vez
+var _cuando := {}
 var _rematada := false
 var _acostada := Vector3.ZERO  # dónde queda la cabeza en el piso
 var _mira := Vector3.BACK
@@ -70,6 +87,9 @@ var _choque_rosca := CollisionShape3D.new()
 var _choque_tramos: Array[CollisionShape3D] = []
 var _choque_cabeza := CollisionShape3D.new()
 var _suena_campana := 0.0
+var _hizo := 0               # cuánto va del cambio de fase
+var _lado := 1.0             # para dónde le da la vuelta
+var _vuelo := {}             # la campana en el aire: de, a, t, dura, arco, luego
 
 var zonas := ZonasKiyohime.new()
 var combate: CombateKiyohime
@@ -106,7 +126,9 @@ func _physics_process(delta: float) -> void:
 	_t += delta
 	_sacude = move_toward(_sacude, 0.0, delta * 5.0)
 	if vida.actual > 0.0 and arana:
-		var lejos := _distancia(arana) > LEJOS
+		if fase == 1 and _parte() <= FASE2_DESDE and (estado in ["vigila", "abierto"] or estado == "descanso" and _t > 0.5):
+			_mudar()
+		var lejos := fase == 1 and _distancia(arana) > LEJOS
 		_lejos = _lejos + delta if lejos else 0.0
 		postura.actualizar(delta * (AL_CALOR if lejos and estado == "vigila" else 1.0))
 		modelo.mirar_a = arana.global_position + Vector3.UP * 0.9
@@ -127,7 +149,10 @@ func _physics_process(delta: float) -> void:
 	_mover_campana(delta)
 	# lo que mira la cámara: entre la campana y la cabeza, sin seguirle cada sacudón
 	var c := modelo.cuerpo.cabeza.origin
-	pecho.position = pecho.position.lerp(Vector3(c.x * 0.6, 4.4, c.z * 0.6), 1.0 - exp(-2.5 * delta))
+	var medio := Vector3(c.x * 0.6, 4.4, c.z * 0.6)
+	if fase == 2:
+		medio = Vector3((c.x + modelo.cuerpo.guia.x) * 0.5, 4.4, (c.z + modelo.cuerpo.guia.y) * 0.5)
+	pecho.position = pecho.position.lerp(medio, 1.0 - exp(-(2.5 if fase == 1 else 4.0) * delta))
 
 
 func _comportarse(delta: float, arana: Arana) -> void:
@@ -143,6 +168,12 @@ func _comportarse(delta: float, arana: Arana) -> void:
 			if _t >= _dura:
 				se_presento.emit()
 				_pasar("vigila", ESPERA.x)
+		"muda":
+			_cambiar(delta)
+		"ronda":
+			_rondar(delta, arana)
+			if _t >= _dura and ataca and arana.vida.actual > 0.0:
+				_decidir_furiosa(arana)
 		"vigila":
 			if modelo.cuerpo.afuera() > 0.0:
 				modelo.cuerpo.volver(delta, VUELVE)
@@ -155,9 +186,13 @@ func _comportarse(delta: float, arana: Arana) -> void:
 			_bajar_cabeza(delta, 7.0 if estado == "descanso" else 13.0)
 			modelo.boca = 0.0 if estado == "descanso" else 0.35 * va
 			if _t >= _dura:
-				modelo.lleva = Vector3.INF
-				modelo.cuerpo.rapidez_cuello = 40.0
 				Sonidos.tocar(self, "serpiente_escamas", 3.0)
+				modelo.cuerpo.rapidez_cuello = 40.0
+				if fase == 2:
+					_lado = -_lado
+					_pasar("ronda", lerpf(ESPERA2.y, ESPERA2.x, _parte() * 2.0))
+					return
+				modelo.lleva = Vector3.INF
 				_pasar("vigila", lerpf(ESPERA.y, ESPERA.x, _parte()))
 
 
@@ -197,16 +232,22 @@ func _decidir(arana: Arana) -> void:
 func atacar(cual: String) -> void:
 	_antes_de_ese = _ultimo
 	_ultimo = cual
+	_cuantos += 1
+	_cuando[cual] = _cuantos
 	_pasar("ataque", 0.0)
-	combate.empezar(cual, AtaquesKiyohime.FASE1[cual])
+	combate.empezar(cual, _combos()[cual])
+
+
+func _combos() -> Dictionary:
+	return AtaquesKiyohime.FASE1 if fase == 1 else AtaquesKiyohime.FASE2
 
 
 func _termino_combo(arana: Arana) -> void:
-	var descansa: float = AtaquesKiyohime.FASE1[combate.nombre].descansa
+	var descansa: float = _combos()[combate.nombre].descansa
 	if combate.de_largo:
 		descansa += DE_LARGO
 	combate.cortar()
-	if _parte() < ENCADENA and not _encadeno and _ultimo in ["desprecio", "bicho", "tesoro"] and azar.randf() < ENCADENA_CADA:
+	if fase == 1 and _parte() < ENCADENA and not _encadeno and _ultimo in ["desprecio", "bicho", "tesoro"] and azar.randf() < ENCADENA_CADA:
 		_encadeno = true
 		_decidir(arana)
 		if estado == "ataque":
@@ -214,6 +255,145 @@ func _termino_combo(arana: Arana) -> void:
 	_encadeno = false
 	_acostar(0.0)
 	_pasar("descanso", descansa)
+
+
+# ---- la fase 2
+
+func _mudar() -> void:
+	combate.cortar()
+	postura.reponer()
+	_hizo = 0
+	modelo.quietud = 0.0
+	if not modelo.lleva.is_finite():
+		modelo.lleva = modelo.cuerpo.cabeza_en
+		modelo.lleva_mira = modelo.cuerpo.cabeza_mira
+	modelo.cuerpo.rapidez_cuello = 60.0
+	_pasar("muda", MUDA)
+
+
+## Se sacude hasta que se le cae la máscara; el obi se desata; y se alza entera, con la capucha abierta.
+func _cambiar(delta: float) -> void:
+	var c := modelo.cuerpo
+	if c.afuera() > 0.0:
+		c.volver(delta, VUELVE)
+	var frente := Vector3(modelo.lleva_mira.x, 0, modelo.lleva_mira.z).normalized()
+	var donde := Vector3(0, 9.4, 0) + frente * 4.0
+	if _t < MUDA_OBI:
+		donde += Vector3(sin(_t * 26.0), 0.3 * sin(_t * 19.0), 0) * 1.1 * smoothstep(0.1, 0.4, _t)
+	else:
+		donde += Vector3.UP * 5.0 * smoothstep(MUDA_OBI, MUDA_CAPUCHA, _t)
+	var va := 1.0 - exp(-8.0 * delta)
+	modelo.lleva = modelo.lleva.lerp(donde, va)
+	modelo.lleva_mira = modelo.lleva_mira.slerp((frente + Vector3.DOWN * 0.15).normalized(), va)
+	c.estira = lerpf(c.estira, 1.0 + 0.35 * smoothstep(MUDA_OBI, MUDA_CAPUCHA, _t), va)
+	modelo.boca = smoothstep(MUDA_CAPUCHA - 0.1, MUDA_CAPUCHA + 0.1, _t) * smoothstep(MUDA - 0.1, MUDA - 0.5, _t)
+	if _hizo == 0 and _t >= MUDA_MASCARA:
+		_hizo = 1
+		Sonidos.tocar(self, "madera_cruje", 12.0, 0.9)
+		Sonidos.tocar(self, "corte", 2.0, 0.8)
+		_tirar_mascara()
+	elif _hizo == 1 and _t >= MUDA_OBI:
+		_hizo = 2
+		Sonidos.tocar(self, "tela_tira", 6.0, 0.5)
+		modelo.soltar("obi")
+	elif _hizo == 2 and _t >= MUDA_CAPUCHA:
+		_hizo = 3
+		create_tween().tween_property(modelo, "capucha", 1.0, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		Sonidos.tocar(self, "serpiente_sisea", 10.0, 0.6)
+		sonar_campana()
+		Sonidos.tocar(self, "serpiente_campana", 0.0, 0.8)
+		OndaCalor.largar(get_parent(), to_global(Vector3(0, 6, 0)), 16.0)
+		get_tree().call_group("camara_accion", "sacudir", 0.35)
+	elif _t >= _dura:
+		fase = 2
+		combate.queue_free()
+		combate = FuriaKiyohime.new(self)
+		add_child(combate)
+		c.soltar()
+		modelo._enroscada = false
+		c.tesoro = Vector2.INF
+		c.limite = Rect2(adentro(Vector2(-999, -999)), adentro(Vector2(999, 999)) - adentro(Vector2(-999, -999)))
+		_ultimo = ""
+		_antes_de_ese = ""
+		_enojo = 0.0
+		_pasar("ronda", 1.2)
+
+
+func _tirar_mascara() -> void:
+	var suelta := modelo.pedazo("antifaz")
+	modelo.soltar("mascara")
+	add_child(suelta)
+	var x := modelo.cuerpo.cabeza
+	var de := x.origin + x.basis.x * 1.2
+	var frente := Vector3(x.basis.z.x, 0, x.basis.z.z).normalized()
+	var hasta := Vector3(x.origin.x, 0.35, x.origin.z) + frente * 5.0 + x.basis.x * 2.0
+	suelta.position = de
+	var cae := create_tween()
+	cae.tween_method(func(s: float) -> void:
+		suelta.position = de.lerp(hasta, s) * Vector3(1, 0, 1) + Vector3.UP * lerpf(de.y, hasta.y, s * s)
+		suelta.rotation = Vector3(-PI * 0.5 * s, 5.0 * s, 0), 0.0, 1.0, 0.7)
+	cae.tween_callback(Sonidos.tocar.bind(self, "golpe_caparazon", 2.0, 1.2))
+
+
+## Le da vueltas alzada, sin sacarle los ojos de encima.
+func _rondar(delta: float, arana: Arana) -> void:
+	var c := modelo.cuerpo
+	var ella := to_local(arana.global_position)
+	var p := Vector2(ella.x, ella.z)
+	var d := c.guia - p
+	var lejos := d.length()
+	d = d / lejos if lejos > 0.1 else Vector2(0, -1)
+	if se_mueve:
+		c.ondula = move_toward(c.ondula, 0.8, delta * 0.6)
+		var meta := p + d.rotated(_lado * 0.55) * RONDA
+		var cabe := adentro(meta, 7.0)
+		if cabe.distance_to(meta) > 5.0:
+			_lado = -_lado if _t > 0.6 and _t - delta <= 0.6 else _lado
+		meta = cabe
+		if fase == 2 and meta.distance_to(Vector2(campana.position.x, campana.position.z)) < 5.0:
+			meta = p + d * RONDA * 0.7
+		c.avanzar(delta, meta, RONDA_VA)
+	var base := c.vertebras[CuerpoSerpiente.AIRE].origin
+	var hacia := Vector3(ella.x - base.x, 0, ella.z - base.z).normalized()
+	var donde := base + hacia * 3.0 + Vector3.UP * (8.6 + 0.4 * sin(_t * 3.0)) + hacia.cross(Vector3.UP) * 0.8 * sin(_t * 2.1)
+	var va := 1.0 - exp(-5.0 * delta)
+	modelo.lleva = (modelo.lleva if modelo.lleva.is_finite() else c.cabeza_en).lerp(donde, va)
+	modelo.lleva_mira = c.cabeza_mira.slerp((ella + Vector3.UP - donde).normalized(), va)
+	c.rapidez_cuello = 60.0
+
+
+## Como en la fase 1: según dónde está la araña. De los que sirven ahí, el que hace más que no usa.
+func _decidir_furiosa(arana: Arana) -> void:
+	var ella := to_local(arana.global_position)
+	var lejos := Vector2(ella.x, ella.z).distance_to(modelo.cuerpo.guia)
+	var puede: Array[String] = []
+	if arana.pegada and ella.y > CombateKiyohime.COLGADA:
+		puede = ["cobra", "cintas"]
+	elif lejos > LEJOS2:
+		puede = ["campana", "persecucion"]
+	elif lejos > CERCA2:
+		puede = ["persecucion", "cintas"]
+	else:
+		puede = ["cobra", "cintas"]
+	if _parte() < ABRAZA and not arana.pegada and _antes_de_ese != "abrazo":
+		puede.push_front("abrazo")
+	puede.sort_custom(func(a: String, b: String) -> bool: return _cuando.get(a, 0) < _cuando.get(b, 0))
+	atacar(puede[0])
+
+
+## Vuela hasta ahí. Qué pasa al llegar lo dice combate, con volver_campana() o apoyar_campana().
+func lanzar_campana(a: Vector3, dura: float, arco: float) -> void:
+	campana.chocar(false)
+	_vuelo = {"de": campana.position, "a": a, "t": 0.0, "dura": dura + 0.02, "arco": arco, "luego": ""}
+
+
+func volver_campana() -> void:
+	_vuelo = {"de": campana.position, "a": Vector3.ZERO, "t": 0.0, "dura": AtaquesKiyohime.CAMPANA_VUELVE, "arco": 1.5, "luego": "le vuelve"}
+
+
+func apoyar_campana() -> void:
+	var p := adentro(Vector2(campana.position.x, campana.position.z), 3.0)
+	_vuelo = {"de": campana.position, "a": Vector3(p.x, 0, p.y), "t": 0.0, "dura": maxf(sqrt(maxf(campana.position.y, 0.0) / 30.0), 0.05), "arco": 0.0, "luego": "cae"}
 
 
 # ---- la cabeza en el piso
@@ -226,7 +406,7 @@ func _acostar(saca: float) -> void:
 	var d := p - base
 	d = d.normalized() if d.length() > 1.0 else c.rumbo
 	p = base + d * clampf(p.distance_to(base) + saca, 6.5, 10.0)
-	if p.length() < ROSCA + 4.5:
+	if fase == 1 and p.length() < ROSCA + 4.5:
 		p = (p.normalized() if p.length() > 0.5 and p.y > 0.0 else Vector2(0, 1)) * (ROSCA + 4.5)
 	if c.aprieta < 1.0 and p.distance_to(c.anillo) < 6.0:  # quedó hecha un nudo: la cabeza va para afuera
 		p = c.anillo + (p - c.anillo).normalized() * 7.0
@@ -253,7 +433,8 @@ func _aflojar(delta: float) -> void:
 	var c := modelo.cuerpo
 	modelo.peligro = move_toward(modelo.peligro, 0.0, delta * 3.0)
 	c.cola_peso = move_toward(c.cola_peso, 0.0, delta * 2.0)
-	c.aprieta = move_toward(c.aprieta, 1.0, delta * (0.25 if estado != "vigila" else 1.6))
+	c.aprieta = move_toward(c.aprieta, 1.0, delta * (0.25 if estado not in ["vigila", "ronda"] else 1.6))
+	c.latigo_va = c.latigo_va.move_toward(Vector2.ZERO, delta * 8.0)
 	c.estira = move_toward(c.estira, 1.0, delta * 1.2)
 	if estado == "vigila":
 		c.rapidez_cuello = move_toward(c.rapidez_cuello, 24.0, delta * 20.0)
@@ -278,18 +459,23 @@ func contestada(arana: Arana, cuanto: float) -> void:
 
 
 func le_volvio_la_piedra(donde: Vector3) -> void:
+	le_volvio(donde, AtaquesKiyohime.PIEDRA_LE_HACE, AtaquesKiyohime.PIEDRA_POSTURA)
+
+
+## Lo que tiró le volvió a la cabeza.
+func le_volvio(donde: Vector3, dano: float, cuanto: float) -> void:
 	if vida.actual <= 0.0:
 		return
-	var golpe := Golpe.new(AtaquesKiyohime.PIEDRA_LE_HACE, 1.4, get_tree().get_first_node_in_group("aranas"))
+	var golpe := Golpe.new(dano, 1.4, get_tree().get_first_node_in_group("aranas"))
 	golpe.de_lejos = true
 	golpe.punto = donde
 	vida.recibir(golpe)
 	Impacto.mostrar(get_parent(), golpe)
-	gastar(AtaquesKiyohime.PIEDRA_POSTURA)
+	gastar(cuanto)
 
 
 func gastar(cuanto: float) -> void:
-	if estado in ["rota", "entrada"] or vida.actual <= 0.0:
+	if estado in ["rota", "entrada", "muda"] or vida.actual <= 0.0:
 		return
 	if postura.gastar(cuanto):
 		_romper.call_deferred()
@@ -317,6 +503,8 @@ func _defender(golpe: Golpe) -> Golpe.Resultado:
 		golpe.duro = true
 		golpe.corta = false
 		golpe.suena = "sapo_piedra"
+	if fase == 1:  # con esto llega justo al cambio, nunca más abajo
+		golpe.dano = minf(golpe.dano, maxf(vida.actual - vida.maxima * FASE2_DESDE, 0.0))
 	return Golpe.Resultado.RECIBIDO
 
 
@@ -351,6 +539,8 @@ func _caer() -> void:
 	var cae := create_tween()
 	cae.tween_method(func(_s: float) -> void: _bajar_cabeza(get_physics_process_delta_time(), 5.0), 0.0, 1.0, 2.0)
 	modelo.apagar_ojos(2.0)
+	if fase == 2:
+		create_tween().tween_property(modelo, "capucha", 0.0, 1.6)
 
 
 # ---- el remate (arana/remate.gd)
@@ -396,7 +586,7 @@ func adentro(p: Vector2, borde := 2.4) -> Vector2:
 
 ## Dónde puede hacer el anillo: sin tocar el vidrio, ni pisar lo que queda enroscado.
 func para_anillo(p: Vector2) -> Vector2:
-	if p.length() < ROSCA + 7.5:
+	if fase == 1 and p.length() < ROSCA + 7.5:
 		p = (p.normalized() if p.length() > 0.5 else Vector2(0, 1)) * (ROSCA + 7.5)
 	return adentro(p, AtaquesKiyohime.ANILLO + 1.4)
 
@@ -412,6 +602,28 @@ func sonar_campana() -> void:
 
 
 func _mover_campana(delta: float) -> void:
+	if _vuelo:
+		_vuelo.t += delta
+		var s := clampf(_vuelo.t / _vuelo.dura, 0.0, 1.0)
+		var a: Vector3 = _vuelo.a if _vuelo.luego != "le vuelve" else modelo.cuerpo.cabeza.origin - Vector3.UP * 3.0
+		campana.position = (_vuelo.de as Vector3).lerp(a, s if _vuelo.luego != "cae" else s * s) + Vector3.UP * _vuelo.arco * 4.0 * s * (1.0 - s)
+		campana.rotation.z = lerpf(campana.rotation.z, 0.0, s) if _vuelo.luego == "cae" else campana.rotation.z + 7.0 * delta
+		if s >= 1.0:
+			var luego: String = _vuelo.luego
+			_vuelo = {}
+			if luego == "le vuelve":
+				le_volvio(campana.global_position + Vector3.UP * 3.0, AtaquesKiyohime.CAMPANA_LE_HACE, AtaquesKiyohime.CAMPANA_POSTURA)
+				apoyar_campana()
+			elif luego == "cae":
+				campana.rotation = Vector3.ZERO
+				campana.chocar(true)
+				Sonidos.tocar(self, "serpiente_campana", 3.0, 0.9)
+				PisoRoto.golpear(get_parent(), campana.global_position, 2.6)
+				get_tree().call_group("camara_accion", "sacudir", 0.2)
+				var arana := get_tree().get_first_node_in_group("aranas") as Arana
+				if arana and not arana.agarrada:
+					arana.salir_de_adentro.call_deferred(campana.cuerpo)
+		return
 	_suena_campana = move_toward(_suena_campana, 0.0, delta * 0.8)
 	campana.calor = 1.0 + 2.5 * _suena_campana * _suena_campana
 	campana.rotation.x = 0.05 * _suena_campana * sin(_t * 38.0)
@@ -449,7 +661,7 @@ func _chocar(arana: Arana) -> void:
 		if Vector2(p.x, p.z).length() < ROSCA + 0.8:
 			alto = maxf(alto, p.y + c.radios[i])
 			cuantas += 1
-	_choque_rosca.disabled = cuantas < 12
+	_choque_rosca.disabled = cuantas < 12 or fase == 2
 	alto = snappedf(maxf(alto, 1.0), 0.25)
 	if (_choque_rosca.shape as CylinderShape3D).height != alto:
 		(_choque_rosca.shape as CylinderShape3D).height = alto
@@ -460,7 +672,7 @@ func _chocar(arana: Arana) -> void:
 		var de := c.vertebras[i].origin
 		var hasta := c.vertebras[i + TRAMO].origin
 		var medio := (de + hasta) * 0.5
-		var va := firme and Vector2(medio.x, medio.z).length() > ROSCA + 1.0 and medio.y < 4.0
+		var va := firme and (fase == 2 or Vector2(medio.x, medio.z).length() > ROSCA + 1.0) and medio.y < 4.0
 		_choque_tramos[k].disabled = not va
 		if va:
 			_choque_tramos[k].transform = _entre(de, hasta)

@@ -1,4 +1,4 @@
-"""Arma a Kiyohime (fase 1) y su campana: mallas, texturas y esqueleto.
+"""Arma a Kiyohime (las dos fases) y su campana: mallas, texturas y esqueleto.
 Uso: python3 armar_kiyohime.py CARPETA      (pip install bpy numpy scipy pillow)
 Deja kiyohime.glb, campana.glb y kiyohime.blend en CARPETA. No trae animaciones: el cuerpo lo mueve el juego."""
 import bpy, os, sys

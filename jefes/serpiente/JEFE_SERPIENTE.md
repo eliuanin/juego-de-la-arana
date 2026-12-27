@@ -1,13 +1,13 @@
 # Jefe: Kiyohime, la serpiente
 
-Quinto jefe. Una pitón blanca enorme, orgullosa, enroscada en la campana de cobre de un templo, que en realidad es la pantalla caída de su lámpara. Está hecho el modelo de la fase 1 y cómo se mueve el cuerpo. Se la visita por su portal, en la pecera vacía (`terrarios/arena_vacia.tscn`). Faltan los ataques, los choques, su terrario y su estatua. La fase 2 no se hace hasta que DrSaper la pida.
+Quinto jefe. Una pitón blanca enorme, orgullosa, enroscada en la campana de cobre de un templo, que en realidad es la pantalla caída de su lámpara. Se entra a su pelea por su portal. Faltan su terrario (por ahora pelea en la pecera vacía) y su estatua.
 
 Pedido por DrSaper: el obi y la campana; cara de serpiente y no de mujer, con la máscara enganchada al costado; la serpiente blanca, con la paleta jade y cobre.
 
 ## Archivos
 - `kiyohime.glb`, `campana.glb` y `kiyohime.blend`. El juego usa copias en `juego/jefes/serpiente/`.
 - `fuentes/`: `python3 armar_kiyohime.py CARPETA` rehace todo en unos segundos. Las formas están en `piezas_kiyohime.py` y los colores en `pintura_kiyohime.py`. Después hay que copiar los dos `.glb` al juego.
-- Mallas: `cuerpo`, `cara`, `boca` (paladar, dientes y lengua), `ojos`, `antifaz` (la máscara), `cordon` y `obi`. Ninguna se puede llamar igual que un hueso: Godot le cambia el nombre al hueso.
+- Mallas: `cuerpo`, `cara`, `boca` (paladar, dientes y lengua), `ojos`, `antifaz` (la máscara), `cordon` (el que la ata), `obi` (la faja), `lazo` (el moño), `cordon_obi`, `capucha` y `puntas` (las dos de la fase 2). Ninguna se puede llamar igual que un hueso: Godot le cambia el nombre al hueso.
 
 En el modelo está estirada: el hocico en el origen y la cola hacia atrás. Mide 80 de largo y unos 2,3 de grueso; enroscada, con el moño, unos 13 de alto.
 
@@ -17,6 +17,7 @@ La campana es de cobre pulido, con ventanas de triángulos como el obi. La luz d
 - `v00` a `v76`, una vértebra por metro, sueltas: no cuelgan una de otra, el juego pone cada una en su lugar.
 - `cabeza`, `mandibula`, `lengua1` a `lengua3`, `mascara`.
 - `nudo`, `ala1` y `ala2` (los lazos del moño) y `cinta1` a `cinta3` (las puntas), `_L/R`.
+- `punta00` a `punta13`, `_L/R`: las puntas largas del obi desatado, sueltas como las vértebras.
 
 ## Cómo se mueve
 No hay animaciones de Blender. `cuerpo_serpiente.gd` calcula el cuerpo:
@@ -26,6 +27,13 @@ No hay animaciones de Blender. `cuerpo_serpiente.gd` calcula el cuerpo:
 - El cuello rodea la campana o le pasa por arriba (`tesoro`).
 
 `modelo_kiyohime.gd` le suma la respiración, la lengua, la boca (`boca`, de 0 a 1), la mirada (`mirar_a`), el moño, las cintas y la máscara. `quietud` en 1 la deja inmóvil: es para la calma de antes de atacar.
+
+Para la fase 2:
+- `capucha`, de 0 a 1, la abre. Es una malla pegada al cuello con una forma `abierta`. Mientras está abierta, lo que el cuello se tuerce pasa más abajo, y la cabeza puede ir a escuadra.
+- `soltar("mascara")` y `soltar("obi")` sacan las piezas; al soltar el obi aparecen las puntas. `pedazo("antifaz")` da una máscara suelta para tirarla al piso.
+- Las puntas cuelgan como tela. En un golpe, `puntas[k]` es una función que dice dónde va cada parte, de 0 a 1; al sacarla vuelven a colgar. `puntas_en[k]` es dónde quedó y `nace_punta(k)` de dónde sale.
+- Por adentro es cobre y no roja: el rojo avisa lo que no se desvía.
+- Para mirarla: `ver_kiyohime.tscn`, tecla 4.
 
 Los largos y grosores están dos veces, en `piezas_kiyohime.py` (`medidas`, `VERTEBRA`, `LARGO`) y en `cuerpo_serpiente.gd` (`radio` y las constantes): si cambia uno, cambiar el otro.
 
@@ -46,3 +54,25 @@ Bajo el 65 % a veces encadena dos. Al terminar, la cabeza queda en el piso (más
 Cómo llega: `salir()` desenrolla el cuerpo atrás de la cabeza y `volver()` lo guarda por la misma huella. `lleva` y `lleva_mira` (del modelo) ponen la cabeza; `estira` alarga el cuello, sobre todo para el techo. La cola va por `cola` y `cola_peso`. El abrazo es el cuerpo de verdad dando la vuelta con `rodear()`; `correr()` hace que el anillo la siga y `aprieta` lo cierra.
 
 Si la cabeza queda a menos de 7 de donde se levanta el cuello, el cuello se quiebra: por eso `CUELLO_JUNTO` y `CERCA` en `combate_kiyohime.gd`.
+
+## La pelea, fase 2
+A media vida se le cae la máscara, se le desata el obi y abre la capucha. Deja la campana y le da vueltas a la araña, alzada, hasta que ataca. De los combos que sirven a esa distancia hace el que lleva más sin usar.
+
+| Combo | Cuándo | Golpes |
+|---|---|---|
+| cobra | cerca, o colgada | picada, picada, pausa, picada fuerte |
+| cintas | cerca o a media distancia, o colgada | una punta del obi, la otra, picada |
+| persecucion | media distancia o lejos | embestida, y el cuerpo que le pasó al lado le pega de costado (se salta) |
+| campana | lejos | campana arrojada (desviada le vuelve y le saca 40), embestida, caída roja a lo largo (dash al costado) |
+| abrazo | con menos de un cuarto de la vida | cinta, cinta, cabeza a ras, abrazo rojo |
+
+La cola le queda muy lejos de la cabeza cuando está desenrollada: por eso acá no hay coletazos. `latigo_en` y `latigo_va` (en `cuerpo_serpiente.gd`) son el cuerpo que pega de costado; `retroceder()` la echa para atrás por su huella; `limite` es el vidrio.
+
+## La música
+`juego/sonido/generar_musica.py`, `serpiente()`: `python3 generar_musica.py serpiente` rehace `sonido/musica/serpiente_*.ogg`. Es la obra Dōjōji del teatro Nō, la de la leyenda de Kiyohime y la campana.
+- La tónica es sol, la nota del campanazo que avisa (unos 98 Hz). La flauta del Nō (nōkan) da vueltas alrededor de ese sol, como ella alrededor de la campana, y termina siempre en la bemol, medio tono arriba, sin posarse. El que lo toca es su campanazo. En la fase 2 la flauta por fin cae en el sol. Escala in: G Ab C D Eb.
+- `fondo`: la campana que zumba sola y respira, un bordón de sol, y en el koto la canción de cuando estaba enamorada, que termina en re, esperando.
+- `pulso`: el ranbyōshi. El tambor de hombro (kotsuzumi) solo, los gritos de los músicos (yoo, ho, iya) y silencios largos: ella quieta antes de atacar. Cada ciclo dura 8 segundos.
+- `furia`, para la fase 2: el baile rápido (kyū-no-mai) con el tambor de palillos, la flauta que chilla y cae en el sol, el fuego que ruge abajo y la campana que se derrite. Va con `pulso_hasta = 2` en el nodo Musica: el ranbyōshi se va.
+- Para no confundir con sus avisos: ningún golpe de campana, nada de siseos largos, nada grave y seco como la mordida, y ningún crujido como el de las escamas.
+- En `terrarios/pelea_serpiente.tscn` el nodo `Musica` lleva `tema = "serpiente"` y `pulso_hasta = 2`.

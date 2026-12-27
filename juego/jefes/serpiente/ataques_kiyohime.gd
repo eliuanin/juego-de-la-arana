@@ -38,6 +38,36 @@ const FASE1 := {
 		{"a": 3.40, "con": "boca", "dano": 26.0, "lejos": 22.0, "postura": 1.4, "fuerte": true}]},
 }
 
+## La fase 2, suelta. "cinta": una punta del obi. "embestida": la cabeza a ras, con todo el cuerpo atrás. "cuerpo": el tramo que
+## le pasó al lado le pega de costado. "barre": la cabeza a ras, de un lado al otro. "campana": se la tira con el obi.
+const FASE2 := {
+	# cerca: tres picadas de cobra; en la última se le clavan los colmillos en el piso
+	"cobra": {"descansa": 2.4, "golpes": [
+		{"a": 0.95, "con": "boca", "dano": 18.0, "lejos": 99.0},
+		{"a": 1.50, "con": "boca", "dano": 18.0, "lejos": 99.0},
+		{"a": 2.75, "con": "boca", "dano": 28.0, "lejos": 99.0, "fuerte": true, "postura": 1.3}]},
+	# a media distancia: una punta del obi, la otra, y la picada
+	"cintas": {"descansa": 1.9, "golpes": [
+		{"a": 1.10, "con": "cinta", "dano": 16.0, "va": 1.0},
+		{"a": 1.75, "con": "cinta", "dano": 16.0, "va": -1.0},
+		{"a": 2.60, "con": "boca", "dano": 22.0, "lejos": 99.0}]},
+	# si se escapa: la corre, y al pasar le tira el cuerpo encima
+	"persecucion": {"descansa": 2.0, "golpes": [
+		{"a": 1.55, "con": "embestida", "dano": 24.0},
+		{"a": 2.65, "con": "cuerpo", "dano": 18.0}]},
+	# lejos: le tira la campana, la corre, y se le deja caer encima entera
+	"campana": {"descansa": 3.3, "golpes": [
+		{"a": 2.00, "con": "campana_vuela", "dano": 24.0, "postura": 0.5},
+		{"a": 3.70, "con": "embestida", "dano": 22.0},
+		{"a": 5.70, "con": "caida", "dano": 36.0, "rojo": true, "postura": 1.5}]},
+	# con poca vida: el abrazo de verdad
+	"abrazo": {"descansa": 3.0, "golpes": [
+		{"a": 1.00, "con": "cinta", "dano": 16.0, "va": 1.0},
+		{"a": 1.55, "con": "cinta", "dano": 16.0, "va": -1.0},
+		{"a": 2.40, "con": "barre", "dano": 18.0, "va": 1.0},
+		{"a": 4.10, "con": "abrazo", "dano": 36.0, "rojo": true, "postura": 1.5}]},
+}
+
 ## La mordida: cuánto dura el envión, desde cuánto antes ya no corrige, y cuánto queda clavada.
 const LANZA := 0.17
 const FIJA := 0.13
@@ -59,3 +89,23 @@ const ANILLO_SIGUE := 9.5
 const ANILLO_FIJO := 0.42
 const AGARRA := 2.6
 const APRIETA := 0.95
+
+## La cinta: cuánto antes viene y cuánto sigue de largo.
+const CINTA_VIENE := 0.30
+const CINTA_SIGUE := 0.22
+## La embestida: cuánto dura la corrida, y cuánto sigue después de pasar.
+const CORRE := 0.55
+const CORRE_SIGUE := 0.34
+## El cuerpo de costado: desde cuánto antes viene.
+const COSTADO_VIENE := 0.26
+## La campana arrojada: cuánto vuela, a cuánto toca, cuánto tarda en volverle y lo que le hace.
+const CAMPANA_VUELA := 0.75
+const CAMPANA_TOCA := 3.2
+const CAMPANA_VUELVE := 0.5
+const CAMPANA_LE_HACE := 40.0
+const CAMPANA_POSTURA := 1.0
+## La caída roja: cuánto se alza, cuánto tarda en caer, desde cuánto antes no corrige, y el ancho de lo que aplasta.
+const CAIDA_ALTO := 15.0
+const CAIDA_DURA := 0.30
+const CAIDA_FIJA := 0.40
+const CAIDA_ANCHO := 2.1

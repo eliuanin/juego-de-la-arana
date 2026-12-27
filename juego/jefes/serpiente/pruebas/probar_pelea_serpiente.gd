@@ -1,7 +1,7 @@
 extends SceneTree
 ## Cada combo de Kiyohime, con la araña quieta y contestando: que toque, que se desvíe, y qué le pasa a ella.
 ## godot --headless --path juego --fixed-fps 60 --script res://jefes/serpiente/pruebas/probar_pelea_serpiente.gd [-- parte]
-## Partes: combos, techo, abrazo, turnos, larga. Sin parte, todas.
+## Partes: combos, techo, abrazo, turnos, larga, cambio, furia, furia_techo, furia_larga. Sin parte, todas.
 
 var fallas := 0
 var e: Node3D
@@ -40,7 +40,10 @@ func _armar(donde: Vector3) -> void:
 
 ## Hace el combo y contesta con eso. Devuelve qué pasó.
 func _hacer(cual: String, con: String, donde: Vector3, techo := false) -> Dictionary:
+	var furiosa := AtaquesKiyohime.FASE2.has(cual)
 	await _armar(donde)
+	if furiosa:
+		await _enfurecer(donde)
 	if techo:
 		arana.tirar_telarana(Vector3(arana.global_position.x, Terrario.INTERIOR.end.y, arana.global_position.z))
 		for i in 480:
@@ -57,7 +60,7 @@ func _hacer(cual: String, con: String, donde: Vector3, techo := false) -> Dictio
 		c.golpes += 1
 		c.cuando.append(snappedf(ella.combate.t, 0.01)))
 	ella.atacar(cual)
-	var golpes: Array = AtaquesKiyohime.FASE1[cual].golpes
+	var golpes: Array = (AtaquesKiyohime.FASE2 if furiosa else AtaquesKiyohime.FASE1)[cual].golpes
 	var van := 0
 	var antes := {"F": 0.09, "dash": 0.14, "salta": 0.22}.get(con, 0.0) as float
 	for i in 120 * 8:
@@ -67,7 +70,7 @@ func _hacer(cual: String, con: String, donde: Vector3, techo := false) -> Dictio
 		c.estira = maxf(c.estira, ella.modelo.cuerpo.estira)
 		if ella.estado != "ataque":
 			break
-		if van < golpes.size() and con and golpes[van].a - ella.combate.t <= (0.30 if con == "dash" and golpes[van].con == "abrazo" else antes):
+		if van < golpes.size() and con and golpes[van].a - ella.combate.t <= (0.30 if con == "dash" and golpes[van].get("rojo", false) else antes):
 			van += 1
 			match con:
 				"F":
@@ -207,13 +210,96 @@ func _larga() -> void:
 	ella.vida.recibir(Golpe.new(5000.0, 1.0, arana))
 	for i in 300:
 		await physics_frame
+	_ver("con un golpe enorme baja hasta la mitad, y cambia", ella.estado in ["muda", "rota", "ataque"] and ella.vida.actual == 500.0, [ella.estado, ella.vida.actual])
+
+
+## La lleva a la fase 2, con la araña quieta ahí.
+func _enfurecer(donde: Vector3) -> void:
+	ella.vida.actual = 500.0
+	for i in 120 * 6:
+		await physics_frame
+		if ella.fase == 2 and ella._t > 0.9:
+			break
+	arana.colocar(ella.global_position * Vector3(1, 0, 1) + donde)
+	for i in 5:
+		await physics_frame
+
+
+func _cambio() -> void:
+	await _armar(Vector3(0, 0, 14))
+	await _enfurecer(Vector3(0, 0, 14))
+	_ver("a media vida cambia de fase", ella.fase == 2 and ella.estado == "ronda", ella.estado)
+	_ver("  con la capucha abierta y las dos cintas sueltas", ella.modelo.capucha > 0.9 and ella.modelo.desatada, ella.modelo.capucha)
+	var de := ella.modelo.cuerpo.guia
+	for i in 480:
+		await physics_frame
+	_ver("  y se va de la campana", ella.modelo.cuerpo.guia.distance_to(de) > 5.0, ella.modelo.cuerpo.guia)
+	ella.gastar(ella.vida.postura())
+	for i in 80:
+		await physics_frame
+	_ver("  sin postura también cae", ella.se_remata() and ella.modelo.cuerpo.cabeza.origin.y < 2.0, [ella.estado, ella.modelo.cuerpo.cabeza.origin])
+	ella.vida.recibir(Golpe.new(5000.0, 1.0, arana))
+	for i in 300:
+		await physics_frame
 	_ver("y muere", ella.estado == "muerta" and ella.modelo.cuerpo.cabeza.origin.y < 2.0, ella.estado)
+
+
+const DONDE2 := {"cobra": Vector3(3, 0, 12), "cintas": Vector3(-6, 0, 18), "persecucion": Vector3(10, 0, 24), "campana": Vector3(-8, 0, 34), "abrazo": Vector3(2, 0, 16)}
+
+
+func _furia() -> void:
+	for cual: String in DONDE2:
+		var golpes: Array = AtaquesKiyohime.FASE2[cual].golpes
+		var rojos := golpes.filter(func(g: Dictionary) -> bool: return g.get("rojo", false)).size()
+		var c := await _hacer(cual, "", DONDE2[cual])
+		_ver("%s le pega a la que se queda quieta" % cual, c.golpes >= golpes.size() - 1, c)
+		c = await _hacer(cual, "F", DONDE2[cual])
+		_ver("  y se desvía entero", c.F == golpes.size() - rojos and c.golpes == rojos, c)
+		if cual == "campana":
+			_ver("  la campana desviada le vuelve", c.saca <= -30.0, c)
+		if rojos:
+			c = await _hacer(cual, "dash", DONDE2[cual])
+			_ver("  y lo rojo se esquiva con un dash, y vale", c.rojo == 1, c)
+
+
+func _furia_techo() -> void:
+	for cual: String in ["cobra", "cintas"]:
+		var c := await _hacer(cual, "F", Vector3(4, 0, 18), true)
+		_ver("%s llega al techo, y colgada se desvía" % cual, c.pegada and c.F == 3 and c.golpes == 0, c)
+
+
+func _furia_larga() -> void:
+	await _armar(Vector3(0, 0, 14))
+	arana.vida.maxima = 100000.0
+	arana.vida.actual = 100000.0
+	await _enfurecer(Vector3(0, 0, 14))
+	ella.ataca = true
+	var hizo := {}
+	var va := 0
+	var antes := ""
+	var afuera := -INF
+	for i in 120 * 60:
+		await physics_frame
+		if i == 120 * 25:
+			ella.vida.actual = 200.0
+		if ella.estado == "ronda" and antes != "ronda":
+			var g := ella.modelo.cuerpo.guia
+			var p := ella.adentro(g + (Vector2(0, 15) - g).normalized().rotated(0.5 * (va % 3 - 1)) * [9.0, 19.0, 27.0][va % 3], 2.0)
+			arana.colocar(ella.to_global(Vector3(p.x, 0, p.y)))
+			va += 1
+		antes = ella.estado
+		if ella.estado == "ataque":
+			hizo[ella.combate.nombre] = true
+		var o := ella.to_global(ella.modelo.cuerpo.cabeza.origin)
+		afuera = maxf(afuera, maxf(absf(o.x) - 42.0, absf(o.z) - 30.0))
+	_ver("en una pelea larga hace los cinco", hizo.size() == 5, hizo)
+	_ver("y la cabeza no sale del vidrio", afuera < 0.0, afuera)
 
 
 func _probar() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["combos", "techo", "abrazo", "turnos", "larga"]
+		partes = ["combos", "techo", "abrazo", "turnos", "larga", "cambio", "furia", "furia_techo", "furia_larga"]
 	for p in partes:
 		await call("_" + p)
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
