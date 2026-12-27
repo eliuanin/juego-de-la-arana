@@ -93,6 +93,11 @@ func empezar(cual: String, combo: Dictionary) -> void:
 	_arrancar()
 
 
+## Está cerrándole el anillo alrededor, o ya la tiene.
+func abrazando() -> bool:
+	return _combo and _i < _combo.golpes.size() and _combo.golpes[_i].con == "abrazo"
+
+
 ## Deja todo quieto, haya terminado o no.
 func cortar() -> void:
 	nombre = ""

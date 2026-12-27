@@ -26,6 +26,9 @@ No hay animaciones de Blender. `cuerpo_serpiente.gd` calcula el cuerpo:
 - Los primeros 15 metros van en el aire y son una vara elástica (`_levantar`): arranca de cómo estaba en el cuadro anterior, mide siempre lo mismo y reparte la curva, con un tope de doblez en cada vértebra (`DOBLA`). Si no llega, no llega la cabeza, pero el cuello no se quiebra. Con `rapidez_cuello` alta (un mordisco) dobla más y llega justo. Una mordida es mover `cabeza_en` y subir `rapidez_cuello`.
 - El cuello rodea la campana o le pasa por arriba (`tesoro`).
 - La cabeza choca con el piso (`_apoya`): `APOYOS` son sus puntos más bajos, con la mandíbula abierta y la máscara. Si cambia la forma de la cabeza, corregirlos. Al errar un mordisco baja hasta clavar los dientes.
+- No se mete en sí misma: `DURO` es lo más que se aplasta al cruzarse, y `_correr_de_si_misma` apoya el cuello y la cabeza sobre el cuerpo. Para atrás anda de a poco (`_recular`): de a puntos de la huella iba a los tirones, y la ropa con ella.
+- La tela choca adentro de las mismas vueltas en que se arma (`_fuera_de_todo`), y al tocar pierde el rebote (`_al_rozar`): si no, tiembla.
+- La araña choca con todo el cuerpo (`_chocar` en `kiyohime.gd`) y, si le cae encima, resbala para un costado (`resbala_para`); trabada entre dos vueltas, se la sacude (`saca_para`). No chocan el tramo que viene a los latigazos (`LATIGO`) ni, para el que está en el piso, el anillo del abrazo. Atacando, el dash le pasa por abajo.
 - Sin rosca (`suelta`, fase 2) acelera con `acelera`, frena resbalando y se apura en cada curva de la onda.
 
 `modelo_kiyohime.gd` le suma la respiración, la lengua, la boca (`boca`, de 0 a 1), la mirada (`mirar_a`), el moño, las cintas y la máscara. `quietud` en 1 la deja inmóvil: es para la calma de antes de atacar.

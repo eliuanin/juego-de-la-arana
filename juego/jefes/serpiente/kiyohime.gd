@@ -49,8 +49,10 @@ const CASI := 6.0
 const AL_CALOR := 2.5
 ## El choque de la rosca: el radio, y los tramos que quedaron afuera cuando está quieta.
 const ROSCA := 5.0
-const TRAMOS := 14
+const TRAMOS := 19
 const TRAMO := 4
+## Más rápido que esto para el costado, un tramo no choca.
+const LATIGO := 14.0
 const ANCHO_REMATE := 2.4
 ## El cambio de fase: desde qué parte de la vida, cuánto dura, y cuándo cae la máscara, se desata el obi y abre la capucha.
 const FASE2_DESDE := 0.5
@@ -106,6 +108,8 @@ var _mira := Vector3.BACK
 var _sacude := 0.0
 var _cabeza_va := Vector3.ZERO
 var _firme := false
+var _tramo_en := PackedVector3Array()
+var _cabeza_en := Vector3.INF
 var _choque_rosca := CollisionShape3D.new()
 var _choque_tramos: Array[CollisionShape3D] = []
 var _choque_cabeza := CollisionShape3D.new()
@@ -532,7 +536,8 @@ func _bajar_cabeza(delta: float, rapidez: float) -> void:
 	var desde := modelo.lleva if modelo.lleva.is_finite() else c.cabeza_en
 	var va := 1.0 - exp(-rapidez * delta)
 	modelo.lleva = desde.lerp(_acostada + Vector3.UP * 0.35 * _sacude, va)
-	modelo.lleva_mira = c.cabeza_mira.slerp(_mira.rotated(Vector3.UP, 0.12 * _sacude), va)
+	var hacia := _mira.normalized().rotated(Vector3.UP, 0.12 * _sacude)
+	modelo.lleva_mira = hacia if c.cabeza_mira.distance_to(hacia) < 0.002 else c.cabeza_mira.normalized().slerp(hacia, va)
 	var falta := Vector2(_acostada.x, _acostada.z).distance_to(c.guia) - 9.6
 	if falta > 0.0 and c.vertebras[CuerpoSerpiente.AIRE].origin.distance_to(_acostada) > 10.4:
 		c.salir(delta, Vector2(_acostada.x, _acostada.z), 14.0)
@@ -733,6 +738,7 @@ func _mover_campana(delta: float) -> void:
 
 
 func _armar_choques() -> void:
+	_tramo_en.resize(TRAMOS)
 	var rosca := CylinderShape3D.new()
 	rosca.radius = ROSCA
 	_choque_rosca.shape = rosca
@@ -740,8 +746,10 @@ func _armar_choques() -> void:
 	for k in TRAMOS:
 		var c := CollisionShape3D.new()
 		var forma := CapsuleShape3D.new()
-		forma.radius = 1.0
-		forma.height = TRAMO + 2.0
+		forma.radius = 0.0
+		for i in range(k * TRAMO, (k + 1) * TRAMO + 1):
+			forma.radius = maxf(forma.radius, modelo.cuerpo.radios[i])
+		forma.height = TRAMO + forma.radius * 2.0
 		c.shape = forma
 		c.disabled = true
 		add_child(c)
@@ -754,7 +762,8 @@ func _armar_choques() -> void:
 	add_child(_choque_cabeza)
 
 
-## La rosca choca siempre, tan alta como esté; lo que sacó de ella, solo cuando está quieta: si no, empujaría a la araña.
+## Choca todo el cuerpo: se le puede caer encima y resbalar para un costado. El tramo que viene a los latigazos no: pega, no
+## empuja. Atacando, el dash pasa por abajo, y del anillo del abrazo se sale caminando: si no, el cuerpo le taparía la salida.
 func _chocar(arana: Arana) -> void:
 	var c := modelo.cuerpo
 	var alto := 0.0
@@ -770,21 +779,62 @@ func _chocar(arana: Arana) -> void:
 		(_choque_rosca.shape as CylinderShape3D).height = alto
 		_choque_rosca.position.y = alto / 2.0
 	var firme := estado in ["descanso", "abierto", "rota", "muerta"] and _t > CAE and (not adios or adios.duro)
+	var hay := firme or not estado in ["entrada", "muerta"]
+	var pasa := estado == "ataque" and arana and not arana.en_aire and (combate.abrazando() or arana.salto.esquivando())
+	var delta := get_physics_process_delta_time()
 	for k in TRAMOS:
-		var i := 4 + k * TRAMO
-		var de := c.vertebras[i].origin
-		var hasta := c.vertebras[i + TRAMO].origin
+		var de := c.vertebras[k * TRAMO].origin
+		var hasta := c.vertebras[(k + 1) * TRAMO].origin
 		var medio := (de + hasta) * 0.5
-		var va := firme and (fase == 2 or Vector2(medio.x, medio.z).length() > ROSCA + 1.0) and medio.y < 4.0
-		_choque_tramos[k].disabled = not va
-		if va:
-			_choque_tramos[k].transform = _entre(de, hasta)
-	_choque_cabeza.disabled = not firme
-	if firme:
-		_choque_cabeza.transform = _entre(c.cabeza.origin - c.cabeza.basis.z, c.cabeza.origin + c.cabeza.basis.z * 2.0)
-	if firme and not _firme and arana and not arana.agarrada:
+		var va := medio - _tramo_en[k]
+		_tramo_en[k] = medio
+		var eje := (hasta - de).normalized()
+		var latigo := (va - eje * va.dot(eje)).length() > LATIGO * delta
+		var en_rosca := not _choque_rosca.disabled and Vector2(medio.x, medio.z).length() < ROSCA + 1.0 and medio.y < alto
+		_choque_tramos[k].disabled = not hay or pasa or latigo or en_rosca
+		_choque_tramos[k].transform = _entre(de, hasta)
+	var cabeza := c.cabeza.origin
+	_choque_cabeza.disabled = not hay or pasa or cabeza.distance_to(_cabeza_en) > LATIGO * delta
+	_cabeza_en = cabeza
+	_choque_cabeza.transform = _entre(cabeza - c.cabeza.basis.z, cabeza + c.cabeza.basis.z * 2.0)
+	if firme and estado == "muerta" and not _firme and arana and not arana.agarrada:
 		arana.salir_de_adentro.call_deferred(self)
 	_firme = firme
+
+
+## Para qué lado resbala quien le cayó encima, moviéndose así: cruza al otro lado si venía saltando, o baja por el que tiene
+## más a mano.
+func resbala_para(punto: Vector3, va: Vector3) -> Vector3:
+	var c := modelo.cuerpo
+	var p := to_local(punto)
+	if not _choque_rosca.disabled and Vector2(p.x, p.z).length() < ROSCA + 1.0:
+		return global_basis * Vector3(p.x, 0, p.z)
+	var cual := 0
+	for i in CuerpoSerpiente.CUANTAS:
+		if c.vertebras[i].origin.distance_squared_to(p) < c.vertebras[cual].origin.distance_squared_to(p):
+			cual = i
+	var lado := c.vertebras[cual].basis.z.cross(Vector3.UP)
+	lado.y = 0.0
+	if lado.length() < 0.2:
+		return global_basis * ((p - c.vertebras[cual].origin) * Vector3(1, 0, 1))
+	va = global_basis.inverse() * va
+	var para := va.dot(lado) if absf(va.dot(lado)) > 1.5 else (p - c.vertebras[cual].origin).dot(lado)
+	return global_basis * (lado if para >= 0.0 else -lado)
+
+
+## Para dónde tira a quien le quedó trabada entre dos vueltas: lejos de todo lo que tiene cerca.
+func saca_para(punto: Vector3) -> Vector3:
+	var p := to_local(punto)
+	var medio := Vector3.ZERO
+	var peso := 0.0
+	for x in modelo.cuerpo.vertebras:
+		var q := 1.0 / (1.0 + x.origin.distance_squared_to(p) * 0.1)
+		medio += x.origin * q
+		peso += q
+	var para := (p - medio / peso) * Vector3(1, 0, 1)
+	var cabe := adentro(Vector2(p.x, p.z) + Vector2(para.x, para.z).normalized() * 5.0, 0.0)
+	para = Vector3(cabe.x - p.x, 0, cabe.y - p.z)  # y para adentro, si está contra el vidrio
+	return (global_basis * para).normalized() if para.length() > 0.1 else -global_basis.z
 
 
 func _entre(de: Vector3, hasta: Vector3) -> Transform3D:
