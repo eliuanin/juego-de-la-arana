@@ -47,8 +47,7 @@ El peso (v1.68) está en `cuerpo_gekko.gd`: el cuerpo cuelga de resortes sobre l
 Regla de DrSaper: "tiene que ser esta la que elija para donde ataca el faro no la cadena". En cada golpe con el farol, el ataque pone `modelo.cola_a` (a dónde apunta la cola) antes de mover el farol, y `_apuntar` arquea la cola entera hasta ahí.
 - Farolazo: la cola se para en línea con la araña, pega el chicotazo, y el farol sale después (`SUELTA`) con `farol.chicotear`.
 - Barrida: la cola gira adelantada (`ADELANTA`) y el farol viene atrás (`ATRASA`).
-- Péndulo y pesca: la cola va adelante del farol (`ANTES`); en la pesca recoge antes de tirar.
-- La cola suelta hace lo mismo en sus dos ataques.
+- Péndulo y pesca (v1.69): la cola es un látigo. En vez de `cola_a`, el ataque pone `modelo.latigo`, una función que dice para dónde va cada tramo; la punta va `LATIGO_ATRASA` más tarde que la base, así la fuerza viaja por la cola y pasa a la cadena. Toma envión para el lado contrario, cruza de un tirón antes que el farol y el cuerpo hace contrapeso (`CONTRAPESO_LATIGO`).
 
 Para un golpe nuevo con el farol: primero `cola_a`, después `llevar` o `chicotear`. El momento y el lugar donde pega no dependen de la cola.
 
@@ -63,8 +62,8 @@ Para un golpe nuevo con el farol: primero `cola_a`, después `llevar` o `chicote
 Los números están en `ataques_gekko.gd`; cómo pega cada uno, en `combate_gekko.gd`; qué hace y cuándo, en `gekko.gd`. Brillo claro: se desvía. Brillo rojo: no. La llama del farol crece antes de cada golpe del farol.
 
 En el piso hace dos o tres ataques, se trepa y sigue desde arriba:
-- `ronda`: mordida, mordida y farolazo, que deja fuego. Si siempre se esquiva antes de tiempo, el farolazo tarda.
-- `barrida`: el farol al ras (saltar), dos veces. A veces la segunda viene a media altura (F).
+- `ronda`: mordida, mordida y farolazo, que deja fuego, salvo que se lo desvíen. Si siempre se esquiva antes de tiempo, el farolazo tarda.
+- `barrida`: el farol al ras (saltar), dos veces. A veces la segunda viene a media altura (F). La segunda deja un anillo de fuego por donde pasa el farol; si se la desvían, se apaga (`_sembrar_fuego`).
 - `embestida`: no se desvía, dash al costado.
 - `pendulo` (techo): el farol cruza tres veces, cada vez más rápido.
 - `pesca` (techo): el farol la sigue y cae dos veces. Desviarlo lo despega.
@@ -74,14 +73,14 @@ En el piso hace dos o tres ataques, se trepa y sigue desde arriba:
 En el piso aguanta tres cortes seguidos y con el cuarto se va a la pared. Arriba, dos cortes lo despegan. Si la araña se queda colgada, la va a buscar. Cuantos más ataques pasan sin que haga uno, más le toca (`_ganas`).
 
 ## La fase 2 (v1.56)
-A media vida se le caen el casco y la armadura, y suelta la cola. Arranca siempre con media vida, por fuerte que sea el golpe. Si está trepado, primero se cae. `oscuras_gekko.gd` lleva los ataques de él y `cola_gekko.gd` es la cola, un enemigo aparte. Se turnan: nunca atacan los dos a la vez.
-- Cola: `farolazo` dos veces (F; desviado queda boba) y `barrida` dos vueltas al ras (saltar). Se aparta si te acercás y después de atacar queda a mano. Muere con dos cortes, pero es la única luz: la arena se cierra (`noche`).
+A media vida se le caen el casco y la armadura, y suelta la cola. Arranca siempre con media vida, por fuerte que sea el golpe. Si está trepado, primero se cae. `oscuras_gekko.gd` lleva los ataques de él y `cola_gekko.gd` es la cola.
+- La cola (v1.69) cae y queda tirada con el farol prendido: no pelea ni se le pega, y se apaga cuando muere él. Antes peleaba sola a los saltos y a DrSaper no le gustó.
 - Él, desde la pared o el techo, con un chasquido antes: `picotazo` (se tira y muerde; a veces sigue con `mordida`), `rebote` (salta de la pared, cae al piso mordiendo y desde el piso salta a la pared de enfrente, dos veces, y una mordida final), `lengua` (dos lengüetazos derechos). Todo se desvía, y la mordida del salto y la lengua desviadas lo bajan.
 - La llave es la `caida`: la sigue por el techo con tres chasquidos y una sombra en el piso, y se deja caer. No se desvía. Con un dash a último momento queda panza arriba, y al borde pierde la postura.
 
 Pruebas: `juego/jefes/gekko/pruebas/` (cada ataque con su respuesta, a 30, 60 y 120 cuadros, y una pelea entera con semilla) y `juego/pruebas/probar_gekko.gd`. Fotos: `juego/pruebas/capturar_ataques_gekko.gd` y `capturar_fase2_gekko.gd`.
 
-Los ojos en la oscuridad (v1.64): `ojos_gekko.gd` les pone un halo que de lejos se agranda, una luz ámbar que le alumbra la cara y la pared, y una estela en los saltos. Brillan a `OJOS` mientras queda el farol y enteros cuando se apaga; al morir se apagan. La arena se oscurece con `NOCHE` y `NOCHE_CERRADA`, en `gekko.gd`.
+Los ojos en la oscuridad (v1.64): `ojos_gekko.gd` les pone un halo que de lejos se agranda, una luz ámbar que le alumbra la cara y la pared, y una estela en los saltos. Brillan a `OJOS`; al morir se apagan. La arena se oscurece con `NOCHE`, en `gekko.gd`.
 
 ## La música (v1.59)
 `juego/sonido/generar_musica.py` (`gekko`) la arma desde cero: una marcha para un ejército de uno. Va en cinco por compás, como contaba las noches (el quinto golpe es la raya que cruza), en escala ritsu (D E G A B).

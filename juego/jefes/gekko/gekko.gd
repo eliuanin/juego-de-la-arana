@@ -8,7 +8,7 @@ extends CharacterBody3D
 ## dos cortes lo despegan, y si le desvían la pesca o el salto se cae.
 ## Desviarle golpes lo deja al borde (tiembla), pero la postura se la termina de romper solo la llave: duro en la pared
 ## chasquea tres veces, y si una telaraña lo agarra antes del tercero, se cae y queda abierto.
-## A media vida se le caen la armadura y el casco, y suelta la cola, que sigue peleando sola con el farol (cola_gekko.gd). Él
+## A media vida se le caen la armadura y el casco, y suelta la cola, que queda tirada con el farol prendido (cola_gekko.gd). Él
 ## queda a oscuras: chasquea, salta de la pared, muerde y se va. Se turnan, nunca atacan los dos a la vez. Ahí la llave es
 ## la caída desde el techo: con un dash a último momento queda panza arriba.
 ## Los ataques los llevan combate_gekko.gd y oscuras_gekko.gd.
@@ -82,15 +82,13 @@ const MUDA_ARMADURA := 0.45
 const MUDA_COLA := 1.15
 ## Cuánto descansa en el piso después de morder y irse, cuánto acecha antes de volver, y cada cuánto muerde de nuevo.
 const FASE2_DESCANSO := 1.15
-const ACECHA := Vector2(0.45, 0.95)
-const SIGUE_MORDIENDO := 0.5
+const ACECHA := Vector2(0.25, 0.55)
+const SIGUE_MORDIENDO := 0.75
 ## Con la postura al borde, qué tan seguido se deja caer del techo.
 const FASE2_LLAVE := 0.7
-## Cuánto oscurece la arena sin la armadura, y cuánto cuando se apaga el farol.
+## Cuánto oscurece la arena sin la armadura, y cuánto le brillan los ojos.
 const NOCHE := 0.45
-const NOCHE_CERRADA := 0.9
-## Cuánto le brillan los ojos mientras queda el farol. Apagado, brillan enteros.
-const OJOS := 0.7
+const OJOS := 0.85
 const FASE2 := ["picotazo", "rebote", "lengua", "caida"]
 
 ## Si es falso, se queda en su lugar.
@@ -133,7 +131,6 @@ var _abre := 0.0
 var combate: CombateGekko
 var cola: ColaGekko
 var _hizo := 0              # cuánto va del cambio de fase
-var _toca_la_cola := false
 
 @onready var vida: Vida = $Vida
 @onready var modelo: ModeloGekko = $Modelo
@@ -248,7 +245,7 @@ func _comportarse(delta: float, arana: Arana) -> void:
 			if _t >= _dura:
 				_decidir(arana)
 		"muda":
-			_soltar_la_cola(arana)
+			_soltar_la_cola()
 		"tirado":  # se despegó: cae pataleando
 			_caer_de_la_pared()
 		"abierto", "rota":
@@ -350,27 +347,18 @@ func _decidir_en_el_piso(ella: Vector3) -> void:
 		atacar(cual)
 
 
-## La fase 2: vuelve a la pared, espera que la cola termine lo suyo, y le toca a él.
+## La fase 2: muerde y vuelve a la pared.
 func _decidir_a_oscuras() -> void:
 	if cara == Vector3.UP:
 		if _ultimo == "picotazo" and _van > 0:
 			_van = 0
 			atacar("mordida")
 			return
-		_toca_la_cola = cola.viva()
 		_sigue = ""
 		if se_mueve:
 			_trepar()
 		else:
 			_pasar("ronda", 0.5)
-		return
-	if cola.ocupada():
-		_pasar(estado if estado in ["pared", "techo"] else "pared" if cara != Vector3.DOWN else "techo", 0.2)
-		return
-	if _toca_la_cola and cola.viva():
-		_toca_la_cola = false
-		cola.atacar()
-		_pasar("pared" if cara != Vector3.DOWN else "techo", 0.4)
 		return
 	if not _sigue:
 		_sigue = _elegir_a_oscuras()
@@ -580,7 +568,7 @@ func _mudar() -> void:
 	_pasar("muda", MUDA)
 
 
-func _soltar_la_cola(arana: Arana) -> void:
+func _soltar_la_cola() -> void:
 	if _hizo == 0 and _t >= MUDA_ARMADURA:
 		_hizo = 1
 		Sonidos.tocar(self, "golpe_caparazon", 6.0, 0.8)
@@ -594,12 +582,8 @@ func _soltar_la_cola(arana: Arana) -> void:
 		Sonidos.tocar(self, "corte_cargado", 6.0, 0.7)
 		Sonidos.tocar(self, "golpe_carne", 6.0, 0.7)
 		get_tree().call_group("camara_accion", "sacudir", 0.2)
-		cola = ColaGekko.new(self)
-		cola.position = (modelo.hueso("cola1") * Vector3(1, 0, 1)).clamp(Terrario.INTERIOR.position + Vector3(2, 0, 2), Terrario.INTERIOR.end - Vector3(2, 0, 2))
-		var d := arana.global_position - cola.position
-		cola.rotation.y = atan2(d.x, d.z)
+		cola = ColaGekko.new(modelo)
 		get_parent().add_child(cola)
-		cola.vida.agotada.connect(_oscurecer.bind(NOCHE_CERRADA))
 		modelo.esconder(ModeloGekko.DE_LA_COLA)
 		modelo.farol.prendido = false
 		modelo.a_oscuras(1.2)
@@ -611,7 +595,6 @@ func _soltar_la_cola(arana: Arana) -> void:
 		add_child(combate)
 		_ultimo = ""
 		_iguales = 0
-		_toca_la_cola = true
 		modelo.descansar(0.1)
 		if se_mueve:
 			_trepar()
@@ -636,7 +619,7 @@ func _tirar_pedazo(que: Node3D, lado: float) -> void:
 
 ## La arena se apaga de a poco, si sabe hacerlo.
 func _oscurecer(cuanto: float) -> void:
-	modelo.encender_ojos(OJOS if cuanto < NOCHE_CERRADA else 1.0, 1.0)
+	modelo.encender_ojos(OJOS, 1.0)
 	var arena := get_tree().get_first_node_in_group("terrario")
 	if arena and "noche" in arena:
 		create_tween().tween_property(arena, "noche", cuanto, 1.0)
@@ -863,7 +846,7 @@ func _caer() -> void:
 	modelo.lamer(1.0)
 	combate.cortar()
 	if cola:
-		cola.morir()
+		cola.apagarse()
 	modelo.farol.prendido = false
 	modelo.apagar_ojos(1.5)
 	if cara != Vector3.UP or estado == "salto":  # se despega y cae

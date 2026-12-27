@@ -6,6 +6,9 @@ const ANCHO := 2.0
 const QUEMA := 7.0
 const CADA_ENEMIGO := 0.75
 
+var _arana: Node3D
+var _proxima := 0.0
+
 
 static func encender(arana: Node3D, punto: Vector3) -> FuegoFarol:
 	var f := FuegoFarol.new()
@@ -13,9 +16,6 @@ static func encender(arana: Node3D, punto: Vector3) -> FuegoFarol:
 	arana.get_parent().add_child(f)
 	f.global_position = punto
 	return f
-
-
-var _arana: Node3D
 
 
 func _ready() -> void:
@@ -38,7 +38,7 @@ func _ready() -> void:
 
 
 func _quemar() -> void:
-	if not is_instance_valid(_arana):
+	if _t < _proxima or not is_instance_valid(_arana):
 		return
-	_quemo = CADA_ENEMIGO
+	_proxima = _t + CADA_ENEMIGO
 	Farolazo.quemar(_arana, global_position, ANCHO, QUEMA)
