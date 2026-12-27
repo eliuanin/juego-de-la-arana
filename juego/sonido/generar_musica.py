@@ -1,5 +1,5 @@
 """Genera la música de los jefes, desde cero, como generar.py los sonidos (no usa grabaciones de nadie).
-Uso: python generar_musica.py [escorpion sapo mantis gekko]   (desde juego/sonido; necesita numpy, scipy y ffmpeg)
+Uso: python generar_musica.py [escorpion sapo mantis gekko serpiente]   (desde juego/sonido; necesita numpy, scipy y ffmpeg)
 
 Cada jefe tiene un tema hecho de capas que duran lo mismo y se repiten sin corte (el eco del final ya
 está sumado al principio). musica.gd las hace sonar todas juntas, siempre en el mismo punto, y sube o
@@ -9,7 +9,7 @@ baja cada una según cómo va la pelea:
   furia    en la segunda fase
   tercera  en la tercera fase (solo el escorpión tiene)
 Los tambores de la música son de otro tono y otro color que los que avisan un ataque (el tambor del
-sapo, las pinzas del escorpión, las hoces de la mantis, los chasquidos del gekko), para que no se confundan con ellos.
+sapo, las pinzas del escorpión, las hoces de la mantis, los chasquidos del gekko, el campanazo de la serpiente), para que no se confundan con ellos.
 Se guardan en musica/<jefe>_<capa>.ogg."""
 import os, sys, subprocess, tempfile, wave, zlib
 import numpy as np
@@ -764,7 +764,179 @@ def gekko():
     return capas, dict(sala=2.6, brillo=4400)
 
 
-TEMAS = {'escorpion': escorpion, 'sapo': sapo, 'mantis': mantis, 'gekko': gekko}
+# ---- Kiyohime, la serpiente
+# La leyenda del templo Dōjō-ji: Kiyohime se enamora del monje Anchin, que le promete volver y huye. Ella lo
+# persigue, cruza el río a nado y en el agua se vuelve serpiente. Él se esconde debajo de la campana del
+# templo; ella se enrosca en la campana y la quema con el fuego de sus celos. En el teatro Nō (la obra
+# Dōjōji) la bailarina se acerca a la campana en el ranbyōshi: un tambor de hombro solo, los gritos de los
+# músicos y silencios larguísimos, un paso por vez; la campana cae sobre ella y sale demonio.
+# Acá es una pitón blanca, orgullosa, enroscada en la campana de cobre (la pantalla caída de su lámpara),
+# con la máscara de teatro colgada al costado: la mujer que fue. Muerde con desprecio, cuida su tesoro, y
+# antes de atacar se queda quieta.
+# La nota de la campana de verdad (el campanazo que avisa, sol: unos 98 Hz) es la tónica de todo. La
+# música da vueltas alrededor de ese sol como ella alrededor de la campana y nunca se posa: las frases del
+# nōkan terminan siempre en la bemol, medio tono arriba. La que la toca es ella, con el campanazo. En la
+# segunda fase la flauta por fin cae en el sol: la quemó. Escala in (miyako-bushi): G Ab C D Eb.
+# Ningún golpe de campana en la música (el suyo avisa), nada de siseos largos (sisea para atacar), nada
+# grave y seco como la mordida, y ningún crujido de granos (las escamas): el fuego es un rugido hondo.
+
+def nokan(notas, pulso):
+    """la flauta del Nō: chillona, con mucho aire, entra desde abajo y la garganta (nodo) la ensucia"""
+    x = soplo(notas, pulso, aire_=.3, vibrato=.005, armonicos=(1, .55, .42, .3, .2, .14, .09), muraiki=1.1, glisa=.1)
+    return banda(np.tanh(x * 1.3), 480, 9000)
+
+
+def hishigi(dur=1.3):
+    """el chillido más agudo del nōkan, el que corta todo"""
+    t = T(dur)
+    f = 2350 * (1 - .07 * np.exp(-t / .05)) * (1 - .025 * np.clip((t - dur * .6) / (dur * .4), 0, 1))
+    f = f * (1 + .006 * np.sin(2 * np.pi * 6.3 * t))
+    fase = 2 * np.pi * np.cumsum(f) / SR
+    x = np.sin(fase) + .18 * np.sin(2 * fase + 1)
+    x += banda(ruido(dur), 1800, 7000) * .22
+    return np.tanh(x * 1.4) * sube_baja(t, .025, .35, dur)
+
+
+def kakegoe(tipo, fuerza=1.):
+    """los gritos de los que tocan los tambores del Nō: "yooo" largo, "ho" corto, "iya" que sube"""
+    if tipo == 'yo':
+        d = al(1.5, 2.0); fr = curva_(d, (0, 135), (.12, 172), (.65, 186), (.88, 192), (1, 158)); sube = .14
+    elif tipo == 'ho':
+        d = al(.5, .62); fr = curva_(d, (0, 195), (.2, 212), (1, 168)); sube = .03
+    else:
+        d = al(.8, .95); fr = curva_(d, (0, 165), (.3, 262), (.8, 276), (1, 225)); sube = .05
+    t = T(d)
+    fr = fr * al(.96, 1.04) * (1 + .014 * np.sin(2 * np.pi * 5.6 * t) * np.clip(t / d * 2 - .6, 0, 1))
+    boca = [(440, 90, 1), (790, 110, .5), (2550, 190, .16), (265, 60, .55)]   # una o nasal y apretada
+    x = g.garganta(d, fr, boca, .05, .07)
+    return unir_(banda(x, 110, 5000)) * sube_baja(t, sube, .18, d) * fuerza
+
+
+def curva_(dur, *puntos):
+    p = np.array(puntos); return np.interp(np.linspace(0, 1, int(SR * dur)), p[:, 0], p[:, 1])
+
+
+def kotsuzumi(golpe, fuerte=1.):
+    """el tambor de hombro: "pon" abierto y que canta, "pu" suave, "ta" seco con la cuerda apretada"""
+    if golpe == 'pon':
+        x = parche(al(345, 362), 1.1, 4.5, 1.16, .22, 2800)
+    elif golpe == 'pu':
+        x = parche(al(330, 345), .7, 7, 1.08, .05, 1500) * .5
+    else:
+        x = parche(al(500, 540), .3, 22, 1.05, .45, 4000) * .8
+    return x * fuerte
+
+
+def taiko_no(golpe, fuerte=1.):
+    """el tambor chato del Nō, con palillos: "ten" que suena, "tsu" apagado"""
+    d = .45 if golpe == 'ten' else .2
+    x = parche(al(228, 240), d, 13 if golpe == 'ten' else 34, 1.08, .55, 3800)
+    x[:int(SR * .06)] += modos(.06, [(2600, 1, 120), (3900, .4, 160)]) * .25
+    return x * fuerte * (1 if golpe == 'ten' else .55)
+
+
+def campana_canta(f, dur, sag=None):
+    """la campana que zumba sola, sin que nadie le pegue: sus parciales tenidos, que baten de a pares.
+    sag: cuánto le baja el tono en cada momento (se derrite)"""
+    t = T(dur); x = np.zeros(len(t)); k = 1 - (sag if sag is not None else 0)
+    for r, v in ((1, 1), (2.0, .55), (2.76, .38), (4.07, .2), (5.4, .13), (8.9, .05)):
+        for b, w in ((1, 1), (1.0035, .75)):
+            fase = 2 * np.pi * np.cumsum(f * r * b * k * np.ones(len(t))) / SR
+            x += v * w * np.sin(fase + al(0, 6.28))
+    return x / 4
+
+
+def fuego(dur):
+    """el fuego de los celos: un rugido hondo que se hincha, sin chasquidos"""
+    x = banda(ruido(dur), 45, 520, 4) + banda(ruido(dur), 300, 1300) * .25
+    tiembla = .55 + .45 * np.tanh(banda(ruido(dur), None, 3) * 30)
+    return x * tiembla
+
+
+AMOR = [(0, 'G4', .9), (1, 'Ab4', .8), (2, 'C5', .9), (3, 'D5', 1), (5, 'Eb5', .85), (5.5, 'D5', .7), (6, 'C5', .8),
+        (7, 'D5', .95), (9, 'G5', .85), (10, 'Eb5', .8), (11, 'D5', .9), (12, 'C5', .8), (12.5, 'Ab4', .7), (13, 'C5', .8),
+        (14, 'D5', 1)]
+# las vueltas del nōkan: arriba en la bemol, abajo en mi bemol y re, y otra vez la bemol. Nunca sol
+VUELTAS = [[(0, 1.5, 'Ab5', .9), (1.5, .5, 'C6', .85), (2, 2, 'Ab5', 1), (4, 1, 'Eb5', .85), (5, 1.5, 'D5', .9),
+            (6.5, .5, 'Eb5', .8), (7, 3, 'Ab5', 1)],
+           [(0, 1, 'D5', .85), (1, 1, 'Eb5', .9), (2, 2, 'Ab5', 1), (4, .5, 'C6', .9), (4.5, 1.5, 'Eb6', 1),
+            (6, 1, 'D6', .85), (7, 3, 'Ab5', .95)],
+           [(0, 2, 'Eb5', .9), (2, 1, 'D5', .85), (3, 1, 'C5', .8), (4, 1, 'D5', .85), (5, 1, 'Eb5', .9), (6, 4, 'Ab5', 1)]]
+
+
+def serpiente():
+    capas = {}
+
+    # fondo: la casa de noche y la campana que zumba sola, como si respirara. Un bordón hondo en sol, y
+    # lejos, en el koto, la canción de cuando estaba enamorada: termina siempre en re, esperando a uno
+    # que no vuelve
+    p = Pista(60, 12)
+    respira = vuelta(p, p.largo / 6)
+    p.poner(en_vuelta(lambda d: campana_canta(hz('G2'), d), p, 3.) * (.35 + .65 * respira), 0, .2, .1, .55, 0)
+    p.poner(en_vuelta(lambda d: bordon(hz('G1'), d, 2, 4, 220), p) * (.6 + .4 * vuelta(p, p.largo / 2)), 0, .18, 0, .3, 0)
+    koto = dict(dur=2.6, t60=1.9, brillo=5200, golpe=.35, pos=.24)
+    cuerdas(p, [(4 + q, n, fu) for q, n, fu in AMOR], .4, -.3, **koto)
+    cuerdas(p, [(28 + q, n[:-1] + str(int(n[-1]) - 1), fu * .9) for q, n, fu in AMOR], .4, .3, **koto)
+    for q, n in ((21, 'D6'), (45, 'G5')):
+        p.tocar(campanita(n, 3.), q, vol=.12, pan=.45, eco=.6)
+    capas['fondo'] = p
+
+    # pulso: el ranbyōshi. El tambor de hombro solo, los gritos y silencios largos, como la bailarina que
+    # se acerca a la campana: ella quieta antes de atacar. El nōkan da vueltas alrededor del sol y se
+    # queda en la bemol, medio tono arriba, sin posarse
+    p = Pista(60, 12)
+    ciclos = [((0, 'yo'), (2.6, 'pon'), (4.4, 'ho'), (4.9, 'ta'), (5.6, 'pu')),
+              ((0, 'yo'), (2.2, 'pon'), (3.6, 'pon', .55), (5.5, 'iya'), (6.1, 'ta')),
+              ((0, 'yo'), (2.8, 'pon'), (4.5, 'ho'), (5, 'ta'), (5.5, 'pon', .7)),
+              ((0, 'yo'), (2.3, 'pon'), (4, 'ho'), (4.4, 'pu'), (4.8, 'ta')),
+              ((0, 'yo'), (2.5, 'pon'), (4, 'pu'), (5.4, 'iya'), (5.9, 'ta')),
+              ((0, 'yo'), (2.2, 'pon'), (3.8, 'ho'), (4.3, 'ta'), (5, 'pon', .8), (6.2, 'pu'))]
+    for k, ciclo in enumerate(ciclos):
+        for cosa in ciclo:
+            q, que = cosa[0], cosa[1]; fu = cosa[2] if len(cosa) > 2 else 1.
+            if que in ('yo', 'ho', 'iya'):
+                p.tocar(kakegoe(que, fu), k * 8 + q, vol=.34, pan=-.3 if k % 2 else -.15, eco=.5, humano=.04)
+            else:
+                p.tocar(kotsuzumi(que, fu), k * 8 + q, vol=.5, pan=.2, eco=.45, humano=.01)
+    for q, notas in ((6.5, VUELTAS[0]), (22.5, VUELTAS[1]), (38.5, VUELTAS[2])):
+        p.tocar(nokan(notas, p.pulso * .85), q, vol=.3, pan=-.1, eco=.55, humano=0)
+    p.tocar(hishigi(1.4), 30.6, vol=.16, pan=-.1, eco=.6, humano=0)
+    capas['pulso'] = p
+
+    # furia: la campana cayó y sale el demonio. El baile rápido (kyū-no-mai): entra el tambor de palillos,
+    # los gritos se apuran, la flauta chilla y ahora sí cae en el sol. El fuego ruge abajo, la campana
+    # se derrite (le baja el tono y vuelve) y un bordón de sol con la bemol encima, que no se resuelve
+    p = Pista(180, 36)       # tres pulsos por segundo: dura lo mismo que las otras capas
+    for c in range(36):
+        b = c * 4
+        patron = (((0, 'ten', 1), (1.5, 'tsu', .8), (2, 'ten', .9), (3, 'ten', .8), (3.5, 'ten', .7)) if c % 4 != 3 else
+                  ((0, 'ten', 1), (1, 'ten', .8), (2, 'ten', .9), (2.5, 'ten', .8), (3, 'ten', 1), (3.5, 'ten', .9)))
+        for q, que, fu in patron:
+            p.tocar(taiko_no(que, fu), b + q, vol=.42, pan=.25, eco=.35, humano=.004)
+        for q, que in ((1, 'pon'), (2.5, 'ta')) if c % 2 else ((1, 'pon'), (3, 'pon')):
+            p.tocar(kotsuzumi(que, .85), b + q, vol=.36, pan=-.25, eco=.4, humano=.004)
+        if c % 2 == 0:
+            que = 'iya' if c % 8 == 6 else ('yo' if c % 8 == 0 else 'ho')
+            p.tocar(kakegoe(que, .9), b - (1.2 if que == 'yo' else .3), vol=.3, pan=-.35, eco=.45, humano=.02)
+    vuelve = [(0, 1, 'Ab5', 1), (1, 1, 'Eb5', .85), (2, 1, 'D5', .85), (3, 1, 'Eb5', .9), (4, 2, 'Ab5', 1), (6, 4, 'G5', 1)]
+    alto = [(0, 1, 'D6', .9), (1, 1, 'Eb6', .95), (2, 2, 'Ab6', 1), (4, 1, 'Eb6', .9), (5, 1, 'D6', .85), (6, 1, 'C6', .85),
+            (7, 1, 'Ab5', .9), (8, 6, 'G5', 1)]
+    for q, notas in ((0, vuelve), (16, alto), (48, vuelve), (64, VUELTAS[0][:4] + [(4, 4, 'G5', 1)]), (80, alto),
+                     (112, vuelve), (128, alto)):
+        p.tocar(nokan(notas, p.pulso * 1.5), q, vol=.3, pan=-.05, eco=.5, humano=0)
+    for q in (44, 100, 140):
+        p.tocar(hishigi(1.2), q, vol=.17, pan=-.05, eco=.55, humano=0)
+    p.poner(en_vuelta(lambda d: fuego(d), p, 2.) * (.55 + .45 * vuelta(p, p.largo / 4)), 0, .5, 0, .35, 0)
+    derrite = np.tile(.035 * vuelta(p, p.largo / 2), 2)
+    p.poner(en_vuelta(lambda d: campana_canta(hz('G2'), d, derrite[:int(SR * d)]), p, 2.) * (.5 + .5 * vuelta(p, p.largo / 3, .25)),
+            0, .22, .15, .5, 0)
+    p.poner(en_vuelta(lambda d: bordon(hz('G1'), d, 2, 4, 240) + bordon(hz('Ab1'), d, 2, 4, 240) * .7, p)
+            * (.5 + .5 * vuelta(p, p.largo / 3)), 0, .32, 0, .35, 0)
+    capas['furia'] = p
+    return capas, dict(sala=2.8, brillo=4200)
+
+
+TEMAS = {'escorpion': escorpion, 'sapo': sapo, 'mantis': mantis, 'gekko': gekko, 'serpiente': serpiente}
 ## Qué tan fuerte queda todo junto (de 0 a 1): el volumen en el juego se ajusta en musica.gd.
 NIVEL = .8
 ## Cuánto más fuerte que el fondo se oye cada capa, en decibeles (medido como se oye, no por el pico).

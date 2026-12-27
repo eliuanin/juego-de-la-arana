@@ -67,4 +67,5 @@ pasos = "paso_tierra"
 
 [node name="Musica" type="Node" parent="."]
 script = ExtResource("musica")
-tema = "mantis"
+tema = "serpiente"
+pulso_hasta = 2
