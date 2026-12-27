@@ -34,6 +34,7 @@ func _las_rotas() -> void:
 		if vencido:
 			Progreso.vencer("sapo")
 			Progreso.vencer("gekko")
+			Progreso.vencer("serpiente")
 		var cueva: Node3D = load("res://terrarios/cueva.tscn").instantiate()
 		cueva.get_node("Terrario/Portales").add_child(sin_estatua)
 		root.add_child(cueva)
@@ -48,7 +49,7 @@ func _las_rotas() -> void:
 			var pelea: Node = load(p.destino).instantiate()
 			_ver("%s: su jefe es el de su pelea y tiene estatua rota" % p.name, p.jefe == pelea.trofeo and p.rota != null, p.jefe)
 			pelea.free()
-			var toca := vencido and p.jefe in ["sapo", "gekko"]
+			var toca := vencido and p.jefe in ["sapo", "gekko", "serpiente"]
 			_ver("%s: %s" % [p.name, "rota y apagada" if toca else "entera y con los ojos prendidos"],
 				p.figura.scene_file_path == (p.rota if toca else p.estatua).resource_path and _brilla(p.figura) != toca)
 			if not toca:
