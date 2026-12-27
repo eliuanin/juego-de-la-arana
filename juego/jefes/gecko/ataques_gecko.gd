@@ -50,6 +50,8 @@ const PESCA := [1.05, 2.45]
 const PESCA_CAE := 0.17
 const PESCA_QUEDA := 0.55
 const PESCA_ALTO := 7.5
+## Con el techo bajo, el farol queda más abajo: siempre esto por debajo del techo, para que cuelgue de la cola.
+const PESCA_CUELGA := 8.5
 const PESCA_DANO := 20.0
 const PESCA_DURA := 3.5
 ## El salto desde la pared: cuánto se prepara, a qué velocidad vuela, y el daño. Se desvía, y desviado lo tira.

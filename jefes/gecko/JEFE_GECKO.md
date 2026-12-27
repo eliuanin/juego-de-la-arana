@@ -77,6 +77,8 @@ A media vida se le caen el casco y la armadura, y suelta la cola. Arranca siempr
 
 Pruebas: `juego/jefes/gecko/pruebas/` (cada ataque con su respuesta, a 30, 60 y 120 cuadros, y una pelea entera con semilla) y `juego/pruebas/probar_gecko.gd`. Fotos: `juego/pruebas/capturar_ataques_gecko.gd` y `capturar_fase2_gecko.gd`.
 
+Los ojos en la oscuridad (v1.64): `ojos_gecko.gd` les pone un halo que de lejos se agranda, una luz ámbar que le alumbra la cara y la pared, y una estela en los saltos. Brillan a `OJOS` mientras queda el farol y enteros cuando se apaga; al morir se apagan. La arena se oscurece con `NOCHE` y `NOCHE_CERRADA`, en `gecko.gd`.
+
 ## La música (v1.59)
 `juego/sonido/generar_musica.py` (`gecko`) la arma desde cero: una marcha para un ejército de uno. Va en cinco por compás, como contaba las noches (el quinto golpe es la raya que cruza), en escala ritsu (D E G A B).
 - Fondo: el shō (órgano de boca de la corte) es la luna, el viento entra por los agujeros del papel y lejos una caracola de guerra llama a una tropa que no está.
