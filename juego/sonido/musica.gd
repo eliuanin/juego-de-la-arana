@@ -4,7 +4,7 @@ extends Node
 ## suenan todas juntas desde el principio, así nunca se desfasan, y esta sube o baja cada una según
 ## cómo va la pelea:
 ##   fondo    desde que se entra, más bajo mientras el jefe se presenta
-##   pulso    cuando el jefe termina de presentarse
+##   pulso    cuando el jefe termina de presentarse (y hasta la fase pulso_hasta, si la tiene)
 ##   furia    en la segunda fase
 ##   tercera  en la tercera fase (solo si el tema la tiene)
 ## Cuando alguien cae se apaga despacio. Va por el bus Ambiente ("Música y ambiente" en Opciones), y
@@ -14,6 +14,8 @@ extends Node
 @export var tema := "escorpion"
 ## El jefe del que se lee la fase. Vacío: el "jefe" de la pelea donde está.
 @export var jefe: Node3D
+## En qué fase se calla el pulso; 0: nunca. El gecko lo usa: en la 2 se le cae la armadura y la marcha se desarma.
+@export var pulso_hasta := 0
 
 const CAPAS := ["fondo", "pulso", "furia", "tercera"]
 ## Volumen de todo el tema, en decibeles.
@@ -106,7 +108,7 @@ func objetivo(capa: String) -> float:
 		"fondo":
 			db = NIVEL + (ESPERA if fase == 0 else 0.0)
 		"pulso":
-			db = NIVEL if fase >= 1 else APAGADA
+			db = NIVEL if fase >= 1 and (pulso_hasta == 0 or fase < pulso_hasta) else APAGADA
 		"furia":
 			db = NIVEL if fase >= 2 else APAGADA
 		"tercera":

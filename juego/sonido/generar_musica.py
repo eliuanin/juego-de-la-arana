@@ -1,5 +1,5 @@
 """Genera la música de los jefes, desde cero, como generar.py los sonidos (no usa grabaciones de nadie).
-Uso: python generar_musica.py [escorpion sapo mantis]   (desde juego/sonido; necesita numpy, scipy y ffmpeg)
+Uso: python generar_musica.py [escorpion sapo mantis gecko]   (desde juego/sonido; necesita numpy, scipy y ffmpeg)
 
 Cada jefe tiene un tema hecho de capas que duran lo mismo y se repiten sin corte (el eco del final ya
 está sumado al principio). musica.gd las hace sonar todas juntas, siempre en el mismo punto, y sube o
@@ -9,7 +9,7 @@ baja cada una según cómo va la pelea:
   furia    en la segunda fase
   tercera  en la tercera fase (solo el escorpión tiene)
 Los tambores de la música son de otro tono y otro color que los que avisan un ataque (el tambor del
-sapo, las pinzas del escorpión, las hoces de la mantis), para que no se confundan con ellos.
+sapo, las pinzas del escorpión, las hoces de la mantis, los chasquidos del gecko), para que no se confundan con ellos.
 Se guardan en musica/<jefe>_<capa>.ogg."""
 import os, sys, subprocess, tempfile, wave, zlib
 import numpy as np
@@ -592,7 +592,179 @@ def mantis():
     return capas, dict(sala=3.4, brillo=3600)
 
 
-TEMAS = {'escorpion': escorpion, 'sapo': sapo, 'mantis': mantis}
+# ---- Yamori, el Último Centinela
+# Un gecko soldado que sigue de guardia porque nadie le avisó que la guerra terminó. Su puesto, de noche:
+# la luna entra por la ventana redonda desde la que mira la puerta de la casa, el tablero de pasar lista
+# tiene todas las tablitas dadas vuelta menos la suya, la armadura de un compañero está sentada vacía,
+# las lanzas nadie las vino a buscar, y las noches las fue contando de a cinco hasta que se acabó la pared.
+# Pelea con el farol de papel colgado de la cola. En la segunda fase se le caen el casco y la armadura, la
+# cola pelea sola con el farol (la única luz) y él ataca desde la oscuridad, avisando con chasquidos.
+# La música es una marcha para un ejército de uno. Va en cinco por compás, como contaba las noches (el
+# quinto golpe es la raya que cruza), en la escala ritsu de la música de la corte (D E G A B): la flauta
+# fue lleva el tema, el tambor grande marca el paso, la armadura suena con cada paso y la caracola de
+# guerra llama. El órgano de boca (shō) es la luna. Ningún chasquido: los suyos avisan sus ataques.
+# En la segunda fase la marcha se desarma (musica.gd: pulso_hasta = 2): el tambor pierde la cuenta, el
+# kokyū (violín de tres cuerdas) llora el tema en hirajōshi (D E F A Bb), la caracola se queda sin aire
+# y una nota fina que tiembla es la llama del farol.
+
+def fue(notas, pulso):
+    """flauta de caña travesera (ryūteki): aguda, casi sin vibrato, el golpe de aire al empezar"""
+    x = soplo(notas, pulso, aire_=.17, vibrato=.0035, armonicos=(1, .34, .15, .07, .03), muraiki=.6, glisa=.022)
+    return banda(x, 450, 9000)
+
+
+def caracola(notas, fuerza=1.):
+    """horagai, la caracola de guerra: labios que zumban, sube al empezar y cae cuando se acaba el aire.
+    notas: (nota, segundos), seguidas y ligadas"""
+    dur = sum(d for _, d in notas) + .25
+    t = T(dur); f = np.zeros(len(t)); i = 0
+    for nombre, d in notas:
+        j = min(len(t), i + int(SR * d)); f[i:] = hz(nombre); i = j
+    a = 1 - np.exp(-1 / (.05 * SR)); f = signal.lfilter([a], [1, a - 1], f, zi=[f[0] * (1 - a)])[0]
+    f *= 1 - .08 * np.exp(-t / .07)                                       # entra de abajo
+    f *= 1 - .16 * np.clip((t - (dur - .45)) / .45, 0, 1) ** 2            # se le acaba el aire
+    f *= 1 + .004 * banda(ruido(dur), None, 6) * 12                      # el pulso de quien sopla
+    fase = 2 * np.pi * np.cumsum(f) / SR
+    x = sum(np.sin(k * fase) / k ** .75 for k in range(1, 15))
+    x = np.tanh(x * 1.6) * (1 + .22 * np.sin(2 * np.pi * 27 * t + .4 * np.sin(2 * np.pi * 3 * t)))
+    x = banda(x, 130, 2600) + .5 * banda(x, 500, 1100)
+    x += banda(ruido(dur), 300, 2200) * .05
+    return unir_(x) * sube_baja(t, .1, .35, dur) * fuerza
+
+
+def unir_(x): return x / (np.max(np.abs(x)) + 1e-9)
+
+
+def en_vuelta(hacer, p, cruce=1.5):
+    """un sonido tenido tan largo como la pista que se cierra sin salto: se hace un poco más largo y lo
+    que sobra se funde con el principio. hacer(dur) devuelve el sonido"""
+    x = hacer(p.largo + cruce); k = int(SR * cruce)
+    y = x[:p.n].copy(); entra = np.linspace(0, 1, k)
+    y[:k] = y[:k] * entra + x[p.n:p.n + k] * (1 - entra)
+    return y
+
+
+def sho(notas, dur, sube=2.5, baja=2.5):
+    """el órgano de boca de la corte: un racimo de lengüetas que se enciende con el aliento y bate"""
+    t = T(dur); x = np.zeros(len(t))
+    for nombre in notas:
+        f = hz(nombre)
+        for k, v in ((1, 1), (2, .45), (3, .3), (4, .16), (5, .1), (6, .06)):
+            for c in (-3.5, 3.5):
+                x += v * np.sin(2 * np.pi * f * k * 2 ** (c / 1200) * t + al(0, 6.28))
+    x *= 1 + .05 * np.sin(2 * np.pi * .23 * t)
+    x += banda(ruido(dur), 1500, 6000) * .03 * len(notas)
+    return x / len(notas) / 2 * sube_baja(t, sube, baja, dur) ** 1.6
+
+
+def odaiko(fuerte=1., f=56):
+    """el tambor grande de la marcha, con mazo blando: hondo y redondo, sin chasquido"""
+    d = 1.7; t = T(d)
+    x = parche(f * al(.98, 1.02), d, 3.2, 1.35, .05, 420) + banda(ruido(d), 35, 180) * cae(t, 12, .004) * .25
+    return x * np.minimum(1, t / .004) * fuerte
+
+
+def kozane(fuerte=1.):
+    """las láminas de la armadura que suenan con cada paso: un roce de laca y cordón, no un golpe"""
+    d = .3; t = T(d)
+    x = granos(d * .6, 22, 1400, 4200, 380)[:len(t)]
+    x = np.pad(x, (0, len(t) - len(x)))
+    x += modos(d, [(930, .5, 26), (1480, .35, 32), (2210, .2, 40)]) * .3
+    return banda(x, 700, 5000) * np.minimum(1, t / .025) * fuerte
+
+
+def kokyu(notas, pulso):
+    """el violín de tres cuerdas, con arco: nasal y quebrado, se desliza de nota a nota"""
+    x = soplo(notas, pulso, aire_=.05, vibrato=.016, armonicos=(1, .8, .62, .5, .4, .3, .24, .17, .12, .08, .05),
+              muraiki=.04, glisa=.16)
+    return banda(x, 220, 4200)
+
+
+def llama(nota, dur):
+    """la llama del farol: una nota finita que tiembla y se achica, nunca quieta"""
+    t = T(dur); f = hz(nota)
+    tiembla = .55 + .45 * np.tanh(banda(ruido(dur), None, 7) * 40)
+    x = (np.sin(2 * np.pi * f * t) + .25 * np.sin(2 * np.pi * 2 * f * t + 1)) * tiembla
+    x += g.aire(dur, 900, 1.3, 1.) * .04 * tiembla
+    return x * sube_baja(t, .05, .05, dur)
+
+
+CENTINELA = [(0, 1, 'D5', 1), (1, .5, 'E5', .85), (1.5, .5, 'G5', .9), (2, 2, 'A5', 1), (4, .5, 'B5', .95), (4.5, .5, 'A5', .85),
+             (5, 1.5, 'G5', .95), (6.5, .5, 'E5', .8), (7, 2, 'D5', 1), (9, 1, 'E5', .85),
+             (10, 1, 'G5', .95), (11, 1, 'A5', .95), (12, .5, 'B5', .9), (12.5, .5, 'D6', 1), (13, 2, 'B5', .95),
+             (15, .5, 'A5', .85), (15.5, .5, 'G5', .8), (16, 1, 'E5', .9), (17, 2.6, 'D5', 1)]
+
+
+def gecko():
+    def pista(): return Pista(96, 12, 5)
+    C = 5
+    capas = {}
+
+    # fondo: el puesto de noche. La luna en el shō, el viento por los agujeros del papel, y lejos una
+    # caracola que llama a una tropa que no está
+    p = pista()
+    for c, acorde in ((0, ('D5', 'E5', 'A5', 'B5')), (4, ('E5', 'G5', 'A5', 'B5')), (8, ('D5', 'G5', 'A5', 'E6'))):
+        p.tocar(sho(acorde, 4 * C * p.pulso + 3.5, 3.5, 3.5), c * C - 1.5, vol=.22, pan=.2, eco=.55, humano=0)
+    p.poner(en_vuelta(lambda d: bordon(hz('D2'), d, 2, 5, 260), p) * (.6 + .4 * vuelta(p, p.largo / 2)), 0, .3, -.1, .3, 0)
+    viento = en_vuelta(lambda d: g.aire(d, lambda tt: 600 + 250 * np.sin(2 * np.pi * tt / p.largo * 2), 1.2, 1.), p)
+    p.poner(viento * (.3 + .7 * vuelta(p, p.largo / 4)), 0, .018, -.3, .4, 0)
+    p.tocar(caracola([('D3', 1.6), ('A3', 1.1), ('D3', 2.0)]), 7, vol=.3, pan=-.45, eco=.85)
+    p.tocar(caracola([('A2', 1.4), ('D3', 2.2)]), 37, vol=.24, pan=.45, eco=.85)
+    lejos = [(q * 2, d * 2, n, fu * .8) for q, d, n, fu in CENTINELA[:10]]
+    p.tocar(fue(lejos, p.pulso), 22, vol=.13, pan=.3, eco=.75, humano=0)
+    capas['fondo'] = p
+
+    # pulso: la marcha. El tambor en cinco (el quinto, la raya que cruza), la armadura en cada paso, la
+    # flauta con el tema y la chirimía (hichiriki) abajo. Después pasa lista: llama tres veces y no
+    # contesta nadie. Contesta la caracola, que es él: presente
+    p = pista()
+    for c in range(12):
+        lista = c in (8, 9, 10)
+        golpes = ((0, .55), (4, .3)) if lista else ((0, 1), (2, .6), (3.5, .32), (4, .95))
+        if c == 11:
+            golpes = ((0, .55), (4, 1.1), (4.5, .7))
+        for q, fu in golpes:
+            p.tocar(odaiko(fu, 50 if q == 4 else 56), c * C + q, vol=.62, pan=0, eco=.35)
+        if not lista and c != 11:
+            for q, pan in ((1, -.4), (3, .4)):
+                p.tocar(kozane(), c * C + q, vol=.22, pan=pan, eco=.25)
+    for c in (0, 4):
+        p.tocar(fue(CENTINELA, p.pulso), c * C, vol=.42, pan=-.15, eco=.4, humano=0)
+    abajo = [(q, d, n[:-1] + str(int(n[-1]) - 1), fu) for q, d, n, fu in CENTINELA]
+    p.tocar(banda(cana(abajo, p.pulso), 200, 3000), 4 * C + .03, vol=.16, pan=.25, eco=.35, humano=0)
+    for q, notas in ((40, [(0, .5, 'A5', 1), (.5, 1.3, 'G5', .9)]),
+                     (45, [(0, .5, 'B5', 1), (.5, 1.3, 'A5', .9)]),
+                     (50, [(0, .5, 'D6', 1), (.5, .4, 'B5', .85), (.9, 1.5, 'A5', .9)])):
+        p.tocar(fue(notas, p.pulso), q, vol=.4, pan=-.15, eco=.7, humano=0)
+    p.tocar(caracola([('D3', .7), ('A3', 1.5)], 1.), 55.5, vol=.42, pan=.1, eco=.55)
+    capas['pulso'] = p
+
+    # furia: sin casco ni armadura. La marcha se desarma: el tambor pierde la cuenta (5, 5, 4, 6, 3, 7...),
+    # el kokyū llora el tema, la caracola se queda sin aire, la luna se oscurece y la llama del farol tiembla
+    p = pista()
+    q = 0
+    for k, largo in enumerate((5, 5, 4, 6, 5, 3, 7, 5, 4, 6, 5, 5)):
+        p.tocar(odaiko(1.05, 52), q, vol=.62, eco=.4)
+        for b in range(1, largo - 1):
+            p.tocar(odaiko(.32, 60), q + b, vol=.62, eco=.3)
+        p.tocar(odaiko(.6, 56), q + largo - 1, vol=.62, eco=.35)
+        p.tocar(odaiko(.45, 56), q + largo - .5, vol=.62, eco=.35)
+        q += largo
+    k1 = [(0, 3, 'A4', .9), (3, 1, 'Bb4', .85), (4, 4, 'A4', 1), (8, 1.5, 'F4', .85), (9.5, .5, 'E4', .7), (10, 6, 'D4', 1)]
+    k2 = [(0, 2, 'D5', .9), (2, 1, 'E5', .8), (3, 2, 'F5', 1), (5, 3, 'E5', .9), (8, 2, 'D5', .85), (10, 1, 'Bb4', .8), (11, 5, 'A4', 1)]
+    k3 = [(0, 1, 'D5', .9), (1, .5, 'E5', .8), (1.5, .5, 'F5', .9), (2, 3, 'A5', 1), (5, 1.5, 'F5', .9), (6.5, .5, 'E5', .75), (7, 7, 'D5', 1)]
+    for q, notas in ((0, k1), (20, k2), (40, k3)):
+        p.tocar(kokyu(notas, p.pulso), q + .5, vol=.36, pan=-.2, eco=.5, humano=0)
+    p.tocar(caracola([('D3', .6), ('A3', .35), ('G3', 1.1)], .9), 16, vol=.3, pan=.45, eco=.7)
+    p.tocar(caracola([('A2', .5), ('D3', .4), ('C3', 1.2)], .9), 36, vol=.28, pan=-.45, eco=.7)
+    p.poner(en_vuelta(lambda d: sho(('D5', 'Eb5', 'A5', 'Bb5'), d, .01, .01), p, 3.), 0, .14, .1, .5, 0)
+    p.poner(en_vuelta(lambda d: llama('D6', d), p, 2.), 0, .07, .35, .45, 0)
+    p.poner(en_vuelta(lambda d: bordon(hz('D1'), d, 2, 4, 180), p) * (.4 + .6 * vuelta(p, p.largo / 3)), 0, .4, 0, .3, 0)
+    capas['furia'] = p
+    return capas, dict(sala=2.6, brillo=4400)
+
+
+TEMAS = {'escorpion': escorpion, 'sapo': sapo, 'mantis': mantis, 'gecko': gecko}
 ## Qué tan fuerte queda todo junto (de 0 a 1): el volumen en el juego se ajusta en musica.gd.
 NIVEL = .8
 ## Cuánto más fuerte que el fondo se oye cada capa, en decibeles (medido como se oye, no por el pico).
