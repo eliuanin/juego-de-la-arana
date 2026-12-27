@@ -66,8 +66,10 @@ A media vida se le cae la máscara, se le desata el obi y abre la capucha. Deja 
 | cobra | cerca, o colgada | picada, picada, pausa, picada fuerte |
 | cintas | cerca o a media distancia, o colgada | una punta del obi, la otra, picada |
 | persecucion | media distancia o lejos | embestida, y el cuerpo que le pasó al lado le pega de costado (se salta) |
-| campana | lejos | campana arrojada (desviada le vuelve y le saca 40), embestida, caída roja a lo largo (dash al costado) |
+| caida | lejos | embestida, caída roja a lo largo (dash al costado) |
 | abrazo | con menos de un cuarto de la vida | cinta, cinta, cabeza a ras, abrazo rojo |
+
+Cada tres combos (`DESCANSA_CADA`) vuelve a la campana, le da la vuelta y descansa dos segundos con la cabeza en el piso, jadeando: ahí se le pega gratis (pedido de DrSaper, en lugar de la campana arrojada). Un campanazo grave avisa que se echó.
 
 La cola le queda muy lejos de la cabeza cuando está desenrollada: por eso acá no hay coletazos. `latigo_en` y `latigo_va` (en `cuerpo_serpiente.gd`) son el cuerpo que pega de costado; `retroceder()` la echa para atrás por su huella; `limite` es el vidrio.
 

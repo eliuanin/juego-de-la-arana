@@ -1,7 +1,7 @@
 extends SceneTree
 ## Cada combo de Kiyohime, con la araña quieta y contestando: que toque, que se desvíe, y qué le pasa a ella.
 ## godot --headless --path juego --fixed-fps 60 --script res://jefes/serpiente/pruebas/probar_pelea_serpiente.gd [-- parte]
-## Partes: piso, combos, techo, abrazo, turnos, larga, cambio, furia, furia_techo, furia_larga. Sin parte, todas.
+## Partes: piso, combos, techo, abrazo, turnos, larga, cambio, furia, furia_techo, campana, furia_larga. Sin parte, todas.
 
 var fallas := 0
 var e: Node3D
@@ -252,7 +252,7 @@ func _cambio() -> void:
 	_ver("y muere", ella.estado == "muerta" and ella.modelo.cuerpo.cabeza.origin.y < 2.0, ella.estado)
 
 
-const DONDE2 := {"cobra": Vector3(3, 0, 12), "cintas": Vector3(-6, 0, 18), "persecucion": Vector3(10, 0, 24), "campana": Vector3(-8, 0, 34), "abrazo": Vector3(2, 0, 16)}
+const DONDE2 := {"cobra": Vector3(3, 0, 12), "cintas": Vector3(-6, 0, 18), "persecucion": Vector3(10, 0, 24), "caida": Vector3(-8, 0, 32), "abrazo": Vector3(2, 0, 16)}
 
 
 func _furia() -> void:
@@ -263,11 +263,44 @@ func _furia() -> void:
 		_ver("%s le pega a la que se queda quieta" % cual, c.golpes >= golpes.size() - 1, c)
 		c = await _hacer(cual, "F", DONDE2[cual])
 		_ver("  y se desvía entero", c.F == golpes.size() - rojos and c.golpes == rojos, c)
-		if cual == "campana":
-			_ver("  la campana desviada le vuelve", c.saca <= -30.0, c)
 		if rojos:
 			c = await _hacer(cual, "dash", DONDE2[cual])
 			_ver("  y lo rojo se esquiva con un dash, y vale", c.rojo == 1, c)
+
+
+## Cada tanto vuelve a la campana, y se queda dos segundos con la cabeza en el piso, desde donde esté.
+func _campana() -> void:
+	for donde: Vector3 in [Vector3(0, 0, 14), Vector3(24, 0, 30), Vector3(-24, 0, 20)]:
+		await _armar(donde)
+		await _enfurecer(donde)
+		for i in 360:
+			await physics_frame
+		ella._van = Kiyohime.DESCANSA_CADA
+		ella.ataca = true
+		while ella.estado == "ronda":
+			await physics_frame
+		_ver("después de unos combos vuelve a la campana", ella.estado == "vuelve", ella.estado)
+		var tarda := 0
+		while ella.estado == "vuelve":
+			await physics_frame
+			tarda += 1
+		_ver("  llega en %.1f s" % (tarda / 120.0), tarda < 120 * 5, tarda)
+		var quieta := 0
+		var cerca := 0.0
+		var vida := ella.vida.actual
+		while ella.estado == "descanso":
+			await physics_frame
+			var o := ella.modelo.cuerpo.cabeza.origin
+			quieta += int(o.y < 1.7)
+			cerca = maxf(cerca, Vector2(o.x, o.z).length())
+			if quieta == 30:
+				arana.colocar(ella.boca() * Vector3(1, 0, 1) + Vector3(2.6, 0, -1.5))
+				arana.rotation.y = -PI / 2
+				arana.katana.atacar()
+		_ver("  descansa unos dos segundos, con la cabeza abajo", quieta > 200 and quieta < 280, quieta / 120.0)
+		_ver("  al lado de la campana", cerca < 17.0, cerca)
+		_ver("  le entran los cortes", vida - ella.vida.actual > 4.0, vida - ella.vida.actual)
+		_ver("  y sigue la pelea", ella.estado == "ronda", ella.estado)
 
 
 func _furia_techo() -> void:
@@ -338,7 +371,7 @@ func _puntos_de(malla: MeshInstance3D) -> Array:
 
 ## Que muerda el piso sin atravesarlo, y que la capucha tampoco se hunda.
 func _piso() -> void:
-	for cual: String in ["desprecio", "leyenda", "cobra", "persecucion", "campana", "abrazo"]:
+	for cual: String in ["desprecio", "leyenda", "cobra", "persecucion", "caida", "abrazo"]:
 		var furiosa := cual in DONDE2
 		await _armar(DONDE2[cual] if furiosa else DONDE[cual])
 		if furiosa:
@@ -363,7 +396,7 @@ func _piso() -> void:
 func _probar() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["piso", "combos", "techo", "abrazo", "turnos", "larga", "cambio", "furia", "furia_techo", "furia_larga"]
+		partes = ["piso", "combos", "techo", "abrazo", "turnos", "larga", "cambio", "furia", "furia_techo", "campana", "furia_larga"]
 	for p in partes:
 		await call("_" + p)
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
