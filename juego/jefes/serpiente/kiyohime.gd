@@ -602,8 +602,10 @@ func dejarse_rematar() -> void:
 ## El punto más cercano donde le entra el cuerpo sin tocar el vidrio. Todo en sus ejes, visto de arriba.
 func adentro(p: Vector2, borde := 2.4) -> Vector2:
 	var zona := Terrario.INTERIOR
-	return Vector2(clampf(p.x, zona.position.x - position.x + borde, zona.end.x - position.x - borde),
-			clampf(p.y, zona.position.z - position.z + borde, zona.end.z - position.z - borde))
+	var cabe := Rect2(zona.position.x, zona.position.z, zona.size.x, zona.size.z).grow(-borde)
+	if fase == 2 and get_tree().get_first_node_in_group("terrario") is ArenaSerpiente:  # suelta, tampoco pasa por las columnas
+		cabe = cabe.intersection(ArenaSerpiente.CUERPO)
+	return p.clamp(cabe.position - Vector2(position.x, position.z), cabe.end - Vector2(position.x, position.z))
 
 
 ## Dónde puede hacer el anillo: sin tocar el vidrio, ni pisar lo que queda enroscado.

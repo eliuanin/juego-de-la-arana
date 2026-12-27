@@ -9,6 +9,8 @@ extends Arena
 const CAMPANA := Vector3(0, 0, -20)
 ## Hasta dónde el piso está libre: x, z, ancho y fondo.
 const LIBRE := Rect2(-30, -13, 60, 39)
+## Por dónde le entra el cuerpo cuando suelta la campana, sin atravesar columnas: x, z, ancho y fondo.
+const CUERPO := Rect2(-29, -26, 58, 53)
 ## El foco de la lámpara, y el charco de luz que deja en el piso: el centro y el radio.
 const FOCO := Vector3(0, 15.9, -20)
 const CHARCO := Vector3(0, 0, -15)
