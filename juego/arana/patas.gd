@@ -474,7 +474,7 @@ func _girar(hueso: int, giro: Basis) -> void:
 # ---- katana: los dos brazos van a donde está el mango
 
 func _empunar(katana: Transform3D) -> void:
-	esqueleto.set_bone_pose(_katana, _desde_cuerpo * katana * esqueleto.get_bone_global_rest(_katana))
+	esqueleto.set_bone_pose(_katana, _desde_cuerpo * katana * KatanaArana.agrandada() * esqueleto.get_bone_global_rest(_katana))
 	var torso := esqueleto.global_transform * esqueleto.get_bone_pose(_cuerpo) * _desde_cuerpo
 	katana_en_mundo = torso * katana
 	for p in brazos:

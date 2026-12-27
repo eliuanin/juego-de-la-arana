@@ -285,7 +285,7 @@ func _posar_katana(cuerpo: Transform3D) -> void:
 		if _suelta >= KATANA_DURA and not _katana_sono:
 			_katana_sono = true
 			Sonidos.tocar(arana, "guardia", -9.0, 0.8)
-	_huesos.set_bone_pose(_patas._katana, _patas._desde_cuerpo * pose.affine_inverse() * en_mundo * _huesos.get_bone_global_rest(_patas._katana))
+	_huesos.set_bone_pose(_patas._katana, _patas._desde_cuerpo * pose.affine_inverse() * en_mundo * KatanaArana.agrandada() * _huesos.get_bone_global_rest(_patas._katana))
 	_patas.katana_en_mundo = en_mundo
 	arana.katana.despues_de_mover(en_mundo)
 
