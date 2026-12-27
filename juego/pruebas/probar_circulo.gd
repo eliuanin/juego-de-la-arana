@@ -85,7 +85,7 @@ func _probar() -> void:
 	await _a_la_cueva()
 
 	var portales := current_scene.get_node("Terrario/Portales").get_children()
-	_ver("hay un portal por jefe, y solo a Kiyohime le falta la estatua", portales.size() == 5 and portales.all(func(p: PortalJefe) -> bool: return (p.estatua != null) == (p.name != &"Kiyohime")))
+	_ver("hay un portal por jefe, con su estatua", portales.size() == 5 and portales.all(func(p: PortalJefe) -> bool: return p.estatua != null))
 	for i in portales.size():
 		for j in i:
 			if portales[i].estatua and portales[j].estatua:

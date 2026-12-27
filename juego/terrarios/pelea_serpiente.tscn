@@ -15,6 +15,7 @@ jefe = NodePath("Kiyohime")
 nombre = "Kiyohime, la Guardiana de la Campana"
 nombre_propio = true
 barra = 0
+trofeo = "serpiente"
 afuera_desde = Vector3(40, 26, 62)
 afuera_mira = Vector3(0, 4, -8)
 
