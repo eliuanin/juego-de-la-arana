@@ -204,6 +204,24 @@ def cinta(P, ancho, n, pliegue, hueso, largo_uv=.62):
     for i in (0, -1): P.append(Pieza(np.stack([V[0][i], V[1][i]], 0), grilla(2, k, i == 0), np.tile([.1, .02], (2 * k, 1)), {h: np.tile(x.reshape(n, k)[i], 2) for h, x in w.items()}))
     return P
 
+# de cada par de tiras: cuántas hileras de huesos, cada cuánto, cómo se llaman, y la mitad del ancho (fruncida en el nudo, suelta en el borde)
+TIRAS = {'punta': (20, .80, 'orilla', [.30, .52, .74, .84, .92, 1.04]), 'cinta': (9, .60, 'borde', [.24, .40, .54, .60, .66, .74])}
+def media_tira(que, t): return np.interp(t, [0, .06, .16, .35, .7, 1], TIRAS[que][3])
+def base_tira(que, s): return np.array([s * .35, medidas(LAZO)[1] + .16, -LAZO]) if que == 'punta' else base_mono() + [s * .20, -.10, -.22]
+def tela(que, s, l):
+    """una tira del obi, estirada para el costado. Tres hileras de huesos: el medio y las dos orillas, que el juego deja caer y flamear"""
+    N, tramo, orilla, _ = TIRAS[que]; n, k = 6 * N + 1, 17; t = np.linspace(0, 1, n); b = np.linspace(-1, 1, k); T, B = np.meshgrid(t, b, indexing='ij'); an = media_tira(que, T); L = N * tramo
+    x = L * T + .60 * B * suave(T, .86, 1); z = an * B                                                  # el borde, cortado al sesgo
+    y = (.12 * campana(T, 0, .08) + .045 * (1 - .6 * T)) * np.sin(B * 8.5 + .6 + .9 * np.sin(L * T * .7)) * (1 - B ** 4) + .10 * np.abs(B) ** 3 * np.sin(L * T * 2.5 + B * 1.8) * suave(T, .06, .25)
+    g = .030 * (1 - B ** 8) + .010; o = base_tira(que, s); pone = lambda y: np.stack([s * x, y, z], -1) + o; V = [pone(y + g), pone(y - g)]; uv = np.stack([L * T / 1.6, B * .5 + .5], -1)
+    q = np.clip(T * N - .5, 0, N - 1); i = np.minimum(q.astype(int), N - 2); f = suave(q - i, 0, 1); e = suave(np.abs(B), .08, 1); W = {}
+    for j in range(N):
+        w = np.where(i == j, 1 - f, 0) + np.where(i == j - 1, f, 0); W[f'{que}{j:02d}_{l}'] = w * (1 - e)
+        for c, sg in (('a', 1), ('b', -1)): W[f'{orilla}{j:02d}_{l}{c}'] = np.where(B * sg > 0, w * e, 0)
+    R = [Pieza(V[0], grilla(n, k, s < 0), uv, {h: w.ravel() for h, w in W.items()}), Pieza(V[1], grilla(n, k, s > 0), uv, {h: w.ravel() for h, w in W.items()})]
+    for c in (0, -1): R.append(Pieza(np.stack([V[0][:, c], V[1][:, c]], 1), grilla(n, 2, (c == 0) == (s > 0)), np.tile([.1, .02], (2 * n, 1)), {h: np.repeat(w[:, c], 2) for h, w in W.items()}))
+    for c in (0, -1): R.append(Pieza(np.stack([V[0][c], V[1][c]], 0), grilla(2, k, (c == -1) == (s > 0)), np.tile([.1, .02], (2 * k, 1)), {h: np.tile(w[c], 2) for h, w in W.items()}))
+    return R
 def base_mono(): return np.array([0, medidas(NUDO)[1] + .42, -NUDO - .15])
 def mono():
     B = base_mono(); P = []; Y = np.array([0, .98, -.20]); Z = np.array([0, .20, .98]); X = np.array([1., 0, 0]); en = lambda q: [B + X * p[0] + Y * p[1] + Z * p[2] for p in q]
@@ -212,13 +230,10 @@ def mono():
     for s, l in ((1, 'L'), (-1, 'R')):
         def h(t, l=l): f = 1 - np.abs(2 * t - 1); a1, a2 = suave(f, .05, .30), suave(f, .45, .85); return {'nudo': 1 - a1, f'ala1_{l}': a1 * (1 - a2), f'ala2_{l}': a1 * a2}
         P += cinta(en([(s * .15, .10, .16), (1.35 * s, .82, .52), (2.65 * s, 1.42, .44), (3.28 * s, 1.02, .02), (2.72 * s, .44, -.40), (1.35 * s, .16, -.42), (s * .15, -.06, -.12)]), [Y * .46 - X * .10 * s, Y * .80 - X * .22 * s, Y * .98 - X * .30 * s, Y * 1.0 - X * .28 * s, Y * .94 - X * .22 * s, Y * .74 - X * .15 * s, Y * .44], 72, lambda t: .10 * campana(t, 0, .16) + .10 * campana(t, 1, .16) + .018, h)
-        def h2(t, l=l): a1, a2, a3 = suave(t, .02, .22), suave(t, .30, .52), suave(t, .60, .82); return {'nudo': 1 - a1, f'cinta1_{l}': a1 * (1 - a2), f'cinta2_{l}': a1 * a2 * (1 - a3), f'cinta3_{l}': a1 * a2 * a3}
-        P += cinta(COLGANTE(s), [X * .42 + Z * .1 * s, X * .60 + Y * .16 * s, X * .68 + Y * .2 * s, X * .74 + Y * .22 * s], 46, lambda t: .09 * campana(t, 0, .25) + .02, h2)
+        P += tela('cinta', s, l)
     n, k = 18, 30; t, a = np.meshgrid(np.linspace(0, np.pi, n), np.linspace(0, 2 * np.pi, k), indexing='ij'); c = lambda x: np.sign(x) * np.abs(x) ** .75; pl = 1 + .05 * np.sin(np.cos(a) * 9)
     v = np.stack([c(np.sin(t) * np.cos(a)) * .50 * pl, c(np.cos(t)) * .66, c(np.sin(t) * np.sin(a)) * .48 * pl], -1).reshape(-1, 3); P.append(Pieza(B + v[:, :1] * X + v[:, 1:2] * Y + v[:, 2:] * Z + Z * .05, grilla(n, k), np.stack([a / np.pi, t / np.pi], -1), 'nudo'))
     return P
-def COLGANTE(s):
-    B = base_mono(); return [B + np.array(p) for p in ((s * .1, -.05, -.15), (s * .85, -.35, -.5), (s * 1.45, -1.5, -.62), (s * 1.75, -2.9, -.60), (s * 1.95, -4.3, -.50))]
 
 
 # ---------- la fase 2: la capucha de cobra y las puntas del obi ----------
@@ -239,18 +254,12 @@ def capucha():
         for s, l in ((1, 'L'), (-1, 'R')): W[f'capa{h[1:]}_{l}'] = np.where(x * s > BISAGRA, w, 0)
     return Pieza(cerrada, grilla(n, len(U), True), uv, W), abierta
 
-PUNTAS, TRAMO = 14, 1.15                                                # huesos de cada punta, y cuánto mide cada uno
 LAZO = 12.35                                                            # dónde está atada
-def base_punta(s): return np.array([s * .35, medidas(LAZO)[1] + .16, -LAZO])
 def puntas():
     P = [atadura(LAZO + q, .17) for q in (-.42, .42)]; P[0].uv[:] = P[1].uv[:] = [.1, .02]
     m = np.linspace(LAZO - .42, LAZO + .42, 10); k = 57; a = np.linspace(0, 2 * np.pi, k); A, M = np.meshgrid(a, m); w, hu, hd = (x[:, None] for x in medidas(m)); x, y = seccion(A, w, hu, hd); q = (M - m[0]) / (m[-1] - m[0]); d = nz(np.stack([x, y], -1)); sale = .13 + .03 * np.sin(q * 12 + 2 * np.sin(A * 2))
     P.append(Pieza(np.stack([x + d[..., 0] * sale, y + d[..., 1] * sale, -M], -1), grilla(len(m), k, True), np.stack([A / (2 * np.pi) * 6, q], -1), de_vertebras(M.ravel())))
-    for s, l in ((1, 'L'), (-1, 'R')):
-        b = base_punta(s); X, Z = np.array([s * 1., 0, 0]), np.array([0, 0, 1.]); L = PUNTAS * TRAMO
-        def h(t, l=l):
-            q = np.clip(t * PUNTAS - .5, 0, PUNTAS - 1); i = np.minimum(q.astype(int), PUNTAS - 2); f = suave(q - i, 0, 1); return {f'punta{j:02d}_{l}': np.where(i == j, 1 - f, 0) + np.where(i == j - 1, f, 0) for j in range(PUNTAS)}
-        P += cinta([b + X * L * q for q in np.linspace(0, 1, 8)], [Z * q for q in (.34, .60, .66, .68, .68, .68, .66, .60)], 84, lambda t: .10 * campana(t, 0, .07) + .025, h)
+    for s, l in ((1, 'L'), (-1, 'R')): P += tela('punta', s, l)
     n, k = 14, 24; t, a = np.meshgrid(np.linspace(0, np.pi, n), np.linspace(0, 2 * np.pi, k), indexing='ij'); v = np.stack([np.sin(t) * np.cos(a) * .55, np.cos(t) * .34, np.sin(t) * np.sin(a) * .52], -1).reshape(-1, 3) + [0, medidas(LAZO)[1] + .22, -LAZO]
     P.append(Pieza(v, grilla(n, k), np.stack([a / np.pi, t / np.pi], -1), de_vertebras(-v[:, 2]))); return P
 
@@ -262,10 +271,12 @@ def huesos():
     for i in range(VERTEBRAS): m = VERTEBRA + i * PASO; H.append((f'v{i:02d}', (0, 0, -m), (0, 0, -m + .8), 'raiz'))
     B = base_mono(); H.append(('nudo', B, B + [0, .6, 0], f'v{round((NUDO - VERTEBRA) / PASO):02d}'))
     for s, l in ((1, 'L'), (-1, 'R')):
-        H += [(f'ala1_{l}', B + [.15 * s, 0, 0], B + [1.7 * s, .75, -.1], 'nudo'), (f'ala2_{l}', B + [1.7 * s, .75, -.1], B + [3.2 * s, 1.0, -.2], f'ala1_{l}')]; C, _ = curva(COLGANTE(s), 41); a = 'nudo'
-        for i, (p, q) in enumerate(((3, 15), (15, 28), (28, 40))): H.append((f'cinta{i + 1}_{l}', C[p], C[q], a)); a = f'cinta{i + 1}_{l}'
+        H += [(f'ala1_{l}', B + [.15 * s, 0, 0], B + [1.7 * s, .75, -.1], 'nudo'), (f'ala2_{l}', B + [1.7 * s, .75, -.1], B + [3.2 * s, 1.0, -.2], f'ala1_{l}')]
         for i in range(10): b = np.array([s * BISAGRA, 0, -(VERTEBRA + i)]); H.append((f'capa{i:02d}_{l}', b, b + [s * 1.5, 0, 0], 'raiz'))
-        for i in range(PUNTAS): b = base_punta(s) + [s * TRAMO * i, 0, 0]; H.append((f'punta{i:02d}_{l}', b, b + [s * TRAMO * .9, 0, 0], 'raiz'))
+        for que, (N, tramo, orilla, _) in TIRAS.items():
+            for i in range(N):
+                b = base_tira(que, s) + [s * tramo * i, 0, 0]; H.append((f'{que}{i:02d}_{l}', b, b + [s * tramo * .9, 0, 0], 'raiz'))
+                for c, sg in (('a', 1), ('b', -1)): q = b + [0, 0, sg * media_tira(que, i / N)]; H.append((f'{orilla}{i:02d}_{l}{c}', q, q + [s * tramo * .9, 0, 0], 'raiz'))
     return [(n, np.array(a, float), np.array(b, float), p) for n, a, b, p in H]
 
 

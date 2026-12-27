@@ -8,12 +8,13 @@ const ARRIMA := 9.0
 const RAPIDO := 44.0
 const ACELERA := 130.0
 const CINTA_GORDA := 0.35
+## Cuánto después que el nudo llega la punta de la cinta, en segundos.
+const CINTA_TARDA := 0.13
 const CABEZA_GORDA := 0.95
 const CUERPO_GORDO := 0.75
 ## Cuánto antes y cuánto después de ella barren la cinta y la cabeza, en radianes.
 const BARRE := Vector2(1.9, 1.2)
 
-var _angulo_va := 0.0
 var _por := 0.0
 var _lado := 1.0
 var _largo := 12.0
@@ -98,13 +99,18 @@ func _latiguear(g: Dictionary, delta: float, arana: Arana) -> bool:
 	if falta > 0.25:
 		_acercar(ella, 13.0, falta, 99.0, delta)
 	_alzada(delta, ella, 7.5)
-	_angulo_va = _barrido(falta, AtaquesKiyohime.CINTA_VIENE, AtaquesKiyohime.CINTA_SIGUE, g.va)
-	if falta < AtaquesKiyohime.CINTA_VIENE + 0.35:
+	if falta < AtaquesKiyohime.CINTA_VIENE + 0.55:
 		var lado: float = g.va
-		jefe.modelo.puntas[cual] = func(u: float) -> Vector3:
-			var a := _angulo_va - lado * 0.5 * u * u  # la punta llega tarde
+		var toca := (_largo - 2.0) / _largo  # la parte que le llega a ella: esa pasa justo cuando dice "a"
+		jefe.modelo.puntas[cual] = func(u: float) -> Vector3:  # un latigazo: arranca en el nudo y corre hasta la punta
+			var suya := falta + CINTA_TARDA * (u * u - toca * toca)
+			var a := _barrido(suya, AtaquesKiyohime.CINTA_VIENE, AtaquesKiyohime.CINTA_SIGUE, lado)
+			var junta := clampf(suya / AtaquesKiyohime.CINTA_VIENE, 0.0, 1.0)  # todavía recogida, ondeando en alto
+			var onda := sin(u * 8.0 + falta * 13.0) * u * (1.0 - 0.5 * u)
 			var s := smoothstep(0.0, 0.55, u)
-			return nace + Vector3(sin(a), 0, cos(a)) * _largo * u + Vector3.UP * ((_alto - nace.y) * s + 1.2 * sin(u * PI))
+			var hacia := Vector3(sin(a), 0, cos(a))
+			return (nace + hacia * _largo * u * (1.0 - 0.45 * junta) + hacia.cross(Vector3.UP) * onda * 1.6 * junta
+				+ Vector3.UP * ((_alto - nace.y) * s * (1.0 - junta) + 1.2 * sin(u * PI) + (onda * 2.2 + 3.0 * u) * junta))
 	if falta < AtaquesKiyohime.CINTA_VIENE and _una_vez("latigo %d" % _i):
 		Sonidos.tocar(jefe, "corte_cargado", 4.0, 1.25 if g.va > 0.0 else 1.1)
 	_avisar(g, falta, jefe.modelo.to_global(punta[-1]))
