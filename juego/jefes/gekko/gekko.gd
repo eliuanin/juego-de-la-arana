@@ -139,6 +139,8 @@ var combate: CombateGekko
 var cola: ColaGekko
 var _hizo := 0              # cuánto va del cambio de fase
 
+var zonas := ZonasGekko.new()
+
 @onready var vida: Vida = $Vida
 @onready var modelo: ModeloGekko = $Modelo
 @onready var postura := Postura.new(vida)
@@ -149,6 +151,8 @@ func _ready() -> void:
 	vida.golpeada.connect(_al_golpear)
 	vida.agotada.connect(_caer)
 	vida.suena = "golpe_carne"
+	add_child(zonas)
+	zonas.armar(modelo.huesos(), vida)
 	combate = CombateGekko.new(self)
 	add_child(combate)
 
@@ -190,6 +194,7 @@ func _physics_process(delta: float) -> void:
 				return
 	modelo.velocidad = velocity if adios or estado in ["ronda", "acerca", "pared", "techo", "descanso"] or combate.nombre == "pendulo" else Vector3.ZERO
 	modelo.pasar(delta)
+	zonas.pasar()
 
 
 func _comportarse(delta: float, arana: Arana) -> void:
@@ -589,6 +594,7 @@ func _soltar_la_cola() -> void:
 		_tirar_pedazo(modelo.pedazo("casco", "yelmo"), 1.0)
 		_tirar_pedazo(modelo.pedazo("armadura", "lomo"), -1.0)
 		modelo.esconder(ModeloGekko.DE_ENCIMA)
+		zonas.quitar(ZonasGekko.DE_ENCIMA)
 		_oscurecer(NOCHE)
 	elif _hizo == 1 and _t >= MUDA_COLA:
 		_hizo = 2
@@ -598,6 +604,7 @@ func _soltar_la_cola() -> void:
 		cola = ColaGekko.new(modelo)
 		get_parent().add_child(cola)
 		modelo.esconder(ModeloGekko.DE_LA_COLA)
+		zonas.quitar(ZonasGekko.DE_LA_COLA)
 		modelo.farol.prendido = false
 		modelo.a_oscuras(1.2)
 		modelo.hacer("encaja", 0.05)

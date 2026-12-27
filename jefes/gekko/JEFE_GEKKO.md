@@ -65,6 +65,7 @@ En el piso hace dos o tres ataques, se trepa y sigue desde arriba:
 - `ronda`: mordida, mordida y farolazo, que deja fuego, salvo que se lo desvíen. Si siempre se esquiva antes de tiempo, el farolazo tarda.
 - `barrida`: el farol al ras (F o saltar), dos veces. A veces la segunda viene a media altura (solo F): antes levanta la cola y el farol. La segunda deja un anillo de fuego por donde pasa el farol; si se la desvían, se apaga (`_sembrar_fuego`).
 - `embestida`: roja, dash al costado. Agazapado va a media velocidad (`lento`), para que se vea venir.
+- Dónde le entran los cortes (v1.74): `zonas_gekko.gd`, una cápsula por parte del cuerpo pegada a sus huesos (antes eran dos fijas y dejaban afuera casi toda la piel: patas, cola, casco). Si cambia el modelo, correr `probar_zonas_gekko.gd`.
 - Regla de DrSaper (v1.71): "poder hacer parry a todo menos a los ataques rojos". Rojos son solo `embestida`, `chasquidos` y `caida`: el farol, la luz que tira y los ojos se ponen rojos (`_peligro`), y en la caída también la sombra. Nada que se desvíe usa rojo.
 - `pendulo` (techo): el farol cruza tres veces, cada vez más rápido.
 - `pesca` (techo): el farol la sigue y cae dos veces. Desviarlo lo despega.

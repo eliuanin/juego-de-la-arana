@@ -383,6 +383,10 @@ func aflojar(nombre: String, cuanto: float) -> void:
 	_huesos.set_bone_pose_rotation(h, _huesos.get_bone_pose_rotation(h).slerp(_huesos.get_bone_rest(h).basis.get_rotation_quaternion(), cuanto))
 
 
+func huesos() -> Skeleton3D:
+	return _huesos
+
+
 func malla(nombre: String) -> MeshInstance3D:
 	return find_children(nombre, "MeshInstance3D", true, false)[0]
 
