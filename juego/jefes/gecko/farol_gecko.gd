@@ -64,6 +64,7 @@ func armar(huesos: Skeleton3D, papel: MeshInstance3D) -> void:
 	_luz.omni_attenuation = 0.0
 	_luz.top_level = true
 	add_child(_luz)
+	cadena.armar(huesos)
 	add_child(cadena)
 	plantar()
 

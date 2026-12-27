@@ -77,7 +77,7 @@ for o in [o for o in S.objects if o.type == 'MESH']:
     o.parent = arm; o.modifiers.new('esqueleto', 'ARMATURE').object = arm; solo(o)
     bpy.ops.object.vertex_group_limit_total(limit=4); bpy.ops.object.vertex_group_normalize_all(lock_active=False)
 
-# ---------- reposo: respira, mira para todos lados con sacudones cortos, y el farol se hamaca ----------
+# ---------- reposo: respira hondo, pasa el peso de una pata a la otra, mira para todos lados con sacudones cortos, y el farol se hamaca ----------
 N = 180; arm.animation_data_create(); ac = bpy.data.actions.new('reposo'); ac.use_fake_user = True; arm.animation_data.action = ac
 for pb in arm.pose.bones: pb.rotation_mode = 'QUATERNION'
 eul = lambda x=0., y=0., z=0.: Quaternion((0, 0, 1), z) @ Quaternion((0, 1, 0), y) @ Quaternion((1, 0, 0), x)
@@ -89,7 +89,8 @@ def mira(t):
 COLA = [.16, .42, .50, .46, .42, .36, .30]; LADO = [.05, .05, .06, .08, .10, .10, .08]
 def pose(t):
     w = 2 * math.pi * t / N; s = math.sin; g, c = mira(t); r = .5 + .5 * s(3 * w)
-    q = {'cadera': eul(.02, 0, .10), 'lomo': eul(-.05 - .012 * r, 0, -.10), 'pecho': eul(-.10 - .012 * r, 0, -.12), 'cuello': eul(-.10, 0, .02 + g * .35), 'cabeza': eul(.16 + c, .10 * g, .04 + g * .65), 'mandibula': eul(.03 * r), 'cola0': eul(.05, 0, .03), 'yelmo': eul(.02 * s(3 * w), .05 * g)}
+    v = s(2 * w)
+    q = {'cadera': eul(.02 + .015 * v, .05 * v, .10 + .07 * v), 'lomo': eul(-.05 - .035 * r, -.02 * v, -.10 - .07 * v), 'pecho': eul(-.10 - .05 * r, -.03 * v, -.12 - .05 * v + g * .15), 'cuello': eul(-.10 + .04 * r, 0, .02 + g * .35), 'cabeza': eul(.16 + c, .10 * g, .04 + g * .65), 'mandibula': eul(.03 * r), 'cola0': eul(.05, 0, .03), 'yelmo': eul(.02 * s(3 * w), .05 * g)}
     ac_ = q['cadera'] @ q['cola0']
     for i in range(Z.N_COLA): q[f'cola{i + 1}'] = eul(COLA[i] + .022 * s(w - .5 * i), 0, LADO[i] + .03 * s(w - .6 * i)); ac_ = ac_ @ q[f'cola{i + 1}']
     q['soga'] = ac_.inverted() @ eul(.10 * s(w - 1.2), .09 * s(w), 0); q['cuelga'] = eul(.05 * s(w - 1.9), .05 * s(w - .7), .25 * s(w))
@@ -106,10 +107,33 @@ def clavar(q, baja, pies={}, dobla={}):
             l = n[-1]; m, h = (f'antebrazo_{l}', f'mano_{l}') if n[0] == 'b' else (f'canilla_{l}', f'pie_{l}'); a, e, f = CAB[n], CAB[m], CAB[h]; A = lugar(p, a); la, lb = (e - a).length, (f - e).length; f = f + pies.get(h, Vector()); d = f - A; D = min(d.length, (la + lb) * .999); u = d.normalized()
             x = (la * la + D * D - lb * lb) / (2 * la * D); pol = e - A; pol = (pol - pol.dot(u) * u).normalized(); K = A + u * la * x + pol * la * math.sqrt(max(0, 1 - x * x)); q1 = (e - a).rotation_difference(K - A); q2 = (CAB[h] - e).rotation_difference(f - K)
             q[n], q[m], q[h] = Q.inverted() @ q1, q1.inverted() @ q2, q2.inverted() @ dobla.get(h, Quaternion()); G[n] = (q1, A - q1 @ a)
-def clave(t, q, baja, pies={}, dobla={}):
-    clavar(q, baja, pies, dobla); pb = arm.pose.bones['cadera']; pb.location = B['cadera'].matrix_local.to_quaternion().inverted() @ baja; pb.keyframe_insert('location', frame=t, group='cadera')
+    return G
+def bajos():
+    """los puntos que podrían tocar el piso: de cada hueso del cuerpo y de la cola, los más bajos y los de adelante"""
+    P = {}
+    for o in S.objects:
+        if o.name not in ('cuerpo', 'casco', 'armadura', 'cola'): continue
+        g = {v.index: v.name for v in o.vertex_groups}
+        for v in o.data.vertices:
+            h, w = max(((g[x.group], x.weight) for x in v.groups), key=lambda x: x[1], default=('', 0))
+            if h in TRONCO or h in LA_COLA: P.setdefault(h, []).append(v.co.copy())
+    return {h: list({min(range(len(v)), key=lambda i: v[i].dot(Vector(d))): v[min(range(len(v)), key=lambda i: v[i].dot(Vector(d)))] for d in ((0, 0, 1), (.5, 0, 1), (-.5, 0, 1), (0, .6, 1), (0, -.6, 1), (0, 1.5, 1))}.values()) for h, v in P.items()}
+TRONCO, LA_COLA = ('cadera', 'lomo', 'pecho', 'cuello', 'cabeza', 'mandibula', 'yelmo'), tuple(f'cola{i}' for i in range(Z.N_COLA + 1)); BAJOS = bajos(); PISO = .05; hundido = [0., 0.]
+def clave(t, q, baja, pies={}, dobla={}, piso=False):
+    G = clavar(q, baja, pies, dobla)
+    if piso:                                                         # lo que se mete en el piso: si es de adelante se endereza el lomo; si no, se levanta entero
+        for _ in range(12):
+            z, h, x = min((((G[h][0] @ p + G[h][1]).z, h, p) for h in TRONCO for p in BAJOS.get(h, [])), key=lambda k: k[0])
+            hundido[0] = max(hundido[0], PISO - z)
+            if z > PISO - .004: break
+            largo = -(G[h][0] @ x + G[h][1] - G['lomo'][0] @ CAB['lomo'] - G['lomo'][1]).y
+            if largo > .8: q['lomo'] = Quaternion((1, 0, 0), -(PISO - z) * .8 / largo) @ q['lomo']
+            else: baja = baja + Vector((0, 0, PISO - z))
+            G = clavar(q, baja, pies, dobla)
+        hundido[1] = max(hundido[1], PISO - min((G[h][0] @ p + G[h][1]).z for h in LA_COLA for p in BAJOS.get(h, [])))
+    pb = arm.pose.bones['cadera']; pb.location = B['cadera'].matrix_local.to_quaternion().inverted() @ baja; pb.keyframe_insert('location', frame=t, group='cadera')
     for n, k in q.items(): R = B[n].matrix_local.to_quaternion(); pb = arm.pose.bones[n]; pb.rotation_quaternion = R.inverted() @ k @ R; pb.keyframe_insert('rotation_quaternion', frame=t, group=n)
-for t in range(0, N + 1, 3): clave(t, pose(t), Vector((0, 0, -.03 + .02 * math.sin(6 * math.pi * t / N))))
+for t in range(0, N + 1, 3): clave(t, pose(t), Vector((.13 * math.sin(4 * math.pi * t / N), .05 * math.sin(4 * math.pi * t / N + 1), -.07 + .055 * math.sin(6 * math.pi * t / N))))
 
 # ---------- dos poses quietas para mirar la fase 2: él al acecho, y la cola parada sola como una cobra ----------
 def quieta(nombre, q, baja):
@@ -124,7 +148,10 @@ su['soga'] = ac_.inverted() @ eul(.14, .10, 0); quieta('cola_suelta', su, Vector
 def accion(nombre, n, como, cada=2):
     """como(t) devuelve la pose, cuánto se mueve la cadera y cuánto se corre cada mano o pie de su lugar"""
     a = bpy.data.actions.new(nombre); a.use_fake_user = True; arm.animation_data.action = a
-    for t in sorted({*range(0, n, cada), n}): clave(t, *como(t))
+    hundido[:] = 0., 0.
+    for t in sorted({*range(0, n, cada), n}): clave(t, *como(t), piso=nombre not in EN_EL_AIRE)
+    print('piso', nombre, 'se metía:', 'cuerpo %.2f cola %.2f' % tuple(hundido))
+EN_EL_AIRE = ('cuelga', 'aire', 'vuela', 'cae')
 import types, movimientos_gecko
 movimientos_gecko.armar(types.SimpleNamespace(eul=eul, accion=accion)); arm.animation_data.action = ac
 S.frame_start, S.frame_end = 0, N; S.frame_set(0)

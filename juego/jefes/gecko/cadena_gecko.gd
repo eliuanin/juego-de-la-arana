@@ -1,18 +1,24 @@
 class_name CadenaGecko
 extends Node3D
 ## La cadena que engancha el farol de Yamori a la argolla de su cola. Se mueve sola entre las dos puntas: cuelga, hace
-## panza cuando está floja y se tensa en los golpes. Los eslabones no se estiran: si el farol se aleja, salen más de la argolla.
+## panza cuando está floja y se tensa en los golpes. Los eslabones no se estiran: lo que sobra va enroscado en la cola, y al
+## tirar el farol se desenrosca y corre por la argolla, como un látigo. Al volver se enrosca de nuevo.
 ## Sigue a la cola y al farol en cualquier animación, así que al animar no hay que tocarla.
 
 ## Un eslabón: largo de punta a punta, ancho y grosor del alambre. Se enganchan uno adentro del otro, de a uno acostado y
 ## uno parado.
-const LARGO := 0.34
-const ANCHO := 0.23
-const ALAMBRE := 0.048
+const LARGO := 0.50
+const ANCHO := 0.33
+const ALAMBRE := 0.066
 const PASO := LARGO - ALAMBRE * 2.0
-const MAXIMO := 90
-const HIERRO := Color("4d4a57")
-const TINTA := 2.0
+const MAXIMO := 110
+const HIERRO := Color("6b6673")
+const TINTA := 1.5
+## Cuánta cadena hay en total. La enroscada: cuánto avanza por la cola en cada vuelta, y el radio de la cola desde la punta
+## (distancia, radio).
+const TOTAL := 13.5
+const AVANCE := 0.40
+const COLA := [[0.0, 0.17], [0.7, 0.19], [1.7, 0.29], [3.4, 0.46]]
 ## Cómo cae: en cuántos tramos se calcula, cuánto pesa, cuánto se frena, y cuánto más larga es que la distancia.
 const TRAMOS := 14
 const CAIDA := 45.0
@@ -23,6 +29,9 @@ const VUELTAS := 8
 var _puntos: Array[Vector3] = []
 var _antes: Array[Vector3] = []
 var _eslabones := MultiMesh.new()
+var _huesos: Skeleton3D
+var _tramos := []           # la cola parada, de la punta a la base: hueso, de dónde sale, para dónde va, y cuánto mide
+var _suelta := 0.0          # cuánta cadena hay afuera
 
 
 func _ready() -> void:
@@ -46,6 +55,16 @@ func _ready() -> void:
 		add_child(m)
 
 
+func armar(huesos: Skeleton3D) -> void:
+	_huesos = huesos
+	var de := huesos.get_bone_global_rest(huesos.find_bone("cola7")) * (huesos.get_bone_rest(huesos.find_bone("soga")).origin * Vector3(0, 1, 0))
+	for i in range(7, 2, -1):
+		var h := huesos.find_bone("cola%d" % i)
+		var hasta := huesos.get_bone_global_rest(h).origin
+		_tramos.append([h, de, (hasta - de).normalized(), de.distance_to(hasta)])
+		de = hasta
+
+
 ## Derecha entre las dos puntas, sin envión.
 func plantar(de: Vector3, hasta: Vector3) -> void:
 	_puntos.clear()
@@ -57,7 +76,8 @@ func plantar(de: Vector3, hasta: Vector3) -> void:
 func pasar(delta: float, de: Vector3, hasta: Vector3) -> void:
 	if not _puntos or _puntos[0].distance_to(de) > 6.0:
 		plantar(de, hasta)
-	var tramo := de.distance_to(hasta) * FLOJA / TRAMOS
+	_suelta = de.distance_to(hasta) * FLOJA
+	var tramo := _suelta / TRAMOS
 	var frena := exp(-ROCE * delta)
 	for i in range(1, TRAMOS):
 		var ahora := _puntos[i]
@@ -114,7 +134,50 @@ func _poner() -> void:
 		p = q
 		if falta > 0.0:
 			break
-	_eslabones.visible_instance_count = n
+	_eslabones.visible_instance_count = _enroscar(n)
+
+
+## Lo que no está afuera da vueltas alrededor de la cola, pegado a la argolla.
+func _enroscar(n: int) -> int:
+	if not _huesos:
+		return n
+	var poses := _tramos.map(func(t: Array) -> Transform3D: return _huesos.global_transform * _huesos.get_bone_global_pose(t[0]) * _huesos.get_bone_global_rest(t[0]).affine_inverse())
+	var s := PASO - fposmod(_suelta, PASO)
+	var antes := Vector3.INF
+	var a := 0.0            # cuánto lleva por el eje, y girado
+	var giro := 0.0
+	var k := 0
+	var hecho := 0.0
+	while s < TOTAL - _suelta and n < MAXIMO:
+		while k < _tramos.size() - 1 and a - hecho > _tramos[k][3]:
+			hecho += _tramos[k][3]
+			k += 1
+		var t: Array = _tramos[k]
+		var radio := _radio(a) + ALAMBRE * 1.1
+		var x := Vector3.UP.slide(t[2]).normalized()
+		var afuera := x * cos(giro) + x.cross(t[2]) * sin(giro)
+		var p: Vector3 = poses[k] * (t[1] + t[2] * (a - hecho) + afuera * radio)
+		var va: Vector3 = (poses[k].basis * (x.cross(t[2]) * cos(giro) - x * sin(giro) + t[2] * AVANCE / (TAU * radio))).normalized()
+		if antes.is_finite():
+			va = (p - antes).normalized()
+		var y := va
+		var z: Vector3 = (poses[k].basis * afuera).slide(y).normalized()
+		var de_canto: Vector3 = z.rotated(y, PI * 0.14 * (1.0 if n % 2 == 0 else -1.0))
+		_eslabones.set_instance_transform(n, Transform3D(Basis(y.cross(de_canto), y, de_canto), p))
+		antes = p
+		n += 1
+		s += PASO
+		var vuelta := TAU * radio
+		giro += PASO / vuelta * TAU
+		a += AVANCE * PASO / vuelta
+	return n
+
+
+func _radio(lejos: float) -> float:
+	for i in COLA.size() - 1:
+		if lejos < COLA[i + 1][0]:
+			return remap(lejos, COLA[i][0], COLA[i + 1][0], COLA[i][1], COLA[i + 1][1])
+	return COLA[-1][1]
 
 
 ## Un óvalo de alambre redondo, parado en Y.
