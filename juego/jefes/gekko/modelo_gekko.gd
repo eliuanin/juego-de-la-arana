@@ -13,16 +13,18 @@ const DE_ENCIMA := ["armadura", "casco"]
 const PIEL_OSCURA := Color(0.46, 0.50, 0.68)
 const OJOS_OSCUROS := Color(3.2, 2.35, 0.85)
 const OJOS := Color(1.15, 1.0, 0.82)
-## Cuánto avanza en una vuelta de la animación de andar, y desde qué velocidad camina.
-const VUELTA := 4.0
-const CAMINA := 0.3
-## Con estos gestos, y siempre que no camine derecho por el piso, las patas las lleva patas_gekko.gd: pisa y no se desliza.
+## Estos tramos tienen dos vértebras (lomo y lomo2): lo que se tuerce se reparte entre las dos.
+const VERTEBRAS := ["lomo", "pecho", "cuello"]
+## Cuando el lomo culebrea, cuánto se quedan quietos el pecho en su lugar y la cabeza mirando derecho.
+const PECHO_QUIETO := 0.8
+const CABEZA_QUIETA := 0.75
+## Con estos gestos las patas las lleva patas_gekko.gd: pisa y no se desliza.
 const PISA := ["", "cuelga", "acecho", "apunta", "lame"]
 ## Hasta dónde gira la cabeza para seguirla: al costado, y para arriba y abajo. Y qué tan rápido.
 const MIRA := Vector2(1.15, 0.8)
 const MIRA_RAPIDEZ := 11.0
-## Lo que arrastra cuando camina o está parado: al girar, la cola llega tarde y el lomo se curva hacia adentro; al arrancar
-## se estira y al frenar la cola sigue de largo para arriba. Es un resorte: cuánto lo mueve cada cosa, dureza, freno y tope.
+## Lo que arrastra la cola cuando camina o está parado: al girar llega tarde, al arrancar se estira y al frenar sigue de largo
+## para arriba. Es un resorte: cuánto lo mueve cada cosa, dureza, freno y tope.
 const ARRASTRE_GIRO := 0.075
 const ARRASTRE_FRENO := 0.004
 const RESORTE := 95.0
@@ -62,8 +64,11 @@ var panza := 0.0
 
 var _huesos: Skeleton3D
 var _patas: PatasGekko
+var _cuerpo := CuerpoGekko.new()
+var _cadera: int
+var _cadera_pose := Vector3.ZERO  # dónde la dejó la animación, sin lo que se le suma
+var _pecho: int
 var _animacion: AnimationPlayer
-var _cuello: int
 var _cabeza: int
 var _gesto := ""            # la animación que manda; vacío, camina o descansa
 var _vista := Vector2.ZERO
@@ -85,9 +90,11 @@ func _ready() -> void:
 	_huesos = find_children("*", "Skeleton3D", true, false)[0]
 	_animacion = find_children("*", "AnimationPlayer", true, false)[0]
 	_patas = PatasGekko.new(_huesos)
-	_cuello = _huesos.find_bone("cuello")
+	_cadera = _huesos.find_bone("cadera")
+	_cadera_pose = _huesos.get_bone_pose_position(_cadera)
+	_pecho = _huesos.find_bone("pecho2")
 	_cabeza = _huesos.find_bone("cabeza")
-	for nombre: String in ["reposo", "andar", "aire", "cuelga", "mareado"]:
+	for nombre: String in ["reposo", "aire", "cuelga", "mareado"]:
 		_animacion.get_animation(nombre).loop_mode = Animation.LOOP_LINEAR
 	_animacion.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL  # para sumarle la mirada y el farol
 	_animacion.play("reposo")
@@ -152,37 +159,57 @@ func pasar(delta: float) -> void:
 		return
 	var giro := (_frente.inverse() * global_basis).get_rotation_quaternion()
 	var gira := giro.get_angle() / delta
-	_arrastrar(delta, giro.get_euler().y / delta if gira < 12.0 else 0.0)
+	var dobla := giro.get_euler().y / delta if gira < 12.0 else 0.0
+	_arrastrar(delta, dobla)
 	_frente = global_basis
-	var ritmo := rapidez
-	if not _gesto:
-		var va := velocidad.length()
-		if va > CAMINA and global_basis.y.y > 0.9:
-			if _animacion.current_animation != "andar":
-				_animacion.play("andar", 0.08)
-			ritmo = va / VUELTA * dura("andar") * (-1.0 if velocidad.dot(global_basis.z) < -0.5 * velocidad.length() - 0.1 else 1.0)
-		elif _animacion.current_animation != "reposo":
-			_animacion.play("reposo", 0.14)
-	_animacion.advance(delta * ritmo)
+	_huesos.set_bone_pose_position(_cadera, _cadera_pose)
+	_animacion.advance(delta * rapidez)
+	_cadera_pose = _huesos.get_bone_pose_position(_cadera)
 	position = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * temblor + Vector3.UP * panza * PANZA
 	rotation.z = panza * PI
+	if not solo:
+		_cuerpo.pasar(delta, global_basis.inverse() * velocidad, dobla, _patas.apoyo, not _gesto and panza <= 0.0)
+		_culebrear(delta)
 	_doblar_cola()
 	_contrapesar(delta)
 	_serpentear(delta)
 	_mirar(delta)
 	if not solo:
-		var dobla := _patas.culebreo()
-		torcer("cadera", Vector3.UP, dobla.y)
-		torcer("lomo", Vector3.UP, -(dobla.y - dobla.x) * 0.5)
-		torcer("pecho", Vector3.UP, -(dobla.y - dobla.x) * 0.5)
-		torcer("cuello", Vector3.UP, -dobla.x * 0.7)
-		_patas.pasar(delta, _gesto in PISA and _animacion.current_animation != "andar" and panza <= 0.0)
+		_patas.pasar(delta, _gesto in PISA and panza <= 0.0)
 	if encima.is_valid():
 		encima.call()
 	_apuntar(delta)
 	farol.pasar(delta)
 	if not solo:
 		ojos.pasar(delta)
+
+
+## El lomo en ese: el pecho y la cadera giran al revés con los pasos, y al doblar la cadera llega tarde. El peso del cuerpo
+## va acá. El pecho no se corre de su lugar y la cabeza sigue derecha.
+func _culebrear(delta: float) -> void:
+	var pecho := _huesos.get_bone_global_pose(_pecho).origin
+	var cabeza := _hacia(_cabeza)
+	var paso := _patas.culebreo(delta)
+	var cadera := paso.y + _cuerpo.giro.y
+	torcer("cadera", Vector3.UP, cadera)
+	torcer("cadera", Vector3.BACK, _cuerpo.giro.z)
+	torcer("cadera", Vector3.RIGHT, _cuerpo.giro.x)
+	torcer("lomo", Vector3.UP, -(cadera - paso.x) * 0.55)
+	torcer("pecho", Vector3.UP, -(cadera - paso.x) * 0.45)
+	torcer("cola0", Vector3.UP, -paso.y * 0.8)
+	torcer("cuello", Vector3.UP, wrapf(cabeza - _hacia(_cabeza), -PI, PI) * CABEZA_QUIETA)
+	torcer("cuello", Vector3.BACK, -_cuerpo.giro.z * CABEZA_QUIETA)
+	torcer("cuello", Vector3.RIGHT, -_cuerpo.giro.x * CABEZA_QUIETA)
+	var corre := _cuerpo.lugar
+	corre.x += (pecho.x - _huesos.get_bone_global_pose(_pecho).origin.x) * PECHO_QUIETO
+	var padre := _huesos.get_bone_global_pose(_huesos.get_bone_parent(_cadera)).basis
+	_huesos.set_bone_pose_position(_cadera, _cadera_pose + padre.inverse() * corre)
+
+
+## Para qué lado mira un hueso en el piso, según cuánto giró desde que está parado.
+func _hacia(h: int) -> float:
+	var z := _huesos.get_bone_global_pose(h).basis * _huesos.get_bone_global_rest(h).basis.inverse() * Vector3.BACK
+	return atan2(z.x, z.z)
 
 
 func _arrastrar(delta: float, gira: float) -> void:
@@ -202,8 +229,6 @@ func _doblar_cola() -> void:
 	for i in range(1, 7):
 		torcer("cola%d" % i, Vector3.UP, _arrastre.x)
 		torcer("cola%d" % i, Vector3.RIGHT, _arrastre.y)
-	torcer("lomo", Vector3.UP, -_arrastre.x * 0.6)
-	torcer("pecho", Vector3.UP, -_arrastre.x * 0.6)
 
 
 ## Colgado, el cuerpo hace contrapeso con la cola.
@@ -278,10 +303,9 @@ func _mirar(delta: float) -> void:
 	_vista = _vista.lerp(meta, 1.0 - exp(-MIRA_RAPIDEZ * delta))
 	if _vista.length() < 0.01:
 		return
-	for h: Array in [[_cuello, 0.4], [_cabeza, 0.6]]:
-		var padre := _huesos.get_bone_global_pose(_huesos.get_bone_parent(h[0])).basis.orthonormalized()
-		var giro := Basis(Vector3.UP, _vista.x * h[1]) * Basis(Vector3.RIGHT, _vista.y * h[1])
-		_huesos.set_bone_pose_rotation(h[0], (padre.inverse() * giro * padre).get_rotation_quaternion() * _huesos.get_bone_pose_rotation(h[0]))
+	for h: Array in [["cuello", 0.45], ["cabeza", 0.55]]:
+		torcer(h[0], Vector3.RIGHT, _vista.y * h[1])
+		torcer(h[0], Vector3.UP, _vista.x * h[1])
 
 
 ## Se pasa la lengua por el ojo: "parte" es cuánto va, de 0 a 1.
@@ -296,6 +320,13 @@ func punto_cabeza(p: Vector3) -> Vector3:
 
 ## Le gira un hueso alrededor de un eje del modelo, sobre la pose que tenga.
 func torcer(nombre: String, eje: Vector3, cuanto: float) -> void:
+	if nombre in VERTEBRAS:
+		cuanto *= 0.5
+		_torcer_hueso(nombre + "2", eje, cuanto)
+	_torcer_hueso(nombre, eje, cuanto)
+
+
+func _torcer_hueso(nombre: String, eje: Vector3, cuanto: float) -> void:
 	var h := _huesos.find_bone(nombre)
 	var padre := _huesos.get_bone_global_pose(_huesos.get_bone_parent(h)).basis.orthonormalized()
 	_huesos.set_bone_pose_rotation(h, (padre.inverse() * Basis(eje, cuanto) * padre).get_rotation_quaternion() * _huesos.get_bone_pose_rotation(h))
