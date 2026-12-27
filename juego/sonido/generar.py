@@ -691,6 +691,12 @@ def gekko_lengua():
     gluglu = .35 + .65 * np.abs(np.sin(np.pi * (9 * t + 9 * t ** 2))) ** 1.5
     return sala(sumar((_bestia(d, curva(d, (0, f), (1, f * .55)), FAUCES, .9, .8, .5, 4.5) * e * gluglu, 0, 1.), (_bestia(d, curva(d, (0, f * .5), (1, f * .3)), PECHO, 1., .4) * e, 0, .6), (granos(d, 70, 260, 1300, 110) [:len(t)] * e, 0, .75), (aire(d, 900, .9, lambda t: (t / d) ** 2) * np.minimum((d - t) / .012, 1), 0, .35)), .25, .12, 2600)
 
+@sonido('gekko', 2, .8)
+def gekko_camufla():
+    """se borra contra la pared: las escamas se le dan vuelta una por una y suelta el aire"""
+    d = 1.; t = T(d)
+    return sala(sumar((granos(d, 150, 500, 2600, 260, lambda n: azar.beta(1.6, 2.6, n))[:len(t)], 0, .8), (_raspa(d, 520, lambda p: 38 - 26 * p) * _sube(d, .15, .5), 0, .35), (_bestia(d, curva(d, (0, 44), (1, 27)), PECHO, 1., .7) * _sube(d, .2, .5), 0, .5), (aire(d, 620, .9, lambda t: lomo(t, .4, .25)), 0, .3)), .8, .25, 2200)
+
 @sonido('ambiente', 4, .45)
 def gota():
     f = al(620, 1150); n = int(SR * .07); return sala(sumar((tono(np.linspace(f, f * 2.1, n)) * cae(T(.07)[:n], 32), 0, .8), (tono(np.linspace(f * 1.3, f * 2.3, n)) * cae(T(.07)[:n], 40), al(.09, .16), .35)), 1.2, .45, 5000)

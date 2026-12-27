@@ -13,6 +13,8 @@ const DE_ENCIMA := ["armadura", "casco"]
 const PIEL_OSCURA := Color(0.46, 0.50, 0.68)
 const OJOS_OSCUROS := Color(3.2, 2.35, 0.85)
 const OJOS := Color(1.15, 1.0, 0.82)
+## Camuflado, qué tan rápido va para que el dibujo de la pared ondule del todo con él.
+const CAMUFLA_ONDULA := 7.0
 ## Estos tramos tienen dos vértebras (lomo y lomo2): lo que se tuerce se reparte entre las dos.
 const VERTEBRAS := ["lomo", "pecho", "cuello"]
 ## Cuando el lomo culebrea, cuánto se quedan quietos el pecho en su lugar y la cabeza mirando derecho.
@@ -67,6 +69,12 @@ var encima: Callable
 var rendido: Callable
 ## Patas para arriba, de 0 a 1.
 var panza := 0.0
+## De 0 a 1: la piel toma el dibujo de la pared, y solo se le ven los ojos.
+var camufla := 0.0:
+	set(cuanto):
+		if cuanto != camufla:
+			camufla = cuanto
+			_camuflar()
 
 var _huesos: Skeleton3D
 var _patas: PatasGekko
@@ -88,10 +96,12 @@ var _cola_va := Vector3.BACK    # para dónde apunta la cola, en sus ejes, y cu�
 var _cola_peso := 0.0
 var _tramos: Array[Vector3] = []  # con látigo, para dónde va cada tramo, en sus ejes, y cuánto le gana a la animación
 var _tramos_peso := 0.0
+var _ondula := 0.0          # camuflado, cuánto se nota que se mueve
 var _vida := 0.0            # cuánto serpentea
 var _onda := 0.0
 var _latigazo := 2.0        # cuánto falta para el próximo; negativo, cuánto hace que arrancó
 var _para_donde := 1.0
+var _camuflaje: ShaderMaterial
 
 
 func _ready() -> void:
@@ -175,6 +185,9 @@ func pasar(delta: float) -> void:
 	_cadera_pose = _huesos.get_bone_pose_position(_cadera)
 	position = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * temblor + Vector3.UP * panza * PANZA
 	rotation.z = panza * PI
+	if _camuflaje and camufla > 0.0:
+		_ondula = move_toward(_ondula, minf(velocidad.length() / CAMUFLA_ONDULA, 1.0), delta * 5.0)
+		_camuflaje.set_shader_parameter("mueve", _ondula)
 	if not solo:
 		_cuerpo.pasar(delta, global_basis.inverse() * velocidad, dobla, _patas.apoyo, not _gesto and panza <= 0.0)
 		_culebrear(delta)
@@ -397,6 +410,21 @@ func esconder(nombres: Array) -> void:
 			m.hide()
 	if "farol" in nombres:
 		farol.cadena.hide()
+
+
+func _camuflar() -> void:
+	var m := malla("cuerpo").material_override as ShaderMaterial
+	var borde := (find_child("cuerpo_tinta", true, false) as MeshInstance3D).material_override as ShaderMaterial
+	m.shader = EstiloComic.COMIC_CAMUFLA if camufla > 0.0 else EstiloComic.COMIC
+	borde.shader = EstiloComic.TINTA_CAMUFLA if camufla > 0.0 else EstiloComic.TINTA
+	if camufla > 0.0 and not _camuflaje:
+		_camuflaje = ShaderMaterial.new()
+		_camuflaje.shader = preload("res://jefes/gekko/camuflaje.gdshader")
+	m.next_pass = _camuflaje if camufla > 0.0 else null
+	for cual: ShaderMaterial in [m, borde, _camuflaje]:
+		if cual:
+			cual.set_shader_parameter("camufla", camufla)
+	ojos.escondido = camufla
 
 
 ## La fase 2: la piel se le oscurece y se le encienden los ojos.

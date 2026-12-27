@@ -20,6 +20,8 @@ const ESTELA_ANCHO := 0.75
 var fuerza := 0.0
 ## De 0 a 1: cuánto se le ponen rojos, porque lo que viene no se desvía. Se ven aunque estén apagados.
 var peligro := 0.0
+## Camuflado, de 0 a 1: los ojos se ven igual, pero no alumbran la pared, que lo delataría.
+var escondido := 0.0
 
 var _huesos: Skeleton3D
 var _cabeza: int
@@ -112,7 +114,7 @@ func pasar(delta: float) -> void:
 			_estelas[i].global_transform = Transform3D(Basis(va * (largo + 1.0), ancho * ESTELA_ANCHO, a_camara), ojo - va * largo * 0.5 + a_camara * 0.3)
 			_pintar(_estelas[i], brilla * 0.8 * smoothstep(0.8, 2.5, largo))
 	_luz.global_position = cabeza * ((_ojos[0] + _ojos[1]) * 0.5) + _huesos.global_basis * Vector3(0, 0.7, 1.4)
-	_luz.light_energy = ENERGIA * brilla * late
+	_luz.light_energy = ENERGIA * brilla * late * (1.0 - 0.85 * escondido)
 
 
 func _pintar(m: MeshInstance3D, cuanto: float) -> void:

@@ -1,7 +1,7 @@
 extends SceneTree
 ## La fase 2 de Yamori: el cambio, la cola tirada con el farol prendido, cada ataque de él con su respuesta, y una pelea entera
 ## (que no se salga, que use todo y que no se quede sin atacar).
-## godot --headless --path juego --fixed-fps 60 --script res://jefes/gekko/pruebas/probar_fase2_gekko.gd -- cambio|el|cola|pelea [semilla]
+## godot --headless --path juego --fixed-fps 60 --script res://jefes/gekko/pruebas/probar_fase2_gekko.gd -- cambio|el|cola|camuflaje|pelea [semilla]
 
 var TICS := Engine.physics_ticks_per_second
 var fallas := 0
@@ -155,6 +155,38 @@ func _de_el() -> void:
 		_ver("con un %s queda panza arriba" % con, c.dano == 0.0 and c.bien == 1 and gekko.estado == "abierto" and gekko._con_panza, [c, gekko.estado])
 
 
+## Se borra contra la pared, se corre a otro lado y vuelve a verse al atacar. Una telaraña o un solo corte lo tiran.
+func _del_camuflaje() -> void:
+	for con: String in ["", "tela", "corte"]:
+		await _armar()
+		gekko._poner(gekko.sobre(Vector3(-8, 7, -19), Vector3.BACK), Vector3.BACK, Vector3.DOWN)
+		arana.colocar(Vector3(0, 0, -8))
+		gekko.ataca = true
+		gekko.se_mueve = true
+		var de := gekko.global_position
+		gekko._camuflarse()
+		for i in TICS:
+			await physics_frame
+			Engine.time_scale = 1.0
+		_ver("camuflado no se ve la piel, y los ojos sí", gekko.modelo.camufla == 1.0 and gekko.modelo.ojos.visible and gekko.modelo.malla("ojos").visible, gekko.modelo.camufla)
+		if con == "tela":
+			arana.telarana.pegada.emit(gekko.global_position, gekko.cara, gekko)
+		elif con == "corte":
+			gekko.vida.recibir(Golpe.new(5.0, 1.0, arana))
+		for i in TICS * 2:
+			await physics_frame
+			Engine.time_scale = 1.0
+			if gekko.estado == ("ataque" if con == "" else "tirado"):
+				break
+		var a_donde := gekko.global_position
+		for i in TICS:
+			await physics_frame
+		if con:
+			_ver("  una %s lo tira y se lo vuelve a ver" % con, gekko.cara == Vector3.UP and gekko.modelo.camufla == 0.0, [gekko.estado, gekko.modelo.camufla])
+		else:
+			_ver("  se corrió, y al atacar se lo vuelve a ver", a_donde.distance_to(de) > 5.0 and gekko.modelo.camufla == 0.0, [a_donde, gekko.modelo.camufla])
+
+
 ## Cae y no se mueve más, entera adentro, apoyada en el piso y con el farol prendido, la suelte donde la suelte.
 func _de_la_cola() -> void:
 	for donde: Array in [["en el medio", Vector3(0, 0, -4), Vector3.BACK], ["contra la pared", Vector3(0, 0, -20), Vector3.BACK], ["en un rincón", Vector3(-26, 0, -20), Vector3(1, 0, 1).normalized()]]:
@@ -188,6 +220,7 @@ func _pelea(semilla: int) -> void:
 	gekko.se_mueve = true
 	gekko._trepar()
 	var hizo := {}
+	var camuflado := 0
 	var antes := ""
 	var afuera := 0
 	var sin_nada := 0.0
@@ -199,6 +232,7 @@ func _pelea(semilla: int) -> void:
 		if ahora and ahora != antes:
 			hizo[ahora] = hizo.get(ahora, 0) + 1
 		antes = ahora
+		camuflado += int(gekko.modelo.camufla == 1.0)
 		sin_nada = 0.0 if ahora else sin_nada + 1.0 / TICS
 		peor = maxf(peor, sin_nada)
 		if not Terrario.INTERIOR.grow(0.05).has_point(gekko.global_position) or not gekko.global_transform.is_finite():
@@ -209,6 +243,7 @@ func _pelea(semilla: int) -> void:
 	print(hizo)
 	for cual: String in ["picotazo", "mordida", "rebote", "lengua", "caida"]:
 		_ver("hace %s" % cual, hizo.has(cual), hizo)
+	_ver("se camufla cada tanto", camuflado > TICS * 5 and camuflado < TICS * 30, camuflado / TICS)
 	_ver("ninguno se sale", afuera == 0, afuera)
 	_ver("nunca pasan más de 4 segundos sin que ataque nadie", peor < 4.0, peor)
 
@@ -222,6 +257,8 @@ func _probar() -> void:
 		await _de_el()
 	if que in ["", "cola"]:
 		await _de_la_cola()
+	if que in ["", "camuflaje"]:
+		await _del_camuflaje()
 	if que in ["", "pelea"]:
 		await _pelea(int(a[1]) if a.size() > 1 else 1)
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
