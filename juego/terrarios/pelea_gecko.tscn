@@ -15,6 +15,7 @@ jefe = NodePath("Gecko")
 nombre = "Yamori, el Último Centinela"
 nombre_propio = true
 barra = 0
+trofeo = "gecko"
 afuera_desde = Vector3(34, 13, 66)
 afuera_mira = Vector3(0, 14, 0)
 
