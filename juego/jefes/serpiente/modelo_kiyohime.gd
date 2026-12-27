@@ -1,7 +1,8 @@
 class_name ModeloKiyohime
 extends Node3D
-## Lo que se ve de Kiyohime, fase 1: viste kiyohime.glb al estilo del juego, le pone el esqueleto donde dice CuerpoSerpiente, y
-## le suma la respiración, la lengua, la boca, el moño, las cintas y la máscara. No sabe nada de pelear.
+## Lo que se ve de Kiyohime, en sus dos fases: viste kiyohime.glb al estilo del juego, le pone el esqueleto donde dice CuerpoSerpiente, y
+## le suma la respiración, la lengua, la boca, el moño, las cintas y la máscara. En la fase 2, la capucha y las puntas largas del
+## obi desatado. No sabe nada de pelear.
 ## El modelo se hace en jefes/serpiente/fuentes.
 
 const TINTA := 2.4
@@ -13,12 +14,14 @@ const RESPIRA := 0.022
 const RESPIRA_RITMO := 1.5
 ## Al avanzar, los músculos empujan: una onda que va de la cabeza a la cola.
 const EMPUJA := 0.030
-const CAPUCHA := 1.9
 ## Hasta dónde abre la boca, en radianes.
 const ABRE := 1.05
 ## La cabeza: cuánto se adelanta y a qué altura va, paseando y enroscada; y qué tan rápido llega.
 const PASEA := Vector2(10.2, 2.9)
 const VIGILA := Vector2(5.3, 3.0)
+## Con la capucha abierta va alzada, como cobra: paseando, y cuánto más arriba enroscada.
+const PASEA_COBRA := Vector2(4.6, 9.2)
+const VIGILA_COBRA := 3.4
 ## Cuánto se aleja la cabeza, por lo menos, de donde se levanta el cuello: más cerca, el cuello se dobla feo.
 const LEJOS := 8.6
 const LEJOS_TOPE := 5.0
@@ -40,6 +43,21 @@ const RESORTE := 130.0
 const RESORTE_FRENO := 9.0
 const ALAS := 0.010
 const ALAS_TOPE := 0.30
+## Las puntas del obi desatado: dónde están atadas (en vértebras), en cuántos tramos se mueven, cuánto mide cada uno, y su tela.
+const LAZO := 8.55
+const TRAMOS := 14
+const TRAMO := 1.15
+const PUNTA_PESO := 20.0
+const PUNTA_FRENO := 1.5
+const PUNTA_RADIO := 0.16
+## La tela no se pliega del todo: lo más cerca que quedan dos puntos salteados, en tramos.
+const PUNTA_DURA := 1.55
+## Lo que tarda en agarrarla y en soltarla un golpe (por segundo), y cuánto se encoge cada tramo si quedó estirada.
+const PUNTA_AGARRA := 9.0
+const PUNTA_SUELTA := 4.0
+const PUNTA_ENCOGE := 7.0
+## Las mallas que se van con cada pieza.
+const PIEZAS := {"mascara": ["antifaz", "cordon"], "obi": ["obi", "cordon_obi", "lazo"]}
 
 var cuerpo := CuerpoSerpiente.new()
 ## A quién mira, en el mundo. INF: para adelante.
@@ -54,8 +72,16 @@ var lleva_mira := Vector3.BACK
 ## De 0 a 1: el cuello que tiembla de rabia, y el calor que avisa que lo que viene no se puede desviar.
 var temblor := 0.0
 var peligro := 0.0
-## De 0 a 1: la capucha de cobra, que es el cuello ensanchado. Hasta que tenga la suya en el modelo.
+## De 0 a 1: la capucha de cobra.
 var capucha := 0.0
+## Si tiene el obi desatado, con las dos puntas largas colgando.
+var desatada := false
+## En un golpe, quien ataca lleva cada punta (0, la izquierda; 1, la derecha) con una función que recibe de 0 (el nudo) a 1 (la
+## punta) y devuelve el lugar en los ejes de este nodo. Sin función, cuelga. El peso, de 0 a 1, dice cuánto manda; se mueve solo.
+var puntas: Array[Callable] = [Callable(), Callable()]
+var puntas_peso := PackedFloat32Array([0.0, 0.0])
+## Dónde quedó cada una, del nudo a la punta.
+var puntas_en: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
 var azar := RandomNumberGenerator.new()
 
 var _huesos: Skeleton3D
@@ -75,6 +101,11 @@ var _ala := Vector2.ZERO
 var _ala_va := Vector2.ZERO
 var _recorrido := 0.0
 var _guia := Vector2.ZERO
+var _puntas_antes: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
+var _puntas_mide := PackedFloat32Array([TRAMO, TRAMO])
+var _punta_hueso := [PackedInt32Array(), PackedInt32Array()]
+var _punta_reposo := [[], []]
+var _capuchas: Array[MeshInstance3D] = []  # la malla y su tinta
 var _pinturas: Array[ShaderMaterial] = []
 var _brillo: StandardMaterial3D
 var _caliente := -1.0
@@ -91,7 +122,51 @@ func _ready() -> void:
 		var b: int = _h["v%02d" % i]
 		_vertebra.append(b)
 		_reposo.append(Transform3D(Basis.IDENTITY, Vector3(0, 0, CuerpoSerpiente.VERTEBRA + i)) * _huesos.get_bone_global_rest(b))
+	for k in 2:
+		for i in TRAMOS:
+			var b: int = _h["punta%02d_%s" % [i, "LR"[k]]]
+			var reposo := _huesos.get_bone_global_rest(b)
+			_punta_hueso[k].append(b)
+			_punta_reposo[k].append(Transform3D(Basis.IDENTITY, -reposo.origin) * reposo)
+	_capuchas.assign([_malla("capucha"), _malla("capucha_tinta")])
+	_mostrar("capucha", false)
+	_mostrar("puntas", false)
 	enroscada(Vector2.ZERO)
+
+
+func _malla(cual: String) -> MeshInstance3D:
+	return find_child(cual, true, false)
+
+
+func _mostrar(cual: String, se_ve: bool) -> void:
+	_malla(cual).visible = se_ve
+	_malla(cual + "_tinta").visible = se_ve
+
+
+## Se queda sin la "mascara" (con su cordón) o sin el "obi", que se desata y deja las dos puntas colgando.
+func soltar(pieza: String) -> void:
+	for n: String in PIEZAS[pieza]:
+		_mostrar(n, false)
+	if pieza == "obi":
+		desatada = true
+		_mostrar("puntas", true)
+		_descolgar_puntas()
+
+
+## Una copia suelta de esa malla ("antifaz" es la máscara), centrada en su nodo, para que caiga al piso.
+func pedazo(cual: String) -> Node3D:
+	var de := _malla(cual)
+	var suelta := Node3D.new()
+	var malla := MeshInstance3D.new()
+	malla.name = cual
+	malla.mesh = de.mesh
+	malla.material_override = de.material_override
+	malla.position = -de.mesh.get_aabb().get_center()
+	suelta.add_child(malla)
+	EstiloComic.agregar_tinta_animada(malla, TINTA, 14.0)
+	(suelta.get_child(1) as Node3D).position = malla.position
+	return suelta
+
 
 
 func _vestir(malla: MeshInstance3D) -> void:
@@ -137,6 +212,8 @@ func _acomodar_ya(mira: Vector3) -> void:
 	_iba = Vector3.ZERO
 	_iba_antes = cuerpo.vertebras[0].origin
 	_cintas.clear()
+	if desatada:
+		_descolgar_puntas()
 	_guia = cuerpo.guia
 	posar(0.0)
 
@@ -160,12 +237,13 @@ func enroscar(delta: float, centro: Vector2, rapidez: float) -> bool:
 func _lugar_cabeza() -> Vector3:
 	var frente := Vector3(cuerpo.cabeza_mira.x, 0, cuerpo.cabeza_mira.z).normalized()
 	if _enroscada:
-		var lugar := Vector3(cuerpo.tesoro.x, maxf(_altura + VIGILA.y, VIGILA_ALTO), cuerpo.tesoro.y) + frente * (VIGILA.x - CuerpoSerpiente.CABEZA)
+		var lugar := Vector3(cuerpo.tesoro.x, maxf(_altura + VIGILA.y, VIGILA_ALTO) + VIGILA_COBRA * capucha, cuerpo.tesoro.y) + frente * (VIGILA.x - CuerpoSerpiente.CABEZA)
 		var d := lugar - cuerpo.vertebras[CuerpoSerpiente.AIRE].origin
 		var por := d.dot(frente)
 		return lugar + frente * clampf(-por + sqrt(maxf(por * por - d.length_squared() + LEJOS * LEJOS, 0.0)), 0.0, LEJOS_TOPE)
 	var va := Vector3(cuerpo.rumbo.x, 0, cuerpo.rumbo.y)
-	return Vector3(cuerpo.guia.x, _altura - 1.0 + PASEA.y, cuerpo.guia.y) + (va * 2.0 + frente).normalized() * PASEA.x
+	var pasea := PASEA.lerp(PASEA_COBRA, capucha)
+	return Vector3(cuerpo.guia.x, _altura - 1.0 + pasea.y, cuerpo.guia.y) + (va * 2.0 + frente).normalized() * pasea.x
 
 
 func _hacia_donde() -> Vector3:
@@ -210,6 +288,7 @@ func posar(delta: float) -> void:
 		_cabeza_va = _cabeza_va.limit_length(CABEZA_TOPE)
 		cuerpo.cabeza_en += _cabeza_va * delta
 	cuerpo.arquea = move_toward(cuerpo.arquea, 0.45 if _enroscada else 0.1, delta * 0.2)
+	cuerpo.capucha = clampf(capucha, 0.0, 1.0)
 	cuerpo.acomodar(delta)
 	var va := cuerpo.recorrido - _recorrido
 	_recorrido = cuerpo.recorrido
@@ -217,12 +296,19 @@ func posar(delta: float) -> void:
 	for i in CuerpoSerpiente.CUANTAS:
 		var x := cuerpo.vertebras[i]
 		var gordo := 1.0 + RESPIRA * (1.0 - quietud) * sin(_tiempo * RESPIRA_RITMO - i * 0.09) * smoothstep(3.0, 14.0, i) + empuja * sin(cuerpo.recorrido * 1.4 + i * 1.1)
-		var abre := capucha * smoothstep(0.0, 2.5, i) * smoothstep(9.0, 5.0, i)
-		x.basis = x.basis.scaled_local(Vector3(gordo * (1.0 + CAPUCHA * abre), gordo * (1.0 - 0.30 * abre), 1.0))
+		x.basis = x.basis.scaled_local(Vector3(gordo, gordo, 1.0))
 		_huesos.set_bone_pose(_vertebra[i], _raiz * x * _reposo[i])
 	_huesos.set_bone_pose(_h["cabeza"], _raiz * cuerpo.cabeza * Transform3D(Basis.IDENTITY, Vector3(0, 0, CuerpoSerpiente.CABEZA)) * _huesos.get_bone_global_rest(_h["cabeza"]))
 	_mover_boca(delta)
-	_colgar(delta)
+	if desatada:
+		for k in 2:
+			_mover_punta(k, delta)
+	else:
+		_colgar(delta)
+	if (capucha > 0.0) != _capuchas[0].visible:
+		_mostrar("capucha", capucha > 0.0)
+	for malla in _capuchas:
+		malla.set_blend_shape_value(0, capucha)
 	if peligro != _caliente:
 		_caliente = peligro
 		for p in _pinturas:
@@ -326,24 +412,96 @@ func _colgar_cinta(k: int, delta: float) -> void:
 		padre = hueso
 
 
+## De dónde sale una punta: arriba del nudo, apenas al costado.
+func nace_punta(k: int) -> Vector3:
+	var i := int(LAZO)
+	var x := cuerpo.vertebras[i].interpolate_with(cuerpo.vertebras[i + 1], LAZO - i)
+	return x * Vector3(0.35 if k == 0 else -0.35, cuerpo.radios[i] + 0.10, 0.0)
+
+
+func _descolgar_puntas() -> void:
+	for k in 2:
+		var de := nace_punta(k)
+		var lado := cuerpo.vertebras[int(LAZO)].basis.x * (1.0 if k == 0 else -1.0)
+		puntas_en[k].resize(TRAMOS + 1)
+		for i in TRAMOS + 1:
+			var x := de + (lado * i + Vector3.DOWN * maxf(i - 2.0, 0.0)) * TRAMO * 0.7
+			puntas_en[k][i] = Vector3(x.x, maxf(x.y, PUNTA_RADIO), x.z)
+		_puntas_antes[k] = puntas_en[k].duplicate()
+		_puntas_mide[k] = TRAMO
+
+
+## Cuelga como tela y se apoya en el cuerpo y en el piso, salvo lo que mande el golpe.
+func _mover_punta(k: int, delta: float) -> void:
+	var p := puntas_en[k]
+	var antes := _puntas_antes[k]
+	var manda := puntas[k].is_valid()
+	puntas_peso[k] = move_toward(puntas_peso[k], 1.0 if manda else 0.0, delta * (PUNTA_AGARRA if manda else PUNTA_SUELTA))
+	_puntas_mide[k] = move_toward(_puntas_mide[k], TRAMO, PUNTA_ENCOGE * delta)
+	var mide := _puntas_mide[k]
+	var atada := cuerpo.vertebras[int(LAZO)].basis
+	var sale := (atada.x * (1.0 if k == 0 else -1.0) + atada.y * 0.5).normalized()
+	p[0] = nace_punta(k)
+	var frena := exp(-PUNTA_FRENO * delta)
+	for i in range(1, TRAMOS + 1):
+		var va := (p[i] - antes[i]).limit_length(1.2) * frena + Vector3.DOWN * PUNTA_PESO * delta * delta
+		antes[i] = p[i]
+		p[i] += va
+	p[1] = p[1].lerp(p[0] + sale * mide, 0.5)
+	for i in range(1, TRAMOS + 1):  # no se mete en el cuerpo
+		for j in CuerpoSerpiente.CUANTAS:
+			var junto := cuerpo.radios[j] + PUNTA_RADIO + 0.12
+			var d := p[i] - cuerpo.vertebras[j].origin
+			if d.length_squared() < junto * junto:
+				p[i] += d.normalized() * (junto - d.length())
+				antes[i] = antes[i].lerp(p[i], 0.3)  # la roza
+		p[i] = _fuera_de_la_campana(p[i])
+		if p[i].y < PUNTA_RADIO:
+			p[i].y = PUNTA_RADIO
+			antes[i] = antes[i].lerp(p[i], 0.4)
+	for vez in 4:
+		for i in range(1, TRAMOS + 1):
+			var d := p[i] - p[i - 1]
+			var sobra := d * (1.0 - mide / maxf(d.length(), 0.001))
+			if i == 1:
+				p[i] -= sobra
+			else:
+				p[i] -= sobra * 0.5
+				p[i - 1] += sobra * 0.5
+				d = p[i] - p[i - 2]
+				if d.length() < mide * PUNTA_DURA:
+					p[i] += d.normalized() * (mide * PUNTA_DURA - d.length()) * 0.6
+	for i in range(1, TRAMOS + 1):  # la última pasada va del nudo a la punta: que no se despegue
+		p[i] = p[i - 1] + (p[i] - p[i - 1]).normalized() * mide
+		p[i].y = maxf(p[i].y, PUNTA_RADIO)
+	if manda:
+		var largo := 0.0
+		for i in range(1, TRAMOS + 1):
+			p[i] = p[i].lerp(puntas[k].call(float(i) / TRAMOS), puntas_peso[k])
+			largo += p[i].distance_to(p[i - 1])
+		_puntas_mide[k] = maxf(largo / TRAMOS, TRAMO)
+	puntas_en[k] = p
+	_puntas_antes[k] = antes
+	_vestir_punta(k)
+
+
+func _vestir_punta(k: int) -> void:
+	var p := puntas_en[k]
+	var lado := 1.0 if k == 0 else -1.0
+	var ancho := cuerpo.vertebras[int(LAZO)].basis.z
+	var venia := cuerpo.vertebras[int(LAZO)].basis.x * lado
+	for i in TRAMOS:
+		var va := p[i + 1] - p[i]
+		var hacia := va.normalized()
+		if venia.dot(hacia) > -0.999:
+			ancho = Quaternion(venia, hacia) * ancho
+		venia = hacia
+		ancho = (ancho - hacia * ancho.dot(hacia)).normalized()
+		var x := hacia * lado
+		var gira := ancho.rotated(hacia, 0.35 * sin(_tiempo * 1.3 + i * 0.7) * (1.0 - quietud) * minf(i / 4.0, 1.0))
+		_huesos.set_bone_pose(_punta_hueso[k][i], _raiz * Transform3D(Basis(x * va.length() / TRAMO, gira.cross(x), gira), p[i]) * _punta_reposo[k][i])
+
+
 ## Se le apagan los ojos en este tiempo.
 func apagar_ojos(dura: float) -> void:
 	create_tween().tween_property(_brillo, "albedo_color", Color(0.10, 0.09, 0.09), dura)
-
-
-## Deja de mostrar esas mallas (antifaz, cordon, obi).
-func esconder(cuales: Array) -> void:
-	for n: String in cuales:
-		(find_child(n, true, false) as Node3D).hide()
-
-
-## La misma pieza, suelta y centrada en su nodo, para que caiga.
-func pedazo(cual: String) -> MeshInstance3D:
-	var de := find_child(cual, true, false) as MeshInstance3D
-	var suelta := MeshInstance3D.new()
-	var malla := MeshInstance3D.new()
-	malla.mesh = de.mesh
-	malla.material_override = de.material_override
-	malla.position = -de.mesh.get_aabb().get_center()
-	suelta.add_child(malla)
-	return suelta

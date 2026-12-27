@@ -33,6 +33,8 @@ const BAJA := 7.0
 ## El cuello: lo más que dobla en cada vértebra, y la cabeza contra el cuello (radianes).
 const DOBLA := 0.42
 const DOBLA_CABEZA := 0.55
+## Alzada como cobra, la cabeza va a escuadra con el cuello.
+const DOBLA_COBRA := 1.1
 ## Cuánto puede girar cada tramo por segundo, por cada metro por segundo que se mueve la cabeza.
 const GIRA_CUELLO := 0.35
 ## Tirando un mordisco puede doblar más, y estirarse hasta estos metros.
@@ -87,6 +89,8 @@ var limite := Rect2(-1000, -1000, 2000, 2000)
 
 var _huella := PackedVector2Array()
 var _alto := PackedFloat32Array()
+## De 0 a 1: la capucha abierta, que no se puede retorcer.
+var capucha := 0.0
 ## La vara del cuello: la cabeza, las AIRE vértebras y la base. Y lo que recuerda de un cuadro al otro.
 var _vara: Array[Vector3] = []
 var _iba: Array[Vector3] = []
@@ -417,7 +421,7 @@ func _levantar(delta: float) -> void:
 		arriba = Quaternion(antes, d) * arriba  # lleva el lomo sin retorcerlo
 		antes = d
 		vertebras[i] = Transform3D(_mirando(d, arriba), _vara[i + 1])
-	cabeza = Transform3D(_mirando(_hasta(antes, mira, DOBLA_CABEZA), Vector3.UP), _vara[0])
+	cabeza = Transform3D(_mirando(_hasta(antes, mira, lerpf(DOBLA_CABEZA, DOBLA_COBRA, capucha)), Vector3.UP), _vara[0])
 	arriba = Quaternion(antes, cabeza.basis.z) * arriba
 	# lo que quedó torcido contra la cabeza se reparte antes de llegar al moño, que queda derecho. Sigue contando pasada la
 	# media vuelta, para no dar un latigazo.
@@ -426,9 +430,12 @@ func _levantar(delta: float) -> void:
 	_tuerce += cambia if de_golpe else clampf(cambia, -TUERCE_VA * delta, TUERCE_VA * delta)
 	if absf(_tuerce) > TUERCE_TOPE:
 		_tuerce = wrapf(_tuerce, -PI, PI)
-	for i in AIRE:
+	# con la capucha abierta se tuerce más abajo, para que la capucha quede de frente entera
+	var desde := lerpf(3.0, 7.0, capucha)
+	var hasta := lerpf(AIRE, AIRE + 5.0, capucha)
+	for i in ceili(hasta):
 		var b := vertebras[i].basis
-		vertebras[i].basis = b.rotated(b.z, _tuerce * smoothstep(0.0, 1.0, (AIRE - i) / (AIRE - 3.0)))
+		vertebras[i].basis = b.rotated(b.z, _tuerce * smoothstep(hasta, desde, i))
 
 
 ## Cuánto mide el tramo de la vara que sale de ese punto para atrás.
