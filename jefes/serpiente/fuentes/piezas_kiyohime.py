@@ -1,0 +1,249 @@
+"""Las formas de Kiyohime. Todo en los ejes de Godot (Y arriba, mira hacia +Z), estirada en línea recta: el hocico en el
+origen y la cola hacia -Z. En el juego la dobla juego/jefes/serpiente/cuerpo_serpiente.gd, hueso por hueso.
+m es siempre la distancia al hocico, en metros."""
+import math
+import numpy as np
+from scipy.interpolate import CubicSpline, PchipInterpolator as Pchip
+
+LARGO = 80.0          # del hocico a la punta de la cola
+CABEZA = 3.9          # hasta acá llega la malla de la cabeza
+BOCA = 2.45           # la comisura
+OJO = 1.22            # dónde está el ojo
+VERTEBRA = 3.8        # la primera vértebra, y cada cuánto hay otra
+PASO = 1.0
+VERTEBRAS = int((LARGO - VERTEBRA) / PASO) + 1
+FAJA = (36.0, 57.5)   # el tramo del cuerpo envuelto en el obi: con ella enroscada, la vuelta del medio
+VUELTA = 2.5          # ancho de cada vuelta de tela
+NUDO = 5.5            # dónde va el moño
+RADIO = 1.15
+# muestras de color liso, en la franja de abajo de la textura de piezas
+LISOS = ['boca', 'garganta', 'diente', 'lengua', 'cordon', 'cobre', 'cobre_oscuro', 'negro']
+
+
+def nz(v): return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
+def suave(x, a, b): q = np.clip((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q)
+def campana(x, c, a): return np.exp(-((x - c) / a) ** 2)
+
+
+class Pieza:
+    """una malla con su textura y cuánto le toca de cada hueso"""
+    def __init__(s, v, f, uv, w): s.v, s.f, s.uv, s.w = np.asarray(v, float).reshape(-1, 3), np.asarray(f, int).reshape(-1, 3), np.asarray(uv, float).reshape(-1, 2), w if isinstance(w, dict) else {w: 1.0}; s.w = {h: np.broadcast_to(np.asarray(x, float).ravel(), (len(s.v),)) for h, x in s.w.items()}
+
+def juntar(P):
+    n = sum(len(p.v) for p in P); w = {}; o = 0; F = []
+    for p in P:
+        for h, x in p.w.items(): w.setdefault(h, np.zeros(n))[o:o + len(p.v)] += x
+        F.append(p.f + o); o += len(p.v)
+    return Pieza(np.vstack([p.v for p in P]), np.vstack(F), np.vstack([p.uv for p in P]), w)
+
+def grilla(n, k, vuelta=False):
+    i, j = np.mgrid[0:n - 1, 0:k - 1]; a = (i * k + j).ravel(); q = np.stack([a, a + 1, a + k + 1, a, a + k + 1, a + k], 1).reshape(-1, 3)
+    return q[:, ::-1] if vuelta else q
+
+def liso(nombre, n):
+    return np.tile([(LISOS.index(nombre) + .5) / len(LISOS), .05], (n, 1))
+
+def curva(P, n):
+    P = np.array(P, float); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; f = CubicSpline(s, P)(np.linspace(0, s[-1], 3000))
+    L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(f, axis=0), axis=1))]; return np.stack([np.interp(np.linspace(0, L[-1], n), L, f[:, i]) for i in range(3)], 1), L[-1]
+
+def tubo(C, U, w, h, k, nombre, hueso):
+    """un caño liso de un solo color, con las puntas cerradas"""
+    C = np.array(C, float); n = len(C); T = nz(np.gradient(C, axis=0)); U = np.broadcast_to(U, (n, 3)); U = nz(U - (U * T).sum(1, keepdims=True) * T); S = np.cross(U, T); a = np.linspace(0, 2 * np.pi, k); w, h = np.broadcast_to(w, n), np.broadcast_to(h, n)
+    v = C[:, None] + S[:, None] * (np.cos(a) * w[:, None])[..., None] + U[:, None] * (np.sin(a) * h[:, None])[..., None]
+    v = np.concatenate([np.repeat(C[:1, None], k, 1), v, np.repeat(C[-1:, None], k, 1)]); return Pieza(v, grilla(n + 2, k), liso(nombre, (n + 2) * k), hueso)
+
+def bola(c, r, nombre, hueso, n=10, k=16):
+    t, a = np.meshgrid(np.linspace(0, np.pi, n), np.linspace(0, 2 * np.pi, k), indexing='ij'); v = np.stack([np.sin(t) * np.cos(a), np.cos(t), np.sin(t) * np.sin(a)], -1) * r + c
+    return Pieza(v, grilla(n, k), liso(nombre, n * k), hueso)
+
+
+# ---------- el cuerpo ----------
+def medidas(m):
+    """medio ancho, y alto del lomo y de la panza, a esa distancia del hocico"""
+    m = np.asarray(m, float)
+    r = Pchip([3.2, 4.2, 6, 9, 14, 22, 50, 60, 68, 74, 78.2, 79.5, LARGO], [.98, .86, .82, .90, 1.04, RADIO, RADIO, 1.09, .92, .56, .22, .12, .02])(np.maximum(m, 3.2))
+    r = r * (.90 + .10 * suave(m, CABEZA - .3, CABEZA + .3))                # la punta queda escondida adentro de la cabeza
+    r = r * (1 + .13 * campana(m, 25.5, 3.2))                          # lo que comió
+    return r * 1.03, r * .97, r * .90
+
+def de_vertebras(m, corta=None):
+    """el cuerpo entre dos vértebras se reparte entre las dos"""
+    q = np.clip((np.asarray(m, float) - VERTEBRA) / PASO, 0, VERTEBRAS - 1); i = np.minimum(q.astype(int), VERTEBRAS - 2); t = q - i; w = {}
+    t = t * t * (3 - 2 * t)
+    for k in np.unique(i): w[f'v{k:02d}'] = np.where(i == k, 1 - t, 0) + np.where(i == k - 1, t, 0); w[f'v{k + 1:02d}'] = np.where(i == k + 1, 1 - t, 0) + np.where(i == k, t, 0)
+    return w
+
+def seccion(a, w, hu, hd, e=2.15):
+    c = np.sign(np.cos(a)) * np.abs(np.cos(a)) ** (2 / e); s = np.sign(np.sin(a)) * np.abs(np.sin(a)) ** (2 / e); return w * c, np.where(s >= 0, hu, hd) * s
+
+def cuerpo():
+    m = np.r_[np.arange(CABEZA - .35, 72, .32), np.linspace(72, LARGO, 34)]; k = 49; a = np.linspace(0, 2 * np.pi, k); w, hu, hd = (x[:, None] for x in medidas(m)); x, y = seccion(a[None], w, hu, hd)
+    M = np.broadcast_to(m[:, None], x.shape); return Pieza(np.stack([x, y, -M], -1), grilla(len(m), k, True), np.stack([np.broadcast_to(a / (2 * np.pi), x.shape), 1 - M / LARGO], -1), de_vertebras(M.ravel()))
+
+
+# ---------- la cabeza ----------
+KX = [0, .03, .12, .32, .75, 1.25, 1.85, 2.4, 3.0, 3.4, CABEZA]
+ANCHO = Pchip(KX, [.002, .30, .54, .70, .84, 1.06, 1.42, 1.56, 1.24, 1.02, .885])
+ALTO = Pchip(KX, [.002, .20, .37, .50, .66, .80, .90, .92, .90, .87, .835])
+BAJO = Pchip(KX, [.002, .16, .27, .34, .41, .50, .62, .70, .74, .76, .775])
+LABIO = Pchip([0, .5, 1.2, 1.9, BOCA, CABEZA], [-.10, -.13, -.07, -.10, -.27, -.27])      # el ángulo de la boca: apenas caída atrás
+
+def abre(m, arriba):
+    """cuánto acompaña a la mandíbula: todo hasta la comisura, y el cachete se estira"""
+    return (0 if arriba else 1) * (1 - suave(m, BOCA - .15, BOCA + .75))
+
+def piel_cabeza(a, m):
+    """un punto de la cabeza: a es el ángulo (0 su izquierda, pi/2 lomo, pi derecha), con todo el relieve"""
+    x, y = seccion(a, ANCHO(m), ALTO(m), BAJO(m), 2.35); p = np.stack([x, y, -m + 0 * a], -1); n = nz(np.stack([x / ANCHO(m) ** 2, y / ALTO(m) ** 2, 0 * x], -1)); L = LABIO(m)
+    for lado in (0, 1):
+        b = a if lado == 0 else np.pi - a; b = (b + np.pi / 2) % (2 * np.pi) - np.pi / 2; s = 1 - 2 * lado; g = lambda c, an, cm, am: campana(b, c, an) * campana(m, cm, am)
+        boca = suave(m, .05, .35) * (1 - suave(m, 2.2, 2.8))
+        d = -.085 * campana(b, L, .05) * boca + .055 * campana(b, L + .17, .11) * boca + .04 * campana(b, L - .20, .13) * boca       # la raya y los labios
+        d = d - .17 * g(.50, .20, OJO, .30) - .10 * g(.45, .20, .62, .30)                    # la cuenca, y el surco hacia el hocico
+        d = d + .12 * g(.15, .38, 2.30, .48) + .05 * g(1.05, .25, 2.35, .6)                  # el músculo de la mandíbula
+        d = d - .05 * g(.62, .055, .16, .075)                                                # la nariz
+        for c in (.34, .52, .70): d = d - .055 * g(L + .22, .05, c, .05)                     # las fosetas de calor
+        p = p + n * d[..., None]
+        # la ceja: un filo que baja hacia el hocico, tapa el tercio de arriba del ojo y sigue hasta la nariz
+        cen = .83 + .16 * (m - OJO); fu = campana(b, cen, .13) * (.23 * campana(m, OJO + .08, .50) + .055 * campana(m, .55, .45)) * suave(m, 0, .2)
+        p = p + (np.array([.80 * s, .45, .10]) * fu[..., None]) - np.array([0, .10, 0]) * (campana(b, cen - .10, .12) * campana(m, OJO - .12, .40))[..., None]
+    lomo = campana(a, np.pi / 2, .30); return p - np.array([0, 1., 0]) * (lomo * (.09 * campana(m, 1.2, .7)) - .05 * lomo * campana(m, 2.5, .6))[..., None]
+
+def cabeza():
+    m = np.r_[0, np.geomspace(.006, .12, 9), np.linspace(.15, CABEZA, 150)]; P = []
+    for arriba in (True, False):
+        k = 97 if arriba else 61; t = np.linspace(0, 1, k)[None]; L = LABIO(m)[:, None]; M = np.repeat(m[:, None], k, 1)
+        a = L + (np.pi - 2 * L) * t if arriba else np.pi - L + (np.pi + 2 * L) * t
+        v = piel_cabeza(a, M)
+        if not arriba: v = v * np.stack([1 - .05 * (1 - suave(M, 1.8, BOCA)), 0 * M + 1, 0 * M + 1], -1) - np.array([0, 0, .07]) * (suave(M, 0, .3) * (1 - suave(M, .3, 1.4)))[..., None]      # la mandíbula queda un poco adentro
+        man = abre(M, arriba) * (1 if arriba else 1); ve = suave(M, 2.95, CABEZA - .15).ravel(); W = de_vertebras(M.ravel()); W = {h: x * ve for h, x in W.items()}
+        W['mandibula'] = man.ravel() * (1 - ve); W['cabeza'] = (1 - man.ravel()) * (1 - ve); P.append(Pieza(v, grilla(len(m), k, True), np.stack([(a / (2 * np.pi)) % 2, 1 - M / CABEZA], -1), W))
+    return P
+
+def boca():
+    """paladar, piso de la boca, garganta, dientes curvos y la lengua. Cerrada no se ve nada."""
+    P = []; m = np.linspace(.20, 3.1, 40); k = 25; t = np.linspace(-1, 1, k)[None]
+    for arriba in (True, False):
+        L = LABIO(m)[:, None]; bo = piel_cabeza(L, m[:, None])[:, 0]; x0, y0 = bo[:, 0] * (.95 if arriba else .90) - .02, bo[:, 1]; fon = suave(m, 2.3, 3.1)
+        x = np.maximum(x0, .02)[:, None] * (1 - .55 * fon[:, None]) * np.sign(t) * np.abs(t) ** .85; h = np.minimum(.34, .6 * x0)[:, None] * (1 - t ** 4) * (1 - fon[:, None] * .75); y = y0[:, None] + (h if arriba else -h * .8)
+        q = Pieza(np.stack([x, y, np.broadcast_to(-m[:, None], x.shape) - (0 if arriba else .07)], -1), grilla(len(m), k, arriba), liso('boca', x.size), {}); man = np.repeat(abre(m, arriba) * (1 - suave(m, 2.0, 2.9) * .5), k); q.w = {'mandibula': man, 'cabeza': 1 - man}
+        q.uv[np.repeat(m, k) > 2.25] = liso('garganta', 1)[0]; P.append(q)
+        for md in np.arange(.40, 1.95, .25):                    # más largos adelante, y todos apuntan para atrás
+            b = piel_cabeza(LABIO(np.array([md])), np.array([md]))[0]; la = (.27 if md < .75 else .21) * (1 if arriba else .8); s = -1 if arriba else 1
+            for l in (1, -1):
+                c = np.array([l * (b[0] * (.76 if arriba else .70)), b[1] - s * .07, -md]); C, _ = curva([c - [0, s * .05, 0], c + [0, s * la * .55, 0], c + [-l * .02, s * la, -la * .30]], 7); P.append(tubo(C, [0, 0, 1.], .045 * (1 - np.linspace(0, .95, 7)) ** .8, .055 * (1 - np.linspace(0, .95, 7)) ** .8, 7, 'diente', 'cabeza' if arriba else 'mandibula'))
+    y = piel_cabeza(LABIO(np.array([.5])), np.array([.5]))[0][1] - .02      # la lengua, afuera; el juego la guarda corriendo su hueso
+    zs = np.linspace(-1.6, .62, 26); C = np.stack([0 * zs, y + 0 * zs, zs], 1); L = [tubo(C, [0, 1., 0], np.interp(zs, [-1.6, .3, .62], [.13, .085, .07]), .035, 9, 'lengua', 'lengua1')]
+    for l in (1, -1): D, _ = curva([(l * .03, y, .58), (l * .10, y + .02, .85), (l * .26, y + .07, 1.12), (l * .40, y + .16, 1.30)], 12); L.append(tubo(D, [0, 1., 0], .05 * (1 - np.linspace(0, .85, 12)), .03 * (1 - np.linspace(0, .7, 12)), 7, 'lengua', 'lengua1'))
+    for q in L: z = q.v[:, 2]; b, c = suave(z, -.25, .15), suave(z, .4, .8); q.w = {'lengua1': 1 - b, 'lengua2': b * (1 - c), 'lengua3': b * c}
+    return P + L
+
+def ojos():
+    P = []
+    for l in (1, -1):
+        a = np.array([.50 if l > 0 else np.pi - .50]); p = piel_cabeza(a, np.array([OJO]))[0]; z = nz(np.array([l * .80, .20, .52])); x = nz(np.cross([0, 1., 0], z)); y = np.cross(z, x); o = p - nz(np.array([l, .35, 0])) * .10; n, k = 14, 36
+        r, b = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 2 * np.pi, k), indexing='ij'); X, Y = r * np.cos(b), r * np.sin(b); v = np.stack([X, Y, .80 * np.sqrt(np.clip(1 - r * r, 0, 1))], -1)
+        P.append(Pieza(v @ np.stack([x, y, z]) * .345 + o, grilla(n, k, True), np.stack([X * .5 + .5, Y * .5 + .5], -1), 'cabeza'))
+    return P
+
+
+# ---------- la máscara, enganchada al costado ----------
+def mascara():
+    """de cobre batido: una cara lisa de teatro, con párpados, nariz y labios en relieve. Pintura: pintura_kiyohime.mascara"""
+    n, k = 60, 120; r, a = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 2 * np.pi, k), indexing='ij'); y = np.sin(a); an = np.where(y > 0, .74 * (1 - .06 * y ** 4), .74 * (1 - .32 * np.abs(y) ** 2.2)); X, Y = r * np.cos(a) * an, r * y * 1.06; ax = np.abs(X)
+    z = .40 * np.sqrt(np.clip(1.02 - r ** 2.6, 0, 1)); g = lambda x0, sx, y0, sy: campana(ax, x0, sx) * campana(Y, y0, sy)
+    z += .17 * campana(X, 0, .065 + .055 * suave(Y, .15, -.22)) * suave(Y, .34, -.12) * (1 - suave(-Y, .15, .25)) + .035 * g(.085, .045, -.15, .05)       # nariz y aletas
+    z += .055 * g(.30, .22, .33, .07) - .10 * g(.30, .17, .16, .085) + .055 * campana(np.hypot((ax - .31) / 1.9, Y - .135), 0, .07) + .06 * g(.36, .17, -.13, .17)    # arco, cuenca, párpado, pómulo
+    z += .055 * campana(X, 0, .20) * campana(Y, -.42, .035) + .065 * campana(X, 0, .16) * campana(Y, -.505, .04) - .05 * campana(X, 0, .24) * campana(Y, -.46, .014) - .03 * campana(X, 0, .05) * campana(Y, -.33, .06) + .07 * campana(X, 0, .17) * campana(Y, -.78, .13)
+    v = np.stack([X, Y, z], -1); u = np.stack([X / 2.4 + .5, .1 + .9 * (Y / 2.4 + .5)], -1); D = v.copy(); D[..., 2] -= .09
+    D[..., :2] *= .97; bo = np.stack([v[-1], D[-1]]); ub = np.tile(liso('cobre_oscuro', 1), (2 * k, 1))
+    P = [Pieza(v, grilla(n, k, True), u, 'mascara'), Pieza(D, grilla(n, k), np.tile(liso('negro', 1), (n * k, 1)), 'mascara'), Pieza(bo, grilla(2, k, True), ub, 'mascara')]
+    z_, y_ = nz(np.array([.86, .16, .48])), np.array([-.12, 1., .05]); y_ = nz(y_ - (y_ @ z_) * z_); x_ = np.cross(y_, z_); t = .16; x2, y2 = x_ * math.cos(t) + y_ * math.sin(t), y_ * math.cos(t) - x_ * math.sin(t); R = np.stack([x2, y2, z_])
+    for p in P: p.v = p.v * 1.12 @ R + MASCARA
+    return P
+MASCARA = np.array([1.60, .42, -2.62])
+
+def vuelta(m0, inc, sale, n=72):
+    """un aro que abraza la cabeza o el cuello, inclinado"""
+    b = np.linspace(0, 2 * np.pi, n); P = []
+    for q in b:
+        m = m0 + inc * math.sin(q)
+        if m < CABEZA: p = piel_cabeza(np.array([q]), np.array([m]))[0]; c = np.array([0, 0, -m])
+        else: w, u, d = medidas(m); x, y = seccion(q, w, u, d); p = np.array([x, y, -m]); c = np.array([0, 0, -m])
+        P.append(p + nz(p - c) * sale)
+    P = np.array(P); P[:, :2] = np.stack([np.convolve(np.r_[P[-5:-1, i], P[:, i], P[1:5, i]], np.ones(9) / 9, 'valid') for i in (0, 1)], 1); P[-1] = P[0]; return P
+
+def cordones():
+    P = [tubo(vuelta(m, .30, .07), [0, 0, 1.], .05, .05, 9, 'cordon', 'cabeza') for m in (2.72, 2.86)]
+    for m, h in ((FAJA[0] + .12, .20), (FAJA[1] - .12, .20), (NUDO + .55, .155), (NUDO - .75, .155)):       # los que atan la tela
+        C = vuelta(m, 0, h); q = tubo(C, [0, 0, 1.], .085, .085, 9, 'cordon', 'x'); q.w = de_vertebras(-q.v[:, 2]); P.append(q)
+    c = vuelta(2.79, .30, .10)[10]; P.append(bola(c, .12, 'cobre', 'cabeza'))
+    return P
+
+
+# ---------- el obi ----------
+def faja():
+    """la tela dando vueltas al cuerpo: cada vuelta monta sobre la anterior, y los pliegues corren a lo largo"""
+    m = np.arange(FAJA[0], FAJA[1] + .01, .095); k = 65; a = np.linspace(0, 2 * np.pi, k); A, M = np.meshgrid(a, m); fase = M / VUELTA - A / (2 * np.pi); q = fase - np.floor(fase); w, hu, hd = (x[:, None] for x in medidas(m)); x, y = seccion(A, w, hu, hd)
+    bordes = suave(M, FAJA[0], FAJA[0] + .35) * (1 - suave(M, FAJA[1] - .35, FAJA[1])); hh = np.floor(fase)
+    sale = .075 + .10 * q * (1 - suave(q, .955, 1.0)) + .032 * np.sin(q * 19 + 2.2 * np.sin(A * 2 + hh * 1.7)) * np.sin(np.pi * q) * (.4 + .6 * np.sin(A * 1.5 + hh) ** 2)
+    sale = .02 + sale * bordes; d = nz(np.stack([x / w ** 2, y / hu ** 2], -1)); v = np.stack([x + d[..., 0] * sale, y + d[..., 1] * sale, -M], -1)
+    return Pieza(v, grilla(len(m), k, True), np.stack([A / (2 * np.pi) * 6, fase], -1), de_vertebras(M.ravel()))
+
+def cinta(P, ancho, n, pliegue, hueso, largo_uv=.62):
+    """una tira de tela que sigue P. ancho: hacia dónde y cuánto se abre, en cada punto. Se frunce cerca del nudo."""
+    C, L = curva(P, n); an = np.array(ancho, float); t = np.linspace(0, 1, n); W = np.stack([np.interp(t, np.linspace(0, 1, len(an)), an[:, i]) for i in range(3)], 1); T = nz(np.gradient(C, axis=0)); N = nz(np.cross(T, W)); k = 21; b = np.linspace(-1, 1, k)
+    fr = pliegue(t)[:, None] * (np.sin(b * 7.5 + .6) + .4 * np.sin(b * 15 + t[:, None] * 5)); g = .055 * (1 - b ** 8) + .012; V = []
+    for s in (1, -1): V.append(C[:, None] + W[:, None] * b[None, :, None] + N[:, None] * (fr + s * g[None])[..., None])
+    u = np.stack(np.broadcast_arrays((L * t / largo_uv / 2)[:, None], (b * .5 + .5)[None]), -1); w = hueso(t); w = {h: np.repeat(x, k) for h, x in w.items()}
+    P = [Pieza(V[0], grilla(n, k, True), u, w), Pieza(V[1], grilla(n, k), u, w)]
+    for j in (0, -1): P.append(Pieza(np.stack([V[0][:, j], V[1][:, j]], 1), grilla(n, 2, j == -1), np.tile([.1, .02], (2 * n, 1)), {h: x.reshape(n, k)[:, :2] for h, x in w.items()}))
+    for i in (0, -1): P.append(Pieza(np.stack([V[0][i], V[1][i]], 0), grilla(2, k, i == 0), np.tile([.1, .02], (2 * k, 1)), {h: np.tile(x.reshape(n, k)[i], 2) for h, x in w.items()}))
+    return P
+
+def base_mono(): return np.array([0, medidas(NUDO)[1] + .42, -NUDO - .15])
+def mono():
+    B = base_mono(); P = []; Y = np.array([0, .98, -.20]); Z = np.array([0, .20, .98]); X = np.array([1., 0, 0]); en = lambda q: [B + X * p[0] + Y * p[1] + Z * p[2] for p in q]
+    m = np.linspace(NUDO - .75, NUDO + .55, 16); k = 57; a = np.linspace(0, 2 * np.pi, k); A, M = np.meshgrid(a, m); w, hu, hd = (x[:, None] for x in medidas(m)); x, y = seccion(A, w, hu, hd); q = (M - m[0]) / (m[-1] - m[0]); sale = .10 + .03 * np.sin(q * 16 + 1.5 * np.sin(2 * A)); d = nz(np.stack([x, y], -1))
+    P.append(Pieza(np.stack([x + d[..., 0] * sale, y + d[..., 1] * sale, -M], -1), grilla(len(m), k, True), np.stack([A / (2 * np.pi) * 5, q], -1), de_vertebras(M.ravel())))
+    for s, l in ((1, 'L'), (-1, 'R')):
+        def h(t, l=l): f = 1 - np.abs(2 * t - 1); a1, a2 = suave(f, .05, .30), suave(f, .45, .85); return {'nudo': 1 - a1, f'ala1_{l}': a1 * (1 - a2), f'ala2_{l}': a1 * a2}
+        P += cinta(en([(s * .15, .10, .16), (1.35 * s, .82, .52), (2.65 * s, 1.42, .44), (3.28 * s, 1.02, .02), (2.72 * s, .44, -.40), (1.35 * s, .16, -.42), (s * .15, -.06, -.12)]), [Y * .46 - X * .10 * s, Y * .80 - X * .22 * s, Y * .98 - X * .30 * s, Y * 1.0 - X * .28 * s, Y * .94 - X * .22 * s, Y * .74 - X * .15 * s, Y * .44], 72, lambda t: .10 * campana(t, 0, .16) + .10 * campana(t, 1, .16) + .018, h)
+        def h2(t, l=l): a1, a2, a3 = suave(t, .02, .22), suave(t, .30, .52), suave(t, .60, .82); return {'nudo': 1 - a1, f'cinta1_{l}': a1 * (1 - a2), f'cinta2_{l}': a1 * a2 * (1 - a3), f'cinta3_{l}': a1 * a2 * a3}
+        P += cinta(COLGANTE(s), [X * .42 + Z * .1 * s, X * .60 + Y * .16 * s, X * .68 + Y * .2 * s, X * .74 + Y * .22 * s], 46, lambda t: .09 * campana(t, 0, .25) + .02, h2)
+    n, k = 18, 30; t, a = np.meshgrid(np.linspace(0, np.pi, n), np.linspace(0, 2 * np.pi, k), indexing='ij'); c = lambda x: np.sign(x) * np.abs(x) ** .75; pl = 1 + .05 * np.sin(np.cos(a) * 9)
+    v = np.stack([c(np.sin(t) * np.cos(a)) * .50 * pl, c(np.cos(t)) * .66, c(np.sin(t) * np.sin(a)) * .48 * pl], -1).reshape(-1, 3); P.append(Pieza(B + v[:, :1] * X + v[:, 1:2] * Y + v[:, 2:] * Z + Z * .05, grilla(n, k), np.stack([a / np.pi, t / np.pi], -1), 'nudo'))
+    return P
+def COLGANTE(s):
+    B = base_mono(); return [B + np.array(p) for p in ((s * .1, -.05, -.15), (s * .85, -.35, -.5), (s * 1.45, -1.5, -.62), (s * 1.75, -2.9, -.60), (s * 1.95, -4.3, -.50))]
+
+
+# ---------- los huesos: nombre, cabeza, punta, padre ----------
+def huesos():
+    H = [('raiz', (0, 0, 0), (0, 1, 0), None), ('cabeza', (0, 0, -3.2), (0, 0, -.2), 'raiz'), ('mandibula', (0, -.25, -BOCA - .1), (0, -.35, -.2), 'cabeza'), ('lengua1', (0, -.12, -1.6), (0, -.12, -.1), 'cabeza'), ('lengua2', (0, -.12, -.1), (0, -.12, .6), 'lengua1'), ('lengua3', (0, -.12, .6), (0, .02, 1.3), 'lengua2')]
+    c = MASCARA + np.array([-.35, 1.0, -.1]); H.append(('mascara', c, MASCARA - [0, .9, 0], 'cabeza'))
+    for i in range(VERTEBRAS): m = VERTEBRA + i * PASO; H.append((f'v{i:02d}', (0, 0, -m), (0, 0, -m + .8), 'raiz'))
+    B = base_mono(); H.append(('nudo', B, B + [0, .6, 0], f'v{round((NUDO - VERTEBRA) / PASO):02d}'))
+    for s, l in ((1, 'L'), (-1, 'R')):
+        H += [(f'ala1_{l}', B + [.15 * s, 0, 0], B + [1.7 * s, .75, -.1], 'nudo'), (f'ala2_{l}', B + [1.7 * s, .75, -.1], B + [3.2 * s, 1.0, -.2], f'ala1_{l}')]; C, _ = curva(COLGANTE(s), 41); a = 'nudo'
+        for i, (p, q) in enumerate(((3, 15), (15, 28), (28, 40))): H.append((f'cinta{i + 1}_{l}', C[p], C[q], a)); a = f'cinta{i + 1}_{l}'
+    return [(n, np.array(a, float), np.array(b, float), p) for n, a, b, p in H]
+
+
+# ---------- la campana (modelo aparte) ----------
+def torno(p, n=96):
+    p = np.array(p, float); a = np.linspace(0, 2 * np.pi, n); r, y = p[:, :1], p[:, 1:]; return Pieza(np.stack(np.broadcast_arrays(r * np.cos(a), y, r * np.sin(a)), -1), grilla(len(p), n, True), np.stack(np.broadcast_arrays(a / (2 * np.pi), .1 + .9 * y / 8.0), -1), 'x')
+def campana_templo():
+    P = [torno([(1.72, .10), (1.72, 0), (2.02, 0), (2.10, .10), (2.10, .42), (2.02, .50), (1.96, .52), (1.93, 1.25), (1.98, 1.28), (1.98, 1.40), (1.93, 1.43), (1.90, 2.7), (1.95, 2.73), (1.95, 2.95), (1.90, 2.98), (1.86, 4.5), (1.91, 4.53), (1.91, 4.65), (1.86, 4.68), (1.80, 5.7), (1.70, 6.2), (1.46, 6.62), (1.05, 6.88), (.5, 7.0), (0, 7.02)]), torno([(1.72, .10), (1.62, 3), (1.5, 6), (0, 6.6)][::-1])]
+    P[1].uv = liso('negro', len(P[1].v))
+    for i in range(4):                                                # cuatro bandas paradas, y entre ellas las tetillas
+        a = np.pi / 4 + i * np.pi / 2; ys = np.linspace(.5, 5.75, 24); r = np.interp(ys, [.5, 5.7, 5.75], [1.96, 1.80, 1.79]); C = np.stack([np.cos(a) * r, ys, np.sin(a) * r], 1); P.append(tubo(C, [np.cos(a), 0, np.sin(a)], .13, .07, 9, 'cobre', 'x'))
+        for j in range(4):
+            for y in (4.92, 5.30, 5.68):
+                b = a + (j + 1) * np.pi / 10; r = np.interp(y, [4.7, 5.7], [1.86, 1.80]); d = np.array([np.cos(b), 0, np.sin(b)]); C = np.array([0, y, 0]) + d * np.array([r - .03, r + .06, r + .13, r + .17])[:, None]; P.append(tubo(C, [0, 1., 0], [.115, .10, .115, .06], [.115, .10, .115, .06], 11, 'cobre_oscuro', 'x'))
+    for a in (0, np.pi):                                              # donde pega el tronco: una flor
+        d = np.array([np.cos(a), 0, np.sin(a)]); la = np.array([-np.sin(a), 0, np.cos(a)]); o = d * 1.93 + [0, 2.05, 0]; P.append(tubo(np.array([o - d * .1, o + d * .12]), [0, 1., 0], .17, .17, 17, 'cobre', 'x'))
+        for q in np.arange(8) * np.pi / 4: P.append(bola(o + (la * np.cos(q) + np.array([0, 1., 0]) * np.sin(q)) * .32, .12, 'cobre', 'x', 7, 10))
+    C, _ = curva([(-.62, 6.85, 0), (-.74, 7.35, 0), (-.42, 7.80, 0), (0, 7.62, 0), (.42, 7.80, 0), (.74, 7.35, 0), (.62, 6.85, 0)], 46); P.append(tubo(C, [0, 0, 1.], .17 + .03 * np.sin(np.arange(46) * 1.3), .19, 13, 'cobre', 'x')); P.append(bola([0, 7.95, 0], .24, 'cobre', 'x'))
+    return P
