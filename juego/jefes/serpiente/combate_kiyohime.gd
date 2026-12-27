@@ -157,6 +157,8 @@ func _medio(arana: Arana) -> Vector3:
 
 ## Pone la cabeza. El cuello se estira solo lo que haga falta, hasta "tope".
 func _llevar(donde: Vector3, mira: Vector3, tope: float, delta: float) -> void:
+	var cabe := jefe.adentro(Vector2(donde.x, donde.z), 1.4)  # que no salga por el vidrio
+	donde = Vector3(cabe.x, donde.y, cabe.y)
 	_cabeza = donde
 	_mira = mira.normalized()
 	jefe.modelo.lleva = donde - _mira * REBOTE * _rebota + Vector3.UP * 0.8 * _rebota
