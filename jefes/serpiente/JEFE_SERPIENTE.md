@@ -16,8 +16,8 @@ La campana es de cobre pulido, con ventanas de triángulos como el obi. La luz d
 ## Huesos
 - `v00` a `v76`, una vértebra por metro, sueltas: no cuelgan una de otra, el juego pone cada una en su lugar.
 - `cabeza`, `mandibula`, `lengua1` a `lengua3`, `mascara`.
-- `nudo`, `ala1` y `ala2` (los lazos del moño) y `cinta1` a `cinta3` (las puntas), `_L/R`.
-- `punta00` a `punta13`, `_L/R`: las puntas largas del obi desatado, sueltas como las vértebras.
+- `nudo`, `ala1` y `ala2` (los lazos del moño), `_L/R`.
+- Las tiras de tela (`TIRAS` en `piezas_kiyohime.py`) llevan tres hileras de huesos sueltos, el medio y las dos orillas (`_La`, `_Lb`): `cinta00` a `cinta08` con `borde`, las del moño; `punta00` a `punta19` con `orilla`, las largas del obi desatado.
 
 ## Cómo se mueve
 No hay animaciones de Blender. `cuerpo_serpiente.gd` calcula el cuerpo:
@@ -36,7 +36,7 @@ No hay animaciones de Blender. `cuerpo_serpiente.gd` calcula el cuerpo:
 Para la fase 2:
 - `capucha`, de 0 a 1, la abre. Es una malla pegada al cuello con una forma `abierta`. Mientras está abierta, lo que el cuello se tuerce pasa más abajo, y la cabeza puede ir a escuadra.
 - `soltar("mascara")` y `soltar("obi")` sacan las piezas; al soltar el obi aparecen las puntas. `pedazo("antifaz")` da una máscara suelta para tirarla al piso.
-- Las puntas cuelgan como tela. En un golpe, `puntas[k]` es una función que dice dónde va cada parte, de 0 a 1; al sacarla vuelven a colgar. `puntas_en[k]` es dónde quedó y `nace_punta(k)` de dónde sale.
+- Las cuatro tiras las mueve `tela_kiyohime.gd`: caen con peso, el aire las frena de plano, flamean si van rápido y las orillas llegan tarde. Las constantes están arriba. En un golpe, `puntas[k]` es una función que dice dónde va cada parte, de 0 a 1; al sacarla vuelven a colgar. `puntas_en[k]` es dónde quedó y `nace_punta(k)` de dónde sale.
 - Por adentro es cobre y no roja: el rojo avisa lo que no se desvía.
 - Las alas tienen huesos propios (`capa00` a `capa09`, `_L/R`). Si el cuello dobla mucho o está contra el piso, `_plegar_capucha` cierra la capucha entera y pareja (`_abierta`), no costilla por costilla, y se vuelve a abrir sola. Las costillas angostas de abajo se pliegan aparte. Mientras se ve la capucha, el cuerpo va sin la piel que ella tapa (`TAPA`), para que no asome.
 - Para mirarla: `ver_kiyohime.tscn`, tecla 4.

@@ -106,17 +106,31 @@ func _fase_2(huesos: Skeleton3D) -> void:
 		for j in antes.size():
 			tiron = maxf(tiron, antes[j].distance_to(k.puntas_en[0][j]))
 	_ver("la capucha no se retuerce", tuerce < 12.0, "%.0f grados por vértebra" % tuerce)
-	_ver("las puntas no se estiran solas ni se hunden", largo < ModeloKiyohime.TRAMO * 1.1 and piso_puntas > 0.1, [largo, piso_puntas])
+	_ver("las puntas no se estiran solas ni se hunden", largo < 0.8 * 1.1 and piso_puntas > 0.1, [largo, piso_puntas])
 	_ver("las puntas no pegan saltos", tiron < 1.6, "%.2f por cuadro" % tiron)
 	var blanco := Vector3(20, 4, 20)
 	k.puntas[0] = func(u: float) -> Vector3: return k.nace_punta(0).lerp(blanco, u)
 	_correr(0.3)
-	var hueso := huesos.global_transform * huesos.get_bone_global_pose(huesos.find_bone("punta13_L")).origin
+	var hueso := huesos.global_transform * huesos.get_bone_global_pose(huesos.find_bone("punta19_L")).origin
 	_ver("el latigazo llega a donde le dicen", k.puntas_en[0][-1].distance_to(blanco) < 0.01 and k.to_local(hueso).distance_to(blanco) < k.puntas_en[0][0].distance_to(blanco) / 13.0)
 	_ver("la otra sigue colgando", k.puntas_peso[1] == 0.0)
 	k.puntas[0] = Callable()
 	_correr(1.0)
-	_ver("y vuelve a su largo", k.puntas_en[0][5].distance_to(k.puntas_en[0][6]) < ModeloKiyohime.TRAMO * 1.1)
+	_ver("y vuelve a su largo", k.puntas_en[0][5].distance_to(k.puntas_en[0][6]) < 0.8 * 1.1)
+	for i in 720:  # con ella dura, la tela puede terminar de caer, pero no ir y venir
+		k.posar(PASO)
+	var tiembla := 0.0
+	var pasos := [k.puntas_en.duplicate(true)]
+	for i in 120:
+		k.posar(PASO)
+		pasos.append(k.puntas_en.duplicate(true))
+	for i in range(2, pasos.size()):
+		for q in 2:
+			for n in k.puntas_en[q].size():
+				var va: Vector3 = pasos[i][q][n] - pasos[i - 1][q][n]
+				if va.dot(pasos[i - 1][q][n] - pasos[i - 2][q][n]) < 0.0:
+					tiembla = maxf(tiembla, va.length() / PASO)
+	_ver("apoyada no tiembla", tiembla < 1.5, "%.2f m/s" % tiembla)
 	var va := Time.get_ticks_usec()
 	for i in 300:
 		k.posar(PASO)
