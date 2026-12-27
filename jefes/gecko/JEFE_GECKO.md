@@ -23,6 +23,19 @@ Pedido por DrSaper: mirada enojada y no triste (el párpado baja del lado del ho
 ## La cadena (v1.58, pedida por DrSaper)
 El farol está enganchado a una argolla de hierro en la punta de la cola con una cadena. En el juego la hace `juego/jefes/gecko/cadena_gecko.gd`: va sola de la argolla (hueso `soga`) al farol, cuelga, se tensa y suelta más eslabones si el farol se aleja. Para una animación nueva se mueven la cola (`cola1` a `cola7`) y el farol (`farol.llevar(punto)`), y la cadena los sigue. La malla `cadena` del modelo es para verla en Blender y en el juego se esconde. El largo colgando es `LARGO_SOGA`, en `piezas_gecko.py`.
 
+Desde la v1.60 los eslabones son más grandes, y la cadena mide siempre lo mismo (`TOTAL`): la que no está afuera va enroscada en la punta de la cola. Al tirar el farol se desenrosca, y al volver se enrosca sola.
+
+## Las animaciones (v1.60, pedidas por DrSaper)
+Los gestos salen de `fuentes/movimientos_gecko.py`. Para cambiarlos se toca ahí y se rehace el modelo.
+- Un ataque es una lista de poses con su segundo y su modo de llegar: `g` de golpe, `f` frenando, `o` se pasa y vuelve, `s` suave, `l` parejo. Los segundos de los golpes son los de `ataques_gecko.gd`.
+- `claves` suma el resto: la cadera sale primero, la cabeza después y la cola al final (`ATRASO`); tras un golpe todo tiembla y se acomoda (`REBOTE`); la pata que cambia de lugar da el paso por el aire.
+- El cuerpo no se mete en el piso: `clave`, en `armar_gecko.py`, lo endereza. Al armar imprime cuánto se metía cada gesto.
+
+Encima de los gestos, `modelo_gecko.gd` agrega movimiento por código. No cambia por dónde pasan los golpes:
+- `_serpentear`: la cola ondula siempre, pega un latigazo cada tanto, y el pecho respira. Se apaga en los golpes.
+- `_arrastrar`: la cola llega tarde al girar y sigue de largo al frenar.
+- `_revolear`: colgado del techo, dobla la cola hacia el farol y hace contrapeso con el cuerpo.
+
 ## Huesos
 - `raiz`, `cadera`, `lomo`, `pecho`, `cuello`, `cabeza`, `mandibula`, `yelmo` (el casco)
 - `cola0` (el muñón), `cola1` a `cola7`, `soga` y `cuelga` (el farol)
