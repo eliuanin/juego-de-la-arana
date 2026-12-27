@@ -5,8 +5,8 @@ extends CharacterBody3D
 ##
 ## Pelea en combos fijos, que se aprenden, y elige según dónde está la araña: a media distancia la muerde con desprecio; a un
 ## costado la barre con la cola; pegada a la campana la echa a campanazos; si se queda lejos le tira piedras; y si le
-## pegaron mucho pierde la paciencia. Al terminar un combo la cabeza queda en el piso: ese es el turno de la araña. En el
-## cuerpo la hoja pica. Los combos van apareciendo de a poco.
+## pegaron mucho pierde la paciencia. Si le desviaron algún golpe del combo, la cabeza queda en el piso: ese es el turno de
+## la araña. Si no, vuelve enseguida a su campana. En el cuerpo la hoja pica. Los combos van apareciendo de a poco.
 ## A media vida se le cae la máscara, se le desata el obi y abre la capucha: suelta la campana y la persigue por todo el
 ## terrario, siempre alzada como una cobra.
 ## Los movimientos están en combate_kiyohime.gd y furia_kiyohime.gd, y los números en ataques_kiyohime.gd.
@@ -18,7 +18,7 @@ const CAPA := 8
 const SALUDO := 2.6
 const DESPIERTA := 0.7
 ## Cuánto espera entre un combo y otro, al principio y cuando le queda poca vida.
-const ESPERA := Vector2(1.15, 0.6)
+const ESPERA := Vector2(0.8, 0.4)
 ## Las distancias, desde la campana: pegada, a un costado (radianes desde el frente, y hasta dónde llega la cola), y lejos.
 const PEGADA := 9.0
 const COSTADO := 0.85
@@ -42,7 +42,7 @@ const CAE := 0.32
 ## Suelta, hasta cuánto al costado de para dónde iba puede caer la cabeza, en radianes.
 const CAE_COSTADO := 1.0
 ## Qué tan rápido vuelve a la rosca.
-const VUELVE := 28.0
+const VUELVE := 34.0
 const CASI := 6.0
 ## Con la araña lejos se calienta bajo su lámpara: la postura le vuelve más rápido.
 const AL_CALOR := 2.5
@@ -80,6 +80,7 @@ var _enojo := 0.0            # cuánta vida le sacaron desde la última vez que 
 var _ultimo := ""
 var _antes_de_ese := ""
 var _encadeno := false
+var _desviada := false       # le desviaron algún golpe de este combo
 var _cuantos := 0            # cuántos combos lleva, y en cuál hizo cada uno por última vez
 var _cuando := {}
 var _rematada := false
@@ -197,8 +198,7 @@ func _comportarse(delta: float, arana: Arana) -> void:
 					_lado = -_lado
 					_pasar("ronda", lerpf(ESPERA2.y, ESPERA2.x, _parte() * 2.0))
 					return
-				modelo.lleva = Vector3.INF
-				_pasar("vigila", lerpf(ESPERA.y, ESPERA.x, _parte()))
+				_volver_a_vigilar()
 
 
 # ---- elegir
@@ -237,6 +237,7 @@ func _decidir(arana: Arana) -> void:
 func atacar(cual: String) -> void:
 	_antes_de_ese = _ultimo
 	_ultimo = cual
+	_desviada = false
 	_cuantos += 1
 	_cuando[cual] = _cuantos
 	_pasar("ataque", 0.0)
@@ -252,14 +253,23 @@ func _termino_combo(arana: Arana) -> void:
 	if combate.de_largo:
 		descansa += DE_LARGO
 	combate.cortar()
-	if fase == 1 and _parte() < ENCADENA and not _encadeno and _ultimo in ["desprecio", "bicho", "tesoro"] and azar.randf() < ENCADENA_CADA:
+	if fase == 1 and not _desviada and _parte() < ENCADENA and not _encadeno and _ultimo in ["desprecio", "bicho", "tesoro"] and azar.randf() < ENCADENA_CADA:
 		_encadeno = true
 		_decidir(arana)
 		if estado == "ataque":
 			return
 	_encadeno = false
+	if fase == 1 and not _desviada:  # nadie la frenó: no se queda ahí, vuelve a su tesoro
+		_volver_a_vigilar()
+		return
 	_acostar(0.0)
 	_pasar("descanso", descansa)
+
+
+func _volver_a_vigilar() -> void:
+	modelo.cuerpo.rapidez_cuello = 40.0
+	modelo.lleva = Vector3.INF
+	_pasar("vigila", lerpf(ESPERA.y, ESPERA.x, _parte()))
 
 
 # ---- la fase 2
@@ -480,6 +490,7 @@ func _aflojar(delta: float) -> void:
 func al_ser_desviado(golpe: Golpe) -> void:
 	if golpe.de_lejos or estado != "ataque":
 		return
+	_desviada = true
 	var g := combate.anotar_desvio()
 	if g:
 		gastar(g.get("postura", 1.0))
@@ -487,6 +498,7 @@ func al_ser_desviado(golpe: Golpe) -> void:
 
 ## Contestó bien el abrazo: vale como un desvío, y queda desenrollada igual.
 func contestada(arana: Arana, cuanto: float) -> void:
+	_desviada = true
 	arana.estamina.sumar(EstaminaArana.DESVIO)
 	arana.esquivo_rojo.emit(self)
 	Impacto.esquive(arana.get_parent(), arana.global_position + Vector3.UP * 1.2)
