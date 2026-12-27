@@ -64,6 +64,7 @@ Los controles que se cambian en el menú se guardan solos en esa computadora.
 - `combate/`: lo que comparten la araña, el muñeco y los jefes: golpes, vida, postura, filos e impactos.
 - `combate/piso_roto.gd`: la marca, los cascotes y el polvo de los golpes que "rompen" el piso. Es solo dibujo y sirve para cualquier jefe: `PisoRoto.golpear(get_parent(), donde, radio)`. Los colores de cada suelo están en `SUELOS`; de qué es el piso lo dice `suelo_en()` de cada terrario. Prueba: `pruebas/probar_piso_roto.gd`; fotos: `pruebas/capturar_piso_roto.gd`.
 - `jefes/`: una carpeta por jefe, con su comportamiento, su modelo y sus pruebas.
+- `jefes/serpiente/`: Kiyohime, el quinto jefe. Por ahora solo el modelo de la fase 1 y cómo se desliza y se enrosca; no pelea ni tiene portal. Para verla: abrir `ver_kiyohime.tscn` y F6 (1 se enrosca, 2 se desliza, 3 abre la boca). Por dónde pasa el cuerpo es `cuerpo_serpiente.gd`; lo que se ve, `modelo_kiyohime.gd`. Detalle en `../jefes/serpiente/JEFE_SERPIENTE.md`. Prueba: `jefes/serpiente/pruebas/probar_kiyohime.gd`.
 - `estilo/`: sombras planas y bordes de tinta. Sirven para cualquier modelo nuevo.
 - `interfaz/trazo.gd`: cómo se dibujan las barras de la pantalla. La forma de una barra se mide una sola vez (`Trazo.Tira`), así redibujarla cuesta poco.
 - `pruebas/`: cada `probar_*.gd` dice arriba cómo se corre. No van en el juego exportado.
