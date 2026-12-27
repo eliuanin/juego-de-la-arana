@@ -20,6 +20,13 @@
 [ext_resource type="Script" path="res://trofeos/brazos_colgados.gd" id="brazos"]
 [ext_resource type="PackedScene" path="res://trofeos/percha_mantis.glb" id="percha_mantis"]
 
+[ext_resource type="Script" path="res://trofeos/poste_farol.gd" id="poste"]
+[ext_resource type="Script" path="res://trofeos/armadura_colgada.gd" id="armadura"]
+[ext_resource type="PackedScene" path="res://trofeos/percha_gekko.glb" id="percha_gekko"]
+
+[sub_resource type="BoxShape3D" id="choque_poste"]
+size = Vector3(1.24, 3, 1.24)
+
 [sub_resource type="BoxShape3D" id="choque_tatami"]
 size = Vector3(2.5, 1, 1.9)
 
@@ -67,7 +74,7 @@ objetivo = NodePath("../Arana")
 terrario = NodePath("../Terrario")
 
 [node name="Mesita" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 0, -11.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.4, 0, -11.8)
 script = ExtResource("mesita")
 
 [node name="Choque" type="CollisionShape3D" parent="Mesita"]
@@ -75,7 +82,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
 shape = SubResource("choque_mesita")
 
 [node name="Pedestal" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 0, -11.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.2, 0, -11.8)
 script = ExtResource("pedestal")
 
 [node name="Choque" type="CollisionShape3D" parent="Pedestal"]
@@ -83,27 +90,27 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
 shape = SubResource("choque_pedestal")
 
 [node name="ColaEscorpion" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.6, 7.55, -14.9)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 7.55, -14.9)
 script = ExtResource("cola")
 
 [node name="PerchaEscorpion" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 0, -14.9)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.4, 0, -14.9)
 script = ExtResource("percha")
 jefe = "escorpion"
 modelo = ExtResource("percha_escorpion")
 
 [node name="PerchaSapo" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 0, -14.9)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.2, 0, -14.9)
 script = ExtResource("percha")
 jefe = "sapo"
 modelo = ExtResource("percha_sapo")
 
 [node name="LenguaSapo" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 6.65, -14.9)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.2, 6.65, -14.9)
 script = ExtResource("lengua")
 
 [node name="Tatami" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -11.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.4, 0, -11.8)
 script = ExtResource("tatami")
 
 [node name="Choque" type="CollisionShape3D" parent="Tatami"]
@@ -111,14 +118,32 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
 shape = SubResource("choque_tatami")
 
 [node name="PerchaMantis" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -14.9)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.4, 0, -14.9)
 script = ExtResource("percha")
 jefe = "mantis"
 modelo = ExtResource("percha_mantis")
 
 [node name="BrazosMantis" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.6, -14.9)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.4, 6.6, -14.9)
 script = ExtResource("brazos")
+
+[node name="PosteFarol" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.2, 0, -11.8)
+script = ExtResource("poste")
+
+[node name="Choque" type="CollisionShape3D" parent="PosteFarol"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -0.25)
+shape = SubResource("choque_poste")
+
+[node name="PerchaGekko" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.2, 0, -14.9)
+script = ExtResource("percha")
+jefe = "gekko"
+modelo = ExtResource("percha_gekko")
+
+[node name="ArmaduraGekko" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.2, 6.7, -14.9)
+script = ExtResource("armadura")
 
 [node name="Ambiente" type="Node" parent="."]
 script = ExtResource("ambiente")

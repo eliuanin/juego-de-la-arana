@@ -13,6 +13,8 @@ signal carga_envenenada
 signal carga_retumba
 ## Con las garras fantasma de la mantis: lo mismo, y el corte se volvió ráfaga, con sus hoces fantasma.
 signal carga_fantasma
+## Con el farol del gekko: lo mismo, y el corte se volvió barrida con el farol.
+signal carga_farol
 
 ## Cada pose: dónde está la mano, hacia dónde apunta la hoja y hacia dónde mira el filo.
 ## Ejes de la araña: +Z adelante, +X su izquierda.
@@ -91,6 +93,12 @@ const GOLPES := [
 			[Vector3(0.0, 1.35, 1.12), Vector3(0.0, 0.65, 0.76), Vector3(0, -0.72, 0.70)],
 			[Vector3(0.0, 0.82, 1.18), Vector3(0.0, -0.12, 1.0), Vector3(0, -1, -0.1)]],
 	},
+	{ # el farolazo: la katana atrás y abajo, con el farol atado de un hilo a la punta, y barre al ras en forma de hoz. No corta: pega el farol
+		"dano": 62.0, "fuerza": 2.6, "prep": 0.22, "corte": 0.34, "vuelta": 0.55, "impulso": 2.0, "torso": [-0.75, 0.65],
+		"poses": [[Vector3(-0.28, 0.86, 0.80), Vector3(-0.92, 0.04, -0.38), Vector3(0, 0, 1)],
+			[Vector3(0.0, 0.90, 1.18), Vector3(0.0, -0.04, 1.0), Vector3(1, 0, 0)],
+			[Vector3(0.28, 0.96, 0.92), Vector3(0.95, 0.10, 0.05), Vector3(0.2, 0, -1)]],
+	},
 ]
 ## El orden del combo en el piso. En el aire sale EN_CAIDA o CLAVADA.
 const COMBO := [0, 1, 4, 2]
@@ -102,6 +110,7 @@ const CARGADO := 5
 const AGUIJON := 6
 const RETUMBO := 7
 const RAFAGA := [8, 9, 10, 11]
+const FAROLAZO := 12
 const MANO := Vector3(0.14, 0.66, 1.06)
 const HOJA := Vector3(0.50, 0.86, 0.12)
 const FILO := Vector3(0.86, -0.50, 0.0)
@@ -140,6 +149,19 @@ const COLA_REBOTA := 0.55
 const SEGUIDO := 0.04
 ## Cuánto más allá de la hoja cortan las hoces fantasma, en metros. Las dibuja trofeos/garras.gd.
 const HOCES := 1.3
+## Con el farol del gekko: el mismo rato de más, y lo junta atrás. Al soltar barre al ras de derecha a izquierda, como la barrida
+## del gekko: abre hasta donde está el enemigo (o a FAROL_SUELTO si no hay ninguno) y se cierra, así dibuja una hoz, y deja fuego
+## por donde pasa. El golpe y el fuego entero suman 90, como los demás premios (ver combate/farolazo.gd).
+const FAROL_CERCA := 3.4
+const FAROL_LEJOS := 6.8
+const FAROL_SUELTO := 5.2
+## A qué distancia arranca y termina, y desde qué ángulo hasta qué ángulo barre (0 es adelante; negativo, su derecha).
+const FAROL_PUNTAS := 2.6
+const FAROL_BARRE := Vector2(-1.4, 1.4)
+## A qué altura va, y hasta cuál sube si el enemigo está trepado (si está más abajo que FAROL_SUBE, va al ras).
+const FAROL_RAS := 0.62
+const FAROL_SUBE := 2.4
+const FAROL_ALTO := 6.0
 ## Un toque hecho un poco antes de tiempo igual cuenta.
 const MEMORIA := 0.35
 const ALCANCE_AYUDA := 4.6
@@ -175,6 +197,13 @@ var venenosa := false
 var con_tambor := false
 ## Lleva las garras de la mantis: el cargado puede terminar en ráfaga. Lo pone arana.gd.
 var con_garras := false
+## Lleva el farol del gekko: el cargado puede terminar en farolazo. Lo pone arana.gd.
+var con_farol := false
+## Dónde va el medio del farol mientras carga y barre, en el mundo.
+var farol_lugar := Vector3.ZERO
+var _farol_abre := FAROL_SUELTO   # hasta dónde abre la hoz, y a qué altura
+var _farol_sube := 0.0
+var _farolazo: Farolazo
 var cargando := false      ## junta fuerza para el cargado, hasta que se suelte
 var bloqueada := false     ## mientras defiende o está aturdida, no arranca ningún corte
 var en_aire := false
@@ -244,7 +273,7 @@ func atacando() -> bool:
 
 ## La hoja ya salió y todavía no terminó de cortar.
 func en_corte() -> bool:
-	return golpe >= 0 and golpe != RETUMBO and not cargando and _t >= GOLPES[golpe].prep and _t < GOLPES[golpe].prep + GOLPES[golpe].corte
+	return golpe >= 0 and golpe not in [RETUMBO, FAROLAZO] and not cargando and _t >= GOLPES[golpe].prep and _t < GOLPES[golpe].prep + GOLPES[golpe].corte
 
 
 ## De 0 a 1: cuánto lleva cargado.
@@ -258,7 +287,7 @@ func carga_de_veneno() -> float:
 
 
 func _es_cargado() -> bool:
-	return golpe in [CARGADO, AGUIJON, RETUMBO] or golpe in RAFAGA
+	return golpe in [CARGADO, AGUIJON, RETUMBO, FAROLAZO] or golpe in RAFAGA
 
 
 ## Segundos desde que arrancó el corte en curso.
@@ -327,6 +356,10 @@ func actualizar(delta: float) -> void:
 		apuntar()
 	if golpe == RETUMBO and not cargando and _t < GOLPES[RETUMBO].prep:
 		apuntar()  # soltó recién: hasta que baja la cola sigue la mira
+	if golpe == FAROLAZO and (cargando or _t < GOLPES[FAROLAZO].prep):
+		if not cargando:
+			apuntar()
+		farol_lugar = farol_en(0.0)
 	inclinacion = lerpf(inclinacion, _inclina_meta, 1.0 - exp(-RAPIDEZ_INCLINA * delta))
 	if golpe >= 0:
 		_avanzar(delta)
@@ -408,13 +441,15 @@ func _cargar(delta: float) -> void:
 	if antes < CARGA_LLENA and _carga >= CARGA_LLENA:
 		Sonidos.tocar(arana, "cargada")
 		carga_llena.emit()
-	elif apretado and antes >= CARGA_LLENA and golpe == CARGADO and (venenosa or con_tambor or con_garras):
+	elif apretado and antes >= CARGA_LLENA and golpe == CARGADO and (venenosa or con_tambor or con_garras or con_farol):
 		_veneno += delta
 		if _veneno >= CARGA_VENENO:
 			if con_tambor:
 				_volverse_coletazo()
 			elif con_garras:
 				_volverse_rafaga()
+			elif con_farol:
+				_volverse_farolazo()
 			else:
 				_volverse_aguijon()
 	if apretado:
@@ -455,6 +490,30 @@ func _volverse_rafaga() -> void:
 	_partir_de_aca()
 	Sonidos.tocar(arana, "cargada", 0.0, 1.3)
 	carga_fantasma.emit()
+
+
+func _volverse_farolazo() -> void:
+	golpe = FAROLAZO
+	_t = 0.0
+	_partir_de_aca()
+	Sonidos.tocar(arana, "cargada", 0.0, 0.85)
+	Sonidos.tocar(arana, "tela_tira", 0.0, 0.8)
+	carga_farol.emit()
+
+
+## Por dónde va el farol: s de 0 (a la derecha) a 1 (a la izquierda). Abre hasta el enemigo en el medio y se cierra en las puntas.
+func farol_en(s: float) -> Vector3:
+	var a := lerpf(FAROL_BARRE.x, FAROL_BARRE.y, s)
+	var medio := pow(sin(clampf(s, 0.0, 1.0) * PI), 0.8)
+	var hacia := arana.global_basis.orthonormalized() * Vector3(sin(a), 0.0, cos(a))
+	return arana.global_position + hacia * lerpf(FAROL_PUNTAS, _farol_abre, medio) + Vector3.UP * lerpf(FAROL_RAS, maxf(_farol_sube, FAROL_RAS), medio)
+
+
+## Un paso de la barrida.
+func _barrer_farol(s: float) -> void:
+	if s <= 0.0 or not _farolazo:
+		_farolazo = Farolazo.new(arana, GOLPES[FAROLAZO].dano * _multiplicador(), GOLPES[FAROLAZO].fuerza)
+	farol_lugar = _farolazo.pasar(farol_en(smoothstep(0.0, 1.0, s) * 0.6 + s * 0.4))
 
 
 ## Terminó un corte de la ráfaga: arranca el que sigue, desde donde quedó la katana. Puede corregir hacia dónde va.
@@ -604,7 +663,7 @@ func _animar() -> void:
 				nuevo.veneno = VENENO
 				filo.veneno = true
 			filo.fantasma = golpe in RAFAGA
-			if golpe != RETUMBO:
+			if golpe not in [RETUMBO, FAROLAZO]:
 				filo.empezar(nuevo)
 			if _es_cargado():
 				get_tree().call_group("camara_accion", "sacudir", (0.12 if golpe in RAFAGA and golpe != RAFAGA[-1] else 0.22) * extra)
@@ -615,6 +674,9 @@ func _animar() -> void:
 					cam.sacudir(0.12 * extra)
 			_sonar_corte(extra)
 			cortando.emit()
+			_farolazo = null
+		if golpe == FAROLAZO:
+			_barrer_farol((_t - g.prep) / g.corte)
 		var s: float = (_t - g.prep) / g.corte * 2.0
 		var i := mini(int(s), 1)
 		_mezclar(p[i][0], _orientar(p[i]), p[i + 1][0], _orientar(p[i + 1]), s - i)
@@ -623,6 +685,10 @@ func _animar() -> void:
 		if golpe == RETUMBO and _cortando:
 			_cortando = false
 			_retumbar()
+		elif golpe == FAROLAZO and _cortando:
+			_cortando = false
+			_barrer_farol(1.0)
+			_farolazo = null
 		filo.terminar()
 		var s: float = (_t - g.prep - g.corte) / g.vuelta
 		s = smoothstep(0.55 if _es_cargado() else 0.25, 1.0, s)  # el cargado se queda un momento en la pose
@@ -635,6 +701,8 @@ func _sonar_corte(extra: float) -> void:
 	if golpe == RETUMBO:
 		Sonidos.tocar(arana, "dash", 0.0, 0.7)
 		return
+	if golpe == FAROLAZO:
+		Sonidos.tocar(arana, "dash", 2.0, 0.6)
 	if golpe == AGUIJON:
 		Sonidos.tocar(arana, "veneno_escupe")
 	if golpe in RAFAGA and golpe != RAFAGA[-1]:  # cada uno más agudo que el anterior; el último suena entero
@@ -669,6 +737,9 @@ func apuntar() -> void:
 		return
 	if golpe == AGUIJON:
 		_apuntar_aguijon()
+		return
+	if golpe == FAROLAZO:
+		_apuntar_farol()
 		return
 	if con_tambor and (golpe == CARGADO or golpe == RETUMBO) and arana.controlada and not is_instance_valid(arana.fijado):
 		_apuntar_tambor()
@@ -751,9 +822,32 @@ func _apuntar_tambor() -> void:
 	arana.mirar_hacia(hacia)
 
 
-## Elige al que está más cerca del medio de la pantalla (o de donde mira la araña, si no la maneja el jugador),
-## gira hacia él e inclina la lanza a su altura. Con un enemigo fijado, va siempre a ese.
+## Gira hacia el que busca e inclina la lanza a su altura.
 func _apuntar_aguijon() -> void:
+	var hacia := _buscar_en_el_medio(ALCANCE_AYUDA_AGUIJON)
+	if hacia == Vector3.INF:
+		_inclina_meta = 0.0
+		return
+	arana.mirar_hacia(Vector2(hacia.x, hacia.z))
+	# desde la altura de la mano; muy cerca no se inclina de más
+	_inclina_meta = clampf(atan2(hacia.y - 0.95, maxf(Vector2(hacia.x, hacia.z).length(), 2.0)), INCLINA.x, INCLINA.y)
+
+
+## Gira hacia el que busca y abre la hoz hasta él.
+func _apuntar_farol() -> void:
+	var hacia := _buscar_en_el_medio(ALCANCE_AYUDA_AGUIJON)
+	_farol_abre = FAROL_SUELTO
+	_farol_sube = 0.0
+	if hacia == Vector3.INF:
+		return
+	arana.mirar_hacia(Vector2(hacia.x, hacia.z))
+	_farol_abre = clampf(Vector2(hacia.x, hacia.z).length(), FAROL_CERCA, FAROL_LEJOS)
+	_farol_sube = minf(hacia.y, FAROL_ALTO) if hacia.y > FAROL_SUBE else 0.0
+
+
+## Dónde está, desde la araña, el que queda más cerca del medio de la pantalla (o de donde mira ella, si no la maneja el
+## jugador). Con un enemigo fijado, siempre ese. INF si no hay nadie.
+func _buscar_en_el_medio(alcance: float) -> Vector3:
 	var fijado: Node3D = arana.fijado if is_instance_valid(arana.fijado) else null
 	var frente := arana.global_basis.z
 	var cam := get_viewport().get_camera_3d()
@@ -761,7 +855,7 @@ func _apuntar_aguijon() -> void:
 		frente = -cam.global_basis.z
 	frente.y = 0.0
 	var mejor := INF
-	var hacia := Vector3.ZERO
+	var hacia := Vector3.INF
 	for zona: Node3D in get_tree().get_nodes_in_group("objetivos"):
 		if arana.is_ancestor_of(zona) or (fijado and not fijado.is_ancestor_of(zona)):
 			continue
@@ -770,7 +864,7 @@ func _apuntar_aguijon() -> void:
 		var d := _medio_de(zona) - arana.global_position
 		var plano := Vector3(d.x, 0.0, d.z)
 		var lejos := plano.length()
-		if lejos < 0.3 or (lejos > ALCANCE_AYUDA_AGUIJON and not fijado):
+		if lejos < 0.3 or (lejos > alcance and not fijado):
 			continue
 		var angulo := frente.angle_to(plano) if not fijado else 0.0
 		if angulo > ABERTURA_AGUIJON:
@@ -779,12 +873,7 @@ func _apuntar_aguijon() -> void:
 		if puntos < mejor:
 			mejor = puntos
 			hacia = d
-	if mejor == INF:
-		_inclina_meta = 0.0
-		return
-	arana.mirar_hacia(Vector2(hacia.x, hacia.z))
-	# desde la altura de la mano; muy cerca no se inclina de más
-	_inclina_meta = clampf(atan2(hacia.y - 0.95, maxf(Vector2(hacia.x, hacia.z).length(), 2.0)), INCLINA.x, INCLINA.y)
+	return hacia
 
 
 ## El medio de lo que recibe el golpe: el origen de la zona suele estar en el piso.
