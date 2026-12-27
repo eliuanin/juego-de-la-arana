@@ -94,15 +94,15 @@ const SIGUE_MORDIENDO := 0.75
 ## Cada tantos ataques, en vez de tirarse se camufla con la pared y se corre a otro lado. Cuánto dura, en cuánto se borra y
 ## en cuánto vuelve, a cuánto camina y cuánto se corre. Una telaraña o un corte ahí lo tiran.
 const CAMUFLA_CADA := Vector2i(2, 4)
-const CAMUFLA_DURA := Vector2(1.3, 1.9)
+const CAMUFLA_DURA := Vector2(2.6, 3.6)
 const CAMUFLA_ENTRA := 0.28
 const CAMUFLA_SALE := 0.18
 const CAMUFLA_ANDA := 12.0
-const CAMUFLA_CORRE := Vector2(9.0, 15.0)
+const CAMUFLA_CORRE := Vector2(10.0, 18.0)
 ## Con la postura al borde, qué tan seguido se deja caer del techo.
 const FASE2_LLAVE := 0.7
 ## Cuánto oscurece la arena sin la armadura, y cuánto le brillan los ojos.
-const NOCHE := 0.45
+const NOCHE := 0.9
 const OJOS := 0.85
 const FASE2 := ["picotazo", "rebote", "lengua", "caida"]
 
@@ -146,6 +146,7 @@ var _abre := 0.0
 var combate: CombateGekko
 var cola: ColaGekko
 var _sin_camuflar := 0      # cuántos ataques faltan para que se camufle, y hacia dónde se corre
+var _para_donde := Vector3.ZERO
 var _se_corre := Vector3.ZERO
 var _hizo := 0              # cuánto va del cambio de fase
 
@@ -274,7 +275,8 @@ func _comportarse(delta: float, arana: Arana) -> void:
 			if _t >= _dura and (fase == 2 or not ataca or lejos < TECHO_CERCA or _t > _dura + TECHO_INSISTE):
 				_decidir(arana)
 		"camufla":
-			_ir_a(_se_corre, CAMUFLA_ANDA, delta, ella)
+			if _ir_a(_se_corre, CAMUFLA_ANDA, delta, ella):
+				_a_otro_lado()
 			if _t >= _dura:
 				_decidir(arana)
 		"muda":
@@ -420,13 +422,21 @@ func se_esconde() -> bool:
 ## Se borra contra la pared, y sin ruido se corre para el lado que tiene más lugar.
 func _camuflarse() -> void:
 	_sin_camuflar = azar.randi_range(CAMUFLA_CADA.x, CAMUFLA_CADA.y)
-	var costado := cara.cross(Vector3.UP) if absf(cara.y) < 0.5 else Vector3.RIGHT.rotated(Vector3.UP, azar.randf() * TAU)
-	if (Terrario.INTERIOR.get_center() - global_position).dot(costado) < 0.0:
-		costado = -costado
-	_se_corre = sobre(global_position + costado * azar.randf_range(CAMUFLA_CORRE.x, CAMUFLA_CORRE.y) + Vector3.UP * azar.randf_range(-2.5, 2.5), cara)
+	_para_donde = cara.cross(Vector3.UP) if absf(cara.y) < 0.5 else Vector3.RIGHT.rotated(Vector3.UP, azar.randf() * TAU)
+	if (Terrario.INTERIOR.get_center() - global_position).dot(_para_donde) < 0.0:
+		_para_donde = -_para_donde
+	_a_otro_lado()
 	_paso = 0.0
 	Sonidos.tocar(self, "gekko_camufla")
 	_pasar("camufla", azar.randf_range(CAMUFLA_DURA.x, CAMUFLA_DURA.y))
+
+
+## Sigue por la misma pared para ese lado, y al llegar a la punta se da vuelta.
+func _a_otro_lado() -> void:
+	var largo := azar.randf_range(CAMUFLA_CORRE.x, CAMUFLA_CORRE.y)
+	if sobre(global_position + _para_donde * largo, cara).distance_to(global_position) < CAMUFLA_CORRE.x * 0.6:
+		_para_donde = -_para_donde
+	_se_corre = sobre(global_position + _para_donde * largo + Vector3.UP * azar.randf_range(-2.5, 2.5), cara)
 
 
 func _elegir_a_oscuras() -> String:
