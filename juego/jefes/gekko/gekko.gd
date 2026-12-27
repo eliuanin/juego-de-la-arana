@@ -91,6 +91,14 @@ const MUDA_COLA := 1.15
 const FASE2_DESCANSO := 1.15
 const ACECHA := Vector2(0.25, 0.55)
 const SIGUE_MORDIENDO := 0.75
+## Cada tantos ataques, en vez de tirarse se camufla con la pared y se corre a otro lado. Cuánto dura, en cuánto se borra y
+## en cuánto vuelve, a cuánto camina y cuánto se corre. Una telaraña o un corte ahí lo tiran.
+const CAMUFLA_CADA := Vector2i(2, 4)
+const CAMUFLA_DURA := Vector2(1.3, 1.9)
+const CAMUFLA_ENTRA := 0.28
+const CAMUFLA_SALE := 0.18
+const CAMUFLA_ANDA := 12.0
+const CAMUFLA_CORRE := Vector2(9.0, 15.0)
 ## Con la postura al borde, qué tan seguido se deja caer del techo.
 const FASE2_LLAVE := 0.7
 ## Cuánto oscurece la arena sin la armadura, y cuánto le brillan los ojos.
@@ -137,6 +145,8 @@ var _rematada := false
 var _abre := 0.0
 var combate: CombateGekko
 var cola: ColaGekko
+var _sin_camuflar := 0      # cuántos ataques faltan para que se camufle, y hacia dónde se corre
+var _se_corre := Vector3.ZERO
 var _hizo := 0              # cuánto va del cambio de fase
 
 var zonas := ZonasGekko.new()
@@ -192,7 +202,8 @@ func _physics_process(delta: float) -> void:
 			if adios.duro:
 				modelo.ojos.pasar(delta)
 				return
-	modelo.velocidad = velocity if adios or estado in ["ronda", "acerca", "pared", "techo", "descanso"] or combate.nombre == "pendulo" else Vector3.ZERO
+	modelo.camufla = move_toward(modelo.camufla, 1.0 if estado == "camufla" and vida.actual > 0.0 else 0.0, delta / (CAMUFLA_ENTRA if estado == "camufla" else CAMUFLA_SALE))
+	modelo.velocidad = velocity if adios or estado in ["ronda", "acerca", "pared", "techo", "descanso", "camufla"] or combate.nombre == "pendulo" else Vector3.ZERO
 	modelo.pasar(delta)
 	zonas.pasar()
 
@@ -261,6 +272,10 @@ func _comportarse(delta: float, arana: Arana) -> void:
 			_ir_a(sobre(ella, cara), TREPADO, delta, ella)
 			var lejos := ((ella - global_position) * Vector3(1, 0, 1)).length()
 			if _t >= _dura and (fase == 2 or not ataca or lejos < TECHO_CERCA or _t > _dura + TECHO_INSISTE):
+				_decidir(arana)
+		"camufla":
+			_ir_a(_se_corre, CAMUFLA_ANDA, delta, ella)
+			if _t >= _dura:
 				_decidir(arana)
 		"muda":
 			_soltar_la_cola()
@@ -379,12 +394,34 @@ func _decidir_a_oscuras() -> void:
 			_pasar("ronda", 0.5)
 		return
 	if not _sigue:
+		if _toca_camuflarse() and estado != "camufla":
+			_camuflarse()
+			return
 		_sigue = _elegir_a_oscuras()
+		if _sigue == "caida" and estado == "camufla":  # subir al techo ahora sería mucho rato sin atacar
+			_sigue = "picotazo" if _ultimo != "picotazo" else "rebote"
 	if _sigue == "caida" and cara != Vector3.DOWN:
 		_al_techo()
 		return
 	_van = 1
 	atacar(_sigue)
+
+
+## Al borde no: ahí lo que busca es la caída.
+func _toca_camuflarse() -> bool:
+	return fase == 2 and _sin_camuflar <= 0 and se_mueve and not al_borde()
+
+
+## Se borra contra la pared, y sin ruido se corre para el lado que tiene más lugar.
+func _camuflarse() -> void:
+	_sin_camuflar = azar.randi_range(CAMUFLA_CADA.x, CAMUFLA_CADA.y)
+	var costado := cara.cross(Vector3.UP) if absf(cara.y) < 0.5 else Vector3.RIGHT.rotated(Vector3.UP, azar.randf() * TAU)
+	if (Terrario.INTERIOR.get_center() - global_position).dot(costado) < 0.0:
+		costado = -costado
+	_se_corre = sobre(global_position + costado * azar.randf_range(CAMUFLA_CORRE.x, CAMUFLA_CORRE.y) + Vector3.UP * azar.randf_range(-2.5, 2.5), cara)
+	_paso = 0.0
+	Sonidos.tocar(self, "gekko_camufla")
+	_pasar("camufla", azar.randf_range(CAMUFLA_DURA.x, CAMUFLA_DURA.y))
 
 
 func _elegir_a_oscuras() -> String:
@@ -422,6 +459,7 @@ func apura_esquive() -> bool:
 func atacar(cual: String) -> void:
 	_ultimo = cual
 	_cuantos += 1
+	_sin_camuflar -= 1
 	_cuando[cual] = _cuantos
 	_sigue = ""
 	_paso = 0.0
@@ -499,8 +537,13 @@ func al_borde() -> bool:
 	return postura.gastada >= vida.postura() - 1.001
 
 
-## Una telaraña lo agarró. Solo importa mientras chasquea en la pared.
+## Una telaraña lo agarró. Importa mientras chasquea en la pared, y camuflado.
 func _le_pego_la_tela(_punto: Vector3, _normal: Vector3, contra: Node3D) -> void:
+	if contra == self and estado == "camufla":
+		(get_tree().get_first_node_in_group("aranas") as Arana).telarana.soltar()
+		Sonidos.tocar(self, "tela_pega", 6.0, 0.7)
+		derribar(ABRE)
+		return
 	if contra != self or estado != "ataque" or combate.nombre != "chasquidos" or combate.t >= AtaquesGekko.CHASQUIDOS_SALE:
 		return
 	(get_tree().get_first_node_in_group("aranas") as Arana).telarana.soltar()
@@ -615,6 +658,7 @@ func _soltar_la_cola() -> void:
 		add_child(combate)
 		_ultimo = ""
 		_iguales = 0
+		_sin_camuflar = CAMUFLA_CADA.x - 1
 		modelo.descansar(0.1)
 		if se_mueve:
 			_trepar()
@@ -790,6 +834,8 @@ func _volar() -> void:
 func _cuanto(cual: String) -> float:
 	if fase == 2 and _sigue:  # subió al techo para hacer eso: no espera de nuevo
 		return ACECHA.x * 0.5
+	if _toca_camuflarse() and ataca:  # se camufla apenas se planta
+		return 0.0
 	var entre: Vector2 = {"ronda": RONDA_DURA, "pared": ACECHA if fase == 2 else PARED_DURA, "techo": ACECHA if fase == 2 else TECHO_DURA, "acerca": Vector2.ONE * ACERCA_DURA}[cual]
 	return azar.randf_range(entre.x, entre.y)
 
@@ -845,7 +891,7 @@ func _al_golpear(golpe: Golpe) -> void:
 		return
 	_cadena = _cadena + 1 if _reloj - _ultimo_corte < CADENA_RATO else 1
 	_ultimo_corte = _reloj
-	if cara != Vector3.UP and estado not in ["tirado", "salto"] and _cadena >= DESPEGA and se_mueve:
+	if cara != Vector3.UP and estado not in ["tirado", "salto"] and (_cadena >= DESPEGA or estado == "camufla") and se_mueve:
 		_cadena = 0
 		derribar.call_deferred(ABRE)
 		return

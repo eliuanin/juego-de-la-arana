@@ -42,7 +42,17 @@ float manchas(vec3 p) {
 }
 #endif
 
+#ifdef CAMUFLA
+// De 0 a 1: escama por escama deja de dibujarse, y se ve lo que tiene atrás (jefes/gekko/modelo_gekko.gd).
+uniform float camufla = 0.0;
+#endif
+
 void fragment() {
+#ifdef CAMUFLA
+	if (fract(sin(dot(floor(UV * 110.0), vec2(12.9898, 78.233))) * 43758.5453) < camufla) {
+		discard;
+	}
+#endif
 #ifdef CORTE
 	if (mundo_z < corte_z) {
 		discard;

@@ -5,6 +5,8 @@ const COMIC := preload("res://estilo/comic.gdshader")
 const TINTA := preload("res://estilo/tinta.gdshader")
 const COMIC_PIEDRA := preload("res://estilo/comic_piedra.gdshader")
 const COMIC_CORTE := preload("res://estilo/comic_corte.gdshader")
+const COMIC_CAMUFLA := preload("res://estilo/comic_camufla.gdshader")
+const TINTA_CAMUFLA := preload("res://estilo/tinta_camufla.gdshader")
 const TINTA_CORTE := preload("res://estilo/tinta_corte.gdshader")
 
 
