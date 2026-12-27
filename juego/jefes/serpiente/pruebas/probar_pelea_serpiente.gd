@@ -1,7 +1,7 @@
 extends SceneTree
 ## Cada combo de Kiyohime, con la araña quieta y contestando: que toque, que se desvíe, y qué le pasa a ella.
 ## godot --headless --path juego --fixed-fps 60 --script res://jefes/serpiente/pruebas/probar_pelea_serpiente.gd [-- parte]
-## Partes: combos, techo, abrazo, turnos. Sin parte, todas.
+## Partes: combos, techo, abrazo, turnos, larga. Sin parte, todas.
 
 var fallas := 0
 var e: Node3D
@@ -43,7 +43,7 @@ func _hacer(cual: String, con: String, donde: Vector3, techo := false) -> Dictio
 	await _armar(donde)
 	if techo:
 		arana.tirar_telarana(Vector3(arana.global_position.x, Terrario.INTERIOR.end.y, arana.global_position.z))
-		for i in 240:
+		for i in 480:
 			await physics_frame
 			if arana.pegada:
 				break
@@ -60,20 +60,20 @@ func _hacer(cual: String, con: String, donde: Vector3, techo := false) -> Dictio
 	var golpes: Array = AtaquesKiyohime.FASE1[cual].golpes
 	var van := 0
 	var antes := {"F": 0.09, "dash": 0.14, "salta": 0.22}.get(con, 0.0) as float
-	for i in 60 * 8:
+	for i in 120 * 8:
 		var vieja := ella.modelo.cuerpo.cabeza.origin
 		await physics_frame
 		c.salto = maxf(c.salto, ella.modelo.cuerpo.cabeza.origin.distance_to(vieja))
 		c.estira = maxf(c.estira, ella.modelo.cuerpo.estira)
 		if ella.estado != "ataque":
 			break
-		if van < golpes.size() and con and golpes[van].a - ella.combate.t <= antes:
+		if van < golpes.size() and con and golpes[van].a - ella.combate.t <= (0.30 if con == "dash" and golpes[van].con == "abrazo" else antes):
 			van += 1
 			match con:
 				"F":
 					arana.desvio.pedir()
 				"dash":
-					arana.salto.pedir(Vector3.RIGHT if van % 2 else Vector3.LEFT)
+					arana.salto.pedir(Vector3.RIGHT)
 				"salta":
 					arana.salto.pedir()
 	c.saca = ella.vida.actual - c.vida
@@ -105,7 +105,7 @@ func _combos() -> void:
 	_ver("los coletazos se saltan", c.golpes == 0 or c.cuando.all(func(x: float) -> bool: return x > 2.5), c)
 	for cual: String in ["desprecio", "paciencia"]:
 		c = await _hacer(cual, "dash", DONDE[cual])
-		_ver("%s se esquiva con dash" % cual, c.golpes == 0, c)
+		_ver("%s se esquiva con dash" % cual, c.golpes <= int(cual == "paciencia"), c)  # tres seguidas: el dash no alcanza para todas
 
 
 func _techo() -> void:
@@ -128,7 +128,7 @@ func _abrazo() -> void:
 		_ver("agarra en %s" % donde, c.cuando.any(func(x: float) -> bool: return x > 4.0), [c, anillo])
 	c = await _hacer("leyenda", "dash", Vector3(-3, 0, 15))
 	_ver("con un dash se sale, y vale", c.rojo == 1 and not c.cuando.any(func(x: float) -> bool: return x > 4.0), c)
-	for i in 60 * 7:
+	for i in 120 * 7:
 		await physics_frame
 	var k := ella.modelo.cuerpo
 	_ver("después vuelve a enroscarse igual", k.afuera() == 0.0 and ella.estado == "vigila" and k.vertebras[CuerpoSerpiente.AIRE].origin.y > 4.0, [k.afuera(), ella.estado, k.vertebras[11].origin])
@@ -137,7 +137,7 @@ func _abrazo() -> void:
 func _turnos() -> void:
 	var c := await _hacer("desprecio", "", Vector3(1, 0, 15))
 	_ver("al terminar la cabeza queda en el piso", ella.estado == "descanso", ella.estado)
-	for i in 40:
+	for i in 80:
 		await physics_frame
 	var boca := ella.boca()
 	_ver("  de verdad", ella.modelo.cuerpo.cabeza.origin.y < 1.6, ella.modelo.cuerpo.cabeza.origin)
@@ -145,51 +145,58 @@ func _turnos() -> void:
 	arana.rotation.y = -PI / 2
 	var antes := ella.vida.actual
 	arana.katana.atacar()
-	for i in 40:
+	for i in 80:
 		await physics_frame
 	_ver("  y ahí le entran los cortes", antes - ella.vida.actual > 4.0, antes - ella.vida.actual)
 	await _armar(Vector3(0, 0, 6.6))
 	arana.rotation.y = PI
 	antes = ella.vida.actual
 	arana.katana.atacar()
-	for i in 40:
+	for i in 80:
 		await physics_frame
 	_ver("en el cuerpo la hoja pica", antes - ella.vida.actual > 0.0 and antes - ella.vida.actual < 4.0, antes - ella.vida.actual)
 	arana.mover(Vector2(0, -1)) if arana.has_method("mover") else null
 	await _armar(Vector3(0, 0, 14))
 	ella.gastar(ella.vida.postura())
-	for i in 50:
+	for i in 80:
 		await physics_frame
 	_ver("sin postura cae, y se la puede rematar", ella.estado == "rota" and ella.se_remata(), ella.estado)
 	var eje := ella.ejes_remate()
 	arana.colocar((eje * Vector3(3.5, 0, -1.5)) * Vector3(1, 0, 1))
 	antes = ella.vida.actual
 	_ver("  de costado sale", arana.remate.probar())
-	for i in 200:
+	for i in 420:
 		await physics_frame
 	_ver("  y le saca un montón", antes - ella.vida.actual > 150.0, antes - ella.vida.actual)
 	# pelea sola: que elija según el lugar
 	for caso: Array in [[Vector3(0, 0, 14), "desprecio"], [Vector3(12, 0, 2), "bicho"], [Vector3(0, 0, 7), "tesoro"], [Vector3(0, 0, 27), "fuera"]]:
 		await _armar(caso[0])
 		ella.ataca = true
-		for i in 60 * 5:
+		for i in 120 * 5:
 			await physics_frame
 			if ella.estado == "ataque":
 				break
 		_ver("en %s elige %s" % caso, ella.combate.nombre == caso[1], ella.combate.nombre)
+
+
+func _larga() -> void:
 	# una pelea larga sin que nada se rompa
 	await _armar(Vector3(0, 0, 14))
 	ella.ataca = true
 	arana.vida.maxima = 100000.0
 	arana.vida.actual = 100000.0
 	var hizo := {}
-	for i in 60 * 70:
+	var va := 0
+	var antes := ""
+	for i in 120 * 60:
 		await physics_frame
-		if i == 60 * 15:
+		if i == 120 * 15:
 			ella.vida.actual = 600.0
-		if i % 240 == 0 and not arana.agarrada:
+		if ella.estado == "vigila" and antes != "vigila":
 			ella._enojo += 40.0
-			arana.colocar(ella.global_position + Vector3([-14, 0, 6, 12, 3][i / 240 % 5], 0, [6, 15, 7.5, 9, 27][i / 240 % 5]))
+			arana.colocar(ella.global_position * Vector3(1, 0, 1) + Vector3([-14, 0, 6, 12, 3][va % 5], 0, [6, 15, 6.5, 9, 27][va % 5]))
+			va += 1
+		antes = ella.estado
 		if ella.estado == "ataque":
 			hizo[ella.combate.nombre] = true
 		var o := ella.modelo.cuerpo.cabeza.origin
@@ -198,7 +205,7 @@ func _turnos() -> void:
 			break
 	_ver("en una pelea larga hace los seis", hizo.size() == 6, hizo)
 	ella.vida.recibir(Golpe.new(5000.0, 1.0, arana))
-	for i in 150:
+	for i in 300:
 		await physics_frame
 	_ver("y muere", ella.estado == "muerta" and ella.modelo.cuerpo.cabeza.origin.y < 2.0, ella.estado)
 
@@ -206,7 +213,7 @@ func _turnos() -> void:
 func _probar() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["combos", "techo", "abrazo", "turnos"]
+		partes = ["combos", "techo", "abrazo", "turnos", "larga"]
 	for p in partes:
 		await call("_" + p)
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)

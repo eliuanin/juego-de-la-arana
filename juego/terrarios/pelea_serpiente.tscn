@@ -19,13 +19,13 @@ afuera_desde = Vector3(40, 26, 62)
 afuera_mira = Vector3(0, 4, -8)
 
 [node name="Terrario" parent="." instance=ExtResource("1")]
-interior = AABB(-28, 0, -22, 56, 16, 44)
+interior = AABB(-42, 0, -30, 84, 18, 60)
 
 [node name="Arana" parent="." instance=ExtResource("2")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 10)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 20)
 
 [node name="Kiyohime" parent="." instance=ExtResource("4")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -14.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -20)
 
 [node name="CamaraArana" type="Camera3D" parent="." node_paths=PackedStringArray("objetivo", "terrario")]
 fov = 45.0
@@ -52,7 +52,7 @@ theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 22
 
 [node name="Salida" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.5, 0, 18.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 38, 0, 26)
 script = ExtResource("circulo")
 destino = "res://terrarios/casa.tscn"
 texto = "Volver"

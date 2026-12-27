@@ -26,3 +26,21 @@ No hay animaciones de Blender. `cuerpo_serpiente.gd` calcula el cuerpo:
 `modelo_kiyohime.gd` le suma la respiración, la lengua, la boca (`boca`, de 0 a 1), la mirada (`mirar_a`), el moño, las cintas y la máscara. `quietud` en 1 la deja inmóvil: es para la calma de antes de atacar.
 
 Los largos y grosores están dos veces, en `piezas_kiyohime.py` (`medidas`, `VERTEBRA`, `LARGO`) y en `cuerpo_serpiente.gd` (`radio` y las constantes): si cambia uno, cambiar el otro.
+
+## La pelea, fase 1
+No deja la campana. 1000 de vida; aguanta seis desvíos. Los combos son fijos y salen según dónde está la araña:
+
+| Combo | Cuándo | Golpes |
+|---|---|---|
+| desprecio | media distancia, o colgada | mordida, pausa, mordida larga |
+| bicho | a un costado | coletazo, coletazo de vuelta, mordida |
+| tesoro | pegada a la campana | campanazo, campanazo, mordida corta |
+| leyenda | media distancia, desde el 88 % de la vida | mordida, coletazo, abrazo rojo |
+| fuera | lejos, o colgada | piedra, piedra, mordida larguísima |
+| paciencia | le sacaron 130, desde el 80 % | tres mordidas cortas, pausa, mordida larga |
+
+Bajo el 65 % a veces encadena dos. Al terminar, la cabeza queda en el piso (más tiempo en la leyenda, y si la araña se soltó del techo justo antes de la mordida).
+
+Cómo llega: `salir()` desenrolla el cuerpo atrás de la cabeza y `volver()` lo guarda por la misma huella. `lleva` y `lleva_mira` (del modelo) ponen la cabeza; `estira` alarga el cuello, sobre todo para el techo. La cola va por `cola` y `cola_peso`. El abrazo es el cuerpo de verdad dando la vuelta con `rodear()`; `correr()` hace que el anillo la siga y `aprieta` lo cierra.
+
+Si la cabeza queda a menos de 7 de donde se levanta el cuello, el cuello se quiebra: por eso `CUELLO_JUNTO` y `CERCA` en `combate_kiyohime.gd`.

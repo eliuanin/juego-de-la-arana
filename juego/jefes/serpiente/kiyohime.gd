@@ -38,7 +38,8 @@ const POSTURA_ROTA := 3.4
 const DE_LARGO := 1.1
 const CAE := 0.32
 ## Qué tan rápido vuelve a la rosca.
-const VUELVE := 20.0
+const VUELVE := 28.0
+const CASI := 6.0
 ## Con la araña lejos se calienta bajo su lámpara: la postura le vuelve más rápido.
 const AL_CALOR := 2.5
 ## El choque de la rosca: el radio, y los tramos que quedaron afuera cuando está quieta.
@@ -143,7 +144,10 @@ func _comportarse(delta: float, arana: Arana) -> void:
 				se_presento.emit()
 				_pasar("vigila", ESPERA.x)
 		"vigila":
-			modelo.cuerpo.volver(delta, VUELVE) if modelo.cuerpo.afuera() > 0.0 else false
+			if modelo.cuerpo.afuera() > 0.0:
+				modelo.cuerpo.volver(delta, VUELVE)
+				if modelo.cuerpo.afuera() > CASI:  # primero vuelve a su lugar
+					_t = minf(_t, _dura - 0.4)
 			if _t >= _dura and ataca and arana.vida.actual > 0.0:
 				_decidir(arana)
 		"descanso", "abierto", "rota":
@@ -154,7 +158,7 @@ func _comportarse(delta: float, arana: Arana) -> void:
 				modelo.lleva = Vector3.INF
 				modelo.cuerpo.rapidez_cuello = 40.0
 				Sonidos.tocar(self, "serpiente_escamas", 3.0)
-				_pasar("vigila", lerpf(ESPERA.y, ESPERA.x, _parte()) + minf(modelo.cuerpo.afuera() / VUELVE, 1.4) * 0.6)
+				_pasar("vigila", lerpf(ESPERA.y, ESPERA.x, _parte()))
 
 
 # ---- elegir

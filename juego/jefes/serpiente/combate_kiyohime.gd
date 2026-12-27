@@ -12,15 +12,21 @@ const AVISA_ROJO := 0.55
 const ARANA := 0.8
 const BOCA := 0.95
 const COLA := 0.45
+## La cola: cuánto antes y cuánto después de ella barre, en radianes.
+const COLA_ANTES := 1.7
+const COLA_DESPUES := 1.1
 ## Cómo se arma para morder: cuánto se echa para atrás y cuánto se levanta, en una corta y en una larga.
 const ATRAS := Vector2(4.6, 6.4)
 const SUBE := Vector2(3.4, 4.8)
 ## De la cabeza al lugar donde cierran los dientes.
 const DIENTES := 2.7
 ## A cuánto de ella saca el cuerpo para morderla: en el piso, y colgada.
-const CERCA := 8.0
+const CERCA := 10.2
 const CERCA_COLGADA := 4.0
 const COLGADA := 4.5
+## Lo más cerca del cuerpo que echa la cabeza para atrás: más, el cuello se quiebra. Y a ras del piso, cuánto se echa.
+const CUELLO_JUNTO := 7.0
+const ATRAS_RAS := 3.4
 const SALE_TOPE := 50.0
 const ESTIRA_PISO := 1.12
 const ESTIRA_TECHO := 1.85
@@ -53,6 +59,11 @@ var _cola_largo := 12.0
 var _cola_alto := 0.0
 var _cola := 0.0
 var _cola_iba := 0.0
+var _cola_lado := 1.0
+var _cola_vista := -1
+var _cola_nace := Vector3.LEFT * 4.6
+var _cola_puntos := PackedVector3Array()
+var _cola_metros := PackedFloat32Array()
 var _centro := Vector2.INF         # el anillo
 var _rapidez := 0.0
 var _agarro := false
@@ -114,7 +125,7 @@ func pasar(delta: float, arana: Arana) -> bool:
 			sigue = _abrazar(g, delta, arana)
 		_:
 			sigue = _otro(g, delta, arana)
-	cuerpo().cola_peso = move_toward(cuerpo().cola_peso, 1.0 if g.con in ["cola", "piedra"] else 0.0, delta * 3.0)
+	cuerpo().cola_peso = move_toward(cuerpo().cola_peso, 1.0 if g.con in ["cola", "piedra"] else 0.0, delta * 5.0)
 	if nombre and not sigue:
 		_i += 1
 		if _i >= _combo.golpes.size():
@@ -186,9 +197,13 @@ func _morder(g: Dictionary, delta: float, arana: Arana) -> bool:
 		var alto := 1.0 if _blanco.y < COLGADA else -1.0
 		var arma := _blanco - hacia * (ATRAS.y if fuerte else ATRAS.x) + Vector3.UP * alto * (SUBE.y if fuerte else SUBE.x)
 		if g.get("ras", false) and alto > 0.0:
+			arma = _blanco - hacia * ATRAS_RAS
 			arma.y = 1.5
 		arma -= hacia * 1.1 * smoothstep(0.25, 0.0, falta - AtaquesKiyohime.LANZA)  # toma envión
 		arma.y = maxf(arma.y, 1.3)
+		var junto := Vector2(arma.x - base.x, arma.z - base.z).length()
+		if arma.distance_to(base) < CUELLO_JUNTO:
+			arma.y = base.y + sqrt(maxf(CUELLO_JUNTO * CUELLO_JUNTO - junto * junto, 0.0))
 		var va := smoothstep(0.0, 0.8, s)
 		_llevar(_de.lerp(arma, va), _de_mira.slerp((_blanco - arma).normalized(), va), tope, delta)
 		jefe.modelo.quietud = 1.0
@@ -244,14 +259,16 @@ func _colear(g: Dictionary, delta: float, arana: Arana) -> bool:
 	var falta: float = g.a - t
 	var ella := _medio(arana)
 	if _una_vez("cola %d" % _i):
-		_cola_de = -0.30 if g.va > 0.0 else PI + 0.30
-		_cola_a = PI + 0.30 if g.va > 0.0 else -0.30
+		if g.va > 0.0:  # la primera viene del lado contrario a donde está
+			_cola_lado = 1.0 if _angulo(ella) > PI / 2 else -1.0
 		if cuerpo().cola_peso <= 0.0:
-			_cola = _cola_de
+			_tomar_cola()
 		_cola_iba = _cola
 	if falta > AtaquesKiyohime.FIJA:
 		_cola_por = clampf(_angulo(ella), -0.25, PI + 0.25)
 		_cola_largo = lerpf(_cola_largo, clampf(Vector2(ella.x, ella.z).length() + 2.2, 9.0, 19.0), 1.0 - exp(-8.0 * delta))
+	_cola_de = clampf(_cola_por - COLA_ANTES * _cola_lado * g.va, -0.35, PI + 0.35)
+	_cola_a = clampf(_cola_por + COLA_DESPUES * _cola_lado * g.va, -0.35, PI + 0.35)
 	_cola_alto = move_toward(_cola_alto, 0.0, delta * 8.0)
 	var viene := AtaquesKiyohime.COLA_VIENE
 	if falta > viene:
@@ -266,7 +283,7 @@ func _colear(g: Dictionary, delta: float, arana: Arana) -> bool:
 		_cola = lerpf(_cola_por, _cola_a, 1.0 - (1.0 - s) * (1.0 - s))
 	_descansar_cabeza(delta)
 	_avisar(g, falta, punta_cola())
-	if absf(falta) < 0.16:
+	if falta < 0.06 and falta > -0.14:
 		var filo: Array[Vector3] = []
 		for i in range(CuerpoSerpiente.CUANTAS - CuerpoSerpiente.COLA + 3, CuerpoSerpiente.CUANTAS):
 			filo.append(jefe.to_global(cuerpo().vertebras[i].origin))
@@ -274,11 +291,39 @@ func _colear(g: Dictionary, delta: float, arana: Arana) -> bool:
 	return falta > -AtaquesKiyohime.COLA_SIGUE
 
 
-## Por dónde va cada punto de la cola: sale de la rosca por la izquierda, la rodea por afuera y se abre hasta su largo.
+## Por dónde va la cola: sale de donde quedó el final de la rosca, la rodea por afuera y se abre hasta su largo.
+func _curva_cola(u: float) -> Vector3:
+	var sale := _cola_nace
+	var a := lerpf(PI / 2 + wrapf(atan2(sale.z, sale.x) - PI / 2, -PI, PI), _cola, smoothstep(0.0, 1.0, u * 1.1))
+	a -= 2.6 * u * pow(1.0 - u, 3.0)  # arranca para donde ya iba, y después dobla
+	var r := lerpf(Vector2(sale.x, sale.z).length(), _cola_largo, pow(u, 1.35))
+	return Vector3(cos(a) * r, lerpf(sale.y, 0.35, smoothstep(0.0, 0.4, u)) + _cola_alto * u * u, sin(a) * r)
+
+
+## Lo mismo, con los puntos repartidos parejo: si no, la piel se estira toda en un lugar.
 func _donde_cola(u: float) -> Vector3:
-	var a := lerpf(PI, _cola, smoothstep(0.0, 1.0, u * 1.1))
-	var r := lerpf(4.6, _cola_largo, pow(u, 0.85))
-	return Vector3(cos(a) * r, lerpf(0.75, 0.35, u) + _cola_alto * u * u, sin(a) * r)
+	const PASOS := 32
+	var ahora := Engine.get_physics_frames()
+	if _cola_vista != ahora:
+		_cola_vista = ahora
+		_cola_nace = cuerpo().vertebras[CuerpoSerpiente.CUANTAS - CuerpoSerpiente.COLA - 1].origin
+		_cola_puntos.clear()
+		_cola_metros.clear()
+		for i in PASOS + 1:
+			_cola_puntos.append(_curva_cola(float(i) / PASOS))
+			_cola_metros.append(_cola_metros[-1] + _cola_puntos[i].distance_to(_cola_puntos[i - 1]) if i else 0.0)
+	var busca := u * _cola_metros[-1]
+	var k := clampi(_cola_metros.bsearch(busca), 1, PASOS)
+	return _cola_puntos[k - 1].lerp(_cola_puntos[k], inverse_lerp(_cola_metros[k - 1], _cola_metros[k], busca))
+
+
+## La agarra de donde está.
+func _tomar_cola() -> void:
+	var punta := cuerpo().vertebras[-1].origin
+	_cola = _angulo(punta)
+	_cola_por = _cola
+	_cola_largo = maxf(Vector2(punta.x, punta.z).length(), 6.0)
+	_cola_alto = 0.0
 
 
 func punta_cola() -> Vector3:
@@ -326,6 +371,8 @@ func _tocar_campana(g: Dictionary, delta: float, arana: Arana) -> bool:
 # ---- la piedra
 
 func _apedrear(g: Dictionary, delta: float, arana: Arana) -> bool:
+	if cuerpo().cola_peso <= 0.0:
+		_tomar_cola()
 	var falta: float = g.a - t
 	var sale: float = g.a - AtaquesKiyohime.PIEDRA_VUELA
 	const ESCARBA := 1.15

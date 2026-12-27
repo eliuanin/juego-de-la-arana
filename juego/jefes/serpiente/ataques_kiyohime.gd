@@ -57,5 +57,5 @@ const PIEDRA_POSTURA := 0.7
 const ANILLO := 5.2
 const ANILLO_SIGUE := 9.5
 const ANILLO_FIJO := 0.42
-const AGARRA := 3.4
+const AGARRA := 2.6
 const APRIETA := 0.95
