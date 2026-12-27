@@ -37,7 +37,11 @@ Encima de los gestos, `modelo_gekko.gd` agrega movimiento por código. No cambia
 - `_contrapesar`: colgado del techo, el cuerpo hace contrapeso con la cola.
 
 ### Las patas (v1.63)
-En las paredes, en el techo, girando en el lugar y apuntando, las patas las lleva `patas_gekko.gd`: cada una queda pegada donde pisó y da un paso cuando el cuerpo se le va lejos, así no se desliza aunque camine de costado o en medio de un ataque. El pecho y la cadera culebrean con los pasos. Derecho por el piso sigue la animación `andar`. Los gestos donde manda están en `PISA`, en `modelo_gekko.gd`.
+Las patas las lleva siempre `patas_gekko.gd`, menos en los gestos que no están en `PISA` (`modelo_gekko.gd`): cada una queda pegada donde pisó, también en para dónde apunta, y da un paso cuando el cuerpo se le va lejos o queda tirante. Las dos diagonales se alternan parejas (`ALTERNA`). No hay animación de caminar.
+
+Articulaciones (v1.68): el lomo, el pecho y el cuello tienen dos vértebras cada uno (`lomo` y `lomo2`). Las poses y `torcer` dan un solo número y se reparte entre las dos. `hombro_L` y `anca_L` se adelantan con su pata, y cada dedo tiene su hueso (`dedo1_mano_L`): se despegan desde la punta al levantar la pata y se abren al apoyar, también en los ataques. Los hombros y los dedos van solo por código.
+
+El peso (v1.68) está en `cuerpo_gekko.gd`: el cuerpo cuelga de resortes sobre las patas clavadas. Se sienta al arrancar, sigue de largo al frenar, se tumba al doblar, corre más bajo y se hunde con cada pisada. Al girar va primero la cabeza y la cadera llega tarde. En los ataques no actúa: manda la animación.
 
 ### La cola manda, el farol la sigue (v1.62)
 Regla de DrSaper: "tiene que ser esta la que elija para donde ataca el faro no la cadena". En cada golpe con el farol, el ataque pone `modelo.cola_a` (a dónde apunta la cola) antes de mover el farol, y `_apuntar` arquea la cola entera hasta ahí.

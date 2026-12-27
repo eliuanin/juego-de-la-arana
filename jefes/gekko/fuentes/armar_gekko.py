@@ -29,11 +29,11 @@ def objeto(nombre, p):
 
 # ---------- mallas ----------
 # piel, ojos y cola comparten una textura; la cola va aparte para poder soltarla, y los ojos para encenderlos
-pc = juntar(Z.cuerpo() + [Z.cola()]); cuerpo = objeto('cuerpo', pc)
+pc = Z.vertebras(juntar(Z.cuerpo() + [Z.cola()])); cuerpo = objeto('cuerpo', pc)
 solo(cuerpo); m = cuerpo.modifiers.new('m', 'DECIMATE'); m.ratio = .5; bpy.ops.object.modifier_apply(modifier='m'); cuerpo.data.polygons.foreach_set('use_smooth', [True] * len(cuerpo.data.polygons))
 papel, resto = Z.farol()
 puestos = dict(armadura=Z.armadura() + Z.hombreras(), casco=Z.casco(), farol=resto, papel=[papel], soga_cola=Z.anillo(), cadena=Z.cadena())
-puestos = {n: objeto(n, juntar(p)) for n, p in puestos.items()}
+puestos = {n: objeto(n, Z.vertebras(juntar(p))) for n, p in puestos.items()}
 
 # ---------- texturas ----------
 solo(cuerpo); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.0015); bpy.ops.object.mode_set(mode='OBJECT')
@@ -118,8 +118,10 @@ def bajos():
             h, w = max(((g[x.group], x.weight) for x in v.groups), key=lambda x: x[1], default=('', 0))
             if h in TRONCO or h in LA_COLA: P.setdefault(h, []).append(v.co.copy())
     return {h: list({min(range(len(v)), key=lambda i: v[i].dot(Vector(d))): v[min(range(len(v)), key=lambda i: v[i].dot(Vector(d)))] for d in ((0, 0, 1), (.5, 0, 1), (-.5, 0, 1), (0, .6, 1), (0, -.6, 1), (0, 1.5, 1))}.values()) for h, v in P.items()}
-TRONCO, LA_COLA = ('cadera', 'lomo', 'pecho', 'cuello', 'cabeza', 'mandibula', 'yelmo'), tuple(f'cola{i}' for i in range(Z.N_COLA + 1)); BAJOS = bajos(); PISO = .05; hundido = [0., 0.]
+TRONCO, LA_COLA = ('cadera', 'lomo', 'lomo2', 'pecho', 'pecho2', 'cuello', 'cuello2', 'cabeza', 'mandibula', 'yelmo'), tuple(f'cola{i}' for i in range(Z.N_COLA + 1)); BAJOS = bajos(); PISO = .05; hundido = [0., 0.]
 def clave(t, q, baja, pies={}, dobla={}, piso=False):
+    for n in Z.VERTEBRAS:                                            # las poses dicen cuánto dobla cada tramo: lo hacen entre las dos vértebras
+        if n in q: q[n] = q[n + '2'] = Quaternion().slerp(q[n], .5)
     G = clavar(q, baja, pies, dobla)
     if piso:                                                         # lo que se mete en el piso: si es de adelante se endereza el lomo; si no, se levanta entero
         for _ in range(12):

@@ -1,6 +1,7 @@
 """Los movimientos de Yamori para el juego. Lo usa armar_gekko.py, que le pasa las herramientas de posar.
 En los ejes de Blender: mira hacia -Y. Girar en X negativo levanta la cabeza y el pecho; en X positivo, la cola.
-El farol y la soga no van acá: en el juego cuelgan y vuelan por código (juego/jefes/gekko/farol_gekko.gd)."""
+El farol y la soga no van acá: en el juego cuelgan y vuelan por código (juego/jefes/gekko/farol_gekko.gd).
+Caminar tampoco: los pasos, el peso del cuerpo y los dedos los hacen patas_gekko.gd y cuerpo_gekko.gd."""
 import math
 from mathutils import Vector, Quaternion
 
@@ -17,23 +18,6 @@ def cola(eul, xs, z=0., onda=0., fase=0.):
 def armar(M):
     eul, accion = M.eul, M.accion
     s = math.sin
-
-    # ---------- andar: en diagonal y culebreando, como un gekko. Una vuelta recorre PASO / APOYA ----------
-    # apoyado casi la mitad de la vuelta; en el aire el pie sale despegando los dedos, pasa rápido por arriba y se planta de golpe
-    PASO, APOYA, N = 2.0, .50, 20
-    def pisada(u):
-        u %= 1.
-        if u < APOYA: return Vector((0, PASO * (u / APOYA - .5), 0)), 0.
-        k = (u - APOYA) / (1 - APOYA); e = 1 - (1 - k) ** 2.2
-        return Vector((0, PASO * (.5 - e), .62 * s(math.pi * k ** .8))), .9 * s(math.pi * min(k * 1.6, 1)) - .35 * s(math.pi * max(k * 1.6 - .6, 0))
-    def andar(t):
-        u = t / N; w = 2 * math.pi * u; P = {'mano_L': u, 'pie_R': u + .06, 'mano_R': u + .5, 'pie_L': u + .56}
-        pies = {n: pisada(v)[0] for n, v in P.items()}; dobla = {n: eul(pisada(v)[1]) for n, v in P.items()}
-        for n in pies: pies[n].x += (.22 if n.endswith('L') else -.22) * pies[n].z       # al pasar abre la pata para afuera
-        g = .30 * s(w + .9); r = .09 * s(w + .4)
-        q = {'cadera': eul(.02 + .03 * s(2 * w), r, g), 'lomo': eul(-.03, -r * .6, -g * .95), 'pecho': eul(-.05 - .03 * s(2 * w + .6), -r * .9, -g * .95), 'cuello': eul(-.08, 0, g * .45), 'cabeza': eul(.12 + .03 * s(2 * w + 1.4), r * .5, g * .55), 'mandibula': eul(.02), 'cola0': eul(.05, 0, -.5 * g)}
-        q.update(cola(eul, COLA, 0., .09, w + .4)); return q, Vector((.05 * s(w), 0, -.08 + .055 * s(2 * w + 1.2))), pies, dobla
-    accion('andar', N, andar, 1)
 
     # ---------- el salto a otra superficie, en tres partes: se encoge, vuela y se planta ----------
     def mezcla(A, B, k):

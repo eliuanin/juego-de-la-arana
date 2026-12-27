@@ -18,6 +18,10 @@ DEDOS_MANO = [(-.52, -.10), (-.42, -.56), (-.02, -.76), (.44, -.60), (.66, -.12)
 DEDOS_PIE = [(-.36, -.56), (.08, -.78), (.52, -.62), (.76, -.14), (.52, .40)]      # abiertos para adelante y para afuera
 
 
+# dónde se parte en dos cada tramo del lomo y del cuello, y qué tan de a poco pasa la piel de una vértebra a la otra
+VERTEBRAS = dict(lomo=(.08, .30), pecho=(-.92, .28), cuello=(-1.74, .20))
+
+
 def estirar(v):
     """alarga el lomo: se aplica al final, a las mallas y a los huesos, cuando ya está pintado"""
     v = np.array(v, float); v[..., 1] += LARGO * suave(v[..., 1], -.75, .75); return v
@@ -73,8 +77,26 @@ def _caps():
     H = [('cadera', (0, 1.0, .98), (0, 2.0, .95), .60), ('cola0', (0, 2.25, .95), (0, CORTE, .93), .42), ('lomo', (0, -.25, 1.0), (0, .7, 1.0), .85), ('pecho', (0, -1.25, 1.03), (0, -.5, 1.02), .80), ('cuello', (0, -1.55, 1.1), (0, -1.95, 1.15), .58), ('cabeza', (0, -2.35, 1.25), (0, -3.5, 1.15), .50)]
     for l, s in (('L', 1), ('R', -1)):
         for n, P in ((('brazo', 'antebrazo', 'mano'), BRAZO), (('muslo', 'canilla', 'pie'), PATA)):
-            Q = P * [s, 1, 1]; H += [(f'{n[0]}_{l}', Q[0] * .75 + Q[1] * .25, Q[1], .27), (f'{n[1]}_{l}', Q[1], Q[2], .19), (f'{n[2]}_{l}', Q[2] * .4 + Q[3] * .6, Q[3] + [0, 0, 0], .16)]
+            Q = P * [s, 1, 1]; H += [(f"{'hombro' if n[0] == 'brazo' else 'anca'}_{l}", Q[0] * [.55, 1, 1] + [0, 0, .06], Q[0], .40), (f'{n[0]}_{l}', Q[0] * .75 + Q[1] * .25, Q[1], .27), (f'{n[1]}_{l}', Q[1], Q[2], .19), (f'{n[2]}_{l}', Q[2] * .4 + Q[3] * .6, Q[3] + [0, 0, 0], .16)]
     return H
+
+
+def vertebras(p):
+    """reparte cada tramo del lomo entre sus dos vértebras: la de atrás y la de adelante (lomo y lomo2)"""
+    for n, (y, r) in VERTEBRAS.items():
+        if n in p.w: k = suave(-p.v[:, 1], -y - r, -y + r); p.w[n + '2'] = p.w[n] * k; p.w[n] = p.w[n] * (1 - k)
+    return p
+
+
+def _dedos(p):
+    """la yema y la mitad de adelante de cada dedo van con su propio hueso"""
+    for l, s in (('L', 1), ('R', -1)):
+        for n, P, D in (('mano', BRAZO, DEDOS_MANO), ('pie', PATA, DEDOS_PIE)):
+            q = p.v[:, :2] * [s, 1] - P[3][:2]; d = np.array(D); largo = np.linalg.norm(d, axis=1); u = d / largo[:, None]
+            va = q @ u.T; lejos = np.linalg.norm(q[:, None] - np.clip(va, 0, largo)[..., None] * u, axis=2); cual = lejos.argmin(1); w = p.w[f'{n}_{l}']
+            k = suave(va[np.arange(len(q)), cual] / largo[cual], .34, .62)
+            for i in range(5): p.w[f'dedo{i + 1}_{n}_{l}'] = w * k * (cual == i)
+            p.w[f'{n}_{l}'] = w * (1 - k)
 
 
 def cuerpo():
@@ -84,6 +106,7 @@ def cuerpo():
         if n.endswith('_L'): D[i] += 9 * (v[:, 0] < 0)
         if n.endswith('_R'): D[i] += 9 * (v[:, 0] > 0)
     W = np.exp(-(D - D.min(0)) / .085); W /= W.sum(0); p.w = {n: W[i] for i, (n, *_r) in enumerate(C)}
+    _dedos(p)
     ab = (_boca(v) < 0) & (v[:, 1] < -2.3); k = ab * suave(-v[:, 1], 2.28, 2.62); p.w['mandibula'] = p.w['cabeza'] * k; p.w['cabeza'] = p.w['cabeza'] * (1 - k)
     P = [p]
     for s in (-1, 1): P.append(ojo(s))
@@ -224,15 +247,18 @@ def anillo():
 
 
 def huesos():
-    H = [('raiz', (0, 1.4, 0), (0, .6, 0), None), ('cadera', (0, 1.45, .98), (0, .60, 1.0), 'raiz'), ('lomo', (0, .60, 1.0), (0, -.45, 1.02), 'cadera'), ('pecho', (0, -.45, 1.02), (0, -1.45, 1.05), 'lomo'),
-         ('cuello', (0, -1.45, 1.05), (0, -2.02, 1.15), 'pecho'), ('cabeza', (0, -2.02, 1.15), (0, -3.2, 1.2), 'cuello'), ('mandibula', (0, -2.35, 1.02), (0, -3.6, .98), 'cabeza'), ('yelmo', tuple(CASCO), tuple(CASCO + [0, 0, .7]), 'cabeza'),
+    H = [('raiz', (0, 1.4, 0), (0, .6, 0), None), ('cadera', (0, 1.45, .98), (0, .60, 1.0), 'raiz'), ('lomo', (0, .60, 1.0), (0, .08, 1.01), 'cadera'), ('lomo2', (0, .08, 1.01), (0, -.45, 1.02), 'lomo'),
+         ('pecho', (0, -.45, 1.02), (0, -.92, 1.035), 'lomo2'), ('pecho2', (0, -.92, 1.035), (0, -1.45, 1.05), 'pecho'),
+         ('cuello', (0, -1.45, 1.05), (0, -1.74, 1.10), 'pecho2'), ('cuello2', (0, -1.74, 1.10), (0, -2.02, 1.15), 'cuello'), ('cabeza', (0, -2.02, 1.15), (0, -3.2, 1.2), 'cuello2'), ('mandibula', (0, -2.35, 1.02), (0, -3.6, .98), 'cabeza'), ('yelmo', tuple(CASCO), tuple(CASCO + [0, 0, .7]), 'cabeza'),
          ('cola0', (0, 1.9, .95), (0, CORTE, .93), 'cadera')]
     y = np.linspace(CORTE, PUNTA[1], N_COLA + 1)
     for k in range(N_COLA): H.append((f'cola{k + 1}', (0, y[k], .93), (0, y[k + 1], .94), f'cola{k}'))
     z = PUNTA[2]; f = PUNTA[1] - .06; H += [('soga', (0, f, z - .22), (0, f, z - LARGO_SOGA + .24), f'cola{N_COLA}'), ('cuelga', (0, f, z - LARGO_SOGA + .24), (0, f, z - LARGO_SOGA - 1.4), 'soga')]
     for l, s in (('L', 1), ('R', -1)):
-        for n, P, pa in ((('brazo', 'antebrazo', 'mano'), BRAZO, 'pecho'), (('muslo', 'canilla', 'pie'), PATA, 'cadera')):
-            Q = P * [s, 1, 1]; fin = Q[3] + (Q[3] - Q[2]) * [1, 1, 0]
-            for i in range(3): H.append((f'{n[i]}_{l}', tuple(Q[i]), tuple(Q[i + 1] if i < 2 else fin), pa if i == 0 else f'{n[i - 1]}_{l}'))
-        H.append((f'hombrera_{l}', tuple(BRAZO[0] * [s, 1, 1] + [0, 0, .5]), tuple(BRAZO[1] * [s, 1, 1] + [0, 0, .2]), f'pecho'))
+        for n, P, pa in ((('brazo', 'antebrazo', 'mano'), BRAZO, 'pecho2'), (('muslo', 'canilla', 'pie'), PATA, 'cadera')):
+            Q = P * [s, 1, 1]; fin = Q[3] + (Q[3] - Q[2]) * [1, 1, 0]; h = f"{'hombro' if n[0] == 'brazo' else 'anca'}_{l}"; H.append((h, tuple(Q[0] * [.25, 1, 1] + [0, 0, .12]), tuple(Q[0]), pa))
+            for i in range(3): H.append((f'{n[i]}_{l}', tuple(Q[i]), tuple(Q[i + 1] if i < 2 else fin), h if i == 0 else f'{n[i - 1]}_{l}'))
+            for i, (x, y) in enumerate(DEDOS_MANO if n[2] == 'mano' else DEDOS_PIE):
+                H.append((f'dedo{i + 1}_{n[2]}_{l}', tuple(Q[3] + [s * x * .42, y * .42, -.03]), tuple(Q[3] + [s * x, y, -.06]), f'{n[2]}_{l}'))
+        H.append((f'hombrera_{l}', tuple(BRAZO[0] * [s, 1, 1] + [0, 0, .5]), tuple(BRAZO[1] * [s, 1, 1] + [0, 0, .2]), f'hombro_{l}'))
     return H
