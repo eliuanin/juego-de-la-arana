@@ -728,9 +728,11 @@ func _mirarla(delta: float, ella: Vector3) -> void:
 		mirar_a(ella, delta)
 
 
-## Colgado del techo acompaña ese punto, sin dejar de mirar para el mismo lado.
+## Colgado del techo acompaña ese punto caminando; si le queda lejos, se va dando vuelta para ese lado.
 func seguir_en_el_techo(meta: Vector3, delta: float) -> void:
 	var falta := (sobre(meta, cara) - global_position).slide(cara)
+	if falta.length() > 1.5:
+		mirar_a(global_position + falta, delta, GIRO * 0.4)
 	andar(falta.limit_length(1.0) * TREPADO * 0.6, delta)
 
 

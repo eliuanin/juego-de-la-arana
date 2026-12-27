@@ -365,15 +365,16 @@ func _chasquear(arana: Arana) -> bool:
 	return _tirarse(arana, AtaquesGecko.CHASQUIDOS_SALE, AtaquesGecko.CHASQUIDOS_VUELA, [0.0, "boca", AtaquesGecko.CHASQUIDOS_DANO, true, AtaquesGecko.FUERTE])
 
 
-func _tirarse(arana: Arana, sale: float, rapidez: float, g: Array) -> bool:
+## vez: si se tira más de una vez en el mismo ataque, cuál es.
+func _tirarse(arana: Arana, sale: float, rapidez: float, g: Array, vez := "") -> bool:
 	if t < sale:
 		gecko.mirar_a(arana.global_position, get_physics_process_delta_time(), 6.0)
 		if nombre != "chasquidos":
 			_avisar([sale + 0.25, "boca", 0.0, false], (sale + 0.25 - t) / Gecko.RAPIDEZ)
-			if t > sale - 0.35 and _una_vez("bufa"):
+			if t > sale - 0.35 and _una_vez("bufa" + vez):
 				Sonidos.tocar(gecko, "escorpion_amenaza", 2.0, 1.7)
 		return true
-	if _una_vez("vuela"):
+	if _una_vez("vuela" + vez):
 		_sale = gecko.global_transform
 		var ella := arana.global_position
 		var va := (ella - _sale.origin) * Vector3(1, 0, 1)
@@ -387,7 +388,7 @@ func _tirarse(arana: Arana, sale: float, rapidez: float, g: Array) -> bool:
 	if s < 1.0:
 		gecko.global_position = _sale.origin.lerp(_llega.origin, s) + Vector3.UP * 0.8 * sin(s * PI)
 		gecko.global_basis = Basis(_sale.basis.get_rotation_quaternion().slerp(_llega.basis.get_rotation_quaternion(), smoothstep(0.0, 0.75, s)))
-	elif _una_vez("llega"):
+	elif _una_vez("llega" + vez):
 		gecko.global_transform = _llega
 		gecko.cara = Vector3.UP
 		gecko.collision_layer = Gecko.CAPA
@@ -402,9 +403,9 @@ func _tirarse(arana: Arana, sale: float, rapidez: float, g: Array) -> bool:
 				_hecho["tirado"] = true
 				_anotar("otra")
 				gecko.contestada(arana, g[4])
-		if not _hecho.has("tirado"):
-			_golpear("tirado", g, arana, 0.35)
-	if _una_vez("afuera", t >= sale + _vuela + 0.10):
+		if not _hecho.has("tirado" + vez):
+			_golpear("tirado" + vez, g, arana, 0.35)
+	if _una_vez("afuera" + vez, t >= sale + _vuela + 0.10):
 		arana.salir_de_adentro(gecko)
 	return t < sale + _vuela + 0.75
 

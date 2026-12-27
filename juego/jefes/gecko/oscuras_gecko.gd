@@ -9,7 +9,7 @@ const SOMBRA := Vector2(5.5, 3.0)
 var _tramo := 0
 var _desde := Vector3.ZERO
 var _hasta := Vector3.ZERO
-var _medio_y := 0.0
+var _sube := 0.3
 var _normal := Vector3.UP
 var _empieza := 0.0
 var _sombra := MeshInstance3D.new()
@@ -73,33 +73,34 @@ func pasar(delta: float, arana: Arana) -> bool:
 	return sigue and nombre != ""
 
 
-# ---- de pared a pared, pasándole por encima, y al final la muerde
+# ---- de pared a pared, y en el medio cae al piso y la muerde. A la última se queda
 
 func _rebotar(arana: Arana) -> bool:
-	if _tramo >= AtaquesGecko.REBOTES:
-		return _tirarse(arana, _empieza + AtaquesGecko.REBOTE_PAUSA, AtaquesGecko.REBOTE_VUELA, [0.0, "boca", AtaquesGecko.REBOTE_FINAL, false, AtaquesGecko.FUERTE])
 	var sale := AtaquesGecko.PICOTAZO_PREPARA if _tramo == 0 else _empieza + AtaquesGecko.REBOTE_PAUSA
-	if t < sale:
-		gecko.mirar_a(arana.global_position, get_physics_process_delta_time(), 9.0)
-		return true
-	if _una_vez("tramo %d" % _tramo):
+	if _tramo >= AtaquesGecko.REBOTES:
+		return _tirarse(arana, sale, AtaquesGecko.REBOTE_VUELA, [0.0, "boca", AtaquesGecko.REBOTE_FINAL, false, AtaquesGecko.FUERTE])
+	var vez := str(_tramo)
+	if not _hecho.has("sube" + vez):
+		_tirarse(arana, sale, AtaquesGecko.REBOTE_VUELA, [float(_tramo), "boca", AtaquesGecko.REBOTE_DANO, false, AtaquesGecko.CHICO], vez)
+		if not _hecho.has("llega" + vez):
+			return true
+		var se_va := sale + _vuela + AtaquesGecko.REBOTE_PISO
+		if t > se_va - Gecko.ENCOGE and _una_vez("junta" + vez):
+			gecko.modelo.hacer("encoge", 0.06, 0.0, Gecko.ENCOGE)
+		if t < se_va:
+			return true
+		_hecho["sube" + vez] = true
+		_empieza = t
 		_apuntar_rebote(arana)
-	var s := clampf((t - sale) / _vuela, 0.0, 1.0)
-	var antes := gecko.global_position
-	var y := (1.0 - s) * (1.0 - s) * _desde.y + 2.0 * s * (1.0 - s) * _medio_y + s * s * _hasta.y
-	gecko.global_position = _desde.lerp(_hasta, s) * Vector3(1, 0, 1) + Vector3.UP * maxf(y, 0.1)
-	var va := gecko.global_position - antes
-	if va.length() > 0.001 and s < 0.85:
-		var volando := gecko.parado(Vector3.ZERO, (Vector3.UP - va.normalized() * va.normalized().y).normalized(), va).basis
-		gecko.global_basis = Basis(gecko.global_basis.get_rotation_quaternion().slerp(volando.get_rotation_quaternion(), 0.25))
-	else:
-		gecko.global_basis = Basis(gecko.global_basis.get_rotation_quaternion().slerp(_llega.basis.get_rotation_quaternion(), smoothstep(0.85, 1.0, s)))
-	var falta := gecko.global_position.distance_to(arana.global_position)
-	var se_acerca := (arana.global_position - gecko.global_position).dot(_hasta - _desde) > 0.0
-	var g := [float(_tramo), "cuerpo", AtaquesGecko.REBOTE_DANO, false, AtaquesGecko.CHICO]
-	if se_acerca:
-		_avisar([g[0], "boca", 0.0, false], maxf(falta - 4.0, 0.0) / AtaquesGecko.REBOTE_VUELA)
-	_golpear("tramo golpe %d" % _tramo, g, arana)
+	return _subir()
+
+
+## Desde el piso, a la pared de enfrente.
+func _subir() -> bool:
+	var s := clampf((t - _empieza) / _sube, 0.0, 1.0)
+	var va := 1.0 - pow(1.0 - s, 1.4)
+	gecko.global_position = _desde.lerp(_hasta, va) + Vector3.UP * 2.2 * sin(va * PI)
+	gecko.global_basis = Basis(_sale.basis.get_rotation_quaternion().slerp(_llega.basis.get_rotation_quaternion(), smoothstep(0.1, 0.9, s)))
 	if s >= 1.0:
 		gecko.global_transform = _llega
 		gecko.cara = _normal
@@ -113,9 +114,10 @@ func _rebotar(arana: Arana) -> bool:
 	return true
 
 
-## Traza la pasada: de donde está, por encima de ella, hasta la pared de enfrente.
+## Traza el salto: de donde está hasta la pared que ella tiene atrás.
 func _apuntar_rebote(arana: Arana) -> void:
-	_desde = gecko.global_position
+	_sale = gecko.global_transform
+	_desde = _sale.origin
 	var d := (arana.global_position - _desde) * Vector3(1, 0, 1)
 	d = d.normalized() if d.length() > 1.0 else (gecko.cara * Vector3(1, 0, 1)).normalized()
 	var zona := Terrario.INTERIOR
@@ -128,14 +130,11 @@ func _apuntar_rebote(arana: Arana) -> void:
 				hasta = lejos
 				_normal = Vector3.ZERO
 				_normal[i] = -signf(d[i])
-	_hasta = gecko.sobre(_desde + d * hasta, _normal)
+	_hasta = gecko.sobre(_desde + d * hasta + Vector3.UP * AtaquesGecko.REBOTE_ALTO, _normal)
 	_llega = gecko.parado(_hasta, _normal, Vector3.UP)
-	var largo := (_hasta - _desde) * Vector3(1, 0, 1)
-	var s := clampf((arana.global_position - _desde).dot(largo) / maxf(largo.length_squared(), 0.01), 0.2, 0.8)
-	_medio_y = (arana.global_position.y + 0.3 - (1.0 - s) * (1.0 - s) * _desde.y - s * s * _hasta.y) / (2.0 * s * (1.0 - s))
-	_vuela = maxf(largo.length() / AtaquesGecko.REBOTE_VUELA, 0.3)
+	_sube = maxf(_hasta.distance_to(_desde) / AtaquesGecko.REBOTE_VUELA, 0.3)
 	gecko.collision_layer = 0
-	gecko.modelo.hacer("vuela", 0.04, 0.0, _vuela)
+	gecko.modelo.hacer("vuela", 0.04, 0.0, _sube)
 	Sonidos.tocar(gecko, "dash", 6.0, 0.7 + 0.12 * _tramo)
 
 

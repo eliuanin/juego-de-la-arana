@@ -36,6 +36,9 @@ Encima de los gestos, `modelo_gecko.gd` agrega movimiento por código. No cambia
 - `_arrastrar`: la cola llega tarde al girar y sigue de largo al frenar.
 - `_contrapesar`: colgado del techo, el cuerpo hace contrapeso con la cola.
 
+### Las patas (v1.63)
+En las paredes, en el techo, girando en el lugar y apuntando, las patas las lleva `patas_gecko.gd`: cada una queda pegada donde pisó y da un paso cuando el cuerpo se le va lejos, así no se desliza aunque camine de costado o en medio de un ataque. El pecho y la cadera culebrean con los pasos. Derecho por el piso sigue la animación `andar`. Los gestos donde manda están en `PISA`, en `modelo_gecko.gd`.
+
 ### La cola manda, el farol la sigue (v1.62)
 Regla de DrSaper: "tiene que ser esta la que elija para donde ataca el faro no la cadena". En cada golpe con el farol, el ataque pone `modelo.cola_a` (a dónde apunta la cola) antes de mover el farol, y `_apuntar` arquea la cola entera hasta ahí.
 - Farolazo: la cola se para en línea con la araña, pega el chicotazo, y el farol sale después (`SUELTA`) con `farol.chicotear`.
@@ -69,7 +72,7 @@ En el piso aguanta tres cortes seguidos y con el cuarto se va a la pared. Arriba
 ## La fase 2 (v1.56)
 A media vida se le caen el casco y la armadura, y suelta la cola. Arranca siempre con media vida, por fuerte que sea el golpe. Si está trepado, primero se cae. `oscuras_gecko.gd` lleva los ataques de él y `cola_gecko.gd` es la cola, un enemigo aparte. Se turnan: nunca atacan los dos a la vez.
 - Cola: `farolazo` dos veces (F; desviado queda boba) y `barrida` dos vueltas al ras (saltar). Se aparta si te acercás y después de atacar queda a mano. Muere con dos cortes, pero es la única luz: la arena se cierra (`noche`).
-- Él, desde la pared o el techo, con un chasquido antes: `picotazo` (se tira y muerde; a veces sigue con `mordida`), `rebote` (dos pasadas de pared a pared y mordida), `lengua` (dos lengüetazos derechos). Todo se desvía, y la mordida del salto y la lengua desviadas lo bajan.
+- Él, desde la pared o el techo, con un chasquido antes: `picotazo` (se tira y muerde; a veces sigue con `mordida`), `rebote` (salta de la pared, cae al piso mordiendo y desde el piso salta a la pared de enfrente, dos veces, y una mordida final), `lengua` (dos lengüetazos derechos). Todo se desvía, y la mordida del salto y la lengua desviadas lo bajan.
 - La llave es la `caida`: la sigue por el techo con tres chasquidos y una sombra en el piso, y se deja caer. No se desvía. Con un dash a último momento queda panza arriba, y al borde pierde la postura.
 
 Pruebas: `juego/jefes/gecko/pruebas/` (cada ataque con su respuesta, a 30, 60 y 120 cuadros, y una pelea entera con semilla) y `juego/pruebas/probar_gecko.gd`. Fotos: `juego/pruebas/capturar_ataques_gecko.gd` y `capturar_fase2_gecko.gd`.

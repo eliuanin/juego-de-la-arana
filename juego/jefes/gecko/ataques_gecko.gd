@@ -75,9 +75,12 @@ const MORDIDA := {
 const PICOTAZO_PREPARA := 0.70
 const PICOTAZO_VUELA := 44.0
 const PICOTAZO_DANO := 16.0
-## El rebote: cuántas pasadas de pared a pared, cuánto para en cada una, y la mordida del final. Todo se desvía.
+## El rebote: cuántas veces salta de la pared, cae al piso mordiendo y vuelve a saltar desde ahí a la pared de enfrente; cuánto
+## para en la pared, cuánto queda en el piso y a qué altura llega. A la última muerde y se queda. Todo se desvía.
 const REBOTES := 2
 const REBOTE_PAUSA := 0.42
+const REBOTE_PISO := 0.48
+const REBOTE_ALTO := 8.0
 const REBOTE_VUELA := 42.0
 const REBOTE_DANO := 13.0
 const REBOTE_FINAL := 20.0

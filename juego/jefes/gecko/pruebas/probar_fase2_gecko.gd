@@ -66,9 +66,9 @@ func _falta(cual: String, van: int) -> float:
 		"rebote":
 			if c._tramo > van or van >= AtaquesGecko.REBOTES:  # la mordida del final
 				return (c._empieza + AtaquesGecko.REBOTE_PAUSA + c._vuela - t) / Gecko.RAPIDEZ if c._hecho.has("vuela") else INF
-			if not c._hecho.has("tramo %d" % van) or (arana.global_position - gecko.global_position).dot(c._hasta - c._desde) < 0.0:
+			if c._tramo < van or not c._hecho.has("vuela%d" % van):
 				return INF
-			return maxf((arana.global_position - gecko.global_position).slide(Vector3.UP).length() - 6.0, 0.0) / AtaquesGecko.REBOTE_VUELA / Gecko.RAPIDEZ
+			return ((AtaquesGecko.PICOTAZO_PREPARA if van == 0 else c._empieza + AtaquesGecko.REBOTE_PAUSA) + c._vuela - t) / Gecko.RAPIDEZ
 		"farolazo":
 			return ColaGecko.FAROLAZOS[van] - gecko.cola._t if van < 2 else INF
 		"barre":
