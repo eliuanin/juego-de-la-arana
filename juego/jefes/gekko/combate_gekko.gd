@@ -309,7 +309,7 @@ func _pendulo(delta: float, arana: Arana) -> bool:
 	var ella := _medio(arana)
 	var tiempos: Array = AtaquesGekko.PENDULO
 	if _una_vez("arranca"):
-		_centro = ella
+		_centro = _al_alcance(ella, AtaquesGekko.PENDULO_LLEGA)
 		_hacia = ((gekko.global_position - ella) * Vector3(1, 0, 1)).normalized()
 		if _hacia.length() < 0.5:
 			_hacia = gekko.global_basis.z
@@ -319,8 +319,8 @@ func _pendulo(delta: float, arana: Arana) -> bool:
 			pasada = i
 	var medio_t: float = (tiempos[pasada] + tiempos[pasada + 1]) / 2.0 if pasada >= 0 else tiempos[0]
 	if t < medio_t - FIJA or pasada < 0:
-		_centro = _centro.lerp(ella, 1.0 - exp(-9.0 * delta))
-	gekko.seguir_en_el_techo(_centro + _hacia * 3.0, delta)
+		_centro = _centro.lerp(_al_alcance(ella, AtaquesGekko.PENDULO_LLEGA), 1.0 - exp(-9.0 * delta))
+	gekko.seguir_en_el_techo(ella + _hacia * 3.0, delta, AtaquesGekko.TECHO_APURO)
 	var lugar := _en_el_pendulo(t)
 	if t < tiempos[-1] + 0.2:
 		gekko.modelo.latigo = func(donde: float) -> Vector3: return _tramo_latigo(_hacia, _latigo_pendulo(t - LATIGO_ATRASA * donde), donde)
@@ -339,6 +339,12 @@ func _pendulo(delta: float, arana: Arana) -> bool:
 		if t > pega - 0.18 and _una_vez("silba %d" % i):
 			Sonidos.tocar(gekko, "corte_cargado", 2.0, 0.7 + 0.12 * i)
 	return t < AtaquesGekko.PENDULO_DURA
+
+
+## Ese punto, o lo más cerca que le llega el farol colgado del techo.
+func _al_alcance(p: Vector3, llega: float) -> Vector3:
+	var d := (p - gekko.global_position) * Vector3(1, 0, 1)
+	return p - d + d.limit_length(llega)
 
 
 ## Dónde está el péndulo en ese momento.
@@ -381,7 +387,8 @@ func _pesca(delta: float, arana: Arana) -> bool:
 	for i in AtaquesGekko.PESCA.size():
 		if t > AtaquesGekko.PESCA[i] + AtaquesGekko.PESCA_CAE + AtaquesGekko.PESCA_QUEDA:
 			vez = i + 1
-	gekko.seguir_en_el_techo(ella + (gekko.global_position - ella) * Vector3(1, 0, 1).normalized() * 0.3, delta)
+	gekko.seguir_en_el_techo(ella + (gekko.global_position - ella) * Vector3(1, 0, 1).normalized() * 0.3, delta, AtaquesGekko.TECHO_APURO)
+	ella = _al_alcance(ella, AtaquesGekko.PESCA_LLEGA)
 	if vez >= AtaquesGekko.PESCA.size():
 		return t < AtaquesGekko.PESCA_DURA
 	var cae: float = AtaquesGekko.PESCA[vez]
