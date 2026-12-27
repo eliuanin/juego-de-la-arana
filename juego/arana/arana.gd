@@ -131,6 +131,8 @@ const AYUDA_ACELERACION := 34.0
 const HOJA_CLAVADA := 1.2
 ## Si queda trabada encima de un bicho este rato, lo atraviesa hasta tocar el piso.
 const TRABADA := 0.12
+## Uno largo, en vez de eso, se la sacude de encima: hasta tantas veces.
+const SACUDIDAS := 4
 ## Ayuda para apuntar la telaraña: si en la mira no engancha, prueba a estas distancias de ella
 ## (en partes del alto de la pantalla).
 const AYUDA_MIRA := [0.03, 0.06, 0.1]
@@ -188,6 +190,7 @@ var _sin_avanzar := 0.0
 var _toco := false              # desde que dejó de acercarse, tocó algo...
 var _choco := false             # ... o le chocó de frente
 var _trabada := 0.0
+var _sacudidas := 0
 var _atraviesa: CharacterBody3D  # el bicho en el que se había trabado, hasta caer al piso
 var _ayuda_lista := false       # ya pegó o ya tocó a alguien en esta caída: no se corre más
 var _pegable := false           # este enganche termina pegada a la superficie
@@ -559,6 +562,13 @@ func _moverse(delta: float) -> void:
 	global_position = antes + (global_position - antes).limit_length(tope)
 	if not en_aire:
 		global_position.y = maxf(global_position.y, antes.y)
+		for i in get_slide_collision_count():  # un cuerpo largo que le pasa por encima la corre para el costado, no la levanta
+			var contra := get_slide_collision(i).get_collider()
+			if contra and contra.has_method("resbala_para"):
+				var lado: Vector3 = contra.resbala_para(global_position, Vector3.ZERO)
+				global_position += lado.normalized() * (global_position.y - antes.y)
+				global_position.y = antes.y
+				break
 
 
 ## Cuánto puede cambiar la velocidad por segundo, caminando por el piso.
@@ -1433,10 +1443,17 @@ func _destrabar(contra: Object, delta: float) -> void:
 	if not contra is CharacterBody3D or _atraviesa:
 		return
 	var real := get_real_velocity()
-	if real.y < -0.5:
+	if real.y < -0.5 or (_sacudidas > 0 and real.y > 1.0):
 		_trabada = 0.0
 	else:  # si todavía resbala para el costado, se le da más tiempo
 		_trabada += delta * (1.0 if real.length() < 1.0 else 0.25)
+	if _trabada > TRABADA and contra.has_method("resbala_para") and _sacudidas < SACUDIDAS:
+		# un cuerpo largo se cruza a sí mismo y hace huecos: se la saca de encima, cada vez más fuerte
+		_trabada = 0.0
+		_sacudidas += 1
+		var para: Vector3 = contra.saca_para(global_position)
+		velocity = para * (SOLTARSE + 2.0 * _sacudidas) + Vector3.UP * 7.0
+		return
 	if _trabada > TRABADA:
 		_atraviesa = contra
 		add_collision_exception_with(_atraviesa)
@@ -1445,6 +1462,7 @@ func _destrabar(contra: Object, delta: float) -> void:
 
 func _dejar_de_atravesar() -> void:
 	_trabada = 0.0
+	_sacudidas = 0
 	if is_instance_valid(_atraviesa):
 		remove_collision_exception_with(_atraviesa)
 	_atraviesa = null
@@ -1563,6 +1581,8 @@ func _revisar_llegada(delta: float, suelo: float) -> void:
 				velocity = _hueco * SOLTARSE
 				return
 			var lado := global_position - contra.global_position
+			if contra.has_method("resbala_para"):  # uno largo: el costado depende de dónde le cayó
+				lado = contra.resbala_para(global_position, velocity)
 			lado.y = 0.0
 			if lado.length() < 0.05:
 				lado = -global_basis.z

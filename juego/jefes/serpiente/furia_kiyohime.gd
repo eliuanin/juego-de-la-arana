@@ -20,6 +20,7 @@ var _largo := 12.0
 var _alto := 1.0
 var _hacia := Vector3.BACK
 var _pasa := Vector2.ZERO
+var _lejos_ya := false
 
 
 func cortar() -> void:
@@ -131,7 +132,10 @@ func _embestir(g: Dictionary, delta: float, arana: Arana) -> bool:
 		var d := Vector2(_blanco.x, _blanco.z) - c.guia
 		c.ondula = move_toward(c.ondula, 0.5, delta)
 		c.acelera = ACELERA
-		if d.length() < 17.0:
+		if _una_vez("carrera %d" % _i):
+			_lejos_ya = false
+		_lejos_ya = d.length() > (13.0 if _lejos_ya else 17.0)  # si no, en el borde va y viene temblando
+		if not _lejos_ya:
 			c.retroceder(delta, 10.0)
 		else:
 			c.salir(delta, jefe.adentro(Vector2(_blanco.x, _blanco.z) + d.orthogonal().normalized() * 6.0), 9.0)
@@ -179,7 +183,7 @@ func _pegar_de_costado(g: Dictionary, delta: float, arana: Arana) -> bool:
 	var p := Vector2(ella.x, ella.z)
 	if falta > AtaquesKiyohime.COSTADO_VIENE:
 		c.salir(delta, jefe.adentro(p + (c.guia - p).normalized() * 14.0 + c.rumbo * 6.0), 13.0)
-	if falta > AtaquesKiyohime.FIJA:
+	if falta > maxf(AtaquesKiyohime.FIJA, AtaquesKiyohime.COSTADO_VIENE):  # ya viniendo no cambia de lugar: temblaría
 		var cual := CuerpoSerpiente.AIRE
 		for i in range(CuerpoSerpiente.AIRE, CuerpoSerpiente.CUANTAS - 12):
 			var x := c.vertebras[i].origin

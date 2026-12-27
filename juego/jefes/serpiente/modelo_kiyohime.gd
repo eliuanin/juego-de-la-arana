@@ -57,6 +57,9 @@ const PUNTA_DURA := 1.55
 const PUNTA_AGARRA := 9.0
 const PUNTA_SUELTA := 4.0
 const PUNTA_ENCOGE := 7.0
+## La tela apoyada: cuánto de lo que resbala le queda por cuadro (de 1/60), y por debajo de cuánto movimiento se queda quieta.
+const TELA_ROZA := 0.55
+const TELA_QUIETA := 0.35
 ## Las alas de la capucha (piezas_kiyohime.py): cuántos huesos lleva cada una, de dónde se abren, cuánto salen y cuánto caen para
 ## la panza. Donde el cuello dobla cerrado o está contra el piso se pliegan; JUNTAS: lo más que se arriman dos costillas.
 const COSTILLAS := 10
@@ -417,23 +420,21 @@ func _colgar_cinta(k: int, delta: float) -> void:
 		_cintas.append([quieto.duplicate(), quieto.duplicate()])
 	var p: Array = _cintas[k][0]
 	var antes: Array = _cintas[k][1]
+	for i in range(1, 4):  # la forma tampoco se mete en el cuello: si no, tira para adentro y la tela tiembla
+		quieto[i] = _fuera_de_todo(quieto[i], range(0, CuerpoSerpiente.AIRE + 6), 1.12, 0.28)
 	p[0] = quieto[0]
 	for i in range(1, 4):
 		var va: Vector3 = (p[i] - antes[i]) * exp(-FRENO * delta) + Vector3.DOWN * PESO * delta * delta
 		antes[i] = p[i]
 		p[i] = (p[i] + va).lerp(quieto[i], 1.0 - exp(-FORMA * 60.0 * delta))
+	var toca := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 	for vez in 4:
 		for i in range(1, 4):
-			for j in range(0, CuerpoSerpiente.AIRE + 6):  # no se mete en el cuello
-				var x := cuerpo.vertebras[j]
-				var d: Vector3 = p[i] - x.origin
-				d -= x.basis.z * clampf(d.dot(x.basis.z), -0.5, 0.5)
-				var junto := cuerpo.radios[j] * 1.12 + 0.28
-				if d.length() < junto:
-					p[i] += d.normalized() * (junto - d.length())
-			p[i] = _fuera_de_la_campana(p[i])
-			p[i].y = maxf(p[i].y, 0.15)
-			p[i] = p[i - 1] + (p[i] - p[i - 1]).normalized() * quieto[i].distance_to(quieto[i - 1])
+			var x: Vector3 = p[i - 1] + (p[i] - p[i - 1]).normalized() * quieto[i].distance_to(quieto[i - 1])
+			p[i] = _fuera_de_todo(x, range(0, CuerpoSerpiente.AIRE + 6), 1.12, 0.28)
+			toca[i] += p[i] - x
+	for i in range(1, 4):
+		antes[i] = _al_rozar(p[i], antes[i], toca[i], delta)
 	var lleva := nudo.basis.orthonormalized()
 	var padre := _huesos.get_bone_global_pose(_h["nudo"])
 	for i in 3:
@@ -442,6 +443,31 @@ func _colgar_cinta(k: int, delta: float) -> void:
 		var hueso := Transform3D(Basis(Quaternion((lleva * reposo.basis.y).normalized(), (p[i + 1] - p[i]).normalized())) * lleva * reposo.basis, p[i])
 		_huesos.set_bone_pose(b, padre.affine_inverse() * hueso)
 		padre = hueso
+
+
+## Afuera del cuerpo (que entre vértebra y vértebra es liso), de la campana y del piso.
+func _fuera_de_todo(x: Vector3, cuales: Variant, gordo: float, aire: float, piso := 0.15) -> Vector3:
+	for j: int in cuales:
+		var v := cuerpo.vertebras[j]
+		var d := x - v.origin
+		var junto := cuerpo.radios[j] * gordo + aire
+		d -= v.basis.z * clampf(d.dot(v.basis.z), -0.5, 0.5)
+		if d.length_squared() < junto * junto:
+			x += d.normalized() * (junto - d.length())
+	x = _fuera_de_la_campana(x)
+	x.y = maxf(x.y, piso)
+	return x
+
+
+## Dónde hacer de cuenta que estaba un punto de la tela que tocó algo: no rebota, resbala frenándose y al final se queda quieto.
+func _al_rozar(x: Vector3, antes: Vector3, toca: Vector3, delta: float) -> Vector3:
+	if toca.length_squared() < 0.0000001:
+		return antes
+	var va := x - antes
+	var n := toca.normalized()
+	va -= n * va.dot(n)
+	va *= pow(TELA_ROZA, delta * 60.0)
+	return x if va.length() < TELA_QUIETA * delta else x - va
 
 
 ## De dónde sale una punta: arriba del nudo, apenas al costado.
@@ -480,22 +506,21 @@ func _mover_punta(k: int, delta: float) -> void:
 		antes[i] = p[i]
 		p[i] += va
 	p[1] = p[1].lerp(p[0] + sale * mide, 0.5)
-	for i in range(1, TRAMOS + 1):  # no se mete en el cuerpo
+	var cerca := []  # de cada punto, las vértebras que puede llegar a tocar
+	var toca := PackedVector3Array()
+	toca.resize(TRAMOS + 1)
+	for i in TRAMOS + 1:
+		var suyas := PackedInt32Array()
 		for j in CuerpoSerpiente.CUANTAS:
-			var junto := cuerpo.radios[j] + PUNTA_RADIO + 0.12
-			var d := p[i] - cuerpo.vertebras[j].origin
-			if d.length_squared() < junto * junto:
-				p[i] += d.normalized() * (junto - d.length())
-				antes[i] = antes[i].lerp(p[i], 0.3)  # la roza
-		p[i] = _fuera_de_la_campana(p[i])
-		if p[i].y < PUNTA_RADIO:
-			p[i].y = PUNTA_RADIO
-			antes[i] = antes[i].lerp(p[i], 0.4)
-	for vez in 4:
+			var llega := cuerpo.radios[j] + PUNTA_RADIO + 1.2
+			if p[i].distance_squared_to(cuerpo.vertebras[j].origin) < llega * llega:
+				suyas.append(j)
+		cerca.append(suyas)
+	for vez in 5:
 		for i in range(1, TRAMOS + 1):
 			var d := p[i] - p[i - 1]
 			var sobra := d * (1.0 - mide / maxf(d.length(), 0.001))
-			if i == 1:
+			if i == 1 or vez == 4:  # la última pasada va del nudo a la punta: que no se despegue
 				p[i] -= sobra
 			else:
 				p[i] -= sobra * 0.5
@@ -503,9 +528,11 @@ func _mover_punta(k: int, delta: float) -> void:
 				d = p[i] - p[i - 2]
 				if d.length() < mide * PUNTA_DURA:
 					p[i] += d.normalized() * (mide * PUNTA_DURA - d.length()) * 0.6
-	for i in range(1, TRAMOS + 1):  # la última pasada va del nudo a la punta: que no se despegue
-		p[i] = p[i - 1] + (p[i] - p[i - 1]).normalized() * mide
-		p[i].y = maxf(p[i].y, PUNTA_RADIO)
+			var x := _fuera_de_todo(p[i], cerca[i], 1.0, PUNTA_RADIO + 0.12, PUNTA_RADIO)
+			toca[i] += x - p[i]
+			p[i] = p[i - 1] + (x - p[i - 1]).limit_length(mide * 1.06) if vez == 4 else x
+	for i in range(1, TRAMOS + 1):
+		antes[i] = _al_rozar(p[i], antes[i], toca[i], delta)
 	if manda:
 		var largo := 0.0
 		for i in range(1, TRAMOS + 1):

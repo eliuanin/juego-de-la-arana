@@ -76,7 +76,11 @@ func _hacer(cual: String, con: String, donde: Vector3, techo := false) -> Dictio
 				"F":
 					arana.desvio.pedir()
 				"dash":
-					arana.salto.pedir(Vector3.RIGHT)
+					var hacia := Vector3.RIGHT
+					if furiosa and golpes[van - 1].con == "caida":  # para el costado de donde le va a caer, como haría cualquiera
+						var g := ella.modelo.cuerpo.guia
+						hacia = (arana.global_position - ella.to_global(Vector3(g.x, 0, g.y))).cross(Vector3.UP).normalized()
+					arana.salto.pedir(hacia)
 				"salta":
 					arana.salto.pedir()
 	c.saca = ella.vida.actual - c.vida
@@ -393,10 +397,55 @@ func _piso() -> void:
 		_ver("  y llega a tocarlo", minf(bajo.cara, bajo.boca) < 0.4, bajo)
 
 
+## Cayéndole encima resbala para un costado sin atravesarla, y ella no se atraviesa a sí misma.
+func _choques() -> void:
+	for fase: int in [1, 2]:
+		await _armar(Vector3(0, 0, 24))
+		if fase == 2:
+			await _enfurecer(Vector3(0, 0, 24))
+		var metidas := []
+		var trabadas := []
+		for v: int in [0, 18, 24, 30, 36, 42, 48]:
+			for i in 40:
+				await physics_frame
+			var c := ella.modelo.cuerpo
+			arana.colocar(ella.to_global((c.vertebras[v].origin if v else c.cabeza.origin) + Vector3.UP * 4.5))
+			for i in 260:
+				await physics_frame
+				if not arana.en_aire:
+					break
+			var p := ella.to_local(arana.global_position) + Vector3.UP
+			for j in CuerpoSerpiente.CUANTAS:
+				if p.distance_to(c.vertebras[j].origin) < c.radios[j] + 0.5 and not v in metidas:
+					metidas.append(v)
+			if arana.en_aire:
+				trabadas.append(v)
+		_ver("fase %d: le cae encima y termina al lado, no adentro" % fase, metidas.is_empty(), metidas)
+		_ver("  ni se queda trabada arriba", trabadas.is_empty(), trabadas)
+		var junto := INF
+		var donde := ""
+		await _armar(Vector3(-3, 0, 15))
+		if fase == 2:
+			await _enfurecer(Vector3(2, 0, 16))
+		ella.atacar("abrazo" if fase == 2 else "leyenda")
+		for i in 120 * 7:
+			await physics_frame
+			var c := ella.modelo.cuerpo
+			if i % 6 or ella.combate._i == 1 and ella.estado == "ataque":  # la cola, en pleno latigazo, puede rozar el cuello
+				continue
+			for j in CuerpoSerpiente.CUANTAS:
+				for k in range(j + CuerpoSerpiente.VECINAS, CuerpoSerpiente.CUANTAS, 2):
+					var x := c.vertebras[j].origin.distance_to(c.vertebras[k].origin) / (c.radios[j] + c.radios[k])
+					if x < junto:
+						junto = x
+						donde = "%s %.2f: %d con %d" % [ella.estado, ella._t, j, k]
+		_ver("  y ella no se mete en sí misma", junto > 0.7, [junto, donde])
+
+
 func _probar() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["piso", "combos", "techo", "abrazo", "turnos", "larga", "cambio", "furia", "furia_techo", "campana", "furia_larga"]
+		partes = ["piso", "combos", "techo", "abrazo", "turnos", "larga", "cambio", "furia", "furia_techo", "campana", "furia_larga", "choques"]
 	for p in partes:
 		await call("_" + p)
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)

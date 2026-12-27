@@ -33,6 +33,10 @@ const APLASTA := 0.93
 const RAMPA := 0.5
 ## A los que están más cerca que esto por el cuerpo no se les sube encima.
 const VECINAS := 6
+## Aunque venga apurada, nunca se mete más que esto en sí misma. APARTA: qué tan rápido se corre el cuello de encima del cuerpo.
+const DURO := 0.86
+const TREPA := 22.0
+const APARTA := 16.0
 const BAJA := 7.0
 ## El cuello: lo más que dobla en cada vértebra, y la cabeza contra el cuello (radianes).
 const DOBLA := 0.42
@@ -111,13 +115,13 @@ var capucha := 0.0
 ## La vara del cuello: la cabeza, las AIRE vértebras y la base. Y lo que recuerda de un cuadro al otro.
 var _vara: Array[Vector3] = []
 var _iba: Array[Vector3] = []
+var _aparta: Array[Vector3] = []
 var _base := Vector3.ZERO
 var _cabeza_real := Vector3.ZERO
 var _tuerce := 0.0
 var _apuro := 0.0
 var _angulo := INF
 var _recorria := 0.0
-var _atras := 0.0
 var _va := 0.0                         # a cuánto va, y si este cuadro alguien la llevó
 var _llevada := false
 var _casa := {}                        # cómo estaba enroscada antes de salir, para volver igual
@@ -225,16 +229,25 @@ func retroceder(delta: float, rapidez: float) -> void:
 	if suelta and _va > 0.0:  # primero frena
 		_seguir(delta, _va)
 		return
-	_atras += (-_va if suelta else rapidez) * delta
-	var saca := int(_atras / HUELLA)
-	if saca == 0 or _huella.size() - saca < int(LARGO / HUELLA) + 24:
-		return
-	_atras -= saca * HUELLA
-	recorrido -= saca * HUELLA
-	_huella.resize(_huella.size() - saca)
-	guia = _huella[-1]
-	rumbo = (_huella[-1] - _huella[-3]).normalized()
+	recorrido -= _recular((-_va if suelta else rapidez) * delta, int(LARGO / HUELLA) + 24)
+
+
+## Desanda estos metros de huella, de a poco y no de a puntos: si no, el cuerpo va a los tirones. Devuelve cuánto pudo.
+func _recular(metros: float, hasta: int) -> float:
+	guia += _onda()  # la onda ya está dibujada en la huella
 	ondula = 0.0
+	var falta := metros
+	while falta > 0.0 and _huella.size() > hasta:
+		var d := guia.distance_to(_huella[-1])
+		if d > falta:
+			guia = guia.move_toward(_huella[-1], falta)
+			falta = 0.0
+		else:
+			falta -= d
+			guia = _huella[-1]
+			_huella.resize(_huella.size() - 1)
+	rumbo = (guia - _huella[-3]).normalized()
+	return metros - falta
 
 
 ## Cuánto cuerpo tiene afuera de la rosca.
@@ -244,18 +257,16 @@ func afuera() -> float:
 
 ## Vuelve para atrás por donde salió. Devuelve si todavía le falta.
 func volver(delta: float, rapidez: float) -> bool:
-	recorrido -= rapidez * delta
-	var saca := int(afuera() / HUELLA) + int(_casa.huella)
+	var queda := afuera()
+	var va := minf(rapidez, 3.0 + 10.0 * queda) * delta  # llega frenando
+	recorrido -= va
 	if recorrido <= _casa.recorrido or _huella.size() <= _casa.huella:
 		_huella.resize(_casa.huella)
 		guia = _casa.guia
 		rumbo = _casa.rumbo
 		recorrido = _casa.recorrido
 		return false
-	if saca < _huella.size():
-		_huella.resize(saca)
-	guia = _huella[-1]
-	rumbo = (_huella[-1] - _huella[-3]).normalized()
+	_recular((_huella.size() - _casa.huella) * HUELLA * va / queda, _casa.huella)
 	return true
 
 
@@ -349,6 +360,8 @@ func acomodar(delta: float) -> void:
 		if cola_peso > 0.0 and i >= CUANTAS - COLA:
 			var u := float(i - CUANTAS + COLA + 1) / COLA
 			puntos[i] = puntos[i].lerp(cola.call(u), cola_peso * smoothstep(0.0, 0.3, u))
+	if cola_peso > 0.0:
+		_cola_por_arriba(puntos)
 	for i in range(AIRE, CUANTAS):
 		var hacia := puntos[maxi(i - 1, AIRE)] - puntos[mini(i + 1, CUANTAS - 1)]
 		if i == AIRE:
@@ -365,12 +378,14 @@ func acomodar(delta: float) -> void:
 func _apoyar(delta: float, plano: PackedVector2Array) -> void:
 	var alto := PackedFloat32Array()
 	alto.resize(CUANTAS)
+	var cruces := PackedVector3Array()  # quién pasa por encima de quién, y a qué distancia de costado
 	for i in range(CUANTAS - 1, AIRE - 1, -1):
 		var y := radios[i]
 		for j in range(i + VECINAS, CUANTAS):
 			var junto := (radios[i] + radios[j]) * APLASTA
 			var lejos := plano[i].distance_squared_to(plano[j])
 			if lejos < junto * junto:
+				cruces.append(Vector3(i, j, lejos))
 				y = maxf(y, alto[j] + sqrt(junto * junto - lejos))
 		alto[i] = y
 		# lo de atrás ya tiene que venir subiendo
@@ -387,11 +402,34 @@ func _apoyar(delta: float, plano: PackedVector2Array) -> void:
 		var antes := alto.duplicate()
 		for i in range(AIRE + 1, CUANTAS - 1):
 			alto[i] = maxf(radios[i], (antes[i - 1] + antes[i] * 2.0 + antes[i + 1]) / 4.0)
-	var va := clampf((recorrido - _recorria) / maxf(delta, 0.0001), 0.0, 60.0)
+	var va := clampf(absf(recorrido - _recorria) / maxf(delta, 0.0001), 0.0, 60.0)
 	_recorria = recorrido
 	var sigue := 1.0 - exp(-(BAJA + va * 1.2) * delta)
+	var era := _alto.duplicate()
 	for i in range(AIRE, CUANTAS):
 		_alto[i] = alto[i] if _alto[i] < 0.0 else lerpf(_alto[i], alto[i], sigue)
+	for x in cruces:  # van de la cola a la cabeza: el de abajo ya está en su lugar
+		var i := int(x.x)
+		var j := int(x.y)
+		var junto := (radios[i] + radios[j]) * DURO
+		if x.z < junto * junto:
+			var sube := _alto[j] + sqrt(junto * junto - x.z)
+			if era[i] >= 0.0 and delta > 0.0:  # trepa rápido, pero no de un salto
+				sube = minf(sube, era[i] + TREPA * delta)
+			_alto[i] = maxf(_alto[i], sube)
+
+
+## La cola que pega salta por encima del cuerpo que tenga en el camino.
+func _cola_por_arriba(puntos: PackedVector3Array) -> void:
+	for i in range(CUANTAS - COLA, CUANTAS):
+		for j in range(AIRE, CUANTAS - COLA - VECINAS):
+			var junto := (radios[i] + radios[j]) * DURO
+			var lejos := Vector2(puntos[i].x - puntos[j].x, puntos[i].z - puntos[j].z).length_squared()
+			if lejos < junto * junto:
+				puntos[i].y = maxf(puntos[i].y, puntos[j].y + sqrt(junto * junto - lejos))
+	for vez in 2:
+		for i in range(CUANTAS - COLA + 1, CUANTAS - 1):
+			puntos[i].y = maxf(puntos[i].y, (puntos[i - 1].y + puntos[i + 1].y) * 0.5)
 
 
 ## La parte que va en el aire es una vara elástica: la sostiene el piso de un lado y la cabeza del otro, siempre mide lo
@@ -407,6 +445,7 @@ func _levantar(delta: float) -> void:
 	var apuro := smoothstep(0.0, 1.0, _apuro)
 	if de_golpe:
 		_vara.clear()
+		_aparta.clear()
 		for i in AIRE + 1:  # sube derecho y después va para donde mira
 			var sube := smoothstep(0.0, 1.0, float(AIRE - i) / AIRE)
 			_vara.append(base + abajo * (AIRE - i) * 0.25 + (Vector3.UP * sube * 6.0) + mira * sube * 2.0)
@@ -477,6 +516,7 @@ func _levantar(delta: float) -> void:
 		var falta := (h - punto).limit_length(ESTIRON) * apuro
 		for i in AIRE + 1:
 			_vara[i] += falta * smoothstep(0.0, 1.0, float(AIRE + 1 - i) / (AIRE + 1))
+	_correr_de_si_misma(cerca, mira, delta)
 	var arriba := vertebras[AIRE + 1].basis.y
 	var antes := vertebras[AIRE + 1].basis.z
 	for i in range(AIRE, -1, -1):
@@ -527,6 +567,41 @@ func _apoya(gira: Basis) -> float:
 		for p in APOYOS_MASCARA:
 			baja = minf(baja, (gira * p).y)
 	return 0.04 - baja
+
+
+## Lo que del cuello y de la cabeza quedó metido en el resto del cuerpo se corre afuera, sobre todo para arriba: se apoya en sí
+## misma. Lo hace seguido y no de golpe, y los vecinos lo acompañan.
+func _correr_de_si_misma(cerca: PackedInt32Array, mira: Vector3, delta: float) -> void:
+	_aparta.resize(AIRE + 1)
+	var quiere: Array[Vector3] = []
+	for i in AIRE + 1:
+		var sale := _saca(_vara[i] + _aparta[i], 1.05 if i == 0 else radios[i - 1], cerca)
+		if i == 0:
+			for adelante: float in [1.5, 2.8]:
+				sale += _saca(_vara[0] + _aparta[0] + sale + mira * adelante, 0.8, cerca)
+		quiere.append(_aparta[i] + sale)
+	for vez in 2:
+		for i in range(1, AIRE):
+			var medio := (quiere[i - 1] + quiere[i + 1]) * 0.5
+			if medio.length() > quiere[i].length():
+				quiere[i] = medio
+	var va := 1.0 if delta <= 0.0 else 1.0 - exp(-APARTA * delta)
+	for i in AIRE + 1:
+		if quiere[i].is_equal_approx(_aparta[i]):  # ya no toca: vuelve
+			quiere[i] = _aparta[i] * 0.55
+		_aparta[i] = _aparta[i].lerp(quiere[i], va).limit_length(3.5)
+		_vara[i] += _aparta[i] * smoothstep(0.0, 3.0, AIRE + 1 - i)
+
+
+func _saca(x: Vector3, gordo: float, cerca: PackedInt32Array) -> Vector3:
+	var era := x
+	for j in cerca:
+		var d := x - vertebras[j].origin
+		var junto := (gordo + radios[j]) * APLASTA
+		if d.length_squared() < junto * junto:
+			d.y = maxf(d.y, 0.15) + 0.25 * d.length()
+			x = vertebras[j].origin + d.normalized() * junto
+	return x - era
 
 
 ## Cuánto mide el tramo de la vara que sale de ese punto para atrás.
