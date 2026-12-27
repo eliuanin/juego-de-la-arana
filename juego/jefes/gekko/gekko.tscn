@@ -4,7 +4,6 @@
 [ext_resource type="Script" path="res://jefes/gekko/modelo_gekko.gd" id="2"]
 [ext_resource type="PackedScene" path="res://jefes/gekko/gekko.glb" id="3"]
 [ext_resource type="Script" path="res://combate/vida.gd" id="4"]
-[ext_resource type="Script" path="res://combate/zona_golpeable.gd" id="5"]
 
 [sub_resource type="CapsuleShape3D" id="Tronco"]
 resource_local_to_scene = true
@@ -39,23 +38,5 @@ transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 1.0, -0.5)
 shape = SubResource("Tronco")
 
 [node name="ChoqueCabeza" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 1.15, 3.1)
-shape = SubResource("Cabeza")
-
-[node name="Zonas" type="Node3D" parent="."]
-
-[node name="Tronco" type="Area3D" parent="Zonas" node_paths=PackedStringArray("vida")]
-script = ExtResource("5")
-vida = NodePath("../../Vida")
-
-[node name="Forma" type="CollisionShape3D" parent="Zonas/Tronco"]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 1.0, -0.5)
-shape = SubResource("Tronco")
-
-[node name="Cabeza" type="Area3D" parent="Zonas" node_paths=PackedStringArray("vida")]
-script = ExtResource("5")
-vida = NodePath("../../Vida")
-
-[node name="Forma" type="CollisionShape3D" parent="Zonas/Cabeza"]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 1.15, 3.1)
 shape = SubResource("Cabeza")
