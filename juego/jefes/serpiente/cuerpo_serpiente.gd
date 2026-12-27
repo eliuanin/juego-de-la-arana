@@ -79,6 +79,11 @@ var cola_peso := 0.0
 ## El anillo con el que abraza: dónde está el centro, y cuánto se cerró (1: abierto).
 var anillo := Vector2.INF
 var aprieta := 1.0
+## Un tramo del cuerpo que pega de costado: cuál (el que pasa por ahí) y cuánto se corre.
+var latigo_en := Vector2.INF
+var latigo_va := Vector2.ZERO
+## Hasta dónde puede ir la guía: el vidrio.
+var limite := Rect2(-1000, -1000, 2000, 2000)
 
 var _huella := PackedVector2Array()
 var _alto := PackedFloat32Array()
@@ -91,6 +96,7 @@ var _tuerce := 0.0
 var _apuro := 0.0
 var _angulo := INF
 var _recorria := 0.0
+var _atras := 0.0
 var _casa := {}                        # cómo estaba enroscada antes de salir, para volver igual
 
 
@@ -163,8 +169,27 @@ func rodear(delta: float, centro: Vector2, r: float, rapidez: float) -> void:
 func correr(metros: float, cuanto: Vector2) -> void:
 	guia += cuanto
 	var n := _huella.size()
-	for i in range(maxi(n - int((metros + 10.0) / HUELLA), int(_casa.huella)), n):
+	for i in range(maxi(n - int((metros + 10.0) / HUELLA), int(_casa.get("huella", 0))), n):
 		_huella[i] += cuanto * smoothstep(metros + 10.0, metros, (n - i) * HUELLA)
+
+
+## Deja la rosca para siempre: ya no tiene a dónde volver.
+func soltar() -> void:
+	_casa = {}
+
+
+## Va para atrás por su propia huella, mientras le quede.
+func retroceder(delta: float, rapidez: float) -> void:
+	_atras += rapidez * delta
+	var saca := int(_atras / HUELLA)
+	if saca == 0 or _huella.size() - saca < int(LARGO / HUELLA) + 24:
+		return
+	_atras -= saca * HUELLA
+	recorrido -= saca * HUELLA
+	_huella.resize(_huella.size() - saca)
+	guia = _huella[-1]
+	rumbo = (_huella[-1] - _huella[-3]).normalized()
+	ondula = 0.0
 
 
 ## Cuánto cuerpo tiene afuera de la rosca.
@@ -210,7 +235,7 @@ func enroscar(delta: float, centro: Vector2, rapidez: float) -> bool:
 func _ir(delta: float, destino: Vector2, rapidez: float, cerrado: float) -> void:
 	var falta := wrapf((destino - guia).angle() - rumbo.angle(), -PI, PI)
 	rumbo = rumbo.rotated(clampf(falta, -rapidez * delta / cerrado, rapidez * delta / cerrado))
-	guia += rumbo * rapidez * delta
+	guia = (guia + rumbo * rapidez * delta).clamp(limite.position, limite.end)
 	recorrido += rapidez * delta
 	var va := guia + rumbo.orthogonal() * ONDA * ondula * sin(recorrido * TAU / ONDA_LARGO)
 	var ultimo := _huella[-1]
@@ -248,6 +273,8 @@ func acomodar(delta: float) -> void:
 		if aprieta < 1.0:
 			var d := plano[i] - anillo
 			plano[i] = anillo + d * lerpf(1.0, aprieta, smoothstep(9.0, 6.0, d.length()))
+		if latigo_va != Vector2.ZERO:
+			plano[i] += latigo_va * smoothstep(10.0, 1.5, plano[i].distance_to(latigo_en))
 	_apoyar(delta, plano)
 	var puntos := PackedVector3Array()
 	puntos.resize(CUANTAS)
@@ -287,7 +314,7 @@ func _apoyar(delta: float, plano: PackedVector2Array) -> void:
 			k += 1
 	for i in range(AIRE + 1, CUANTAS):
 		alto[i] = maxf(alto[i], alto[i - 1] - RAMPA)
-	if afuera() > 0.0:  # y lo que sale de la rosca cuelga: no cae a pique
+	if afuera() > 0.0 or not _casa:  # y lo que sale de la rosca cuelga: no cae a pique
 		for i in range(CUANTAS - 2, AIRE - 1, -1):
 			alto[i] = maxf(alto[i], alto[i + 1] - CUELGA)
 	for vez in 2:

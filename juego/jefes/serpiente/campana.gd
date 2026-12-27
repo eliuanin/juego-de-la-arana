@@ -17,6 +17,8 @@ const BRILLO_CORTE := 0.90
 
 ## Cuánto brilla: 1 es lo normal. Un campanazo la puede subir.
 var calor := 1.0
+## Su choque.
+var cuerpo: StaticBody3D
 var _tiempo := 0.0
 var _lumbre := StandardMaterial3D.new()
 var _luz := OmniLight3D.new()
@@ -44,7 +46,7 @@ func _ready() -> void:
 	forma.height = ALTO
 	choque.shape = forma
 	choque.position.y = ALTO / 2.0
-	var cuerpo := StaticBody3D.new()
+	cuerpo = StaticBody3D.new()
 	cuerpo.add_child(choque)
 	add_child(cuerpo)
 
@@ -54,3 +56,8 @@ func _process(delta: float) -> void:
 	var late := calor * (0.88 + 0.12 * sin(_tiempo * TAU / LATE))
 	_lumbre.albedo_color = Color(late, late, late)
 	_luz.light_energy = LUZ_FUERZA * late
+
+
+## Si choca o no: en el aire no empuja a nadie.
+func chocar(si: bool) -> void:
+	cuerpo.collision_layer = 1 if si else 0
