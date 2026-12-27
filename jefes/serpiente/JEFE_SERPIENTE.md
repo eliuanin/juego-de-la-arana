@@ -52,7 +52,7 @@ No deja la campana. 1000 de vida; aguanta seis desvíos. Los combos son fijos y 
 | fuera | lejos, o colgada | piedra, piedra, mordida larguísima |
 | paciencia | le sacaron 130, desde el 80 % | tres mordidas cortas, pausa, mordida larga |
 
-Bajo el 65 % a veces encadena dos. Al terminar, la cabeza queda en el piso (más tiempo en la leyenda, y si la araña se soltó del techo justo antes de la mordida).
+Bajo el 65 % a veces encadena dos. Al terminar, la cabeza queda en el piso solo si le desviaron algún golpe del combo o le contestaron el abrazo con un dash (más tiempo en la leyenda, y ahí no encadena). Si no, vuelve enseguida a la campana (pedido de DrSaper). Las piedras devueltas no cuentan.
 
 Cómo llega: `salir()` desenrolla el cuerpo atrás de la cabeza y `volver()` lo guarda por la misma huella. `lleva` y `lleva_mira` (del modelo) ponen la cabeza; `estira` alarga el cuello, sobre todo para el techo. La cola va por `cola` y `cola_peso`. El abrazo es el cuerpo de verdad dando la vuelta con `rodear()`; `correr()` hace que el anillo la siga y `aprieta` lo cierra.
 
