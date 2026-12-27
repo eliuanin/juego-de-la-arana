@@ -39,6 +39,8 @@ const CERCA_CABEZA := 3.0
 const POSTURA_ROTA := 3.4
 const DE_LARGO := 1.1
 const CAE := 0.32
+## Suelta, hasta cuánto al costado de para dónde iba puede caer la cabeza, en radianes.
+const CAE_COSTADO := 1.0
 ## Qué tan rápido vuelve a la rosca.
 const VUELVE := 28.0
 const CASI := 6.0
@@ -58,6 +60,8 @@ const MUDA_CAPUCHA := 1.75
 ## La fase 2: a cuánto le da vueltas y qué tan rápido, cuánto espera, y desde qué parte de la vida abraza.
 const RONDA := 14.0
 const RONDA_VA := 10.0
+const RONDA_ACELERA := 14.0
+const RONDA_CABEZA := 6.0
 const ESPERA2 := Vector2(0.95, 0.5)
 const CERCA2 := 14.0
 const LEJOS2 := 23.0
@@ -82,6 +86,7 @@ var _rematada := false
 var _acostada := Vector3.ZERO  # dónde queda la cabeza en el piso
 var _mira := Vector3.BACK
 var _sacude := 0.0
+var _cabeza_va := Vector3.ZERO
 var _firme := false
 var _choque_rosca := CollisionShape3D.new()
 var _choque_tramos: Array[CollisionShape3D] = []
@@ -352,12 +357,19 @@ func _rondar(delta: float, arana: Arana) -> void:
 		meta = cabe
 		if fase == 2 and meta.distance_to(Vector2(campana.position.x, campana.position.z)) < 5.0:
 			meta = p + d * RONDA * 0.7
+		c.acelera = RONDA_ACELERA
 		c.avanzar(delta, meta, RONDA_VA)
-	var base := c.vertebras[CuerpoSerpiente.AIRE].origin
+	# la onda pasa por abajo, y ella queda derecha
+	var base := Vector3(c.guia.x, c.vertebras[CuerpoSerpiente.AIRE].origin.y, c.guia.y)
 	var hacia := Vector3(ella.x - base.x, 0, ella.z - base.z).normalized()
 	var donde := base + hacia * 3.0 + Vector3.UP * (8.6 + 0.4 * sin(_t * 3.0)) + hacia.cross(Vector3.UP) * 0.8 * sin(_t * 2.1)
 	var va := 1.0 - exp(-5.0 * delta)
-	modelo.lleva = (modelo.lleva if modelo.lleva.is_finite() else c.cabeza_en).lerp(donde, va)
+	if not modelo.lleva.is_finite():
+		modelo.lleva = c.cabeza_en
+	if _t <= delta * 1.5:
+		_cabeza_va = Vector3.ZERO
+	_cabeza_va += ((donde - modelo.lleva) * RONDA_CABEZA * RONDA_CABEZA - _cabeza_va * 2.0 * RONDA_CABEZA) * delta
+	modelo.lleva += _cabeza_va * delta
 	modelo.lleva_mira = c.cabeza_mira.slerp((ella + Vector3.UP - donde).normalized(), va)
 	c.rapidez_cuello = 60.0
 
@@ -405,7 +417,10 @@ func _acostar(saca: float) -> void:
 	var p := Vector2(c.cabeza.origin.x, c.cabeza.origin.z)
 	var d := p - base
 	d = d.normalized() if d.length() > 1.0 else c.rumbo
-	p = base + d * clampf(p.distance_to(base) + saca, 6.5, 10.0)
+	var largo := clampf(p.distance_to(base) + saca, 8.6, 10.0)
+	if fase == 2:  # el cuello sale para adelante: para atrás no llega a apoyarla
+		d = _donde_cae(base, d, largo)
+	p = base + d * largo
 	if fase == 1 and p.length() < ROSCA + 4.5:
 		p = (p.normalized() if p.length() > 0.5 and p.y > 0.0 else Vector2(0, 1)) * (ROSCA + 4.5)
 	if c.aprieta < 1.0 and p.distance_to(c.anillo) < 6.0:  # quedó hecha un nudo: la cabeza va para afuera
@@ -417,8 +432,28 @@ func _acostar(saca: float) -> void:
 	c.rapidez_cuello = 40.0
 
 
+## Para dónde la deja caer: lo más cerca de donde la tenía, adelante de ella, y sin que el vidrio le acorte el cuello.
+func _donde_cae(base: Vector2, d: Vector2, largo: float) -> Vector2:
+	var rumbo := modelo.cuerpo.rumbo
+	var a := clampf(rumbo.angle_to(d), -CAE_COSTADO, CAE_COSTADO)
+	var mejor := rumbo.rotated(a)
+	var lejos := 0.0
+	for i in 9:
+		var prueba := rumbo.rotated(lerpf(a, -CAE_COSTADO if a > 0.0 else CAE_COSTADO, i / 8.0))
+		var cabe := adentro(base + prueba * largo).distance_to(base)
+		if cabe > lejos + 0.3:
+			lejos = cabe
+			mejor = prueba
+	return mejor
+
+
 func _bajar_cabeza(delta: float, rapidez: float) -> void:
 	var c := modelo.cuerpo
+	if fase == 2:  # si el cuerpo todavía venía resbalando, la apoya más adelante: con el cuello junto caería de punta
+		var d := Vector2(_acostada.x, _acostada.z) - c.guia
+		if d.length() < 8.6:
+			var p := adentro(c.guia + (d if d.length() > 1.0 else c.rumbo).normalized() * 8.6)
+			_acostada = Vector3(p.x, _acostada.y, p.y)
 	var desde := modelo.lleva if modelo.lleva.is_finite() else c.cabeza_en
 	var va := 1.0 - exp(-rapidez * delta)
 	modelo.lleva = desde.lerp(_acostada + Vector3.UP * 0.35 * _sacude, va)

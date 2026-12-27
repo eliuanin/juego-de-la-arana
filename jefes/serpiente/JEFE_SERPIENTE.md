@@ -25,6 +25,8 @@ No hay animaciones de Blender. `cuerpo_serpiente.gd` calcula el cuerpo:
 - Donde el cuerpo se cruza, se apoya encima. La pila de la rosca se arma y se desarma sola con eso.
 - Los primeros 15 metros van en el aire y son una vara elástica (`_levantar`): arranca de cómo estaba en el cuadro anterior, mide siempre lo mismo y reparte la curva, con un tope de doblez en cada vértebra (`DOBLA`). Si no llega, no llega la cabeza, pero el cuello no se quiebra. Con `rapidez_cuello` alta (un mordisco) dobla más y llega justo. Una mordida es mover `cabeza_en` y subir `rapidez_cuello`.
 - El cuello rodea la campana o le pasa por arriba (`tesoro`).
+- La cabeza choca con el piso (`_apoya`): `APOYOS` son sus puntos más bajos, con la mandíbula abierta y la máscara. Si cambia la forma de la cabeza, corregirlos. Al errar un mordisco baja hasta clavar los dientes.
+- Sin rosca (`suelta`, fase 2) acelera con `acelera`, frena resbalando y se apura en cada curva de la onda.
 
 `modelo_kiyohime.gd` le suma la respiración, la lengua, la boca (`boca`, de 0 a 1), la mirada (`mirar_a`), el moño, las cintas y la máscara. `quietud` en 1 la deja inmóvil: es para la calma de antes de atacar.
 
@@ -33,6 +35,7 @@ Para la fase 2:
 - `soltar("mascara")` y `soltar("obi")` sacan las piezas; al soltar el obi aparecen las puntas. `pedazo("antifaz")` da una máscara suelta para tirarla al piso.
 - Las puntas cuelgan como tela. En un golpe, `puntas[k]` es una función que dice dónde va cada parte, de 0 a 1; al sacarla vuelven a colgar. `puntas_en[k]` es dónde quedó y `nace_punta(k)` de dónde sale.
 - Por adentro es cobre y no roja: el rojo avisa lo que no se desvía.
+- Las alas tienen huesos propios (`capa00` a `capa09`, `_L/R`). `_plegar_capucha` las cierra donde el cuello dobla mucho o está contra el piso, para que no se crucen las costillas; se vuelven a abrir solas.
 - Para mirarla: `ver_kiyohime.tscn`, tecla 4.
 
 Los largos y grosores están dos veces, en `piezas_kiyohime.py` (`medidas`, `VERTEBRA`, `LARGO`) y en `cuerpo_serpiente.gd` (`radio` y las constantes): si cambia uno, cambiar el otro.

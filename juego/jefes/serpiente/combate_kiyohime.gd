@@ -32,6 +32,8 @@ const ESTIRA_PISO := 1.12
 const ESTIRA_TECHO := 1.85
 ## Al desviarle un mordisco la cabeza salta para atrás.
 const REBOTE := 2.2
+## Cuánto baja de más cuando le erra: el piso la frena.
+const PISO_HUNDE := 1.6
 
 var jefe: Kiyohime
 var nombre := ""
@@ -225,6 +227,10 @@ func _morder(g: Dictionary, delta: float, arana: Arana) -> bool:
 	llega.y = maxf(llega.y, 1.0)
 	var s := pow(clampf(1.0 - falta / AtaquesKiyohime.LANZA, 0.0, 1.0), 1.5)
 	jefe.modelo.boca = 1.0 if falta > 0.0 else 0.25
+	var al_piso := falta <= 0.0 and _blanco.y < 3.0 and _rebota <= 0.0
+	if al_piso and not _hecho.has("muerde %d" % _i):  # no la agarró: muerde el piso, y ahí se queda clavada
+		llega.y -= PISO_HUNDE * smoothstep(0.0, -0.06, falta)
+		jefe.modelo.boca = 0.55
 	_llevar(_de.lerp(llega, s), mira, tope, delta)
 	_avisar(g, falta, boca())
 	if falta < 0.05 and falta > -0.07:
@@ -234,8 +240,7 @@ func _morder(g: Dictionary, delta: float, arana: Arana) -> bool:
 			de_largo = true
 		if _blanco.y < 3.0 and _rebota <= 0.0:
 			get_tree().call_group("camara_accion", "sacudir", 0.16 if fuerte else 0.08)
-			if fuerte:
-				PisoRoto.golpear(jefe.get_parent(), jefe.to_global(_blanco * Vector3(1, 0, 1)), 2.4)
+			PisoRoto.golpear(jefe.get_parent(), jefe.to_global(_blanco * Vector3(1, 0, 1)), 2.4 if fuerte else 1.3)
 	return falta > -AtaquesKiyohime.QUEDA
 
 
