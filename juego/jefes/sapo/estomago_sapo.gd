@@ -94,6 +94,11 @@ func entrar(arana: Arana) -> void:
 	_plantar_camara()
 
 
+## El interior del terrario de verdad, mientras Terrario.INTERIOR es el de la panza.
+func afuera() -> AABB:
+	return _afuera
+
+
 func salir(lugar: Vector3, angulo: float, sapo: Node3D) -> void:
 	adentro = false
 	_apagar_sol(false)

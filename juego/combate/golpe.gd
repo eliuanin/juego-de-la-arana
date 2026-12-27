@@ -13,6 +13,8 @@ var autor: Node
 ## En qué parte del cuerpo entró, si lo dio un filo (combate/filo.gd). Lo que se tira no la sabe.
 var zona: ZonaGolpeable
 var desviable := true      ## falso = ni desvío ni guardia sirven (la tenaza del escorpión)
+## El arranque del dash no salva de este: se desvía o se come (la ola celeste del sapo).
+var pasa_el_dash := false
 var de_lejos := false     ## algo que tiró (el veneno): desviarlo no le gasta la postura
 ## Entra aunque la araña esté en el respiro de otro golpe: los que rematan un combo rápido. Igual se desvía y se esquiva.
 var remata := false
