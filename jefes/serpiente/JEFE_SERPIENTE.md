@@ -11,6 +11,8 @@ Pedido por DrSaper: el obi y la campana; cara de serpiente y no de mujer, con la
 
 En el modelo está estirada: el hocico en el origen y la cola hacia atrás. Mide 80 de largo y unos 2,3 de grueso; enroscada, con el moño, unos 13 de alto.
 
+La campana es de cobre pulido, con ventanas de triángulos como el obi. La luz de adentro es la malla `lumbre`, que brilla sola y late; `calor` en `campana.gd` la sube. Mide 2,1 de radio y 7 de alto, más el asa.
+
 ## Huesos
 - `v00` a `v76`, una vértebra por metro, sueltas: no cuelgan una de otra, el juego pone cada una en su lugar.
 - `cabeza`, `mandibula`, `lengua1` a `lengua3`, `mascara`.
@@ -20,12 +22,30 @@ En el modelo está estirada: el hocico en el origen y la cola hacia atrás. Mide
 No hay animaciones de Blender. `cuerpo_serpiente.gd` calcula el cuerpo:
 - La guía avanza por el piso con `avanzar` o `enroscar` y deja una huella. Cada vértebra pasa por donde pasó la de adelante, así que se desliza y no patina.
 - Donde el cuerpo se cruza, se apoya encima. La pila de la rosca se arma y se desarma sola con eso.
-- Los primeros 15 metros van en el aire, en S, y miden siempre lo mismo: si la cabeza se adelanta, la S se estira. Una mordida es mover `cabeza_en` y subir `rapidez_cuello`.
+- Los primeros 15 metros van en el aire y son una vara elástica (`_levantar`): arranca de cómo estaba en el cuadro anterior, mide siempre lo mismo y reparte la curva, con un tope de doblez en cada vértebra (`DOBLA`). Si no llega, no llega la cabeza, pero el cuello no se quiebra. Con `rapidez_cuello` alta (un mordisco) dobla más y llega justo. Una mordida es mover `cabeza_en` y subir `rapidez_cuello`.
 - El cuello rodea la campana o le pasa por arriba (`tesoro`).
 
 `modelo_kiyohime.gd` le suma la respiración, la lengua, la boca (`boca`, de 0 a 1), la mirada (`mirar_a`), el moño, las cintas y la máscara. `quietud` en 1 la deja inmóvil: es para la calma de antes de atacar.
 
 Los largos y grosores están dos veces, en `piezas_kiyohime.py` (`medidas`, `VERTEBRA`, `LARGO`) y en `cuerpo_serpiente.gd` (`radio` y las constantes): si cambia uno, cambiar el otro.
+
+## La pelea, fase 1
+No deja la campana. 1000 de vida; aguanta seis desvíos. Los combos son fijos y salen según dónde está la araña:
+
+| Combo | Cuándo | Golpes |
+|---|---|---|
+| desprecio | media distancia, o colgada | mordida, pausa, mordida larga |
+| bicho | a un costado | coletazo, coletazo de vuelta, mordida |
+| tesoro | pegada a la campana | campanazo, campanazo, mordida corta |
+| leyenda | media distancia, desde el 88 % de la vida | mordida, coletazo, abrazo rojo |
+| fuera | lejos, o colgada | piedra, piedra, mordida larguísima |
+| paciencia | le sacaron 130, desde el 80 % | tres mordidas cortas, pausa, mordida larga |
+
+Bajo el 65 % a veces encadena dos. Al terminar, la cabeza queda en el piso (más tiempo en la leyenda, y si la araña se soltó del techo justo antes de la mordida).
+
+Cómo llega: `salir()` desenrolla el cuerpo atrás de la cabeza y `volver()` lo guarda por la misma huella. `lleva` y `lleva_mira` (del modelo) ponen la cabeza; `estira` alarga el cuello, sobre todo para el techo. La cola va por `cola` y `cola_peso`. El abrazo es el cuerpo de verdad dando la vuelta con `rodear()`; `correr()` hace que el anillo la siga y `aprieta` lo cierra.
+
+Si la cabeza queda a menos de 7 de donde se levanta el cuello, el cuello se quiebra: por eso `CUELLO_JUNTO` y `CERCA` en `combate_kiyohime.gd`.
 
 ## La música
 `juego/sonido/generar_musica.py`, `serpiente()`: `python3 generar_musica.py serpiente` rehace `sonido/musica/serpiente_*.ogg`. Es la obra Dōjōji del teatro Nō, la de la leyenda de Kiyohime y la campana.
@@ -34,4 +54,4 @@ Los largos y grosores están dos veces, en `piezas_kiyohime.py` (`medidas`, `VER
 - `pulso`: el ranbyōshi. El tambor de hombro (kotsuzumi) solo, los gritos de los músicos (yoo, ho, iya) y silencios largos: ella quieta antes de atacar. Cada ciclo dura 8 segundos.
 - `furia`, para la fase 2: el baile rápido (kyū-no-mai) con el tambor de palillos, la flauta que chilla y cae en el sol, el fuego que ruge abajo y la campana que se derrite. Va con `pulso_hasta = 2` en el nodo Musica: el ranbyōshi se va.
 - Para no confundir con sus avisos: ningún golpe de campana, nada de siseos largos, nada grave y seco como la mordida, y ningún crujido como el de las escamas.
-- En la escena de la pelea el nodo `Musica` lleva `tema = "serpiente"` y `pulso_hasta = 2`.
+- En `terrarios/pelea_serpiente.tscn` el nodo `Musica` lleva `tema = "serpiente"` y `pulso_hasta = 2`. Hasta que exista la fase 2, suenan el fondo y el ranbyōshi.

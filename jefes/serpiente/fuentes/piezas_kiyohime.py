@@ -234,16 +234,44 @@ def huesos():
 # ---------- la campana (modelo aparte) ----------
 def torno(p, n=96):
     p = np.array(p, float); a = np.linspace(0, 2 * np.pi, n); r, y = p[:, :1], p[:, 1:]; return Pieza(np.stack(np.broadcast_arrays(r * np.cos(a), y, r * np.sin(a)), -1), grilla(len(p), n, True), np.stack(np.broadcast_arrays(a / (2 * np.pi), .1 + .9 * y / 8.0), -1), 'x')
+# en la textura de la campana, la franja de lisos tiene otros colores (pintura_kiyohime.bronce)
+ORO, SOGA, JADE = 'cordon', 'diente', 'lengua'
+HOMBRO = [(1.92, 4.62), (1.95, 5.2), (1.92, 5.75), (1.80, 6.2), (1.52, 6.62), (1.08, 6.88), (.5, 7.0), (0, 7.02)]
+PARED = [(1.72, .12), (1.74, 0), (2.02, 0), (2.10, .10), (2.10, .40), (2.02, .52), (1.90, .66), (1.80, .95), (1.76, 1.6), (1.76, 3.2), (1.79, 4.1), (1.86, 4.45)] + HOMBRO
+def radio_campana(y): return np.interp(y, [q[1] for q in PARED[3:]], [q[0] for q in PARED[3:]])
+def en_pared(a, y, afuera=0.):
+    """el punto de la pared a ese ángulo y altura"""
+    r = radio_campana(y) + afuera; return np.stack(np.broadcast_arrays(np.cos(a) * r, y, np.sin(a) * r), -1)
+# las ventanas: triángulos, como las escamas del obi. (cuántas, base, punta, medio ancho en radianes, corrida)
+VENTANAS = [(9, 4.92, 5.92, .25, 0.), (9, 5.92, 5.02, .14, .5), (9, 1.35, 3.55, .22, .5)]
+def ventanas():
+    for n, y0, y1, an, corre in VENTANAS:
+        for i in range(n): yield (i + corre) * 2 * np.pi / n + np.pi / 2, y0, y1, an
 def campana_templo():
-    P = [torno([(1.72, .10), (1.72, 0), (2.02, 0), (2.10, .10), (2.10, .42), (2.02, .50), (1.96, .52), (1.93, 1.25), (1.98, 1.28), (1.98, 1.40), (1.93, 1.43), (1.90, 2.7), (1.95, 2.73), (1.95, 2.95), (1.90, 2.98), (1.86, 4.5), (1.91, 4.53), (1.91, 4.65), (1.86, 4.68), (1.80, 5.7), (1.70, 6.2), (1.46, 6.62), (1.05, 6.88), (.5, 7.0), (0, 7.02)]), torno([(1.72, .10), (1.62, 3), (1.5, 6), (0, 6.6)][::-1])]
-    P[1].uv = liso('negro', len(P[1].v))
-    for i in range(4):                                                # cuatro bandas paradas, y entre ellas las tetillas
-        a = np.pi / 4 + i * np.pi / 2; ys = np.linspace(.5, 5.75, 24); r = np.interp(ys, [.5, 5.7, 5.75], [1.96, 1.80, 1.79]); C = np.stack([np.cos(a) * r, ys, np.sin(a) * r], 1); P.append(tubo(C, [np.cos(a), 0, np.sin(a)], .13, .07, 9, 'cobre', 'x'))
-        for j in range(4):
-            for y in (4.92, 5.30, 5.68):
-                b = a + (j + 1) * np.pi / 10; r = np.interp(y, [4.7, 5.7], [1.86, 1.80]); d = np.array([np.cos(b), 0, np.sin(b)]); C = np.array([0, y, 0]) + d * np.array([r - .03, r + .06, r + .13, r + .17])[:, None]; P.append(tubo(C, [0, 1., 0], [.115, .10, .115, .06], [.115, .10, .115, .06], 11, 'cobre_oscuro', 'x'))
-    for a in (0, np.pi):                                              # donde pega el tronco: una flor
-        d = np.array([np.cos(a), 0, np.sin(a)]); la = np.array([-np.sin(a), 0, np.cos(a)]); o = d * 1.93 + [0, 2.05, 0]; P.append(tubo(np.array([o - d * .1, o + d * .12]), [0, 1., 0], .17, .17, 17, 'cobre', 'x'))
-        for q in np.arange(8) * np.pi / 4: P.append(bola(o + (la * np.cos(q) + np.array([0, 1., 0]) * np.sin(q)) * .32, .12, 'cobre', 'x', 7, 10))
-    C, _ = curva([(-.62, 6.85, 0), (-.74, 7.35, 0), (-.42, 7.80, 0), (0, 7.62, 0), (.42, 7.80, 0), (.74, 7.35, 0), (.62, 6.85, 0)], 46); P.append(tubo(C, [0, 0, 1.], .17 + .03 * np.sin(np.arange(46) * 1.3), .19, 13, 'cobre', 'x')); P.append(bola([0, 7.95, 0], .24, 'cobre', 'x'))
+    P = [torno(PARED), torno([(1.72, .12), (1.62, 3), (1.5, 6), (0, 6.6)][::-1])]; P[1].uv = liso('negro', len(P[1].v))
+    vuelta = np.linspace(0, 2 * np.pi, 73); aro = lambda y, w, h, c, af=.02: P.append(tubo(en_pared(vuelta, y, af), [0, 1., 0], w, h, 9, c, 'x'))
+    aro(.46, .09, .10, ORO); aro(.92, .06, .07, ORO); aro(4.62, .08, .10, ORO); aro(6.16, .07, .08, ORO)
+    for a, y0, y1, an in ventanas():                                  # el marco de cada ventana
+        q = np.linspace(0, 1, 7)[:-1]; A = np.r_[a - an + an * q, a + an * q, a + an - 2 * an * q, a - an]; Y = np.r_[y0 + (y1 - y0) * q, y1 + (y0 - y1) * q, np.full(6, y0), y0]; P.append(tubo(en_pared(A, Y, .03), nz(np.stack([np.cos(A), 0 * A, np.sin(A)], 1)), .055, .07, 7, ORO, 'x'))
+    # la soga sagrada, retorcida, con borlas de jade
+    t = np.linspace(0, 2 * np.pi, 217)
+    for f in (0, np.pi):
+        w = t * 18 + f; C = en_pared(t, 4.12, .13 + .085 * np.cos(w)); C[:, 1] += .085 * np.sin(w); P.append(tubo(C, [0, 1., 0], .105, .105, 8, SOGA, 'x'))
+    for i in range(5):
+        a = np.pi / 2 + (i + .5) * 2 * np.pi / 5; c = en_pared(a, 4.0, .20); P.append(bola(c, .17, ORO, 'x', 8, 12))
+        C = c + np.array([0, -1., 0]) * np.linspace(.08, 1.05, 7)[:, None]; P.append(tubo(C, [np.cos(a), 0, np.sin(a)], [.10, .15, .14, .16, .18, .20, .20], [.08, .11, .10, .10, .10, .10, .10], 11, JADE, 'x'))
+        P.append(tubo(C[1:3] + [0, .03, 0], [np.cos(a), 0, np.sin(a)], .165, .125, 11, ORO, 'x'))
+    # el asa: dos serpientes trenzadas que muerden una bola de jade
+    P.append(tubo(np.array([[0, 6.95, 0], [0, 7.05, 0], [0, 7.14, 0]]), [0, 0, 1.], [.98, .92, .70], [.62, .58, .44], 25, ORO, 'x'))
+    for f in (0, np.pi):
+        C, _ = curva([(-.66, 7.0, 0), (-.84, 7.45, 0), (-.66, 7.95, 0), (0, 8.22, 0), (.66, 7.95, 0), (.84, 7.45, 0), (.66, 7.0, 0)], 90); T = nz(np.gradient(C, axis=0)); w = np.linspace(0, 4 * np.pi, 90) + f; U = np.array([0, 0, 1.]); C = C + (np.cos(w)[:, None] * U + np.sin(w)[:, None] * np.cross(T, U)) * .115; P.append(tubo(C, U, .145, .145, 11, ORO if f else 'cobre', 'x'))
+    P.append(bola([0, 7.56, 0], .36, JADE, 'x', 14, 20)); P.append(tubo(np.array([[0, 7.56 + .37 * np.sin(q), .37 * np.cos(q)] for q in np.linspace(0, 2 * np.pi, 33)]), [1., 0, 0], .05, .06, 7, ORO, 'x'))
+    return P
+def lumbre():
+    """la luz de adentro: lo que se ve por las ventanas y por la boca. Va en una malla aparte, que brilla sola"""
+    P = []
+    for a, y0, y1, an in ventanas():
+        u, v = np.meshgrid(np.linspace(-1, 1, 9), np.linspace(0, 1, 9), indexing='ij'); f = grilla(9, 9); V = en_pared(a + u * an * (1 - v), y0 + (y1 - y0) * v, .025)
+        P.append(Pieza(V, f, np.stack([(u * (1 - v) + 1) / 2, v], -1), 'x'))
+    t = np.linspace(0, 2 * np.pi, 49); V = np.stack([np.stack([r * np.cos(t), np.full(49, y), r * np.sin(t)], -1) for r, y in ((0, .3), (1.70, .3))]); P.append(Pieza(V, grilla(2, 49), np.full((98, 2), .5), 'x'))
     return P

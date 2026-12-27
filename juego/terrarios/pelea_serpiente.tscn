@@ -1,0 +1,71 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="PackedScene" path="res://terrarios/arena_vacia.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://arana/arana.tscn" id="2"]
+[ext_resource type="Script" path="res://arana/camara_arana.gd" id="3"]
+[ext_resource type="PackedScene" path="res://jefes/serpiente/jefe_kiyohime.tscn" id="4"]
+[ext_resource type="Script" path="res://terrarios/pelea.gd" id="5"]
+[ext_resource type="Script" path="res://terrarios/circulo.gd" id="circulo"]
+[ext_resource type="Script" path="res://sonido/ambiente.gd" id="ambiente"]
+[ext_resource type="Script" path="res://sonido/musica.gd" id="musica"]
+
+[node name="PeleaKiyohime" type="Node3D" node_paths=PackedStringArray("jefe")]
+script = ExtResource("5")
+jefe = NodePath("Kiyohime")
+nombre = "Kiyohime, la Guardiana de la Campana"
+nombre_propio = true
+barra = 0
+afuera_desde = Vector3(40, 26, 62)
+afuera_mira = Vector3(0, 4, -8)
+
+[node name="Terrario" parent="." instance=ExtResource("1")]
+interior = AABB(-42, 0, -30, 84, 18, 60)
+
+[node name="Arana" parent="." instance=ExtResource("2")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 20)
+
+[node name="Kiyohime" parent="." instance=ExtResource("4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -20)
+
+[node name="CamaraArana" type="Camera3D" parent="." node_paths=PackedStringArray("objetivo", "terrario")]
+fov = 45.0
+near = 0.2
+far = 330.0
+script = ExtResource("3")
+distancia = 68.0
+distancia_max = 85.0
+objetivo = NodePath("../Arana")
+terrario = NodePath("../Terrario")
+giro_inicial = 0.0
+altura_inicial = 9.0
+
+[node name="Textos" type="CanvasLayer" parent="."]
+
+[node name="Vida" type="Label" parent="Textos"]
+offset_left = 24.0
+offset_top = 18.0
+offset_right = 600.0
+offset_bottom = 90.0
+theme_override_colors/font_color = Color(1, 0.97, 0.88, 1)
+theme_override_colors/font_outline_color = Color(0.106, 0.071, 0.094, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 22
+
+[node name="Salida" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 38, 0, 26)
+script = ExtResource("circulo")
+destino = "res://terrarios/casa.tscn"
+texto = "Volver"
+color = Color(0.3, 0.9, 1, 1)
+
+[node name="Ambiente" type="Node" parent="."]
+script = ExtResource("ambiente")
+fondo = "casa"
+sueltos = Array[String](["madera_cruje", "rafaga"])
+cada = Vector2(4, 10)
+pasos = "paso_tierra"
+
+[node name="Musica" type="Node" parent="."]
+script = ExtResource("musica")
+tema = "serpiente"
+pulso_hasta = 2
