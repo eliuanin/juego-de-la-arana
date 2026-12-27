@@ -42,6 +42,7 @@ const COLA_SIGUE := 30.0
 const COLA_TOMA := 16.0
 const COLA_SUELTA := 7.0
 const CONTRAPESO := 0.16
+const CONTRAPESO_LATIGO := 0.26
 const CONTRAPESO_TOPE := 1.15
 
 ## La velocidad sobre la superficie donde está, en el mundo.
@@ -52,6 +53,9 @@ var mirar_a := Vector3.INF
 var farol := FarolGekko.new()
 ## A dónde apunta la cola en este paso, en el mundo. INF: donde diga la animación. Hay que darlo en cada paso.
 var cola_a := Vector3.INF
+## La cola como un látigo: recibe un lugar de la cola, de 0 (la base) a 1 (la punta), y dice para dónde va ese tramo, en el
+## mundo. Le gana a cola_a. También hay que darlo en cada paso.
+var latigo: Callable
 var temblor := 0.0
 var lengua := LenguaGekko.new()
 var ojos := OjosGekko.new()
@@ -80,6 +84,8 @@ var _contra := Vector2.ZERO     # el contrapeso: hacia adelante y al costado
 var _contra_va := Vector2.ZERO
 var _cola_va := Vector3.BACK    # para dónde apunta la cola, en sus ejes, y cuánto le gana a la animación
 var _cola_peso := 0.0
+var _tramos: Array[Vector3] = []  # con látigo, para dónde va cada tramo, en sus ejes, y cuánto le gana a la animación
+var _tramos_peso := 0.0
 var _vida := 0.0            # cuánto serpentea
 var _onda := 0.0
 var _latigazo := 2.0        # cuánto falta para el próximo; negativo, cuánto hace que arrancó
@@ -179,6 +185,7 @@ func pasar(delta: float) -> void:
 	if encima.is_valid():
 		encima.call()
 	_apuntar(delta)
+	_dar_latigo(delta)
 	farol.pasar(delta)
 	if not solo:
 		ojos.pasar(delta)
@@ -234,7 +241,11 @@ func _doblar_cola() -> void:
 ## Colgado, el cuerpo hace contrapeso con la cola.
 func _contrapesar(delta: float) -> void:
 	var meta := Vector2.ZERO
-	if _gesto == "cuelga" and cola_a.is_finite():
+	var fuerza := lerpf(CONTRAPESO, CONTRAPESO_LATIGO, _tramos_peso)
+	if _gesto == "cuelga" and latigo.is_valid():
+		var va := global_basis.inverse() * (latigo.call(0.4) as Vector3)
+		meta = Vector2(atan2(va.z, maxf(va.y, 0.2)), -atan2(va.x, maxf(va.y, 0.2))).limit_length(CONTRAPESO_TOPE)
+	elif _gesto == "cuelga" and cola_a.is_finite():
 		var d := to_local(cola_a) - to_local(hueso("cola2"))
 		meta = Vector2(atan2(d.z, maxf(d.y, 1.0)), -atan2(d.x, maxf(d.y, 1.0))).limit_length(CONTRAPESO_TOPE)
 	_contra_va += ((meta - _contra) * RESORTE * 1.6 - _contra_va * RESORTE_FRENO * 1.3) * delta
@@ -242,8 +253,8 @@ func _contrapesar(delta: float) -> void:
 	if _contra.length() < 0.004:
 		return
 	for h: String in ["lomo", "pecho"]:
-		torcer(h, Vector3.RIGHT, -_contra.x * CONTRAPESO)
-		torcer(h, Vector3.BACK, -_contra.y * CONTRAPESO)
+		torcer(h, Vector3.RIGHT, -_contra.x * fuerza)
+		torcer(h, Vector3.BACK, -_contra.y * fuerza)
 
 
 ## Arquea la cola entera, pareja, hasta que la punta quede en la línea que va de su base a "cola_a".
@@ -267,6 +278,30 @@ func _apuntar(delta: float) -> void:
 		for i in range(2, 8):
 			torcer("cola%d" % i, eje.normalized(), falta * 0.28)
 		punta = (to_local(farol.nace()) - base).normalized()
+
+
+## Pone cada tramo de la cola para donde dice "latigo". Con la punta atrasada, la fuerza viaja de la base a la punta.
+func _dar_latigo(delta: float) -> void:
+	var pega := latigo.is_valid()
+	if pega:
+		_tramos.clear()
+		for i in 6:
+			_tramos.append(global_basis.inverse() * (latigo.call(i / 5.0) as Vector3))
+	latigo = Callable()
+	_tramos_peso = lerpf(_tramos_peso, 1.0 if pega else 0.0, 1.0 - exp(-(COLA_TOMA if pega else COLA_SUELTA) * delta))
+	if _tramos_peso < 0.01:
+		return
+	var puntos: Array[Vector3] = []
+	for i in range(2, 8):
+		puntos.append(to_local(hueso("cola%d" % i)))
+	puntos.append(to_local(farol.nace()))
+	for i in 6:
+		var nombre := "cola%d" % (i + 2)
+		var va := (puntos[i + 1] - puntos[i]).normalized().slerp(_tramos[i], _tramos_peso)
+		var ahora := ((to_local(hueso("cola%d" % (i + 3))) if i < 5 else to_local(farol.nace())) - to_local(hueso(nombre))).normalized()
+		var eje := ahora.cross(va)
+		if eje.length() > 0.0001:
+			torcer(nombre, eje.normalized(), ahora.angle_to(va))
 
 
 ## En los golpes la cola la maneja la animación. La cola suelta tiene su propio vaivén, en cola_gekko.gd.
@@ -386,6 +421,15 @@ func pedazo(nombre: String, hueso_suyo: String) -> MeshInstance3D:
 	var h := _huesos.find_bone(hueso_suyo)
 	suelto.transform = (_huesos.global_transform * _huesos.get_bone_global_pose(h) * _huesos.get_bone_global_rest(h).affine_inverse()).translated_local(medio)
 	return suelto
+
+
+## Se pone en la misma pose que otro, y se queda ahí.
+func copiar(otro: ModeloGekko) -> void:
+	_animacion.stop(true)
+	for h in _huesos.get_bone_count():
+		_huesos.set_bone_pose_rotation(h, otro._huesos.get_bone_pose_rotation(h))
+		_huesos.set_bone_pose_position(h, otro._huesos.get_bone_pose_position(h))
+	_cadera_pose = _huesos.get_bone_pose_position(_cadera)
 
 
 ## Dónde está un hueso, en el mundo.
