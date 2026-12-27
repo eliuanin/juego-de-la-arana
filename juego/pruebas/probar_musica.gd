@@ -1,7 +1,7 @@
 extends SceneTree
 ## La música de los jefes: cada pelea tiene la suya, todas sus capas suenan juntas y se repiten, y entran
 ## y salen según la pelea (fondo y pulso al empezar, furia en la segunda fase, tercera en la del escorpión,
-## el pulso que se va en la segunda del gecko, tapada en la panza del sapo, apagada cuando el jefe cae).
+## el pulso que se va en la segunda del gekko, tapada en la panza del sapo, apagada cuando el jefe cae).
 ## godot --headless --path juego --fixed-fps 120 --script res://pruebas/probar_musica.gd
 
 var fallas := 0
@@ -27,7 +27,7 @@ func _vol(m: Musica, capa: String) -> float:
 
 func _probar() -> void:
 	await process_frame
-	for datos in [["escorpion", 4], ["sapo", 3], ["mantis", 3], ["gecko", 3]]:
+	for datos in [["escorpion", 4], ["sapo", 3], ["mantis", 3], ["gekko", 3]]:
 		var tema: String = datos[0]
 		print(tema)
 		var e: Node3D = load("res://terrarios/pelea_%s.tscn" % tema).instantiate()

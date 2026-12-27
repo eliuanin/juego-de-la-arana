@@ -14,7 +14,7 @@ extends Node
 @export var tema := "escorpion"
 ## El jefe del que se lee la fase. Vacío: el "jefe" de la pelea donde está.
 @export var jefe: Node3D
-## En qué fase se calla el pulso; 0: nunca. El gecko lo usa: en la 2 se le cae la armadura y la marcha se desarma.
+## En qué fase se calla el pulso; 0: nunca. El gekko lo usa: en la 2 se le cae la armadura y la marcha se desarma.
 @export var pulso_hasta := 0
 
 const CAPAS := ["fondo", "pulso", "furia", "tercera"]

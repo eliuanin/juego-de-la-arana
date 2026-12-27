@@ -66,4 +66,7 @@ static func _leer() -> ConfigFile:
 	if not _cfg:
 		_cfg = ConfigFile.new()
 		_cfg.load(archivo)
+		if _cfg.get_value("vencidos", "gecko", false):  # así se guardaba el gekko hasta la v1.66
+			_cfg.set_value("vencidos", "gekko", true)
+			_cfg.erase_section_key("vencidos", "gecko")
 	return _cfg

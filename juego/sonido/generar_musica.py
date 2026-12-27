@@ -1,5 +1,5 @@
 """Genera la música de los jefes, desde cero, como generar.py los sonidos (no usa grabaciones de nadie).
-Uso: python generar_musica.py [escorpion sapo mantis gecko]   (desde juego/sonido; necesita numpy, scipy y ffmpeg)
+Uso: python generar_musica.py [escorpion sapo mantis gekko]   (desde juego/sonido; necesita numpy, scipy y ffmpeg)
 
 Cada jefe tiene un tema hecho de capas que duran lo mismo y se repiten sin corte (el eco del final ya
 está sumado al principio). musica.gd las hace sonar todas juntas, siempre en el mismo punto, y sube o
@@ -9,7 +9,7 @@ baja cada una según cómo va la pelea:
   furia    en la segunda fase
   tercera  en la tercera fase (solo el escorpión tiene)
 Los tambores de la música son de otro tono y otro color que los que avisan un ataque (el tambor del
-sapo, las pinzas del escorpión, las hoces de la mantis, los chasquidos del gecko), para que no se confundan con ellos.
+sapo, las pinzas del escorpión, las hoces de la mantis, los chasquidos del gekko), para que no se confundan con ellos.
 Se guardan en musica/<jefe>_<capa>.ogg."""
 import os, sys, subprocess, tempfile, wave, zlib
 import numpy as np
@@ -593,7 +593,7 @@ def mantis():
 
 
 # ---- Yamori, el Último Centinela
-# Un gecko soldado que sigue de guardia porque nadie le avisó que la guerra terminó. Su puesto, de noche:
+# Un gekko soldado que sigue de guardia porque nadie le avisó que la guerra terminó. Su puesto, de noche:
 # la luna entra por la ventana redonda desde la que mira la puerta de la casa, el tablero de pasar lista
 # tiene todas las tablitas dadas vuelta menos la suya, la armadura de un compañero está sentada vacía,
 # las lanzas nadie las vino a buscar, y las noches las fue contando de a cinco hasta que se acabó la pared.
@@ -695,7 +695,7 @@ CENTINELA = [(0, 1, 'D5', 1), (1, .5, 'E5', .85), (1.5, .5, 'G5', .9), (2, 2, 'A
              (15, .5, 'A5', .85), (15.5, .5, 'G5', .8), (16, 1, 'E5', .9), (17, 2.6, 'D5', 1)]
 
 
-def gecko():
+def gekko():
     def pista(): return Pista(96, 12, 5)
     C = 5
     capas = {}
@@ -764,7 +764,7 @@ def gecko():
     return capas, dict(sala=2.6, brillo=4400)
 
 
-TEMAS = {'escorpion': escorpion, 'sapo': sapo, 'mantis': mantis, 'gecko': gecko}
+TEMAS = {'escorpion': escorpion, 'sapo': sapo, 'mantis': mantis, 'gekko': gekko}
 ## Qué tan fuerte queda todo junto (de 0 a 1): el volumen en el juego se ajusta en musica.gd.
 NIVEL = .8
 ## Cuánto más fuerte que el fondo se oye cada capa, en decibeles (medido como se oye, no por el pico).

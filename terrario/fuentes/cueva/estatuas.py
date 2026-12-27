@@ -12,7 +12,7 @@ from modelos import *
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
-MEDIDAS = {'gecko': (5.6, 7.2, 8.4, -.7)}      # las que no entran con esas: alto, ancho, largo y cuanto se corre para adelante
+MEDIDAS = {'gekko': (5.6, 7.2, 8.4, -.7)}      # las que no entran con esas: alto, ancho, largo y cuanto se corre para adelante
 ALTO, ANCHO, LARGO = 6.6, 7.2, 8.4          # hasta donde puede llegar la figura, sin el pedestal
 TRIANGULOS = 16000
 # jefe: animacion, en que parte de ella se queda (0 a 1), lo que no va
@@ -20,13 +20,13 @@ JEFES = {
     'escorpion': ('amenaza', .5, ()),
     'sapo': ('golpe_tambor', .38, ()),
     'mantis': ('tijera', .45, ()),
-    'gecko': ('ronda', .55, ()),
+    'gekko': ('ronda', .55, ()),
 }
 # lo que brilla ademas de los ojos
 BRILLA = ('ojos', 'papel')
 # la cola del gekko, levantada al costado para que el farol se vea de frente: para donde va cada hueso (ejes de Blender)
-COLA_GECKO = [(.15, 1, .15), (.55, .7, .7), (.6, .3, 1), (.45, .05, 1), (.35, -.1, 1), (.30, -.3, 1), (.55, -.5, .7), (.8, -.5, .1)]
-MIRA_GECKO = .32                            # cuanto baja la cabeza en cada uno de los dos huesos del cuello
+COLA_GEKKO = [(.15, 1, .15), (.55, .7, .7), (.6, .3, 1), (.45, .05, 1), (.35, -.1, 1), (.30, -.3, 1), (.55, -.5, .7), (.8, -.5, .1)]
+MIRA_GEKKO = .32                            # cuanto baja la cabeza en cada uno de los dos huesos del cuello
 # por donde se rompe cada una: (punto, para donde se va lo que se cae, medio ancho del corte). El punto va en partes de la
 # figura: x y z de -1 a 1 desde el medio, y de 0 (los pies) a 1. Lo que se corta queda tirado al pie. Que la cara se reconozca
 COMUNES = [((.45, .62, 0), (1, .5, 0), 2.2), ((-.5, .85, 0), (-.6, 1, 0), 1.6)]
@@ -34,7 +34,7 @@ ROTURAS = {
     'escorpion': [((.0, .62, -.2), (.1, 1, -.1), 1.5), ((-.45, .55, .3), (-.4, 1, .2), 1.5)],
     'sapo': [((.42, .58, 0), (.9, .8, -.1), 3.2), ((-.45, .66, .2), (-.9, 1, .2), 2.2)],
     'mantis': [((.34, .60, 0), (1, .35, 0), 2.6), ((-.72, .8, 0), (-.8, .8, 0), 1.2)],
-    'gecko': [((.62, .60, -.5), (1, .25, 0), 2.0), ((.35, .50, -.8), (.3, 1, 0), 1.6), ((.52, .36, .45), (.5, -.45, .8), 1.3)],
+    'gekko': [((.62, .60, -.5), (1, .25, 0), 2.0), ((.35, .50, -.8), (.3, 1, 0), 1.6), ((.52, .36, .45), (.5, -.45, .8), 1.3)],
 }
 # a que altura la cruzan las rajaduras, de 0 a 1. Al escorpion no por el medio: ahi estan los ojos y el sombrero
 GRIETAS = {'escorpion': (.60,)}
@@ -66,14 +66,14 @@ def pedestal(m, r=2.75):
     return 1.3
 
 
-def pose_gecko(arm):
+def pose_gekko(arm):
     """de guardia: la cola con el farol colgando derecho, y devuelve donde apoya cada mano"""
-    for i, d in enumerate(COLA_GECKO):
+    for i, d in enumerate(COLA_GEKKO):
         h = arm.pose.bones[f'cola{i}']; bpy.context.view_layer.update(); d = Vector(d).normalized(); q = h.matrix.to_3x3().normalized(); giro = q.col[1].rotation_difference(d)
         h.matrix = Matrix.Translation(h.matrix.translation)@(giro.to_matrix()@q).to_4x4()
     bpy.context.view_layer.update(); h = arm.pose.bones['soga']; h.matrix = Matrix.Translation(h.matrix.translation)@arm.data.bones['soga'].matrix_local.to_3x3().to_4x4(); arm.pose.bones['cuelga'].matrix_basis = Matrix()
     for h in ('cuello', 'cabeza'):                                      # que mire al que llega, y no al techo
-        h = arm.pose.bones[h]; h.matrix = Matrix.Translation(h.matrix.translation)@Matrix.Rotation(MIRA_GECKO, 4, 'X')@h.matrix.to_3x3().to_4x4(); bpy.context.view_layer.update()
+        h = arm.pose.bones[h]; h.matrix = Matrix.Translation(h.matrix.translation)@Matrix.Rotation(MIRA_GEKKO, 4, 'X')@h.matrix.to_3x3().to_4x4(); bpy.context.view_layer.update()
     return [arm.matrix_world@((arm.pose.bones[h].head+arm.pose.bones[h].tail*2)/3) for h in ('mano_L', 'mano_R')]
 
 
@@ -97,7 +97,7 @@ def estatua(jefe):
     arm.animation_data.action = None                                    # la pose queda; ahora se puede tocar
     if jefe == 'escorpion':
         for h, e in COLA.items(): arm.data.bones[h].inherit_scale = 'NONE'; arm.pose.bones[h].scale = e
-    manos = pose_gecko(arm) if jefe == 'gecko' else []
+    manos = pose_gekko(arm) if jefe == 'gekko' else []
     bpy.context.view_layer.update()
     partes = [(o, o.matrix_world.copy(), 'ojos' if o.name in BRILLA else 'estatua') for o in bpy.data.objects
               if o.type == 'MESH' and any(x.type == 'ARMATURE' for x in o.modifiers) and o.name not in sin]
