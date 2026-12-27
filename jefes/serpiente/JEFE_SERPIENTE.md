@@ -11,6 +11,8 @@ Pedido por DrSaper: el obi y la campana; cara de serpiente y no de mujer, con la
 
 En el modelo está estirada: el hocico en el origen y la cola hacia atrás. Mide 80 de largo y unos 2,3 de grueso; enroscada, con el moño, unos 13 de alto.
 
+La campana es de cobre pulido, con ventanas de triángulos como el obi. La luz de adentro es la malla `lumbre`, que brilla sola y late; `calor` en `campana.gd` la sube. Mide 2,1 de radio y 7 de alto, más el asa.
+
 ## Huesos
 - `v00` a `v76`, una vértebra por metro, sueltas: no cuelgan una de otra, el juego pone cada una en su lugar.
 - `cabeza`, `mandibula`, `lengua1` a `lengua3`, `mascara`.
@@ -20,7 +22,7 @@ En el modelo está estirada: el hocico en el origen y la cola hacia atrás. Mide
 No hay animaciones de Blender. `cuerpo_serpiente.gd` calcula el cuerpo:
 - La guía avanza por el piso con `avanzar` o `enroscar` y deja una huella. Cada vértebra pasa por donde pasó la de adelante, así que se desliza y no patina.
 - Donde el cuerpo se cruza, se apoya encima. La pila de la rosca se arma y se desarma sola con eso.
-- Los primeros 15 metros van en el aire, en S, y miden siempre lo mismo: si la cabeza se adelanta, la S se estira. Una mordida es mover `cabeza_en` y subir `rapidez_cuello`.
+- Los primeros 15 metros van en el aire y son una vara elástica (`_levantar`): arranca de cómo estaba en el cuadro anterior, mide siempre lo mismo y reparte la curva, con un tope de doblez en cada vértebra (`DOBLA`). Si no llega, no llega la cabeza, pero el cuello no se quiebra. Con `rapidez_cuello` alta (un mordisco) dobla más y llega justo. Una mordida es mover `cabeza_en` y subir `rapidez_cuello`.
 - El cuello rodea la campana o le pasa por arriba (`tesoro`).
 
 `modelo_kiyohime.gd` le suma la respiración, la lengua, la boca (`boca`, de 0 a 1), la mirada (`mirar_a`), el moño, las cintas y la máscara. `quietud` en 1 la deja inmóvil: es para la calma de antes de atacar.
