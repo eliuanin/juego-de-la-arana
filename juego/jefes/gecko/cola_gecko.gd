@@ -38,6 +38,7 @@ var _salta := 0.0
 var _hecho := {}
 var _blanco := Vector3.ZERO
 var _puesto := Vector3.ZERO
+var _desde := Vector3.ZERO
 var _antes: Array[Vector3] = []
 var _gira := 0.0
 var _brillo := CombateGecko.Destello.new()
@@ -191,12 +192,19 @@ func _farolazo(delta: float, arana: Arana) -> void:
 		_blanco = global_position + hasta.limit_length(11.0) + Vector3.UP * 0.75
 	if _una_vez("junta %d" % vez):
 		_puesto = modelo.farol.centro()
-	var alto := to_global(Vector3(0, 8.2, -2.6))
-	var sube := smoothstep(0.1 if vez == 0 else FAROLAZOS[0] + 0.25, pega - 0.30, _t)
-	var cae := pow(clampf((_t - pega + 0.17) / 0.17, 0.0, 1.0), 1.5)
-	var pasa := to_global(Vector3(0, 9.0, 3.0))
-	modelo.farol.llevar(_puesto.lerp(alto, sube) if cae <= 0.0 else alto.lerp(pasa, cae).lerp(pasa.lerp(_blanco, cae), cae))
-	_meta_dobla = 0.9 if cae > 0.0 else -0.35 * sube
+	# la cola se echa para atrás y pega el chicotazo; el farol sale después, detrás de ella
+	var sube := smoothstep(0.1 if vez == 0 else FAROLAZOS[0] + 0.25, pega - 0.34, _t)
+	var tira := smoothstep(pega - 0.26, pega - 0.09, _t)
+	var cae := pow(clampf((_t - pega + 0.15) / 0.15, 0.0, 1.0), 1.5)
+	var atras := to_global(Vector3(0, 6.0, -5.0))
+	var sobre := to_global(Vector3(0, 12.0, 1.5))
+	modelo.cola_a = atras.lerp(sobre, tira).lerp(sobre.lerp(_blanco + Vector3.UP * 2.5, tira), tira)
+	if cae <= 0.0:
+		modelo.farol.llevar(_puesto.lerp(modelo.farol.nace() + global_basis * Vector3(0, lerpf(-1.6, 0.8, sube), -2.2 * sube), sube))
+	else:
+		if _una_vez("sale %d" % vez):
+			_desde = modelo.farol.centro() - modelo.farol.nace()
+		modelo.farol.chicotear(_desde, _blanco, cae)
 	_avisar(pega - _t, false)
 	if _t > pega - 0.17 and _una_vez("silba %d" % vez):
 		Sonidos.tocar(self, "corte_cargado", 1.0, 0.85)
@@ -223,7 +231,10 @@ func _barrer(delta: float, arana: Arana) -> void:
 		_gira = 0.0
 	rotate_y(gira - _gira)
 	_gira = gira
-	var lugar := to_global(Vector3(0, CombateGecko.RAS, RADIO))
+	# la cola gira adelantada y arrastra al farol
+	var tira := sin(clampf((_t - pega + 0.36) / 0.72, 0.0, 1.0) * PI) * para
+	modelo.cola_a = to_global(Vector3(sin(CombateGecko.ADELANTA * tira) * RADIO, 1.2, cos(CombateGecko.ADELANTA * tira) * RADIO))
+	var lugar := to_global(Vector3(-sin(CombateGecko.ATRASA * tira) * RADIO, CombateGecko.RAS, cos(CombateGecko.ATRASA * tira) * RADIO))
 	var zona := Terrario.INTERIOR.grow(-0.6)
 	lugar = lugar.clamp(zona.position, zona.end)
 	modelo.farol.llevar(_puesto.lerp(lugar, smoothstep(0.05, 0.5, _t)))

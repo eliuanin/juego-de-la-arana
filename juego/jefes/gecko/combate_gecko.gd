@@ -29,6 +29,12 @@ const SOGA := 0.25
 const RAS := 0.62
 const MEDIA := 1.55
 const BARRE := 11.0
+## La cola va adelante y el farol atrás: cuánto en la barrida (radianes), cuánto antes en los del techo, y en el farolazo,
+## cuándo sale el farol (la cola ya salió).
+const ADELANTA := 0.50
+const ATRASA := 0.30
+const ANTES := 0.17
+const SUELTA := 1.86
 ## Cada cuánto la vuelta de la barrida viene a media altura.
 const CAMBIA := 0.5
 ## Aguanta el farol en lo alto un rato más, contra la que esquiva siempre antes de tiempo.
@@ -51,6 +57,7 @@ var _media := false
 var _espera := 0.0
 var _puesto := Vector3.ZERO     # de dónde sale el farol, en los ejes de él
 var _blanco := Vector3.ZERO     # a dónde va
+var _visto := Vector3.ZERO      # el farol visto desde la punta de la cola, al salir el chicotazo
 var _antes: Array[Vector3] = []
 var _pega := []                 # el golpe que está entrando
 var _centro := Vector3.ZERO
@@ -197,44 +204,53 @@ func _mover(antes: float, delta: float, arana: Arana) -> void:
 			arana.salir_de_adentro(gecko)
 
 
-## El farolazo: la cola lo levanta por atrás, y cae adelante, donde está ella.
+## El farolazo. La cola se para apuntando a la araña por atrás, con el farol colgando de la punta; pega el chicotazo para ese
+## lado, y recién ahí sale el farol y cae adelante, donde está ella.
 func _por_arriba(arana: Arana) -> void:
 	if t < 1.2 or t > 2.35:
 		return
-	var alto := Vector3(0, 7.4, -3.2)
+	var farol := gecko.modelo.farol
 	if t < 2.0 - FIJA:
 		var ella := gecko.to_local(_medio(arana))
 		_blanco = Vector3(clampf(ella.x, -3.0, 3.0), 0.75, clampf(ella.z, 4.4, 9.5))
-	var medio: Vector3
-	if t < 1.74:
+	var atras := Vector3(-_blanco.x * 0.9, 9.5, -7.5)
+	var sobre := Vector3(_blanco.x * 0.5, 14.0, 1.0)
+	var adelante := Vector3(_blanco.x * 1.25, 6.5, _blanco.z)
+	var s := smoothstep(1.76, 1.92, t)
+	gecko.modelo.cola_a = gecko.to_global(atras.lerp(sobre, s).lerp(sobre.lerp(adelante, s), s))
+	if t < SUELTA:
 		if _una_vez("junta"):
-			_puesto = gecko.to_local(gecko.modelo.farol.centro())
-		medio = _puesto.lerp(alto, smoothstep(1.2, 1.72, t))
-	elif t < 2.0:
-		var s := pow(clampf((t - 1.84) / 0.16, 0.0, 1.0), 1.5)
-		var pasa := Vector3(0, 9.0, 4.0)
-		medio = alto.lerp(pasa, s).lerp(pasa.lerp(_blanco, s), s)
+			_puesto = gecko.to_local(farol.centro())
+		var cuelga := gecko.global_basis * Vector3(0, lerpf(-1.6, 0.9, smoothstep(1.35, 1.76, t)), lerpf(-0.6, -2.6, smoothstep(1.3, 1.7, t)))
+		farol.llevar(gecko.to_global(_puesto).lerp(farol.nace() + cuelga, smoothstep(1.2, 1.5, t)))
 	else:
-		medio = _blanco
-	gecko.modelo.farol.llevar(gecko.to_global(medio))
-	if t >= 1.84 and _una_vez("silba"):
-		Sonidos.tocar(gecko, "corte_cargado", 1.0, 0.75)
+		if _una_vez("silba"):
+			_visto = farol.centro() - farol.nace()
+			Sonidos.tocar(gecko, "corte_cargado", 1.0, 0.75)
+		farol.chicotear(_visto, gecko.to_global(_blanco), pow(clampf((t - SUELTA) / (2.0 - SUELTA), 0.0, 1.0), 1.5))
 	if t >= 2.0 and _una_vez("cae"):
 		estrellar(gecko.to_global(_blanco - Vector3(0, 0.7, 0)))
 
 
-## La barrida: el farol atrás, al ras. Al girar se retrasa un poco, así la soga hace la curva.
+## La barrida: el farol atrás, al ras. La cola gira adelantada y lo arrastra; él viene más atrás, y la cadena hace la curva.
 func _al_ras() -> void:
-	if t < 0.25 or t > 2.05:
+	if t < 0.2 or t > 2.05:
 		return
 	var alto := RAS
 	if _media:
 		alto = lerpf(RAS, MEDIA, smoothstep(1.15, 1.45, t))
-	var atrasa := 0.35 * (sin(clampf((t - 0.72) / 0.30, 0.0, 1.0) * PI) - sin(clampf((t - 1.62) / 0.30, 0.0, 1.0) * PI))
+	var tira := sin(clampf((t - 0.68) / 0.34, 0.0, 1.0) * PI) - sin(clampf((t - 1.58) / 0.34, 0.0, 1.0) * PI)
+	var amaga := smoothstep(0.2, 0.5, t) * (1.0 - smoothstep(0.64, 0.74, t)) - smoothstep(1.15, 1.4, t) * (1.0 - smoothstep(1.54, 1.64, t))
+	var cola := ADELANTA * tira - 0.45 * amaga  # se carga para el lado contrario, y sale primero
+	gecko.modelo.cola_a = gecko.to_global(Vector3(-sin(cola) * BARRE, alto + 0.5, -cos(cola) * BARRE))
+	var atrasa := -ATRASA * tira
 	var medio := Vector3(-sin(atrasa) * BARRE, alto, -cos(atrasa) * BARRE)
-	if t < 0.62:
-		medio = _puesto.lerp(medio, smoothstep(0.25, 0.62, t))
-	gecko.modelo.farol.llevar(_adentro(gecko.to_global(medio)))
+	if t < 0.66:
+		medio = _puesto.lerp(medio, smoothstep(0.32, 0.66, t))
+	if t > 0.32:
+		gecko.modelo.farol.llevar(_adentro(gecko.to_global(medio)))
+	else:
+		_puesto = gecko.to_local(gecko.modelo.farol.centro())
 	for cuando: float in [0.72, 1.62]:
 		if t >= cuando and _una_vez("gira %s" % cuando):
 			Sonidos.tocar(gecko, "corte_cargado", 3.0, 0.6 if cuando < 1.0 or not _media else 0.85)
@@ -265,15 +281,9 @@ func _pendulo(delta: float, arana: Arana) -> bool:
 	if t < medio_t - FIJA or pasada < 0:
 		_centro = _centro.lerp(ella, 1.0 - exp(-9.0 * delta))
 	gecko.seguir_en_el_techo(_centro + _hacia * 3.0, delta)
-	var x := 1.0
-	if pasada >= 0:
-		x = cos(PI * (t - tiempos[pasada]) / (tiempos[pasada + 1] - tiempos[pasada])) * (1.0 if pasada % 2 == 0 else -1.0)
-	elif t >= tiempos[-1]:
-		x = -1.0
-	var lejos := AtaquesGecko.PENDULO_LEJOS * x
-	var lugar := _centro + _hacia * lejos
-	lugar.y = BAJO + SOGA_LARGA - sqrt(SOGA_LARGA * SOGA_LARGA - lejos * lejos)
-	lugar = _adentro(lugar)
+	var lugar := _en_el_pendulo(t)
+	if t < tiempos[-1] + 0.2:
+		gecko.modelo.cola_a = _en_el_pendulo(t + ANTES * (1.0 if t > tiempos[0] else 3.0))
 	if t < tiempos[0]:
 		lugar = gecko.to_global(_puesto).lerp(lugar, smoothstep(0.1, tiempos[0], t))
 	if t < tiempos[-1]:
@@ -289,6 +299,19 @@ func _pendulo(delta: float, arana: Arana) -> bool:
 		if t > pega - 0.18 and _una_vez("silba %d" % i):
 			Sonidos.tocar(gecko, "corte_cargado", 2.0, 0.7 + 0.12 * i)
 	return t < AtaquesGecko.PENDULO_DURA
+
+
+## Dónde está el péndulo en ese momento.
+func _en_el_pendulo(cuando: float) -> Vector3:
+	var tiempos := AtaquesGecko.PENDULO
+	var x := 1.0 if cuando < tiempos[0] else -1.0
+	for i in 3:
+		if cuando >= tiempos[i] and cuando < tiempos[i + 1]:
+			x = cos(PI * (cuando - tiempos[i]) / (tiempos[i + 1] - tiempos[i])) * (1.0 if i % 2 == 0 else -1.0)
+	var lejos := AtaquesGecko.PENDULO_LEJOS * x
+	var lugar := _centro + _hacia * lejos
+	lugar.y = BAJO + SOGA_LARGA - sqrt(SOGA_LARGA * SOGA_LARGA - lejos * lejos)
+	return _adentro(lugar)
 
 
 func _pesca(delta: float, arana: Arana) -> bool:
@@ -308,9 +331,15 @@ func _pesca(delta: float, arana: Arana) -> bool:
 	if t < cae:
 		var arriba := Vector3(ella.x, AtaquesGecko.PESCA_ALTO, ella.z)
 		_centro = _centro.lerp(arriba, 1.0 - exp(-11.0 * delta))
+		# la cola la busca primero; antes de soltarlo lo recoge para el otro lado, y larga el tirón
+		var recoge := smoothstep(cae - 0.40, cae - 0.16, t) * (1.0 - smoothstep(cae - 0.12, cae, t))
+		var base := gecko.modelo.hueso("cola2")
+		var atras := base + ((base - ella) * Vector3(1, 0, 1) - gecko.global_basis.z * 3.0).normalized() * 6.0 + Vector3.DOWN * 2.5
+		gecko.modelo.cola_a = ella.lerp(atras, recoge * 0.8)
 		_blanco = Vector3(_centro.x, 0.75, _centro.z)
 		farol.llevar(_centro)
 	else:
+		gecko.modelo.cola_a = _blanco
 		farol.llevar(_adentro(_centro.lerp(_blanco, pow(clampf((t - cae) / AtaquesGecko.PESCA_CAE, 0.0, 1.0), 1.6))))
 	var g := [pega, "farol", AtaquesGecko.PESCA_DANO, false, AtaquesGecko.FUERTE]
 	_avisar(g, (pega - t) / Gecko.RAPIDEZ)

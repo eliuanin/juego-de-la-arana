@@ -34,7 +34,16 @@ Los gestos salen de `fuentes/movimientos_gecko.py`. Para cambiarlos se toca ahí
 Encima de los gestos, `modelo_gecko.gd` agrega movimiento por código. No cambia por dónde pasan los golpes:
 - `_serpentear`: la cola ondula siempre, pega un latigazo cada tanto, y el pecho respira. Se apaga en los golpes.
 - `_arrastrar`: la cola llega tarde al girar y sigue de largo al frenar.
-- `_revolear`: colgado del techo, dobla la cola hacia el farol y hace contrapeso con el cuerpo.
+- `_contrapesar`: colgado del techo, el cuerpo hace contrapeso con la cola.
+
+### La cola manda, el farol la sigue (v1.62)
+Regla de DrSaper: "tiene que ser esta la que elija para donde ataca el faro no la cadena". En cada golpe con el farol, el ataque pone `modelo.cola_a` (a dónde apunta la cola) antes de mover el farol, y `_apuntar` arquea la cola entera hasta ahí.
+- Farolazo: la cola se para en línea con la araña, pega el chicotazo, y el farol sale después (`SUELTA`) con `farol.chicotear`.
+- Barrida: la cola gira adelantada (`ADELANTA`) y el farol viene atrás (`ATRASA`).
+- Péndulo y pesca: la cola va adelante del farol (`ANTES`); en la pesca recoge antes de tirar.
+- La cola suelta hace lo mismo en sus dos ataques.
+
+Para un golpe nuevo con el farol: primero `cola_a`, después `llevar` o `chicotear`. El momento y el lugar donde pega no dependen de la cola.
 
 ## Huesos
 - `raiz`, `cadera`, `lomo`, `pecho`, `cuello`, `cabeza`, `mandibula`, `yelmo` (el casco)
