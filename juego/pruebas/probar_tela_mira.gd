@@ -48,6 +48,7 @@ func _probar() -> void:
 		await _pasar(5)
 		await _apuntar()
 		await _arriba_y_abajo()
+		await _al_lado()
 		await _viajar()
 		e.queue_free()
 		await _pasar(5)
@@ -139,6 +140,42 @@ func _apuntar() -> void:
 	_comprobar(tiros.escenario > 200 and mal.escenario == 0, "pegada al jefe y apuntando al techo o a la pared, va ahí: %d tiros, %d mal" % [tiros.escenario, mal.escenario])
 	_comprobar(mal.atras == 0, "con el jefe entre la cámara y ella, no se le pega: %d tiros, %d mal" % [tiros.atras, mal.atras])
 	_comprobar(tiros.jefe > 20 and mal.jefe == 0, "apuntándole al jefe, se le pega: %d tiros, %d mal" % [tiros.jefe, mal.jefe])
+
+
+## Parada al lado de él, tirándosela al cuerpo: no se le sube al lomo, no lo atraviesa y no pega saltitos.
+func _al_lado() -> void:
+	var mal := []
+	var tiros := 0
+	for l in 12:
+		var lado := TAU * l / 12.0
+		var cerca := _pegada_al_jefe(lado)
+		if not cerca.is_finite():
+			continue
+		for lejos: float in [0.1, 0.8]:
+			var lugar := cerca + cerca.normalized() * lejos
+			if _ocupado(lugar):
+				continue
+			arana.colocar(lugar)
+			arana.rotation.y = lado + PI
+			await _pasar(10)
+			var antes := arana.global_position
+			arana.telarana.cortar()
+			arana.telarana._espera = 0.0
+			arana.seda.llenar()
+			arana.tirar_telarana(Vector3(0, 1.0, 0))
+			if arana.telarana._hilos.is_empty() or arana.telarana._hilos.back().contra != jefe:
+				continue
+			if antes.distance_to(arana.telarana._hilos.back().fin) > 3.5:
+				continue
+			tiros += 1
+			var sube := 0.0
+			for i in 90:
+				await physics_frame
+				sube = maxf(sube, arana.global_position.y - antes.y)
+			if sube > 0.3 or arana.global_position.distance_to(antes) > 1.6:
+				mal.append([l * 30, lejos, snappedf(sube, 0.01), (arana.global_position - antes).snappedf(0.1)])
+	arana.telarana.cortar()
+	_comprobar(tiros > 0 and mal.is_empty(), "tirándosela pegada a él, se queda de su lado y en el piso: %d tiros, mal %s" % [tiros, mal])
 
 
 ## Ella bien arriba de él, y él colgado del techo encima de ella: apuntándole se le pega, para cualquier lado que mire.

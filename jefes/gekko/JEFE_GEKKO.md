@@ -78,8 +78,8 @@ En el piso aguanta tres cortes seguidos y con el cuarto se va a la pared. Arriba
 ## La fase 2 (v1.56)
 A media vida se le caen el casco y la armadura, y suelta la cola. Arranca siempre con media vida, por fuerte que sea el golpe. Si está trepado, primero se cae. `oscuras_gekko.gd` lleva los ataques de él y `cola_gekko.gd` es la cola.
 - La cola (v1.69) cae y queda tirada con el farol prendido: no pelea ni se le pega, y se apaga cuando muere él. Antes peleaba sola a los saltos y a DrSaper no le gustó.
-- Él, desde la pared o el techo, con un chasquido antes: `picotazo` (se tira y muerde; a veces sigue con `mordida`), `rebote` (salta de la pared, cae al piso mordiendo y desde el piso salta a la pared de enfrente, dos veces, y una mordida final), `lengua` (dos lengüetazos derechos). Todo se desvía, y la mordida del salto y la lengua desviadas lo bajan.
-- La llave es la `caida`: la sigue por el techo con tres chasquidos y una sombra en el piso, y se deja caer. No se desvía. Con un dash a último momento queda panza arriba, y al borde pierde la postura.
+- Él, desde la pared o el techo, con un chasquido antes: `picotazo` (se tira y muerde; a veces sigue con `mordida`), `rebote` (salta de la pared, cae al piso mordiendo y desde el piso salta a la pared de enfrente, dos veces, y una mordida final), `lengua` (dos lengüetazos derechos; en vez del chasquido, antes de cada uno la saca, le cuelga latigueando y le suena la garganta, `gekko_lengua`; la guarda de golpe y ahí sale). Todo se desvía, y la mordida del salto y la lengua desviadas lo bajan.
+- La llave es la `caida`: la sigue por el techo con tres chasquidos y una sombra en el piso, y se deja caer. Al tercer chasquido deja de seguirla, la sombra se pone roja fuerte y del tamaño justo del golpe, y gruñe: desde ahí hay 0,67 s para salir. No se desvía. Con un dash en cualquier momento de esos queda panza arriba, y al borde pierde la postura.
 
 Pruebas: `juego/jefes/gekko/pruebas/` (cada ataque con su respuesta, a 30, 60 y 120 cuadros, y una pelea entera con semilla) y `juego/pruebas/probar_gekko.gd`. Fotos: `juego/pruebas/capturar_ataques_gekko.gd` y `capturar_fase2_gekko.gd`.
 

@@ -684,6 +684,13 @@ def sapo_piedra():
     f = al(1750, 2100)
     return sala(sumar((duro(modos(.5, [(f, 1, 16), (f * 1.47, .8, 21), (f * 2.33, .6, 30), (f * 3.7, .35, 46)]), 2.4), 0, .8), (_mazazo(120, 26, .25), 0, .8), (granos(.45, 60, 900, 4200, 220, lambda n: azar.beta(1.1, 3, n)), .01, .8), (_raspa(.12, 1500, 420) * cae(T(.12), 24), 0, .5)), .6, .2, 5200)
 
+@sonido('gekko', 3, 1.)
+def gekko_lengua():
+    """avisa la lengua: gárgara honda y mojada que baja, se traga todo y se corta en seco"""
+    d = al(.52, .56); f = al(62, 70); t = T(d); e = np.minimum(t / .04, 1) * (.55 + .45 * t / d) * np.minimum((d - t) / .012, 1)
+    gluglu = .35 + .65 * np.abs(np.sin(np.pi * (9 * t + 9 * t ** 2))) ** 1.5
+    return sala(sumar((_bestia(d, curva(d, (0, f), (1, f * .55)), FAUCES, .9, .8, .5, 4.5) * e * gluglu, 0, 1.), (_bestia(d, curva(d, (0, f * .5), (1, f * .3)), PECHO, 1., .4) * e, 0, .6), (granos(d, 70, 260, 1300, 110) [:len(t)] * e, 0, .75), (aire(d, 900, .9, lambda t: (t / d) ** 2) * np.minimum((d - t) / .012, 1), 0, .35)), .25, .12, 2600)
+
 @sonido('ambiente', 4, .45)
 def gota():
     f = al(620, 1150); n = int(SR * .07); return sala(sumar((tono(np.linspace(f, f * 2.1, n)) * cae(T(.07)[:n], 32), 0, .8), (tono(np.linspace(f * 1.3, f * 2.3, n)) * cae(T(.07)[:n], 40), al(.09, .16), .35)), 1.2, .45, 5000)

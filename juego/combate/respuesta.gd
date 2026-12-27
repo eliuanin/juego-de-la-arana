@@ -18,8 +18,9 @@ const AFUERA := 3.0
 const ABRE := 1.7
 
 
-## "lejos" es a cuánto está ahora de donde pega, y "borde" hasta dónde llega el golpe.
-static func acierta(arana: Arana, cual: Cual, hacia_el_jefe: Vector3, lejos: float, borde: float) -> bool:
+## "lejos" es a cuánto está ahora de donde pega, y "borde" hasta dónde llega el golpe. "antes" es hasta cuánto antes vale
+## el dash para salir: más largo si el golpe avisa con tiempo dónde va a caer.
+static func acierta(arana: Arana, cual: Cual, hacia_el_jefe: Vector3, lejos: float, borde: float, antes := DASH_ANTES) -> bool:
 	if arana.vida.actual <= 0.0 or arana.agarrada or arana.aturdida() or lejos > borde + AFUERA:
 		return false
 	match cual:
@@ -29,7 +30,7 @@ static func acierta(arana: Arana, cual: Cual, hacia_el_jefe: Vector3, lejos: flo
 			return arana.en_aire and arana.salto.desde_salto() < SALTO_ANTES
 		Cual.COSTADO:
 			return arana.salto.desde_dash() < DASH_ANTES and absf(arana.salto.lado().dot((hacia_el_jefe * Vector3(1, 0, 1)).normalized())) < 0.75
-	return lejos > borde and arana.salto.desde_dash() < DASH_ANTES
+	return lejos > borde and arana.salto.desde_dash() < antes
 
 
 static func premiar(arana: Arana, jefe: Node) -> void:

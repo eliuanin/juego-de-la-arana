@@ -8,6 +8,8 @@ const COLOR := Color("b8566b")
 const TRAMOS := 14
 const ANCHO := 0.17
 const GRUESO := 0.05
+## Cuánto le cuelga antes de tirarla.
+const CUELGA := 2.4
 ## En los ejes de la cabeza parada: de dónde sale, por dónde dobla y el ojo.
 const BOCA := Vector3(0.12, 1.0, 3.75)
 const DOBLA := Vector3(0.95, 1.25, 3.95)
@@ -50,6 +52,18 @@ func tirar(de: Vector3, hasta: Vector3) -> void:
 		var s := float(i) / TRAMOS
 		puntos.append(de.lerp(hasta, s) + costado * sin(s * PI * 3.0) * 0.18)
 	dibujar(puntos, costado, 2.2)
+
+
+## Afuera de la boca, floja: cae para adelante y late de lado a lado, enrollando la punta.
+func colgar(de: Vector3, hacia: Vector3, costado: Vector3, cuanto: float, t: float) -> void:
+	show()
+	global_transform = Transform3D.IDENTITY
+	var puntos: Array[Vector3] = []
+	for i in TRAMOS + 1:
+		var s := float(i) / TRAMOS
+		var p := hacia * CUELGA * sin(s * 1.9) * 0.75 + Vector3.DOWN * CUELGA * s * s * 0.7
+		puntos.append(de + (p + costado * sin(t * 19.0 - s * 4.5) * 0.6 * s) * cuanto)
+	dibujar(puntos, costado, 2.0)
 
 
 ## Una cinta por esos puntos, con canto, más ancha cerca de la punta.
