@@ -67,6 +67,7 @@ En el piso hace dos o tres ataques, se trepa y sigue desde arriba:
 - `embestida`: no se desvía, dash al costado.
 - `pendulo` (techo): el farol cruza tres veces, cada vez más rápido.
 - `pesca` (techo): el farol la sigue y cae dos veces. Desviarlo lo despega.
+- Los dos del techo llegan hasta `PENDULO_LLEGA` y `PESCA_LLEGA` desde abajo de él (v1.70; antes el farol cruzaba toda la arena). Primero se le pone encima (`TECHO_CERCA`) y mientras pega la sigue despacio: alejándose se zafa.
 - `salto` (pared): se le tira encima. Desviarlo lo deja abierto.
 - `chasquidos` (pared), la llave: una telaraña antes del tercero lo baja. Es lo único que le rompe la postura, si ya estaba al borde (tiembla).
 

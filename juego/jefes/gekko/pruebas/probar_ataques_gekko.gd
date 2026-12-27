@@ -54,7 +54,7 @@ func _hacer(cual: String, con: String, lejos := 6.0, variante := "") -> Dictiona
 	arana.vida.golpeada.connect(func(g: Golpe) -> void: cuenta["fuego" if g.de_lejos else "dano"] += g.dano)
 	arana.colocar(Vector3(0, 0, 2))
 	if cual in ["pendulo", "pesca"]:
-		gekko._poner(gekko.sobre(Vector3(3, 0, -3), Vector3.DOWN), Vector3.DOWN, Vector3.BACK)
+		gekko._poner(gekko.sobre(Vector3(3, 0, -3) if lejos <= 6.0 else Vector3(0, 0, 2 - lejos), Vector3.DOWN), Vector3.DOWN, Vector3.BACK)
 	elif cual in ["salto", "chasquidos"]:
 		gekko._poner(gekko.sobre(Vector3(0, 8, -19), Vector3.BACK), Vector3.BACK, Vector3.DOWN)
 	else:
@@ -127,6 +127,9 @@ func _probar() -> void:
 	_ver("la pesca le pega dos veces", c.dano >= 40.0, c)
 	c = await _hacer("pesca", "F")
 	_ver("desviarle la pesca lo baja y lo deja abierto", c.F == 1 and c.dano == 0.0 and gekko.estado == "abierto", [c, gekko.estado])
+	for cual: String in ["pendulo", "pesca"]:
+		c = await _hacer(cual, "", 19.0)
+		_ver("de lejos, desde el techo, el farol del %s no llega" % cual, c.dano <= 14.0, c)
 	c = await _hacer("salto", "")
 	_ver("el salto le pega", c.dano >= 20.0, c)
 	c = await _hacer("salto", "F")

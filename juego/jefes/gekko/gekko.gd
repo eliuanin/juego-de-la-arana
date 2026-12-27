@@ -31,6 +31,9 @@ const DESDE := 0.5
 const HASTA := 0.08
 ## Trepado camina más rápido. Cuánto se queda en la pared y en el techo.
 const TREPADO := 13.0
+## En el techo se le pone encima antes de tirar el farol; si se le escapa, en este rato se cansa y tira igual.
+const TECHO_CERCA := 5.0
+const TECHO_INSISTE := 1.6
 const PARED_DURA := PIENSA
 const TECHO_DURA := PIENSA
 ## De un salto a otra superficie: se encoge, sale disparado, y se planta. Qué tan rápido va, cuánto dura como poco, y cuánto
@@ -242,7 +245,8 @@ func _comportarse(delta: float, arana: Arana) -> void:
 				_decidir(arana)
 		"techo":
 			_ir_a(sobre(ella, cara), TREPADO, delta, ella)
-			if _t >= _dura:
+			var lejos := ((ella - global_position) * Vector3(1, 0, 1)).length()
+			if _t >= _dura and (fase == 2 or not ataca or lejos < TECHO_CERCA or _t > _dura + TECHO_INSISTE):
 				_decidir(arana)
 		"muda":
 			_soltar_la_cola()
@@ -724,11 +728,11 @@ func _mirarla(delta: float, ella: Vector3) -> void:
 
 
 ## Colgado del techo acompaña ese punto caminando; si le queda lejos, se va dando vuelta para ese lado.
-func seguir_en_el_techo(meta: Vector3, delta: float) -> void:
+func seguir_en_el_techo(meta: Vector3, delta: float, apuro := 0.6) -> void:
 	var falta := (sobre(meta, cara) - global_position).slide(cara)
 	if falta.length() > 1.5:
 		mirar_a(global_position + falta, delta, GIRO * 0.4)
-	andar(falta.limit_length(1.0) * TREPADO * 0.6, delta)
+	andar(falta.limit_length(1.0) * TREPADO * apuro, delta)
 
 
 ## Salta hasta ese punto de otra superficie, y cae mirando para ese lado.

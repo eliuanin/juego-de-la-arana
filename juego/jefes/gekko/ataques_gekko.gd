@@ -40,10 +40,16 @@ const ELIGE := {
 	"embestida": {"peso": 3.0, "desde": 6.5, "hasta": 17.0},
 }
 
+## Hasta dónde llega el farol desde el techo, medido en el piso desde abajo de él: en la pesca, y el medio del péndulo. Más
+## lejos no la alcanza: pega donde llega.
+const PESCA_LLEGA := 6.0
+const PENDULO_LLEGA := 4.5
+## Mientras pega se le acerca a esta parte de lo que trepa: alejándose se sale del alcance.
+const TECHO_APURO := 0.3
 ## El péndulo: entre cada par de tiempos cruza de una punta a la otra, y por el medio pasa sobre la araña. Cada vez más rápido.
 const PENDULO := [0.75, 1.65, 2.40, 2.95]
 const PENDULO_DANO := 14.0
-const PENDULO_LEJOS := 8.5
+const PENDULO_LEJOS := 6.5
 const PENDULO_DURA := 3.5
 ## La pesca: el farol se le pone arriba, la sigue, y cae. Cuándo cae cada vez, cuánto tarda en caer y cuánto queda clavado.
 const PESCA := [1.05, 2.45]
