@@ -1,10 +1,13 @@
 extends SceneTree
-## El terrario de Kiyohime: el piso de adelante está libre, a ella le entra la rosca y la vuelta sin tocar nada, la araña cruza
+## El terrario de Kiyohime: el piso de adelante está libre, a ella le entra la rosca, y sale a dar una vuelta sin tocar nada, la araña cruza
 ## sin trabarse, sube por la rama hasta cerca de su cabeza, se para en las repisas y no queda encajada entre las columnas.
 ## godot --headless --path juego --fixed-fps 120 --script res://pruebas/probar_arena_serpiente.gd
 
 ## Lo que ocupa enroscada, con el moño y la cola.
 const ROSCA := 7.0
+## La vuelta que da, en los ejes de ella.
+const VUELTA_CENTRO := Vector2(0, 25)
+const VUELTA := Vector2(22, 13)
 
 var fallas := 0
 var arana: Arana
@@ -51,7 +54,7 @@ func _cae(desde: Vector3) -> bool:
 
 
 func _probar() -> void:
-	var e: Node3D = load("res://jefes/serpiente/ver_kiyohime.tscn").instantiate()
+	var e: Node3D = load("res://terrarios/pelea_serpiente.tscn").instantiate()
 	root.add_child(e)
 	for i in 10:
 		await physics_frame
@@ -62,8 +65,10 @@ func _probar() -> void:
 	var arena: ArenaSerpiente = e.get_node("Terrario")
 	var zona := Terrario.INTERIOR
 	_ver("mide lo que la pelea necesita", zona.size.is_equal_approx(Vector3(84, 18, 60)), zona)
-	var kiyohime: ModeloKiyohime = e.get_node("Kiyohime")
-	_ver("ella y la campana están donde dice la arena", kiyohime.position.is_equal_approx(ArenaSerpiente.CAMPANA) and e.get_node("Campana").position.is_equal_approx(ArenaSerpiente.CAMPANA))
+	var jefa: Node3D = e.get_node("Kiyohime")
+	_ver("ella está donde dice la arena", jefa.position.is_equal_approx(ArenaSerpiente.CAMPANA), jefa.position)
+	jefa.process_mode = Node.PROCESS_MODE_DISABLED
+	jefa.position.y = -60.0  # para mirar el lugar vacío
 
 	var estorba := []
 	var libre := ArenaSerpiente.LIBRE
@@ -81,28 +86,33 @@ func _probar() -> void:
 				estorba.append(toca)
 	_ver("la rosca entra entera", estorba.is_empty(), estorba)
 
-	# Ella pasea y vuelve: nada de su cuerpo sale de la pecera ni entra en lo macizo
+	# Suelta la campana y da una vuelta por el piso libre: nada de su cuerpo toca los vidrios ni lo macizo
+	var kiyohime: ModeloKiyohime = load("res://jefes/serpiente/kiyohime.tscn").instantiate()
+	kiyohime.position = ArenaSerpiente.CAMPANA
+	e.add_child(kiyohime)
+	kiyohime.mirar_a = Vector3(0, 0, 20)
 	var forma := SphereShape3D.new()
 	forma.radius = 0.6
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = forma
 	q.collision_mask = 1
-	q.exclude = [e.get_node("Campana").find_children("*", "StaticBody3D", true, false)[0].get_rid()]
 	arana.colocar(Vector3(-36, 0, 6))
-	e._salir()
 	var choca := {}
-	for i in 120 * 46:
-		await physics_frame
-		if i % 12:
+	for i in 60 * 40:
+		var a := ((kiyohime.cuerpo.guia - VUELTA_CENTRO) / VUELTA).angle() + 0.7
+		kiyohime.deslizar(1.0 / 60.0, VUELTA_CENTRO + Vector2(cos(a), sin(a)) * VUELTA, 6.0)
+		kiyohime.posar(1.0 / 60.0)
+		if i % 6:
 			continue
-		for k in range(0, CuerpoSerpiente.CUANTAS, 3):
-			var p := kiyohime.to_global(kiyohime.cuerpo.vertebras[k].origin) + Vector3.UP * 0.1
+		var puntos := kiyohime.cuerpo.vertebras.map(func(v: Transform3D) -> Vector3: return v.origin)
+		puntos.append(kiyohime.cuerpo.cabeza.origin)
+		for k in range(0, puntos.size(), 3):
+			var p: Vector3 = kiyohime.to_global(puntos[k]) + Vector3.UP * 0.1
 			q.transform.origin = p
-			if p.y > 0.9 and (not zona.grow(-0.5).has_point(p) or root.world_3d.direct_space_state.intersect_shape(q, 1)):
+			if p.y > 0.9 and (not zona.grow(-0.6).has_point(p) or root.world_3d.direct_space_state.intersect_shape(q, 1)):
 				choca[k] = p
-	_ver("pasea y vuelve a su campana sin atravesar nada", choca.is_empty(), choca)
-	kiyohime.process_mode = Node.PROCESS_MODE_DISABLED
-	e.set_physics_process(false)
+	_ver("sale de su campana y pasea sin tocar nada", choca.is_empty(), choca)
+	kiyohime.free()
 
 	for cruce: Array in [[Vector3(-29, 0, 8), Vector3(29, 0, 8)], [Vector3(0, 0, 28), Vector3(0, 0, -11)], [Vector3(29, 0, 25), Vector3(-29, 0, -12)], [Vector3(-28, 0, 25), Vector3(28, 0, -12)]]:
 		arana.colocar(cruce[0])

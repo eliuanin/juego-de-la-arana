@@ -1,15 +1,13 @@
 extends Node3D
-## Para mirar a Kiyohime mientras no pelea, en su terrario: se entra por su portal. Sola, va alternando entre quedarse enroscada
+## Para mirar a Kiyohime mientras no pelea, en la pecera vacía: se entra por su portal. Sola, va alternando entre quedarse enroscada
 ## en su campana y salir a dar una vuelta. 1: que se enrosque. 2: que se deslice. 3: que abra la boca.
 ## La araña camina entre medio, pero todavía la atraviesa: no hay golpes ni choque del cuerpo.
 
 const RAPIDEZ := 6.0
 const QUIETA := 14.0
 const PASEA := 32.0
-## La vuelta que da: un óvalo en el piso libre, adelante de la campana (en los ejes de ella), y cuánto se adelanta el punto
-## que persigue.
-const CENTRO := Vector2(0.0, 25.0)
-const OVALO := Vector2(22.0, 13.0)
+## La vuelta que da: un óvalo alrededor de la campana, y cuánto se adelanta el punto que persigue.
+const OVALO := Vector2(15.0, 11.5)
 const ADELANTE := 0.7
 const BOCA_DURA := 1.6
 
@@ -25,8 +23,8 @@ func _physics_process(delta: float) -> void:
 	kiyohime.mirar_a = arana.global_position
 	_falta -= delta
 	if paseando:
-		var a := ((kiyohime.cuerpo.guia - CENTRO) / OVALO).angle() + ADELANTE
-		kiyohime.deslizar(delta, CENTRO + Vector2(cos(a), sin(a)) * OVALO, RAPIDEZ)
+		var a := (kiyohime.cuerpo.guia / OVALO).angle() + ADELANTE
+		kiyohime.deslizar(delta, Vector2(cos(a), sin(a)) * OVALO, RAPIDEZ)
 		if _falta <= 0.0:
 			paseando = false
 			_falta = QUIETA

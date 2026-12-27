@@ -96,7 +96,7 @@ func _probar() -> void:
 	await _esperar(0.4)
 	_ver("al pasar por el borde no entra", current_scene.name == "Cueva", current_scene.name)
 
-	var tamanos := {"Gekko": Vector3(58, 13, 46), "Sapo": Vector3(96, 16, 64), "Mantis": Vector3(48, 15, 38), "Escorpion": Vector3(52, 18, 42)}
+	var tamanos := {"Gekko": Vector3(58, 13, 46), "Sapo": Vector3(96, 16, 64), "Mantis": Vector3(48, 15, 38), "Escorpion": Vector3(52, 18, 42), "Kiyohime": Vector3(84, 18, 60)}
 	for jefe: String in tamanos:
 		if current_scene.name == "Casa":
 			await _a_la_cueva()
@@ -113,18 +113,5 @@ func _probar() -> void:
 		await _esperar(1.5)
 		_ver("y de ahí se vuelve al terrario", current_scene.name == "Casa", current_scene.name)
 		_ver("que recupera su tamaño", Terrario.INTERIOR.size == Vector3(52, 11.2, 34))
-	# Kiyohime todavía no pelea: su portal lleva a su terrario, para mirarla
-	await _a_la_cueva()
-	await _ir((current_scene.get_node("Terrario/Portales/Kiyohime") as Node3D).global_position)
-	await _esperar(1.5)
-	_ver("el portal de Kiyohime lleva a su terrario", current_scene.name == "VerKiyohime", current_scene.name)
-	if current_scene.name == "VerKiyohime":
-		_ver("y usa su tamaño", Terrario.INTERIOR.size == Vector3(84, 18, 60))
-		var ella: Arana = current_scene.get_node("Arana")
-		await _ir(Vector3(50, 0, 10), 10.0)
-		_ver("el vidrio la frena", ella.global_position.x < 42.0, ella.global_position)
-		await _ir(current_scene.get_node("Salida").position, 45.0)
-		await _esperar(1.5)
-		_ver("y de ahí se vuelve al terrario", current_scene.name == "Casa", current_scene.name)
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
 	quit(mini(fallas, 1))

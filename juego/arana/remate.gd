@@ -105,8 +105,13 @@ func a_tiro() -> Node3D:
 
 
 func de_frente(quien: Node3D) -> bool:
-	var d := quien.to_local(arana.global_position)
+	var d := _ejes(quien).affine_inverse() * arana.global_position
 	return absf(atan2(d.x, d.z)) < deg_to_rad(FRENTE)
+
+
+## Desde dónde se mide su frente: él entero, salvo que diga otra cosa con ejes_remate() (la serpiente, su cabeza).
+func _ejes(quien: Node3D) -> Transform3D:
+	return quien.ejes_remate() if quien.has_method("ejes_remate") else quien.global_transform
 
 
 ## Lo empieza si puede. Devuelve si salió, o si queda pedido para cuando llegue por la telaraña.
@@ -159,7 +164,7 @@ func actualizar(delta: float) -> void:
 
 ## Salta, clava, se queda y arranca la katana. "t" cuenta desde que la hoja entró entera.
 func _encima(t: float) -> void:
-	var frente := jefe.global_basis.z.normalized()
+	var frente := _ejes(jefe).basis.z.normalized()
 	var lugar: Vector3 = jefe.lomo() - frente * ATRAS + Vector3.DOWN * HUNDE
 	var s := clampf(_t / SALTA, 0.0, 1.0)
 	arana.llevar(_desde.lerp(lugar, smoothstep(0.0, 1.0, s)) + Vector3.UP * ARCO * sin(s * PI))

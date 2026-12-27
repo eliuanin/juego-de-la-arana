@@ -107,10 +107,20 @@ def piezas():
 
 
 def bronce():
-    """la campana: cobre viejo con pátina de jade que chorrea desde las bandas"""
-    n = 1024; A = np.empty((n, n, 3), np.float32); A[:] = (150, 88, 52); yy, xx = np.mgrid[0:n, 0:n]; alto = lambda y: (1 - (.1 + .9 * y / 8.0)) * n; claro, osc, verde = (206, 122, 70), (104, 58, 38), (58, 140, 124)
-    for y0, y1, c in ((0, .5, claro), (1.27, 1.41, claro), (2.72, 2.96, claro), (4.52, 4.66, claro), (6.0, 7.1, osc)): A[int(alto(y1)):int(alto(y0))] = c
-    for y in (5.8, 4.5, 2.7, 1.26, .5):
-        t = np.arange(n) / n * 2 * np.pi; l = sum(azar.uniform(.3, 1) * np.sin(t * k + azar.uniform(0, 6.28)) for k in (3, 7, 13, 22, 37)); l = np.clip(l * 26 + 10, 0, 120); dd = yy - alto(y); mezclar(A, (dd > 0) & (dd < l[None]), verde, .9)
-    for i, k in enumerate(Z.LISOS): A[int(.905 * n):, int(i * n / 8):int((i + 1) * n / 8)] = LISOS[k]
+    """la campana: cobre pulido, con reflejos duros parados, y la pátina de jade solo donde se junta la humedad"""
+    n = 1024; A = np.empty((n, n, 3), np.float32); A[:] = (196, 104, 56); yy, xx = np.mgrid[0:n, 0:n]; alto = lambda y: (1 - (.1 + .9 * y / 8.0)) * n; claro, blanco, osc, verde = (232, 146, 84), (255, 206, 146), (138, 64, 40), (52, 158, 138)
+    u = xx / n; q = (u * 3 + .02 * np.sin(yy / 90)) % 1                 # tres veces la misma vuelta de reflejos: siempre hay uno a la vista
+    for a, b, c in ((.04, .30, claro), (.12, .19, blanco), (.215, .235, blanco), (.52, .80, osc), (.62, .66, (110, 48, 34))): A[(q > a) & (q < b)] = c
+    y = (1 - yy / n - .1) / .9 * 8.0
+    for y0, y1, c in ((0, .5, claro), (.10, .20, blanco), (.60, .86, osc), (4.40, 4.60, osc), (6.2, 6.34, osc)): A[(y > y0) & (y < y1)] = c
+    for y0, largo in ((4.40, 34), (.92, 12)):
+        t = np.arange(n) / n * 2 * np.pi; l = sum(azar.uniform(.3, 1) * np.sin(t * k + azar.uniform(0, 6.28)) for k in (3, 7, 13, 22, 37)); l = np.clip(l * largo * .5 + 4, 0, largo * 2); dd = yy - alto(y0); mezclar(A, (dd > 0) & (dd < l[None]), verde, .9)
+    colores = {**LISOS, Z.ORO: (255, 190, 92), Z.SOGA: (244, 232, 204), Z.JADE: (30, 176, 154)}
+    for i, k in enumerate(Z.LISOS): A[int(.905 * n):, int(i * n / 8):int((i + 1) * n / 8)] = colores[k]
     return A
+
+
+def lumbre():
+    """la luz de las ventanas: más blanca abajo y en el medio. Va en escalones"""
+    n = 256; yy, xx = np.mgrid[0:n, 0:n] / n; d = np.hypot((xx - .5) * 1.5, (1 - yy) - .22); A = np.empty((n, n, 3), np.float32); A[:] = (255, 122, 36)
+    A[d < .42] = (255, 176, 66); A[d < .22] = (255, 236, 170); return A

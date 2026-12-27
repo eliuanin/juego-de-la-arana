@@ -20,11 +20,12 @@ func _initialize() -> void:
 
 
 func _capturar(args: PackedStringArray) -> void:
-	var e: Node3D = load("res://jefes/serpiente/ver_kiyohime.tscn").instantiate()
+	var e: Node3D = load("res://terrarios/pelea_serpiente.tscn").instantiate()
 	root.add_child(e)
 	var arana: Arana = e.get_node("Arana")
 	var terrario: ArenaSerpiente = e.get_node("Terrario")
 	arana.controlada = false
+	e.get_node("Kiyohime").ataca = false
 	RenderingServer.render_loop_enabled = false  # necesita --fixed-fps
 	for i in 30:
 		await process_frame
