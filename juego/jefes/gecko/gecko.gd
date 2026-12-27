@@ -283,7 +283,7 @@ func _decidir(arana: Arana) -> void:
 		_decidir_a_oscuras()
 		return
 	if arana.pegada and _colgada > LA_BUSCA and se_mueve:
-		var pared: Vector3 = arana.lugar_colgada().basis.y.round()
+		var pared := _pared_de(arana.lugar_colgada().basis.y)
 		if pared == cara:
 			_sigue = "ronda"
 			_pasar("acerca", ACERCA_DURA)
@@ -439,6 +439,15 @@ func _termino_ataque() -> void:
 		modelo.descansar(0.2)
 	else:
 		modelo.hacer("lame", 0.12)
+
+
+## A cuál de las seis caras de la caja mira. En un rincón ella queda en diagonal, y él necesita una sola.
+func _pared_de(normal: Vector3) -> Vector3:
+	var n := normal.abs()
+	var eje := n.max_axis_index()
+	var pared := Vector3.ZERO
+	pared[eje] = signf(normal[eje])
+	return pared
 
 
 ## Una pasada por la superficie donde está ella, a un costado, y de ahí la encara.
