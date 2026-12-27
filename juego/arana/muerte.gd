@@ -130,11 +130,12 @@ func revivir() -> void:
 	if is_instance_valid(_prenda):
 		_prenda.queue_free()
 	_prenda = null
-	var tenia := [arana.sombrero != null, arana.tambor != null, arana.garras != null]
+	var tenia := [arana.sombrero != null, arana.tambor != null, arana.garras != null, arana.farol != null]
 	arana._dejar_prenda()
 	arana.llevar_sombrero(tenia[0])
 	arana.llevar_tambor(tenia[1])
 	arana.llevar_garras(tenia[2])
+	arana.llevar_farol(tenia[3])
 	_patas.apoyar()
 
 
@@ -338,7 +339,7 @@ func _cayendo(desde: Transform3D, hasta: Transform3D, x: float, sube: float) -> 
 	return va
 
 
-## El sombrero y el tambor se le caen; las garras, que son fantasmas, se apagan.
+## El sombrero y el tambor se le caen; las garras, que son fantasmas, se apagan; el farol cae y se apaga.
 func _aflojar_prenda() -> void:
 	_prenda = null
 	if arana.garras:
@@ -346,6 +347,8 @@ func _aflojar_prenda() -> void:
 		var se_va := arana.garras.create_tween()
 		se_va.tween_property(arana.garras._hoces, "scale", Vector3.ONE * 0.01, 0.7)
 		se_va.tween_callback(arana.garras.hide)
+	elif arana.farol:
+		arana.farol.apagar()
 	elif arana.sombrero or arana.tambor:
 		var puesta: Node3D = arana.sombrero if arana.sombrero else arana.tambor
 		_prenda = puesta.get_child(0)

@@ -10,6 +10,7 @@ const DANO := 5.0
 const CADA := 1.0
 const EMPIEZA := 0.45
 const MAXIMO := 4
+const LUZ := 0.75
 
 static var _todos: Array[FuegoPiso] = []
 static var _quemo := 0      # hasta qué cuadro de física no vuelve a quemar: vale para todas las manchas juntas
@@ -17,6 +18,7 @@ static var _quemo := 0      # hasta qué cuadro de física no vuelve a quemar: v
 var _t := 0.0
 var _cuantas := 34
 var _alumbra := true
+var _brilla := LUZ
 var _llamas := CPUParticles3D.new()
 var _luz := OmniLight3D.new()
 
@@ -93,12 +95,19 @@ func apagar() -> void:
 
 func _physics_process(delta: float) -> void:
 	_t += delta
-	_luz.light_energy = (0.75 + 0.12 * sin(_t * 17.0)) * clampf((DURA - _t) / SE_APAGA, 0.0, 1.0)
+	_luz.light_energy = _brilla * (1.0 + 0.16 * sin(_t * 17.0)) * clampf((DURA - _t) / SE_APAGA, 0.0, 1.0)
 	_llamas.emitting = _t < DURA - SE_APAGA
 	if _t >= DURA:
 		queue_free()
 		return
-	if _t < EMPIEZA or _t > DURA - SE_APAGA * 0.5 or Engine.get_physics_frames() < _quemo:
+	if _t < EMPIEZA or _t > DURA - SE_APAGA * 0.5:
+		return
+	_quemar()
+
+
+## A quién quema lo cambia combate/fuego_farol.gd, el de la araña.
+func _quemar() -> void:
+	if Engine.get_physics_frames() < _quemo:
 		return
 	var arana := get_tree().get_first_node_in_group("aranas") as Arana
 	if not arana or arana.vida.actual <= 0.0 or arana.agarrada or arana.salto.esquivando():
