@@ -7,6 +7,7 @@ extends Node3D
 
 const TINTA := 2.4
 const OJOS := Color(1.15, 1.0, 0.85)
+const OJOS_MUERTOS := Color(0.10, 0.09, 0.09)
 const OJOS_PELIGRO := Color(2.2, 0.25, 0.15)
 const CALIENTE := Color(1.0, 0.34, 0.24)
 ## Respira hondo y lento, y la respiración viaja por el cuerpo.
@@ -219,6 +220,14 @@ func estirada(donde: Vector2, hacia: Vector2) -> void:
 	_enroscada = false
 	cuerpo.estirar(donde, hacia)
 	_acomodar_ya(Vector3(hacia.x, 0, hacia.y).normalized())
+
+
+## La pone de golpe a lo largo de un camino.
+func tendida(ruta: Curve2D, hasta: float) -> void:
+	_enroscada = false
+	cuerpo.ondula = 0.0
+	cuerpo.tender(ruta, hasta)
+	_acomodar_ya(Vector3(cuerpo.rumbo.x, 0, cuerpo.rumbo.y))
 
 
 func _acomodar_ya(mira: Vector3) -> void:
@@ -560,6 +569,16 @@ func _plegar_capucha(delta: float) -> void:
 		_ala_abre[k] = abre
 
 
+## Saca la lengua ahora.
+func oler() -> void:
+	_lengua = 0.0
+
+
+## Cuánto le brillan los ojos, de 0 a 1.
+func ojos(cuanto: float) -> void:
+	_brillo.albedo_color = OJOS_MUERTOS.lerp(OJOS, cuanto)
+
+
 ## Se le apagan los ojos en este tiempo.
 func apagar_ojos(dura: float) -> void:
-	create_tween().tween_property(_brillo, "albedo_color", Color(0.10, 0.09, 0.09), dura)
+	create_tween().tween_property(_brillo, "albedo_color", OJOS_MUERTOS, dura)

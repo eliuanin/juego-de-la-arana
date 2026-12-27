@@ -157,6 +157,20 @@ func estirar(donde: Vector2, hacia: Vector2) -> void:
 	_asentar()
 
 
+## La pone entera, de golpe, a lo largo de un camino, con la guía a esos metros del principio. Si el camino es más corto
+## que ella, la cola sigue derecho.
+func tender(ruta: Curve2D, hasta: float) -> void:
+	var estaba := suelta
+	var venia := (ruta.sample_baked(0.5) - ruta.sample_baked(0.0)).normalized()
+	var va := ruta.sample_baked(hasta)
+	estirar(va, va - ruta.sample_baked(hasta - 0.5))
+	suelta = estaba
+	for i in _huella.size():
+		var s := hasta - (_huella.size() - 1 - i) * HUELLA
+		_huella[i] = ruta.sample_baked(maxf(s, 0.0)) + venia * minf(s, 0.0)
+	_asentar()
+
+
 ## La pone entera, de golpe, enroscada alrededor de este punto, con la cabeza saliendo hacia ese ángulo.
 func enroscada(centro: Vector2, sale: float) -> void:
 	var desde := sale - VUELTAS * TAU
