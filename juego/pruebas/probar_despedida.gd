@@ -235,7 +235,12 @@ func _gekko() -> void:
 		e.arana.colocar(caso[3])
 		await _esperar(0.3)
 		var menos := [INF]
+		var hondo := {}
+		var cada := [0]
 		var medir := func() -> void:
+			cada[0] += 1
+			if jefe.adios and jefe.adios._paso in ["resbalando", "llegando", "de_guardia", "se_apaga"] and cada[0] % 24 == 0:
+				hondo[jefe.adios._paso] = minf(hondo.get(jefe.adios._paso, 0.0), _detras_de_la_pared(jefe.modelo))
 			if jefe.adios and jefe.adios._paso == "yendo":
 				menos[0] = minf(menos[0], jefe.global_position.distance_to(e.arana.global_position))
 		physics_frame.connect(medir)
@@ -245,6 +250,8 @@ func _gekko() -> void:
 		var p := jefe.global_position
 		_ver(absf(p.z - pared) < 0.05 and Vector2(p.x, p.y).distance_to(jefe.adios._puesto()) < 0.1 and jefe.global_basis.y.dot(Vector3.BACK) > 0.99, "quedó pegado a la ventana %v" % p)
 		_ver(menos[0] > 3.0, "la araña le abrió paso (pasó a %.1f)" % menos[0])
+		var vidrio: float = (e.get_node("Terrario/VidrioVentana") as Node3D).position.z - pared
+		_ver(hondo.size() == 4 and hondo.values().min() > vidrio, "nada de él atraviesa el vidrio, que está a %.2f: %s" % [vidrio, hondo])
 		_ver(not jefe.cola.modelo.farol.prendido and jefe.modelo.ojos.fuerza == 0.0, "el farol y los ojos se apagaron")
 		var pata: Transform3D = jefe.modelo._huesos.get_bone_global_pose(5)
 		await _esperar(1.0)
@@ -253,6 +260,30 @@ func _gekko() -> void:
 		_ver(absf(absf((tablero.get_child(-1) as Node3D).rotation.y) - PI) < 0.02, "su tablita quedó dada vuelta")
 		_ver(e.get_node("Terrario/Modelo/ParedFondo").visible, "la pared de la ventana está en su lugar")
 		e.free()
+
+
+## Cuánto se mete en la pared de la ventana lo más hondo de su cuerpo (negativo). La piel se calcula acá: sin pantalla
+## Godot no la deforma.
+func _detras_de_la_pared(m: ModeloGekko) -> float:
+	var malla := m.malla("cuerpo")
+	var a := malla.mesh.surface_get_arrays(0)
+	var puntos: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var pesos: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	var cuales: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var por := cuales.size() / puntos.size()
+	var huesos: Array[Transform3D] = []
+	for b in malla.skin.get_bind_count():
+		var h := malla.skin.get_bind_bone(b)
+		h = h if h >= 0 else m._huesos.find_bone(malla.skin.get_bind_name(b))
+		huesos.append(m._huesos.global_transform * m._huesos.get_bone_global_pose(h) * malla.skin.get_bind_pose(b))
+	var menos := INF
+	for v in range(0, puntos.size(), 11):
+		var z := 0.0
+		for k in range(v * por, v * por + por):
+			if pesos[k] > 0.0:
+				z += pesos[k] * (huesos[cuales[k]] * puntos[v]).z
+		menos = minf(menos, z)
+	return menos - Terrario.INTERIOR.position.z
 
 
 func _escorpion() -> void:

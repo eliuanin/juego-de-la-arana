@@ -98,6 +98,7 @@ Falta: seguir puliendo cómo se mueve (pedido de DrSaper).
 Está en `juego/jefes/gekko/muerte_gekko.gd`, con los tiempos arriba, y solo corre jugando. Va rengo hasta la ventana, trepa, se le suelta una mano y resbala, llega, chasquea tres veces cada vez más bajo, el farol tirado parpadea y se apaga, se le apagan los ojos y queda pegado. Después su tablita se da vuelta en el tablero (`dar_vuelta_la_suya`, en `arena_guardia.gd`) y la cámara sale por el lado de la puerta de la casa.
 - Todo va por código: no usa animaciones nuevas. `modelo.rendido` suma la pose antes de apoyar las patas; en `patas_gekko.gd`, `sueltas` deja una pata colgando, `arrastrar` las hace resbalar y `apoya` las reparte entre el piso y la pared.
 - El primer corte de cámara ahorra el camino hasta la pared. Si la saltean, lo camina entero.
+- En la pared nada puede pasar el vidrio de la ventana (v1.80): la panza baja como mucho `PEGADO` y la cabeza no se agacha. La prueba lo mide.
 - Prueba: `pruebas/probar_despedida.gd -- gekko` y `-- gekko_salteada`; fotos: `pruebas/capturar_despedida.gd -- gekko fotos=CARPETA:1,2,3`.
 
 ## Elegido por Claude, sin confirmar
