@@ -72,7 +72,7 @@ A media vida se le cae la máscara, se le desata el obi y abre la capucha. Deja 
 | caida | lejos | embestida, caída roja a lo largo (dash al costado) |
 | abrazo | con menos de un cuarto de la vida | cinta, cinta, cabeza a ras, abrazo rojo |
 
-Cada tres combos (`DESCANSA_CADA`) vuelve a la campana, le da la vuelta y descansa dos segundos con la cabeza en el piso, jadeando: ahí se le pega gratis (pedido de DrSaper, en lugar de la campana arrojada). Un campanazo grave avisa que se echó.
+Cada tres combos (`DESCANSA_CADA`) vuelve a la campana, le da la vuelta y descansa dos segundos con la cabeza en el piso, jadeando: ahí se le pega gratis (pedido de DrSaper, en lugar de la campana arrojada). Un campanazo grave avisa que se echó. Después de un combo queda en el piso solo si le hicieron parry, como en la fase 1; si no, vuelve a dar vueltas.
 
 La cola le queda muy lejos de la cabeza cuando está desenrollada: por eso acá no hay coletazos. `latigo_en` y `latigo_va` (en `cuerpo_serpiente.gd`) son el cuerpo que pega de costado; `retroceder()` la echa para atrás por su huella; `limite` es el vidrio.
 
