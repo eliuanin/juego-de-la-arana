@@ -622,7 +622,7 @@ func _piso_bajo(punto: Vector3) -> float:
 func _revisar_mira() -> void:
 	var color := MIRA_NO
 	var arana := objetivo as Arana
-	if _mira.visible and arana and arana.seda.alcanza(SedaArana.TELARANA) and arana.telarana.llega(arana._punto_apuntado()):
+	if _mira.visible and arana and arana.seda.alcanza(SedaArana.TELARANA) and arana.mira_engancha():
 		color = MIRA_LISTA
 	if color != _mira_color:
 		_mira_color = color

@@ -1527,10 +1527,10 @@ func _revisar_llegada(delta: float, suelo: float) -> void:
 
 
 ## Tira una telaraña a un punto del mundo y gira hacia ahí.
-func tirar_telarana(destino: Vector3) -> void:
+func tirar_telarana(destino: Vector3, capas := TelaranaArana.A_TODO) -> void:
 	if mojada:
 		return
-	if katana.atacando() or aturdida() or moscas.comiendo() or not seda.alcanza(SedaArana.TELARANA) or not telarana.tirar(destino):
+	if katana.atacando() or aturdida() or moscas.comiendo() or not seda.alcanza(SedaArana.TELARANA) or not telarana.tirar(destino, capas):
 		return
 	seda.gastar(SedaArana.TELARANA)
 	desvio.bajar()
@@ -1540,30 +1540,55 @@ func tirar_telarana(destino: Vector3) -> void:
 	patas.cabecear()
 
 
-## A dónde va la telaraña. Con la cámara que sigue a la araña, hacia la mira del centro de la pantalla,
-## con el mouse o con el mando (la palanca derecha mueve la cámara). Si justo ahí no engancharía,
-## prueba un poco alrededor de la mira y se queda con lo más cercano que sí.
+## Tira a donde está la mira. Si ahí hay pared o techo, un jefe que quede en el medio no la ataja.
+func tirar_a_la_mira() -> void:
+	var a := _apuntado()
+	tirar_telarana(a.position, _capas_de(a))
+
+
+## Si una telaraña tirada ahora a la mira engancharía en algo.
+func mira_engancha() -> bool:
+	return _engancharia(_apuntado())
+
+
+func _engancharia(a: Dictionary) -> bool:
+	return telarana.llega(a.position, _capas_de(a))
+
+
+func _capas_de(a: Dictionary) -> int:
+	return TelaranaArana.A_TODO if Terrario.es_enemigo(a.collider) else TelaranaArana.AL_ESCENARIO
+
+
 func _punto_apuntado() -> Vector3:
+	return _apuntado().position
+
+
+## A dónde va la telaraña ("position") y qué hay ahí ("collider"). Con la cámara que sigue a la araña, hacia la
+## mira del centro de la pantalla, con el mouse o con el mando (la palanca derecha mueve la cámara). Si justo ahí
+## no engancharía, prueba un poco alrededor de la mira y se queda con lo más cercano que sí.
+func _apuntado() -> Dictionary:
 	var terrario := get_tree().get_first_node_in_group("terrario") as Terrario
 	var cam := get_viewport().get_camera_3d()
 	if not terrario or not cam:
-		return global_position + global_basis * Vector3(0, 6, 8)
+		return {"position": global_position + global_basis * Vector3(0, 6, 8), "collider": null}
 	var sigue := cam is CamaraArana and (cam as CamaraArana).siguiendo
 	if not sigue and not _con_mando:  # vista del terrario entero: donde está la flecha
 		var flecha := get_viewport().get_mouse_position()
-		return terrario.punto_apuntado(cam.project_ray_origin(flecha), cam.project_ray_normal(flecha))
+		return terrario.apuntado(cam.project_ray_origin(flecha), cam.project_ray_normal(flecha))
 	var pantalla := get_viewport().get_visible_rect().size
 	var mira := pantalla * CamaraArana.MIRA
-	var punto := terrario.punto_apuntado(cam.project_ray_origin(mira), cam.project_ray_normal(mira))
-	if telarana.llega(punto):
-		return punto
+	var ahi := terrario.apuntado(cam.project_ray_origin(mira), cam.project_ray_normal(mira))
+	if _engancharia(ahi):
+		return ahi
 	for radio: float in AYUDA_MIRA:
 		for i in 8:
 			var otro := mira + Vector2.from_angle(TAU * i / 8.0) * radio * pantalla.y
-			var p := terrario.punto_apuntado(cam.project_ray_origin(otro), cam.project_ray_normal(otro))
-			if telarana.llega(p):
-				return p
-	return punto
+			var a := terrario.apuntado(cam.project_ray_origin(otro), cam.project_ray_normal(otro))
+			if ahi.collider and _capas_de(a) != _capas_de(ahi):
+				continue  # la ayuda no cambia la pared por el jefe, ni al revés
+			if _engancharia(a):
+				return a
+	return ahi
 
 
 func _input(evento: InputEvent) -> void:
@@ -1627,7 +1652,7 @@ func _leer_controles() -> void:
 	if Input.is_action_just_pressed("desviar"):
 		desvio.pedir()
 	if Input.is_action_just_pressed("telarana"):
-		tirar_telarana(_punto_apuntado())
+		tirar_a_la_mira()
 	corriendo = mantiene or Input.is_action_pressed("correr")
 	direccion = e.rotated(-_frente(cam)) if cam else e
 
