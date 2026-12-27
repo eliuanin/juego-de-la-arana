@@ -143,19 +143,25 @@ func _farolazo() -> void:
 	_ver("con farol, soltado apenas se llena es el cargado de siempre", _danos() == [60.0], _danos())
 
 	await _ubicar(muneco, Vector3(6, 0, 0))
+	await _esperar(120)
+	_ver("en descanso la argolla queda donde el poste entrega el farol", arana.farol._cola.punta().distance_to(arana.lugar_farol().origin) < 0.5, arana.farol._cola.to_local(arana.farol._cola.punta()))
 	k.atacar()
 	k.apretado = true
 	await _esperar(240)
 	_ver("aguantado un poco más, junta el farol atrás y crece", k.cargando and k.golpe == KatanaArana.FAROLAZO and arana.farol.va == FarolArana.Va.JUNTA and arana.farol.tamano() > FarolArana.CHICO * 1.4, arana.farol.tamano())
+	var atras := arana.to_local(arana.farol._nudo)
+	_ver("lo espera atrás de ella, con la cola para ese lado", atras.z < -0.8 and arana.to_local(arana.farol._cola.punta()).z < -1.0, atras)
 	_ver("y gasta lo mismo", absf(arana.estamina.actual - 75.0) < 1.0, arana.estamina.actual)
 	_ver("cargando no pega ni quema", golpes.is_empty() and get_nodes_in_group("fuego_farol").is_empty(), _danos())
 	k.apretado = false
-	await _esperar(90)
+	await _esperar(24 + 26)
+	_ver("barre de la cola, no de la katana: la cadena sale de la argolla y llega al farol", arana.farol._cadena._puntos[0].distance_to(arana.farol._cola.punta()) < 0.3 and arana.farol._cadena._puntos[-1].distance_to(arana.farol._nudo) < 0.01 and k.filo.punta().distance_to(arana.farol._cola.punta()) > 0.5)
+	await _esperar(40)
 	_ver("al soltar le pega a 6 metros, una vez", _danos().count(GOLPE) == 1, _danos())
 	_hoz()
 	await _esperar(520)
 	_ver("el fuego lo quema cuatro veces aunque pise varias manchas, y se apaga", _suma() == 90.0 and get_nodes_in_group("fuego_farol").is_empty(), _danos())
-	_ver("el farol vuelve a la caña, chico", arana.farol.va == FarolArana.Va.COLGADO and is_equal_approx(arana.farol.tamano(), FarolArana.CHICO) and not k.atacando())
+	_ver("el farol vuelve a colgar de la cola, chico", arana.farol.va == FarolArana.Va.COLGADO and is_equal_approx(arana.farol.tamano(), FarolArana.CHICO) and not k.atacando())
 
 	await _ubicar(muneco, Vector3(2.6, 0, 0))
 	await _apretar(800)

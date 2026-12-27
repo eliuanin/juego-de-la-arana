@@ -45,7 +45,7 @@ var sombrero: SombreroArana
 var tambor: TamborArana
 ## Las garras fantasma de la mantis, si las lleva en la espalda. Tampoco van con las otras dos.
 var garras: GarrasArana
-## El farol del gekko, si lo lleva colgado de una caña en el lomo. Va solo, como las otras tres.
+## El farol del gekko, si lo lleva encadenado a la cola de él, atada en el lomo. Va solo, como las otras tres.
 var farol: FarolArana
 
 ## Frenar y doblar cortan más rápido que arrancar: así al soltar la tecla se queda donde uno quiere.

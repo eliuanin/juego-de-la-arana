@@ -1,16 +1,15 @@
 class_name FarolArana
 extends BoneAttachment3D
-## El farol del gekko, colgado de una caña de bambú atada al lomo de la araña. Mientras anda se hamaca y alumbra un poco.
-## Cargando crece la llama; después se descuelga, queda atrás atado con un hilo de seda a la punta de la katana, y barre al ras
-## dejando una hoz de fuego en el aire.
+## El farol del gekko, encadenado a la cola de él, que la araña lleva atada en el lomo (cola_farol.gd). Mientras anda se hamaca y
+## alumbra un poco. Cargando crece la llama; después la cola lo echa para atrás, y al soltar barre al ras dejando una hoz de
+## fuego en el aire. La cadena es la misma del gekko (cadena_gekko.gd), más chica.
 ## Es solo dibujo: el daño es combate/farolazo.gd, y los tiempos, el golpe FAROLAZO de arana/katana.gd.
 ## Los modelos salen de terrario/fuentes/trofeos/gekko.py.
 
 const MODELO := preload("res://trofeos/farol.glb")
-const CANA := preload("res://trofeos/cana_farol.glb")
 const PINTURA := preload("res://jefes/gekko/gekko_gekko_puesto.jpg")
-## La punta de la caña, con los ejes de la araña. Está también en gekko.py (PUNTA_CANA).
-const PUNTA := Vector3(0, 2.70, -2.55)
+## Dónde queda la argolla de la cola en descanso, con los ejes de la araña.
+const PUNTA := Vector3(0, 2.32, -2.95)
 ## Tamaños, sobre el del gekko: colgado, y en el ataque. Y qué tan rápido crece y se achica (por segundo).
 const CHICO := 0.44
 const GRANDE := 0.78
@@ -19,8 +18,8 @@ const SE_ACHICA := 1.0
 ## Del nudo al medio del farol, y al fondo, en su tamaño.
 const MEDIO := 1.05
 const FONDO := 1.75
-## Colgado: qué tan largo es el hilo, cuánto pesa, cuánto se frena y hasta qué ángulo se hamaca.
-const HILO := 0.10
+## Colgado: cuánta cadena hay, cuánto pesa, cuánto se frena y hasta qué ángulo se hamaca.
+const CADENA := 0.50
 const CAIDA := 32.0
 const ROCE := 3.0
 const HAMACA := 0.55
@@ -46,7 +45,8 @@ var va := Va.COLGADO
 var _suelto: Node3D
 var _papel: StandardMaterial3D
 var _luz: OmniLight3D
-var _hilo := MeshInstance3D.new()
+var _cola: ColaFarol
+var _cadena := CadenaGekko.new()
 var _llamas := CPUParticles3D.new()
 var _tamano := CHICO
 var _llama := 0.0
@@ -100,11 +100,10 @@ static func poner(esqueleto: Skeleton3D) -> FarolArana:
 	var f := FarolArana.new()
 	f.name = "Farol"
 	f.bone_name = "abdomen"
+	f._cola = ColaFarol.new()
+	f._cola.transform = esqueleto.get_bone_global_rest(esqueleto.find_bone("abdomen")).affine_inverse()
+	f.add_child(f._cola)
 	esqueleto.add_child(f)
-	var cana: Node3D = CANA.instantiate()
-	EstiloMundo.vestir(cana)
-	cana.transform = esqueleto.get_bone_global_rest(esqueleto.find_bone("abdomen")).affine_inverse()
-	f.add_child(cana)
 	return f
 
 
@@ -114,16 +113,9 @@ func _ready() -> void:
 	add_child(_suelto)
 	_luz = _suelto.get_node("luz")
 	_papel = (_suelto.get_child(0).get_node("papel") as MeshInstance3D).get_surface_override_material(0)
-	var tubo := CylinderMesh.new()
-	tubo.top_radius = 0.028
-	tubo.bottom_radius = 0.028
-	tubo.height = 1.0
-	tubo.radial_segments = 6
-	_hilo.mesh = tubo
-	_hilo.material_override = EstiloMundo.material("seda")
-	_hilo.top_level = true
-	_hilo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_hilo)
+	_cadena.escala = ColaFarol.TAMANO
+	_cadena.armar(_cola.huesos)
+	add_child(_cadena)
 	_armar_llamas()
 	var hoz := MeshInstance3D.new()
 	hoz.mesh = _dibujo
@@ -181,12 +173,11 @@ func _armar_llamas() -> void:
 	add_child(_llamas)
 
 
-## La araña murió: se corta el hilo, cae y se apaga.
+## La araña murió: la cola se afloja, el farol cae y se apaga.
 func apagar() -> void:
 	_cambiar(Va.APAGADO)
 	_baja = 0.0
 	_cae_a = Farolazo.piso(arana, _nudo).y if is_instance_valid(arana) and _nudo.is_finite() else 0.0
-	Sonidos.tocar(self, "tela_tira", -4.0, 0.7)
 
 
 func tamano() -> float:
@@ -206,20 +197,21 @@ func _process(delta: float) -> void:
 	_t += delta
 	_cambio += delta
 	var k := arana.katana
-	var punta := arana.lugar_farol().origin
+	_mirar_estado(k)
+	_mover_cola(delta, k)
+	var punta := _cola.punta()
 	if not _nudo.is_finite() or (va == Va.COLGADO and _nudo.distance_to(punta) > 4.0):  # recién puesto, o cambió de lugar de golpe
 		_aquietar(punta)
-	_mirar_estado(k)
 	match va:
 		Va.COLGADO:
 			_colgar(delta, punta)
 		Va.JUNTA:
-			_juntar(k)
+			_juntar(k, punta)
 		Va.BARRE:
-			_barrer(k)
+			_barrer(k, punta)
 		Va.VUELVE:
 			var s := smoothstep(0.0, 1.0, _cambio / VUELVE)
-			_nudo = _desde.lerp(punta + Vector3.DOWN * HILO, s) + Vector3.UP * sin(s * PI) * 1.2
+			_nudo = _desde.lerp(punta + Vector3.DOWN * CADENA, s) + Vector3.UP * sin(s * PI) * 1.2
 			_cuelga = _colgaba.slerp(Vector3.DOWN, s) if _colgaba.dot(Vector3.DOWN) > -0.99 else Vector3.DOWN
 			if s >= 1.0:
 				_aquietar(punta)
@@ -227,7 +219,8 @@ func _process(delta: float) -> void:
 		Va.APAGADO:
 			_desplomarse(delta)
 	_crecer(delta, k)
-	_poner(k, punta)
+	_poner(k)
+	_cadena.pasar(delta, punta, _nudo)
 	_dibujar_estela()
 
 
@@ -250,9 +243,20 @@ func _desde_que_barrio(k: KatanaArana) -> float:
 	return k.momento() - g.prep - g.corte
 
 
-## Un péndulo: el peso está en el medio del farol, y lo arrastra la punta de la caña.
+func _mover_cola(delta: float, k: KatanaArana) -> void:
+	match va:
+		Va.JUNTA:
+			_cola.apuntar(k.farol_lugar, false)
+		Va.BARRE:
+			_cola.apuntar(k.farol_lugar, _desde_que_barrio(k) < 0.0)
+		Va.APAGADO:
+			_cola.aflojar()
+	_cola.pasar(delta, arana)
+
+
+## Un péndulo: el peso está en el medio del farol, y lo arrastra la punta de la cola.
 func _colgar(delta: float, punta: Vector3) -> void:
-	var largo := HILO + MEDIO * _tamano
+	var largo := CADENA + MEDIO * _tamano
 	var pasos := maxi(ceili(delta * 120.0), 1)
 	var dt := delta / pasos
 	for i in pasos:
@@ -266,28 +270,28 @@ func _colgar(delta: float, punta: Vector3) -> void:
 		hacia = Vector3.DOWN.rotated(eje.normalized() if eje.length() > 0.001 else Vector3.RIGHT, HAMACA)
 		_peso = punta + hacia * largo
 	_cuelga = hacia
-	_nudo = punta + hacia * HILO
+	_nudo = punta + hacia * CADENA
 
 
 ## Quieto, colgando derecho.
 func _aquietar(punta: Vector3) -> void:
 	_cuelga = Vector3.DOWN
-	_nudo = punta + Vector3.DOWN * HILO
-	_peso = punta + Vector3.DOWN * (HILO + MEDIO * _tamano)
+	_nudo = punta + Vector3.DOWN * CADENA
+	_peso = punta + Vector3.DOWN * (CADENA + MEDIO * _tamano)
 	_antes = _peso
 
 
-## Atrás y al costado, tironeando del hilo, listo para barrer.
-func _juntar(k: KatanaArana) -> void:
+## Atrás y al costado, tironeando de la cadena, listo para barrer.
+func _juntar(k: KatanaArana, punta: Vector3) -> void:
 	var s := smoothstep(0.0, 1.0, _cambio / SALE)
-	var tira := (k.farol_lugar - k.filo.punta()).normalized()
+	var tira := (k.farol_lugar - punta).normalized()
 	var medio := k.farol_lugar + Vector3(sin(_t * 9.0), 0.8 * sin(_t * 13.0), cos(_t * 11.0)) * 0.10
 	_cuelga = _colgaba.lerp(tira, s).normalized()
 	_nudo = _desde.lerp(medio - tira * MEDIO * _tamano, s)
 
 
-func _barrer(k: KatanaArana) -> void:
-	_cuelga = (k.farol_lugar - k.filo.punta()).normalized()
+func _barrer(k: KatanaArana, punta: Vector3) -> void:
+	_cuelga = (k.farol_lugar - punta).normalized()
 	_nudo = k.farol_lugar - _cuelga * MEDIO * _tamano
 	if _desde_que_barrio(k) <= 0.0:
 		_estela.push_front([k.farol_lugar, _t])
@@ -342,7 +346,7 @@ func _crecer(delta: float, k: KatanaArana) -> void:
 	_llama = lerpf(_llama, arde, 1.0 - exp(-(14.0 if arde >= 0.0 else 3.0) * delta))
 
 
-func _poner(k: KatanaArana, punta: Vector3) -> void:
+func _poner(k: KatanaArana) -> void:
 	var y := -_cuelga
 	var x := y.cross(arana.global_basis.z)
 	x = x.normalized() if x.length() > 0.05 else y.cross(arana.global_basis.x).normalized()
@@ -353,13 +357,3 @@ func _poner(k: KatanaArana, punta: Vector3) -> void:
 	_luz.visible = _llama > -0.97
 	_llamas.global_position = _nudo + _cuelga * MEDIO * _tamano
 	_llamas.emitting = va == Va.JUNTA or va == Va.BARRE and _desde_que_barrio(k) < 0.0
-	# el hilo: de la caña, o de la punta de la katana. Al volver lo recoge la caña
-	var de := punta
-	if va in [Va.JUNTA, Va.BARRE]:
-		de = punta.lerp(k.filo.punta(), smoothstep(0.0, 1.0, _cambio / SALE) if va == Va.JUNTA else 1.0)
-	var d := _nudo - de
-	_hilo.visible = va != Va.APAGADO and d.length() > 0.02
-	if _hilo.visible:
-		var eje := d.normalized()
-		var lado := eje.cross(Vector3.RIGHT if absf(eje.x) < 0.9 else Vector3.BACK).normalized()
-		_hilo.global_transform = Transform3D(Basis(lado, eje * d.length(), lado.cross(eje)), (de + _nudo) * 0.5)
