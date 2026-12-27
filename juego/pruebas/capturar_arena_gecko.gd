@@ -4,11 +4,11 @@ extends SceneTree
 
 ## nombre, la araña, el jefe (lugar, normal de donde pisa y para dónde mira), la cámara, a dónde mira y cuánto se cerró la noche
 const VISTAS := [
-	["1_ventana", Vector3(-3, 0, 6), Vector3(4, 0, -11), Vector3.UP, Vector3(-1, 0, 1.6), Vector3(-7.5, 3.0, 14), Vector3(1.0, 6.8, -12), 0.0],
-	["2_lista", Vector3(6, 0, 3), Vector3(29, 7, -11), Vector3.LEFT, Vector3(0, -1, 0.5), Vector3(-4, 4.5, 8), Vector3(29, 7.4, -2), 0.0],
-	["3_noches", Vector3(-10, 0, -2), Vector3(-29, 8, 5), Vector3.RIGHT, Vector3(0, -1, -0.6), Vector3(5, 5, -8), Vector3(-29, 7.4, 1), 0.0],
+	["1_ventana", Vector3(-3, 0, 6), Vector3(4, 0, -11), Vector3.UP, Vector3(-1, 0, 1.6), Vector3(-7.5, 3.0, 14), Vector3(1.0, 5.4, -12), 0.0],
+	["2_lista", Vector3(6, 0, 3), Vector3(29, 7, -11), Vector3.LEFT, Vector3(0, -1, 0.5), Vector3(-4, 4.5, 8), Vector3(29, 6, -2), 0.0],
+	["3_noches", Vector3(-10, 0, -2), Vector3(-29, 8, 5), Vector3.RIGHT, Vector3(0, -1, -0.6), Vector3(5, 5, -8), Vector3(-29, 6, 1), 0.0],
 	["4_puerta", Vector3(2, 0, 2), Vector3(-5, 0, 9), Vector3.UP, Vector3(1, 0, -1), Vector3(5, 4.0, -11), Vector3(-1, 6.0, 19), 0.0],
-	["5_techo", Vector3(4, 0, 4), Vector3(-3, 16, -3), Vector3.DOWN, Vector3(1, 0, 1), Vector3(9, 2.0, 13), Vector3(-4, 11.5, -7), 0.0],
+	["5_techo", Vector3(4, 0, 4), Vector3(-3, 13, -3), Vector3.DOWN, Vector3(1, 0, 1), Vector3(9, 2.0, 13), Vector3(-4, 9.5, -7), 0.0],
 	["6_a_oscuras", Vector3(-5, 0, 5), Vector3(1.5, 0, -12), Vector3.UP, Vector3(-0.7, 0, 1.6), Vector3(-9, 4.0, 13), Vector3(1.5, 4.4, -10), 1.0],
 	["7_armaduras", Vector3(-19, 0, -9), Vector3(6, 0, -2), Vector3.UP, Vector3(-1, 0, 0), Vector3(-20.0, 4.2, -14.5), Vector3(-27.6, 2.9, -21.6), 0.0],
 	["8_lanzas", Vector3(19, 0, -8), Vector3(-6, 0, -2), Vector3.UP, Vector3(1, 0, 0), Vector3(18.5, 4.6, -12.5), Vector3(27.6, 5.4, -21.6), 0.0],

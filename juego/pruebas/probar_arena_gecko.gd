@@ -39,7 +39,7 @@ func _probar() -> void:
 	gecko.position = Vector3(0, 0, 60)
 	var zona := Terrario.INTERIOR
 	var arena: ArenaGuardia = e.get_node("Terrario")
-	_ver("mide lo que la pelea necesita", zona.size.is_equal_approx(Vector3(58, 16, 46)), zona)
+	_ver("mide lo que la pelea necesita", zona.size.is_equal_approx(Vector3(58, 13, 46)), zona)
 
 	# Rayos corridos del centro justo, donde se juntan los triángulos y un rayo puede pasar entre los dos
 	var estorba := []
@@ -48,7 +48,7 @@ func _probar() -> void:
 			var p := Vector3(x + 0.1, 7.3, z + 0.2)
 			if absf(_toca(p, Vector3.DOWN).y) > 0.01 or absf(_toca(p, Vector3.UP).y - zona.end.y) > 0.01:
 				estorba.append(p)
-	for y in range(2, 14):
+	for y in range(2, int(zona.end.y)):
 		for x in range(-24, 25):
 			for lado: float in [-1.0, 1.0]:
 				if absf(absf(_toca(Vector3(x + 0.1, y + 0.2, 0), Vector3.BACK * lado).z) - zona.end.z) > 0.01:

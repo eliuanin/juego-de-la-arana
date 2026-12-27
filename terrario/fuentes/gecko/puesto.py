@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 from adornos import *
 from adornos import lerp, giro_y, bola, torno, soga
 MX, MZ = 29., 23.                                     # medio ancho y medio fondo de la pecera
-ALTO, ZOC, DIN = 16., 2.2, 10.2                       # alto del vidrio, de la tabla de abajo y del dintel
+ALTO, ZOC, DIN = 13., 2.0, 8.6                        # alto del vidrio, de la tabla de abajo y del dintel
 def guardar(m, n, *a, **k): m.guardar(SALIDA+'/'+n, *a, **k)
 def bloque(a, b): return np.array([(x, y, z) for x in (a[0], b[0]) for y in (a[1], b[1]) for z in (a[2], b[2])], float)
 def cuadro(m, x0, x1, y0, y1, z, mat, uv=(0, 0, 1, 1)):
@@ -43,7 +43,7 @@ def hoja(m, a, b, z, cual, ink=True):
     for y in (ZOC, DIN-.14): m.caja((a+.2, y-.12, z-.05), (b-.2, y+.12, z+.16), 'reja_guardia', bis=.03)
     for k in range(1, 4): x = lerp(a+.3, b-.3, k/4); cuadro(m, x-.055, x+.055, ZOC, DIN, z+.07, 'reja_fina')
     for k in range(1, 8): y = lerp(ZOC, DIN-.2, k/8); cuadro(m, a+.2, b-.2, y-.055, y+.055, z+.06, 'reja_fina')
-    m.tubo([(b-.62, 5.2, z+.10), (b-.62, 6.0, z+.10)], lambda i, w: .13, 'hierro_guardia', 6, cerrar=(True, True))
+    m.tubo([(b-.62, 4.4, z+.10), (b-.62, 5.2, z+.10)], lambda i, w: .13, 'hierro_guardia', 6, cerrar=(True, True))
 def fila(m, a, b, cuales, sem):
     """hojas de papel de a hasta b, en dos rieles"""
     n = len(cuales)
@@ -54,10 +54,10 @@ def numero(m, x, y, h, n):
 def tachas(m, x, y, z, r=.17): m.sumar([(x+r*cos(a), y+r*sin(a), z) for a in np.arange(6)*pi/3]+[(x, y, z+.10)], [(i, (i+1) % 6, 6) for i in range(6)], 'laton')
 
 
-RED = 4.5; CY = 7.4                                    # la ventana redonda: radio y altura del centro
+RED = 4.2; CY = 6.0                                    # la ventana redonda: radio y altura del centro
 def pared_fondo():
     """el puesto: la ventana redonda por donde mira la puerta de la casa, y puertas de papel a los costados"""
-    m = Malla(); L, W, TOPE = 2*MX, 7.2, 13.; armazon(m, L, (-MX+.42, -W, W, MX-.42), [(-W, W)]); m.caja((-W-.7, TOPE, -.92), (W+.7, TOPE+.55, -.02), 'viga_guardia', 9.)
+    m = Malla(); L, W, TOPE = 2*MX, 7.2, 10.8; armazon(m, L, (-MX+.42, -W, W, MX-.42), [(-W, W)]); m.caja((-W-.7, TOPE, -.92), (W+.7, TOPE+.55, -.02), 'viga_guardia', 9.)
     for l in (-W, W): m.caja((l-.42, DIN+.9, -.92), (l+.42, TOPE+.1, -.02), 'viga_guardia', 9., .08)
     n = 72; A = np.linspace(0, 2*pi, n, endpoint=False)+pi/n; V, UV = [], []           # el revoque, con el agujero
     for a in A:
@@ -73,30 +73,30 @@ def pared_fondo():
     for a in np.arange(8)*pi/4+pi/8: rombo(m, (RED+.14)*cos(a), CY+(RED+.14)*sin(a), -.02, .24)
     for x in (-1.75, 1.75): h = (RED**2-x*x)**.5; m.caja((x-.10, CY-h, -.70), (x+.10, CY+h, -.52), 'reja_guardia', bis=.03)
     h = (RED**2-2.6**2)**.5; m.caja((-h, CY-2.6-.10, -.68), (h, CY-2.6+.10, -.50), 'reja_guardia', bis=.03)
-    m.caja((-3.6, 1.75, -.32), (3.6, 2.15, -.02), 'tabla_guardia', 7., .05)              # el estante donde apoya el menton, gastado
-    for x in (-2.9, 2.9): m.caja((x-.16, .5, -.32), (x+.16, 1.75, -.06), 'viga_guardia', 9.)
+    m.caja((-3.6, 1.0, -.32), (3.6, 1.4, -.02), 'tabla_guardia', 7., .05)              # el estante donde apoya el menton, gastado
+    for x in (-2.9, 2.9): m.caja((x-.16, .5, -.32), (x+.16, 1.0, -.06), 'viga_guardia', 9.)
     fila(m, -MX+.84, -W-.42, (0, 4, 1, 2, 5), 3); fila(m, W+.42, MX-.84, (7, 3, 0, 5, 6), 5); guardar(m, 'pared_fondo')
 
 
 def pared_frente():
     """la puerta grande, trancada por dentro, con sus fajas de hierro; a los costados, las banderas del castillo"""
     m = Malla(); L, W = 2*MX, 8.; armazon(m, L, (-MX+.42, -W, W, MX-.42), [(-W, W)])
-    for l in (-W, W): m.caja((l-.42, DIN+.9, -.92), (l+.42, 13.5, -.02), 'viga_guardia', 9., .08)
-    m.caja((-W-.9, 12.2, -.92), (W+.9, 13.4, -.02), 'viga_guardia', 9.); m.caja((-W+.4, DIN+.4, -.9), (W-.4, 12.3, -.4), 'tabla_guardia', 7.)
+    for l in (-W, W): m.caja((l-.42, DIN+.9, -.92), (l+.42, 11.3, -.02), 'viga_guardia', 9., .08)
+    m.caja((-W-.9, 10.2, -.92), (W+.9, 11.2, -.02), 'viga_guardia', 9.); m.caja((-W+.4, DIN+.4, -.9), (W-.4, 10.3, -.4), 'tabla_guardia', 7.)
     for s in (-1, 1):
-        for i in range(4): a, b = sorted((s*(.06+i*1.86), s*(.06+(i+1)*1.86-.05))); m.caja((a, .4, -.86), (b, 12.2, -.62-.03*(i % 2)), 'tabla_guardia', 7., .05)
-        for y in (1.7, 4.3, 8.9, 11.2):
+        for i in range(4): a, b = sorted((s*(.06+i*1.86), s*(.06+(i+1)*1.86-.05))); m.caja((a, .4, -.86), (b, 10.2, -.62-.03*(i % 2)), 'tabla_guardia', 7., .05)
+        for y in (1.4, 3.5, 7.3, 9.3):
             m.caja((s*.2, y-.34, -.62), (s*7.5, y+.34, -.50), 'hierro_guardia', bis=.03)
             for x in (.7, 2.0, 3.3, 4.6, 5.9, 7.1): tachas(m, s*x, y, -.50)
-        for x in (2.3, 5.7): m.caja((s*x-.34, 5.5, -.60), (s*x+.34, 7.7, -.44), 'hierro_guardia', bis=.04); m.caja((s*x-.46, 5.7, -.46), (s*x+.46, 6.0, -.03), 'hierro_guardia', bis=.04); m.caja((s*x-.46, 7.2, -.46), (s*x+.46, 7.5, -.03), 'hierro_guardia', bis=.04)
-    m.caja((-7.3, 6.0, -.44), (7.3, 7.2, -.05), 'tranca', 9., .08)                       # la tranca
+        for x in (2.3, 5.7): m.caja((s*x-.34, 4.4, -.60), (s*x+.34, 6.6, -.44), 'hierro_guardia', bis=.04); m.caja((s*x-.46, 4.6, -.46), (s*x+.46, 4.9, -.03), 'hierro_guardia', bis=.04); m.caja((s*x-.46, 6.1, -.46), (s*x+.46, 6.4, -.03), 'hierro_guardia', bis=.04)
+    m.caja((-7.3, 4.9, -.44), (7.3, 6.1, -.05), 'tranca', 9., .08)                       # la tranca
     for x, g in ((-1.2, .05), (.9, -.09)):                                               # papeles pegados para que no entre nada
-        V = [(x+u*cos(g)-v*sin(g), 9.9+u*sin(g)+v*cos(g), -.47) for u, v in ((-.42, -1.5), (.42, -1.5), (.42, 1.2), (-.42, 1.2))]; m.sumar(V, [(0, 1, 2, 3)], 'papel')
-        for v in (.8, .3, -.2, -.7, -1.1): w = .24 if v != .3 else .32; m.sumar([(x+u*cos(g)-(v+q)*sin(g), 9.9+u*sin(g)+(v+q)*cos(g), -.455) for u, q in ((-w, -.07), (w, -.10), (w, .06), (-w, .09))], [(0, 1, 2, 3)], 'faja_oscura')
+        V = [(x+u*cos(g)-v*sin(g), 8.2+u*sin(g)+v*cos(g), -.47) for u, v in ((-.42, -1.5), (.42, -1.5), (.42, 1.2), (-.42, 1.2))]; m.sumar(V, [(0, 1, 2, 3)], 'papel')
+        for v in (.8, .3, -.2, -.7, -1.1): w = .24 if v != .3 else .32; m.sumar([(x+u*cos(g)-(v+q)*sin(g), 8.2+u*sin(g)+(v+q)*cos(g), -.455) for u, q in ((-w, -.07), (w, -.10), (w, .06), (-w, .09))], [(0, 1, 2, 3)], 'faja_oscura')
     for s in (-1, 1):
         a, b = (-MX+.84, -W-.42) if s < 0 else (W+.42, MX-.84); fila(m, a, b, (1, 0, 6, 7, 4) if s < 0 else (2, 4, 3, 0, 1), 11+s)
-        c = (a+b)/2; tela(m, c, 1.55, 9.75, 1.5, 60+s, -.10)
-        m.tubo([(c-1.95, 9.85, -.16), (c+1.95, 9.85, -.16)], lambda i, w: .12, 'laton', 8, cerrar=(True, True))
+        c = (a+b)/2; tela(m, c, 1.35, 8.15, 1.3, 60+s, -.10)
+        m.tubo([(c-1.75, 8.25, -.16), (c+1.75, 8.25, -.16)], lambda i, w: .12, 'laton', 8, cerrar=(True, True))
     guardar(m, 'pared_frente')
 def tela(m, x, w, arriba, abajo, sem, z=-.12):
     """bandera colgada contra la pared, con el borde de abajo comido"""
@@ -117,17 +117,17 @@ def pared_izquierda():
 def pared_derecha():
     """pasar lista: una tablita por soldado, todas dadas vuelta menos la suya. Abajo, las lanzas que nadie vino a buscar"""
     m = Malla(); L, W = 2*MZ, 8.6; armazon(m, L, (-MZ+.42, -W, W, MZ-.42))
-    m.caja((-W+.42, .4, -.90), (W-.42, DIN, -.62), 'tabla_guardia', 7., .03); cuadro(m, -7.6, 7.6, 3.05, 9.75, -.46, 'placas', (0, 0, 1, 1))
-    for a, b in (((-7.9, 9.7, -.62), (7.9, 10.05, -.20)), ((-7.9, 2.75, -.62), (7.9, 3.1, -.20)), ((-7.9, 2.75, -.62), (-7.55, 10.05, -.22)), ((7.55, 2.75, -.62), (7.9, 10.05, -.22))): m.caja(a, b, 'viga_guardia', 9., .06)
+    m.caja((-W+.42, .4, -.90), (W-.42, DIN, -.62), 'tabla_guardia', 7., .03); cuadro(m, -7.6, 7.6, 2.6, 8.1, -.46, 'placas', (0, 0, 1, 1))
+    for a, b in (((-7.9, 8.05, -.62), (7.9, 8.4, -.20)), ((-7.9, 2.3, -.62), (7.9, 2.65, -.20)), ((-7.9, 2.3, -.62), (-7.55, 8.4, -.22)), ((7.55, 2.3, -.62), (7.9, 8.4, -.22))): m.caja(a, b, 'viga_guardia', 9., .06)
     for x in (-7.7, 7.7):
-        for y in (2.93, 9.87): rombo(m, x, y, -.12, .22)
-    for i, y in enumerate((.95, 1.95)):                                                  # lanzas acostadas en sus ganchos
+        for y in (2.48, 8.22): rombo(m, x, y, -.12, .22)
+    for i, y in enumerate((.85, 1.65)):                                                  # lanzas acostadas en sus ganchos
         s = 1 if i else -1; m.tubo([(-7.0*s, y, -.30), (5.4*s, y, -.30)], lambda i, w: .13, 'laca_oscura', 7, cerrar=(True, True)); m.tubo([(5.3*s, y, -.30), (5.8*s, y, -.30)], lambda i, w: .18, 'laton', 7, cerrar=(True, True))
         m.sumar([(5.8*s, y-.16, -.28), (5.8*s, y+.16, -.28), (7.2*s, y+.22, -.28), (7.8*s, y, -.28), (7.2*s, y-.10, -.28)], [(0, 1, 2, 3, 4)[::-s]], 'acero')
         for x in (-4.5, 0, 4.0): m.caja((x-.14, y-.32, -.62), (x+.14, y-.12, -.10), 'hierro_guardia', bis=.03); m.caja((x-.14, y-.2, -.20), (x+.14, y+.14, -.08), 'hierro_guardia', bis=.03)
-    m.caja((3.6, 12.3, -.78), (6.6, 14.1, -.45), 'negro_laca', bis=.12); cuadro(m, 3.95, 6.25, 12.65, 13.75, -.44, 'pantalla')      # el termometro pegado al vidrio
-    for i, n in enumerate('24'): numero(m, 4.35+i*.72, 13.2, .42, n)
-    m.caja((5.72, 13.42, -.44), (5.90, 13.58, -.42), 'negro', bis=0)
+    m.caja((3.6, 9.8, -.78), (6.6, 11.6, -.45), 'negro_laca', bis=.12); cuadro(m, 3.95, 6.25, 10.15, 11.25, -.44, 'pantalla')      # el termometro pegado al vidrio
+    for i, n in enumerate('24'): numero(m, 4.35+i*.72, 10.7, .42, n)
+    m.caja((5.72, 10.92, -.44), (5.90, 11.08, -.42), 'negro', bis=0)
     fila(m, -MZ+.84, -W-.42, (4, 7, 0), 33); fila(m, W+.42, MZ-.84, (0, 2, 5), 35); guardar(m, 'pared_derecha')
 
 
@@ -197,7 +197,7 @@ def rincon_lanzas():
     for y in (2.6, 6.2): m.caja((.05, y, 1.15), (3.6, y+.3, 1.5), 'viga_guardia', 9.)
     for x in (.12, 3.4): m.caja((x-.10, .2, 1.1), (x+.22, 7.2, 1.55), 'viga_guardia', 9.)
     for i, x in enumerate((.62, 1.17, 1.72, 2.27, 2.82)):
-        roto = i in (1, 3); al = (4.6, 5.5)[i//2] if roto else k.uniform(10.2, 11.4); z = .86; m.tubo([(x, .3, z), (x+.02, al*.5, z), (x, al, z)], lambda i, w: .11, 'laca_oscura' if i % 2 == 0 else 'negro_laca', 7, cerrar=(True, True))
+        roto = i in (1, 3); al = (4.6, 5.5)[i//2] if roto else k.uniform(8.2, 9.3); z = .86; m.tubo([(x, .3, z), (x+.02, al*.5, z), (x, al, z)], lambda i, w: .11, 'laca_oscura' if i % 2 == 0 else 'negro_laca', 7, cerrar=(True, True))
         if roto:
             for g in range(4): a = g*1.6; m.sumar([(x+.10*cos(a), al-.05, z+.10*sin(a)), (x+.10*cos(a+1.4), al-.05, z+.10*sin(a+1.4)), (x+.05*cos(a), al+k.uniform(.25, .6), z+.05*sin(a))], [(0, 1, 2)], 'carne_madera')
         else:
