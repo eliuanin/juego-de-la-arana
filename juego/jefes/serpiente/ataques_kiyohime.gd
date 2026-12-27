@@ -39,7 +39,7 @@ const FASE1 := {
 }
 
 ## La fase 2, suelta. "cinta": una punta del obi. "embestida": la cabeza a ras, con todo el cuerpo atrás. "cuerpo": el tramo que
-## le pasó al lado le pega de costado. "barre": la cabeza a ras, de un lado al otro. "campana": se la tira con el obi.
+## le pasó al lado le pega de costado. "barre": la cabeza a ras, de un lado al otro. "caida": se le deja caer encima entera.
 const FASE2 := {
 	# cerca: tres picadas de cobra; en la última se le clavan los colmillos en el piso
 	"cobra": {"descansa": 2.4, "golpes": [
@@ -55,11 +55,10 @@ const FASE2 := {
 	"persecucion": {"descansa": 2.0, "golpes": [
 		{"a": 1.55, "con": "embestida", "dano": 24.0},
 		{"a": 2.65, "con": "cuerpo", "dano": 18.0}]},
-	# lejos: le tira la campana, la corre, y se le deja caer encima entera
-	"campana": {"descansa": 3.3, "golpes": [
-		{"a": 2.00, "con": "campana_vuela", "dano": 24.0, "postura": 0.5},
-		{"a": 3.70, "con": "embestida", "dano": 22.0},
-		{"a": 5.70, "con": "caida", "dano": 36.0, "rojo": true, "postura": 1.5}]},
+	# lejos: la corre, y se le deja caer encima entera
+	"caida": {"descansa": 3.3, "golpes": [
+		{"a": 1.70, "con": "embestida", "dano": 22.0},
+		{"a": 3.70, "con": "caida", "dano": 36.0, "rojo": true, "postura": 1.5}]},
 	# con poca vida: el abrazo de verdad
 	"abrazo": {"descansa": 3.0, "golpes": [
 		{"a": 1.00, "con": "cinta", "dano": 16.0, "va": 1.0},
@@ -98,12 +97,6 @@ const CORRE := 0.55
 const CORRE_SIGUE := 0.34
 ## El cuerpo de costado: desde cuánto antes viene.
 const COSTADO_VIENE := 0.26
-## La campana arrojada: cuánto vuela, a cuánto toca, cuánto tarda en volverle y lo que le hace.
-const CAMPANA_VUELA := 0.75
-const CAMPANA_TOCA := 3.2
-const CAMPANA_VUELVE := 0.5
-const CAMPANA_LE_HACE := 40.0
-const CAMPANA_POSTURA := 1.0
 ## La caída roja: cuánto se alza, cuánto tarda en caer, desde cuánto antes no corrige, y el ancho de lo que aplasta.
 const CAIDA_ALTO := 15.0
 const CAIDA_DURA := 0.30
