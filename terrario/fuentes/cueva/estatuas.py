@@ -3,7 +3,7 @@ De cada una salen dos: la entera y la "_rota", que es como queda cuando ya se le
 Uso: python estatuas.py juego [jefe ...]   (sin jefes, las hace todas)
 Para sumar un jefe: una linea mas en JEFES (y en ROTURAS, si las comunes no le quedan bien) y otro PortalJefe en terrarios/cueva.tscn. Si cambia el .glb de un jefe, volver a correrlo.
 Mira a +Z, con el centro del pedestal en 0,0. Mismas herramientas y ejes que ../escorpion/modelos.py."""
-import os, sys
+import json, os, sys
 JUEGO, CUALES = os.path.abspath(sys.argv[1]), sys.argv[2:]
 SALIDA = JUEGO+'/terrarios/cueva'
 sys.argv[1:] = [SALIDA, SALIDA]
@@ -12,7 +12,7 @@ from modelos import *
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
-MEDIDAS = {'gekko': (5.6, 7.2, 8.4, -.7)}      # las que no entran con esas: alto, ancho, largo y cuanto se corre para adelante
+MEDIDAS = {'gekko': (5.6, 7.2, 8.4, -.7), 'serpiente': (7.4, 7.4, 8.4, 0)}      # las que no entran con esas: alto, ancho, largo y cuanto se corre para adelante
 ALTO, ANCHO, LARGO = 6.6, 7.2, 8.4          # hasta donde puede llegar la figura, sin el pedestal
 TRIANGULOS = 16000
 # jefe: animacion, en que parte de ella se queda (0 a 1), lo que no va
@@ -21,9 +21,18 @@ JEFES = {
     'sapo': ('golpe_tambor', .38, ()),
     'mantis': ('tijera', .45, ()),
     'gekko': ('ronda', .55, ()),
+    'serpiente': (None, 0, ('capucha', 'puntas')),     # lo de la fase 2
 }
+ARCHIVO = {'serpiente': 'kiyohime'}         # si el .glb no se llama como el jefe
+PEDESTAL = {'serpiente': 3.6}               # radio, si no le alcanza el que sale solo
+ROSCA = {'serpiente': (2.95, 4.4)}          # la que tiene la figura enroscada abajo: radio y hasta que altura llega. Es otro choque, y se trepa
+SUBE_CAMPANA = 1.                           # en la estatua asoma un poco mas que en la pelea, para que de frente se vea la luz
+# cuantos triangulos lleva cada malla. Si no esta, se reparten TRIANGULOS por igual: a ella le quedaria el cuerpo en puntas
+REPARTO = {'serpiente': {'cuerpo': 7500, 'cara': 3600, 'boca': 300, 'ojos': 400, 'antifaz': 2200, 'cordon': 300, 'obi': 3200, 'cordon_obi': 500, 'lazo': 2200, 'campana': 3600, 'lumbre': 500}}
 # lo que brilla ademas de los ojos
-BRILLA = ('ojos', 'papel')
+BRILLA = ('ojos', 'papel', 'lumbre')
+# lo que va en una piedra mas oscura: de lejos se tiene que ver que lleva ropa
+OSCURA = {'serpiente': ('obi', 'cordon_obi', 'lazo')}
 # la cola del gekko, levantada al costado para que el farol se vea de frente: para donde va cada hueso (ejes de Blender)
 COLA_GEKKO = [(.15, 1, .15), (.55, .7, .7), (.6, .3, 1), (.45, .05, 1), (.35, -.1, 1), (.30, -.3, 1), (.55, -.5, .7), (.8, -.5, .1)]
 MIRA_GEKKO = .32                            # cuanto baja la cabeza en cada uno de los dos huesos del cuello
@@ -35,6 +44,7 @@ ROTURAS = {
     'sapo': [((.42, .58, 0), (.9, .8, -.1), 3.2), ((-.45, .66, .2), (-.9, 1, .2), 2.2)],
     'mantis': [((.34, .60, 0), (1, .35, 0), 2.6), ((-.72, .8, 0), (-.8, .8, 0), 1.2)],
     'gekko': [((.62, .60, -.5), (1, .25, 0), 2.0), ((.35, .50, -.8), (.3, 1, 0), 1.6), ((.52, .36, .45), (.5, -.45, .8), 1.3)],
+    'serpiente': [((.20, .86, -.12), (1, .55, -.15), 1.5), ((-.62, .30, .35), (-1, .5, .3), 1.5)],
 }
 # a que altura la cruzan las rajaduras, de 0 a 1. Al escorpion no por el medio: ahi estan los ojos y el sombrero
 GRIETAS = {'escorpion': (.60,)}
@@ -87,19 +97,40 @@ def almena(m, manos, r):
     return m.V[n:]
 
 
-def estatua(jefe):
-    anima, parte, sin = JEFES[jefe]
-    bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=f'{JUEGO}/jefes/{jefe}/{jefe}.glb')
-    arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE'); a = bpy.data.actions[anima]
+def bultos(jefe, V):
+    """los choques de la figura"""
+    if jefe not in ROSCA: return [bulto(V, aprieta=90)]
+    r, y = ROSCA[jefe]; return [prisma_pedestal(r, 1., 1.2, y), bulto(V[V[:, 1] > y-.1], aprieta=90)]
+
+
+def quedarse(arm, a, parte):
     for t in arm.animation_data.nla_tracks: t.mute = True
     arm.animation_data.action = a; arm.animation_data.action_slot = a.slots[0]
     q = a.frame_range[0]+(a.frame_range[1]-a.frame_range[0])*parte; bpy.context.scene.frame_set(int(q), subframe=q % 1)
     arm.animation_data.action = None                                    # la pose queda; ahora se puede tocar
+
+
+def pose_serpiente(arm):
+    """enroscada en su campana. No tiene animaciones: la pose la guarda jefes/serpiente/pruebas/pose_estatua.gd del juego"""
+    pose = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pose_serpiente.json'))); g = Matrix.Rotation(pi/2, 4, 'X')
+    tanda = [h for h in arm.pose.bones if not h.parent]
+    while tanda:                                                        # de los padres a los hijos
+        for h in tanda:
+            if h.name in pose: x, y, z, o = pose[h.name]; h.matrix = g@Matrix([(x[i], y[i], z[i], o[i]) for i in range(3)]+[(0, 0, 0, 1)])@g.inverted()@h.bone.matrix_local
+        bpy.context.view_layer.update(); tanda = [c for h in tanda for c in h.children]
+
+
+def estatua(jefe):
+    anima, parte, sin = JEFES[jefe]
+    bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=f'{JUEGO}/jefes/{jefe}/{ARCHIVO.get(jefe, jefe)}.glb')
+    arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
+    if anima: quedarse(arm, bpy.data.actions[anima], parte)
+    if jefe == 'serpiente': pose_serpiente(arm)
     if jefe == 'escorpion':
         for h, e in COLA.items(): arm.data.bones[h].inherit_scale = 'NONE'; arm.pose.bones[h].scale = e
     manos = pose_gekko(arm) if jefe == 'gekko' else []
     bpy.context.view_layer.update()
-    partes = [(o, o.matrix_world.copy(), 'ojos' if o.name in BRILLA else 'estatua') for o in bpy.data.objects
+    partes = [(o, o.matrix_world.copy(), 'ojos' if o.name in BRILLA else 'estatua_oscura' if o.name in OSCURA.get(jefe, ()) else 'estatua') for o in bpy.data.objects
               if o.type == 'MESH' and any(x.type == 'ARMATURE' for x in o.modifiers) and o.name not in sin]
     if jefe == 'escorpion':
         lugar = arm.matrix_world@arm.pose.bones['cuerpo'].matrix; antes = set(bpy.data.objects)
@@ -107,12 +138,15 @@ def estatua(jefe):
         g = Matrix.Rotation(pi/2+.27, 4, 'X')@Matrix.Rotation(.17, 4, 'Z')@Matrix.Scale(.74, 4); g = Matrix.Translation((.04, .82, .50))@g
         for o in set(bpy.data.objects)-antes:
             if o.type == 'MESH' and o.name.startswith('sombrero'): partes.append((o, lugar@g@Matrix.Rotation(-pi/2, 4, 'X'), 'estatua'))
-    mallas = [(a_godot(o, t), mat) for o, t, mat in partes]; total = sum(len(me.polygons) for me, _ in mallas)
-    P = [(achicar(me, TRIANGULOS/total), mat) for me, mat in mallas]
+    if jefe == 'serpiente':
+        antes = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{JUEGO}/jefes/serpiente/campana.glb')
+        partes += [(o, Matrix.Translation((0, 0, SUBE_CAMPANA))@o.matrix_world, 'ojos' if o.name in BRILLA else 'estatua') for o in set(bpy.data.objects)-antes if o.type == 'MESH' and o.name in ('campana', 'lumbre')]
+    mallas = [(a_godot(o, t), mat) for o, t, mat in partes]; total = sum(len(me.polygons) for me, _ in mallas); cuantos = REPARTO.get(jefe, {})
+    P = [(achicar(me, cuantos[o.name]/len(me.polygons) if o.name in cuantos else TRIANGULOS/total), mat) for (me, mat), (o, _, _) in zip(mallas, partes)]
     T = np.concatenate([V for (V, _), _ in P]); a, b = T.min(0), T.max(0); alto, ancho, largo, corre = MEDIDAS.get(jefe, (ALTO, ANCHO, LARGO, 0)); e = min(alto/(b[1]-a[1]), ancho/(b[0]-a[0]), largo/(b[2]-a[2]))
     print(jefe, 'mide', (b-a).round(2), 'escala', round(e, 2)); c = np.array([(a[0]+b[0])/2, a[1], (a[2]+b[2])/2-corre/e])
     global RADIO_PEDESTAL
-    RADIO_PEDESTAL = max(2.75, min(3.3, e*max(b[0]-a[0], b[2]-a[2])*.46)); m = Malla(); piso = pedestal(m, RADIO_PEDESTAL)
+    RADIO_PEDESTAL = PEDESTAL.get(jefe) or max(2.75, min(3.3, e*max(b[0]-a[0], b[2]-a[2])*.46)); m = Malla(); piso = pedestal(m, RADIO_PEDESTAL)
     if manos:                                                           # la altura justa abajo de cada palma
         cerca = lambda q: T[np.hypot(T[:, 0]-q[0], T[:, 2]-q[2]) < .5]; manos = [np.array([q.x, q.z, -q.y]) for q in manos]
         manos = [(np.array([q[0], cerca(q)[:, 1].min(), q[2]])-c)*e+[0, piso, 0] for q in manos]; almena(m, manos, RADIO_PEDESTAL)
@@ -121,7 +155,7 @@ def estatua(jefe):
     for (V, F), mat in P: m.sumar((V-c)*e+[0, piso-.04, 0], F, mat)
     for x in list(bpy.data.materials): bpy.data.materials.remove(x)      # si no, la estatua se lleva la pintura del jefe
     cuerpo = (T-c)*e+[0, piso, 0]
-    m.guardar(f'{SALIDA}/estatua_{jefe}', [m.V[0], m.V[1], m.V[2], *muros, bulto(cuerpo, aprieta=90)])
+    m.guardar(f'{SALIDA}/estatua_{jefe}', [m.V[0], m.V[1], m.V[2], *muros, *bultos(jefe, cuerpo)])
     romper(jefe, mallas, c, e, piso, manos)
 
 
@@ -172,9 +206,12 @@ def romper(jefe, mallas, c, e, piso, manos):
     o = objeto(np.concatenate(V), F, ['estatua'])
     aplicar(o, 'SOLIDIFY', thickness=.08, offset=0)                             # las telas y las hojas no tienen grosor: sin esto quedan agujereadas
     aplicar(o, 'REMESH', mode='VOXEL', voxel_size=.035); aplicar(o, 'DECIMATE', ratio=min(1, TRIANGULOS*.8/len(o.data.polygons)/2))
-    o.data.materials.clear()
-    o.data.materials.append(bpy.data.materials.get('estatua') or bpy.data.materials.new('estatua'))
-    o.data.polygons.foreach_set('material_index', np.zeros(len(o.data.polygons), np.int32))
+    o.data.materials.clear(); cual = np.zeros(len(o.data.polygons), np.int32)
+    for n in ('estatua', 'estatua_oscura') if jefe in OSCURA else ('estatua',): o.data.materials.append(bpy.data.materials.get(n) or bpy.data.materials.new(n))
+    if jefe in OSCURA:                                                          # cada cara, de la piedra que tenia lo mas cercano
+        eran = np.concatenate([[mat == 'estatua_oscura']*len(me.polygons) for me, mat in mallas]); cerca = BVHTree.FromPolygons(np.concatenate(V).tolist(), F)
+        cual[:] = [eran[cerca.find_nearest(p.center)[2]] for p in o.data.polygons]
+    o.data.polygons.foreach_set('material_index', cual)
     A = np.array([v.co for v in o.data.vertices]); a, b = A.min(0), A.max(0); lugar = lambda p: np.array([(a[0]+b[0])/2+p[0]*(b[0]-a[0])/2, a[1]+p[1]*(b[1]-a[1]), (a[2]+b[2])/2+p[2]*(b[2]-a[2])/2])
     caidas = []
     for p, d, medio in ROTURAS.get(jefe, COMUNES):
@@ -189,7 +226,7 @@ def romper(jefe, mallas, c, e, piso, manos):
     def poner(V, F, M):
         for mat in dict.fromkeys(M):
             f = [t for t, x in zip(F, M) if x == mat]; u = sorted({i for t in f for i in t}); w = {i: j for j, i in enumerate(u)}; m.sumar(V[u], [tuple(w[i] for i in t) for t in f], mat)
-    poner(*datos(ped)); W = datos(o); poner(*W); choques.append(bulto(W[0], aprieta=90))
+    poner(*datos(ped)); W = datos(o); poner(*W); choques += bultos(jefe, W[0])
     cuerpo = BVHTree.FromPolygons(W[0].tolist(), W[1])
     for O, T in ojos:                                                           # los ojos, encima de la piedra, donde todavia hay piedra
         hay = [cuerpo.find_nearest(q)[3] < .12 for q in O.tolist()]; T = [t for t in T if all(hay[i] for i in t)]

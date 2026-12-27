@@ -49,7 +49,7 @@ func _capturar(destino: String) -> void:
 	var enteras := await _abrir("cueva")
 	await _vistas(enteras, destino, _estatuas(enteras, "_entera"))
 	enteras.free()
-	for jefe: String in ["escorpion", "sapo", "mantis", "gekko"]:
+	for jefe: String in ["escorpion", "sapo", "mantis", "gekko", "serpiente"]:
 		Progreso.vencer(jefe)
 	if not "estatuas" in OS.get_cmdline_user_args():
 		await _la_casa(destino)

@@ -142,6 +142,7 @@ const TALLADOS := {
 	"roca_cueva_oscura": ["piedra", "piedra_arriba", "a08c80", 2.8],
 	"piso_cueva": ["piedra_arriba", "piedra_arriba", "8c7f92", 0.0],
 	"estatua": ["", "", "7d7f86", 2.0],
+	"estatua_oscura": ["", "", "5b5866", 2.0],
 	"estatua_quebrada": ["", "", "a19fa4", 1.6],
 	"grieta": ["", "", "2e2a35", 0.0],
 	"pedestal": ["sapo/piedra", "sapo/piedra", "a8a4b0", 2.4],
