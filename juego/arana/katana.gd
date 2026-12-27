@@ -1,6 +1,6 @@
 class_name KatanaArana
 extends Node
-## Los golpes de la araña: un combo de cuatro cortes, y uno cargado si se mantiene apretado.
+## Los golpes de la araña: tres combos de seis golpes que se van turnando, y uno cargado si se mantiene apretado.
 ## Mueve la katana, y los brazos la siguen.
 
 signal cortando
@@ -18,20 +18,21 @@ signal carga_farol
 
 ## Cada pose: dónde está la mano, hacia dónde apunta la hoja y hacia dónde mira el filo.
 ## Ejes de la araña: +Z adelante, +X su izquierda.
+## Los del combo no dicen cuánto pegan: eso depende de por cuál va (ver PASOS). El daño del 2 es para cuando sale en el aire.
 const GOLPES := [
 	{ # de arriba a la izquierda hacia abajo a la derecha
-		"dano": 10.0, "estamina": 8.0, "fuerza": 1.0, "prep": 0.15, "corte": 0.11, "vuelta": 0.30, "impulso": 3.5, "torso": [0.35, -0.35],
+		"prep": 0.15, "corte": 0.11, "vuelta": 0.30, "impulso": 3.5, "torso": [0.35, -0.35],
 		"poses": [[Vector3(0.30, 1.15, 0.80), Vector3(0.60, 0.75, -0.30), Vector3(0.2, 0.3, 1)],
 			[Vector3(0.05, 1.00, 1.15), Vector3(0.20, 0.30, 1.0), Vector3(-0.7, -0.6, 0.2)],
 			[Vector3(-0.25, 0.80, 0.95), Vector3(-0.85, -0.05, 0.50), Vector3(-0.4, -0.5, -0.7)]],
 	},
 	{ # vuelve de derecha a izquierda, parejo
-		"dano": 10.0, "estamina": 8.0, "fuerza": 1.0, "prep": 0.13, "corte": 0.11, "vuelta": 0.30, "impulso": 3.5, "torso": [-0.40, 0.35],
+		"prep": 0.13, "corte": 0.11, "vuelta": 0.30, "impulso": 3.5, "torso": [-0.40, 0.35],
 		"poses": [[Vector3(-0.28, 0.90, 0.85), Vector3(-0.95, 0.20, -0.10), Vector3(0, 0, 1)],
-			[Vector3(0.0, 0.90, 1.18), Vector3(0.0, 0.08, 1.0), Vector3(1, 0, 0)],
+			[Vector3(0.0, 0.94, 1.17), Vector3(0.0, 0.20, 1.0), Vector3(1, 0, 0)],
 			[Vector3(0.28, 0.95, 0.92), Vector3(0.95, 0.15, 0.20), Vector3(0.2, 0, -1)]],
 	},
-	{ # de arriba hacia abajo, pesado: el cierre del combo
+	{ # de arriba hacia abajo, pesado: cierra el primer combo
 		"dano": 25.0, "estamina": 14.0, "fuerza": 1.7, "prep": 0.27, "corte": 0.10, "vuelta": 0.45, "impulso": 5.0, "torso": [0.0, 0.0],
 		"poses": [[Vector3(0.0, 1.55, 0.70), Vector3(0.05, 0.75, -0.65), Vector3(0, 0.65, 0.75)],
 			[Vector3(0.0, 1.35, 1.10), Vector3(0.0, 0.70, 0.72), Vector3(0, -0.72, 0.70)],
@@ -44,7 +45,7 @@ const GOLPES := [
 			[Vector3(0.0, 0.65, 1.00), Vector3(0.0, -1.0, -0.15), Vector3(0, 0.15, -1)]],
 	},
 	{ # sube en diagonal, de abajo a la izquierda hacia arriba a la derecha: deja la katana lista para el cierre
-		"dano": 12.0, "estamina": 10.0, "fuerza": 1.2, "prep": 0.14, "corte": 0.11, "vuelta": 0.32, "impulso": 4.0, "torso": [0.40, -0.35],
+		"prep": 0.14, "corte": 0.11, "vuelta": 0.32, "impulso": 4.0, "torso": [0.40, -0.35],
 		"poses": [[Vector3(0.28, 0.72, 0.88), Vector3(0.80, -0.35, 0.30), Vector3(-0.4, 0.4, 0.9)],
 			[Vector3(0.02, 0.95, 1.15), Vector3(0.10, 0.20, 1.0), Vector3(-0.7, 0.7, 0.0)],
 			[Vector3(-0.20, 1.28, 0.92), Vector3(-0.50, 0.85, 0.25), Vector3(-0.5, -0.1, -0.8)]],
@@ -99,11 +100,65 @@ const GOLPES := [
 			[Vector3(-0.05, 0.92, 1.04), Vector3(-0.95, 0.22, 0.15), Vector3(0.1, 0.3, 1)],
 			[Vector3(-0.05, 0.96, 1.02), Vector3(-0.95, 0.18, 0.18), Vector3(0.1, 0.3, 1)]],
 	},
+	{ # estocada: recoge la katana y la clava derecho. La hoja se tuerce contra el torso, así va casi derecha
+		"prep": 0.13, "corte": 0.10, "vuelta": 0.30, "impulso": 6.0, "torso": [-0.45, 0.20],
+		"poses": [[Vector3(-0.12, 0.98, 0.70), Vector3(0.42, 0.10, 0.90), Vector3(1, 0, 0.2)],
+			[Vector3(-0.04, 0.98, 1.00), Vector3(0.12, 0.05, 1.0), Vector3(1, 0, 0)],
+			[Vector3(0.0, 0.96, 1.20), Vector3(-0.05, 0.0, 1.0), Vector3(1, 0, 0)]],
+	},
+	{ # de arriba a la derecha hacia abajo a la izquierda: el primero, espejado
+		"prep": 0.14, "corte": 0.11, "vuelta": 0.30, "impulso": 3.5, "torso": [-0.40, 0.40],
+		"poses": [[Vector3(-0.28, 1.18, 0.80), Vector3(-0.65, 0.75, -0.30), Vector3(-0.2, 0.3, 1)],
+			[Vector3(-0.02, 1.00, 1.15), Vector3(-0.15, 0.30, 1.0), Vector3(0.7, -0.6, 0.2)],
+			[Vector3(0.25, 0.80, 0.95), Vector3(0.85, -0.05, 0.50), Vector3(0.4, -0.5, -0.7)]],
+	},
+	{ # barre de izquierda a derecha, con todo el cuerpo. Va a media altura: más abajo le pasa por debajo a las pinzas
+		"prep": 0.13, "corte": 0.12, "vuelta": 0.32, "impulso": 4.0, "torso": [0.60, -0.55],
+		"poses": [[Vector3(0.28, 0.92, 0.85), Vector3(0.95, 0.25, -0.10), Vector3(0, 0, 1)],
+			[Vector3(0.0, 0.98, 1.16), Vector3(0.0, 0.26, 1.0), Vector3(-1, 0, 0)],
+			[Vector3(-0.28, 0.96, 0.92), Vector3(-0.95, 0.20, 0.20), Vector3(-0.2, 0, -1)]],
+	},
+	{ # sube derecho por el medio, de abajo hacia arriba
+		"prep": 0.15, "corte": 0.11, "vuelta": 0.32, "impulso": 4.5, "torso": [0.15, -0.10],
+		"poses": [[Vector3(0.05, 0.62, 0.95), Vector3(0.10, -0.55, 0.85), Vector3(0, 0.85, 0.55)],
+			[Vector3(0.0, 0.98, 1.16), Vector3(0.0, 0.15, 1.0), Vector3(0, 1, -0.15)],
+			[Vector3(0.0, 1.42, 0.90), Vector3(0.0, 0.95, 0.10), Vector3(0, 0.1, -1)]],
+	},
+	{ # cierra el segundo combo: junta todo el cuerpo a la derecha y barre el frente entero
+		"prep": 0.22, "corte": 0.13, "vuelta": 0.45, "impulso": 6.0, "torso": [-0.85, 0.80],
+		"poses": [[Vector3(-0.28, 1.10, 0.78), Vector3(-0.85, 0.50, -0.35), Vector3(-0.2, 0.3, 0.9)],
+			[Vector3(0.0, 0.92, 1.18), Vector3(0.0, 0.08, 1.0), Vector3(1, 0.1, 0)],
+			[Vector3(0.28, 0.95, 0.90), Vector3(0.95, 0.10, 0.05), Vector3(0.1, 0, -1)]],
+	},
+	{ # cierra el tercero: espera con la katana atrás y clava a fondo, con un paso largo
+		"prep": 0.24, "corte": 0.11, "vuelta": 0.45, "impulso": 6.0, "torso": [-0.65, 0.35],
+		"poses": [[Vector3(-0.10, 1.15, 0.66), Vector3(0.60, 0.10, 0.80), Vector3(1, 0, 0.2)],
+			[Vector3(-0.04, 1.06, 1.00), Vector3(0.20, 0.04, 1.0), Vector3(1, 0, 0)],
+			[Vector3(0.0, 0.95, 1.22), Vector3(-0.05, -0.05, 1.0), Vector3(1, 0, 0)]],
+	},
 ]
-## El orden del combo en el piso. En el aire sale EN_CAIDA o CLAVADA.
-const COMBO := [0, 1, 4, 2]
-## Colgada de la pared o del techo, el combo son los primeros dos, y no se carga.
-const COMBO_COLGADA := 2
+## Los combos del piso. Cada vez que se empieza uno toca el siguiente de la lista, así dos seguidos nunca son iguales.
+## En cada uno, un golpe termina del lado del que sale el otro. En el aire sale EN_CAIDA o CLAVADA.
+const COMBOS := [
+	[0, 1, 4, 14, 15, 2],
+	[14, 15, 1, 13, 16, 17],
+	[13, 1, 0, 16, 15, 18],
+]
+## Lo que pega cada golpe según por cuál va, salga el que salga: el combo entero suma 127, y paga llegar al final.
+const PASOS := [
+	{"dano": 12.0, "estamina": 5.0, "fuerza": 1.0},
+	{"dano": 12.0, "estamina": 5.0, "fuerza": 1.0},
+	{"dano": 15.0, "estamina": 6.0, "fuerza": 1.2},
+	{"dano": 20.0, "estamina": 7.0, "fuerza": 1.3},
+	{"dano": 26.0, "estamina": 8.0, "fuerza": 1.5},
+	{"dano": 42.0, "estamina": 9.0, "fuerza": 2.0},
+]
+## Las que clavan derecho: también le entran al que está pegado, entre ella y la hoja.
+const ESTOCADAS := [13, 18]
+## Cuánto se enciende la estela del corte con el que cierra el combo; los de antes van subiendo hasta ahí. Solo se ve.
+const BRILLO_CIERRE := 0.9
+## Colgada de la pared o del techo son siempre estos dos, y no se carga.
+const COMBO_COLGADA := [0, 1]
 const EN_CAIDA := 2
 const CLAVADA := 3
 const CARGADO := 5
@@ -125,10 +180,10 @@ const GRACIA := 0.35
 
 ## Mantener apretado: si se suelta antes de CARGA_MINIMA sale el corte común; en CARGA_LLENA pega lo máximo.
 ## Se puede aguantar cargada todo lo que se quiera.
-## Cada corte gasta su "estamina" al arrancar, y si no alcanza no sale. El combo entero gasta 40: con la
-## barra llena salen dos seguidos y quedan dos dashes, pero no sale un tercero. Cargar gasta además esto por
+## Cada corte gasta su "estamina" al arrancar, y si no alcanza no sale. El combo entero gasta 40
+## (ver PASOS): con la barra llena salen dos seguidos y quedan dos dashes, pero no sale un tercero. Cargar gasta además esto por
 ## segundo hasta llenarse (25 en total con el corte del que sale); si se acaba, la carga queda por ahí.
-const ESTAMINA_CARGA := 17.0
+const ESTAMINA_CARGA := 20.0
 const CARGA_MINIMA := 0.35
 const CARGA_LLENA := 1.0
 ## Con la carga mínima, qué parte del daño y de la fuerza del cargado tiene.
@@ -230,7 +285,9 @@ var fuerza_caida := 1.0
 const PREP_CAYENDO := 0.55
 var _cayendo := false
 var _t := 0.0
-var _paso := 0             # por qué corte del combo va
+var _cual := 0             # qué combo de COMBOS toca, y por qué corte va
+var _paso := 0
+var _empezado := false     # ya salió algún corte de ese combo
 var _gracia := 0.0
 var _carga := 0.0          # segundos cargando
 ## Cuánto apunta para arriba (o para abajo) la estocada del aguijón, en radianes.
@@ -320,7 +377,7 @@ func _al_pegar(zona: ZonaGolpeable, g: Golpe) -> void:
 func cancelar() -> void:
 	golpe = -1
 	_pedido = 0.0
-	_paso = 0
+	_otro_combo()
 	_gracia = 0.0
 	_soltar_carga()
 	filo.terminar()
@@ -373,10 +430,10 @@ func actualizar(delta: float) -> void:
 	if golpe >= 0:
 		_avanzar(delta)
 	elif _pedido > 0.0 and not bloqueada:
-		if _gracia <= 0.0 or colgada and _paso >= COMBO_COLGADA:
-			_paso = 0
-		if _pagar(COMBO[_paso]):
-			_empezar(COMBO[_paso])
+		if _gracia <= 0.0 or _paso >= _combo().size():
+			_otro_combo()
+		if _pagar(_paso):
+			_empezar(_combo()[_paso])
 	if golpe >= 0:
 		_animar()
 	else:
@@ -390,7 +447,7 @@ func _avanzar(delta: float) -> void:
 	if cargando:
 		_cargar(delta)
 		return
-	if golpe in COMBO and not _cayendo and not en_aire and not colgada and apretado and _pedido <= 0.0 and antes < g.prep and _t >= g.prep:
+	if golpe in _combo() and not _cayendo and not en_aire and not colgada and apretado and _pedido <= 0.0 and antes < g.prep and _t >= g.prep:
 		_empezar_a_cargar()
 		return
 	if _cayendo and esperar and fuerza_caida <= 1.0 and _t >= g.prep and not _cortando:
@@ -403,13 +460,12 @@ func _avanzar(delta: float) -> void:
 	if golpe in RAFAGA and golpe != RAFAGA[-1] and not en_aire and _t >= g.prep + g.corte + SEGUIDO:
 		_seguir_rafaga()
 		return
-	var cierre: bool = _cayendo or _es_cargado() or golpe == COMBO[-1] or colgada and _paso >= COMBO_COLGADA - 1
-	var sigue := 0 if cierre else _paso + 1
-	if _pedido > 0.0 and _t >= g.prep + g.corte + (ENLACE_CIERRE if cierre else ENLACE) and _pagar(COMBO[sigue]):
-		_paso = sigue
-		_empezar(COMBO[_paso])
+	var cierre: bool = _cayendo or _es_cargado() or _paso >= _combo().size() - 1
+	if _pedido > 0.0 and _t >= g.prep + g.corte + (ENLACE_CIERRE if cierre else ENLACE) and _pagar(0 if cierre else _paso + 1):
+		_pasar(cierre)
+		_empezar(_combo()[_paso])
 	elif _t >= g.prep + g.corte + g.vuelta:
-		_paso = sigue
+		_pasar(cierre)
 		_gracia = GRACIA
 		golpe = -1
 		_soltar_carga()
@@ -418,9 +474,34 @@ func _avanzar(delta: float) -> void:
 		_torso = 0.0
 
 
-## Gasta lo que cuesta ese corte, o el que sale en el aire. Falso si no alcanza.
-func _pagar(n: int) -> bool:
-	return not estamina or estamina.gastar(GOLPES[EN_CAIDA if en_aire else n].estamina)
+## Los golpes del combo que está haciendo.
+func _combo() -> Array:
+	return COMBO_COLGADA if colgada else COMBOS[_cual]
+
+
+## Terminó un corte: queda listo el que sigue, o el primero de otro combo.
+func _pasar(cierre: bool) -> void:
+	if cierre:
+		_otro_combo()
+	else:
+		_paso += 1
+
+
+func _otro_combo() -> void:
+	if _empezado:
+		_cual = (_cual + 1) % COMBOS.size()
+	_empezado = false
+	_paso = 0
+
+
+## Es el último golpe de un combo del piso.
+func _cierra() -> bool:
+	return not _cayendo and not colgada and not _es_cargado() and _paso == PASOS.size() - 1
+
+
+## Gasta lo que cuesta el corte de ese paso, o el que sale en el aire. Falso si no alcanza.
+func _pagar(paso: int) -> bool:
+	return not estamina or estamina.gastar(GOLPES[EN_CAIDA].estamina if en_aire else PASOS[paso].estamina)
 
 
 # ---- el cargado
@@ -470,7 +551,8 @@ func _cargar(delta: float) -> void:
 		return
 	# fue un clic largo: sale el corte que tocaba, desde donde quedó la katana
 	_soltar_carga()
-	golpe = COMBO[_paso]
+	golpe = _combo()[_paso]
+	_encender()
 	_t = GOLPES[golpe].prep * 0.6
 	_partir_de_aca()
 
@@ -644,19 +726,28 @@ func _lanza() -> float:
 func despues_de_mover(katana: Transform3D) -> void:
 	var hoja := HOJA.normalized()
 	_medio = katana * (MANO + hoja * 1.0)
+	filo.cuerpo = arana.global_position + arana.global_basis.y * 0.9 if golpe in ESTOCADAS else Vector3.INF
 	filo.mover(katana * (MANO + hoja * (0.40 * ESCALA)), katana * (MANO + hoja * (1.82 * ESCALA + _lanza())))
 
 
 func _empezar(n: int) -> void:
 	_cayendo = en_aire
 	golpe = EN_CAIDA if _cayendo else n
+	_empezado = _empezado or not en_aire and not colgada
 	_t = 0.0
 	_pedido = 0.0
 	_cortando = false
 	_soltar_carga()
 	filo.terminar()
+	_encender()
 	_partir_de_aca()
 	apuntar()
+
+
+## La estela sale cada vez más dorada a medida que avanza el combo.
+func _encender() -> void:
+	if not _cayendo and not colgada:
+		filo.carga = BRILLO_CIERRE * pow(float(_paso) / (PASOS.size() - 1), 1.5)
 
 
 ## La preparación arranca desde donde esté la katana ahora.
@@ -691,7 +782,8 @@ func _animar() -> void:
 		if not _cortando:
 			_cortando = true
 			var extra := _multiplicador()
-			var nuevo := Golpe.new(g.dano * extra, g.fuerza * sqrt(extra), arana)
+			var pega: Dictionary = g if _cayendo or _es_cargado() else PASOS[_paso]
+			var nuevo := Golpe.new(pega.dano * extra, pega.fuerza * sqrt(extra), arana)
 			nuevo.corta = golpe == AGUIJON or golpe in RAFAGA
 			if golpe == AGUIJON:
 				nuevo.veneno = VENENO
@@ -702,6 +794,8 @@ func _animar() -> void:
 			if _es_cargado():
 				get_tree().call_group("camara_accion", "sacudir", (0.12 if golpe in RAFAGA and golpe != RAFAGA[-1] else 0.22) * extra)
 				carga_soltada.emit(filo.carga)
+			elif _cierra():
+				get_tree().call_group("camara_accion", "sacudir", 0.14)
 			elif extra > 1.5:
 				var cam := get_tree().get_first_node_in_group("camara_accion")
 				if cam:
@@ -743,10 +837,12 @@ func _sonar_corte(extra: float) -> void:
 		Sonidos.tocar(arana, "corte_fuerte", 1.0, 1.15 + 0.12 * RAFAGA.find(golpe))
 	elif _es_cargado() and filo.carga > 0.4:
 		Sonidos.tocar(arana, "corte_cargado", lerpf(-6.0, 0.0, filo.carga), lerpf(1.15, 1.0, filo.carga))
-	elif golpe in [CARGADO, EN_CAIDA, CLAVADA]:
+	elif _cierra():
+		Sonidos.tocar(arana, "corte_fuerte")
+	elif _cayendo or golpe == CARGADO:
 		Sonidos.tocar(arana, "corte_fuerte", 2.0 * maxf(extra - 1.0, 0.0), 1.0 / maxf(sqrt(extra), 1.0))
 	else:
-		Sonidos.tocar(arana, "corte", 0.0, 0.95 + 0.07 * COMBO.find(golpe))
+		Sonidos.tocar(arana, "corte", 0.0, 0.95 + 0.07 * _paso)
 
 
 func _mezclar(m0: Vector3, g0: Quaternion, m1: Vector3, g1: Quaternion, s: float) -> void:

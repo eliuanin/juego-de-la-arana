@@ -167,7 +167,7 @@ func _probar() -> void:
 	await _esperar(1.0)
 	arana.katana.atacar()
 	await _esperar(0.05)
-	_comprobar(arana.katana.golpe == 0, "en el piso sigue empezando por el primer corte")
+	_comprobar(KatanaArana.COMBOS.any(func(c: Array) -> bool: return c[0] == arana.katana.golpe), "en el piso empieza por el primer corte de un combo")
 
 	print("OK" if fallas == 0 else "FALLAS: %d" % fallas)
 	quit(mini(fallas, 1))

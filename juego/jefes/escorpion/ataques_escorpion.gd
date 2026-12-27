@@ -109,7 +109,7 @@ const FURIA_CANSA := 1.8
 ## pegarle. Son dos en toda la pelea: uno en cada cambio de fase, después del rugido.
 const AIRE_DURA := 3.2    # segundos
 ## Aguanta un combo; con este corte se le termina la pausa. O se cura una o se pega.
-const AIRE_CORTES := 4
+const AIRE_CORTES := 6
 ## Cuánto queda descubierto cuando pierde la postura (combate/postura.gd).
 const POSTURA_ROTA := 3.2
 ## Apunta a donde va a estar la araña dentro de estos segundos, contando hasta esta velocidad (caminando).
@@ -118,9 +118,9 @@ const ANTICIPA := 0.18
 const ANTICIPA_HASTA := 3.4
 ## Cada cuánto, como mucho, un corte lo hace encogerse. Sin esto quedaría trabado a golpes.
 const ENTRE_REACCIONES := 3.5
-## Si le entran tantos cortes en este rato (sin contar los que recibe sin postura), en cuanto termina lo que
+## Si le entran tantos cortes en este rato (un combo entero y uno más) (sin contar los que recibe sin postura), en cuanto termina lo que
 ## estaba haciendo se cubre: cruza las pinzas, de frente los cortes le rebotan, y contesta con la cola.
-const HARTO_CORTES := 5
+const HARTO_CORTES := 7
 const HARTO_RATO := 4.0
 const CUBRE_CADA := 7.0   # como mucho una vez cada tantos segundos
 const CUBRE_DURA := 0.9

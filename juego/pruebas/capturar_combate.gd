@@ -1,5 +1,5 @@
 extends SceneTree
-## Saca capturas de los cuatro cortes del combo y del ataque cargado.
+## Saca capturas de los golpes de los tres combos y del ataque cargado.
 ## godot --path juego --fixed-fps 60 --script res://pruebas/capturar_combate.gd -- CARPETA
 
 const GOLPE_CARGADO: Dictionary = KatanaArana.GOLPES[KatanaArana.CARGADO]
@@ -17,6 +17,7 @@ func _capturar() -> void:
 	var arana: Arana = casa.get_node("Arana")
 	var cam: CamaraArana = casa.get_node("CamaraArana")
 	arana.controlada = false
+	casa.get_node("Muneco").palo.activo = false  # si le pega a ella, corta el combo
 	arana.position = casa.get_node("Muneco").position + Vector3(2.5, 0, 0)
 	arana.rotation.y = -PI / 2
 	arana.patas.apoyar()
@@ -27,7 +28,9 @@ func _capturar() -> void:
 		await process_frame
 	var n := 0
 	var k := arana.katana
-	for golpe: int in KatanaArana.COMBO:
+	k.estamina = null
+	var todos: Array = KatanaArana.COMBOS[0] + KatanaArana.COMBOS[1] + KatanaArana.COMBOS[2]
+	for golpe: int in todos:
 		k.atacar()
 		var g: Dictionary = KatanaArana.GOLPES[golpe]
 		for momento: float in [g.prep * 0.95, g.prep + g.corte * 0.6, g.prep + g.corte + 0.03]:

@@ -152,7 +152,7 @@ func _rafaga() -> void:
 	await _ubicar(muneco, lado)
 	k.atacar()
 	await _esperar(110)
-	_ver("el corte común que sigue es el de siempre", _danos() == [10.0], _danos())
+	_ver("el corte común que sigue es el de siempre", _danos() == [12.0], _danos())
 
 	# soltada justo cuando se arma
 	await _ubicar(muneco, lado)

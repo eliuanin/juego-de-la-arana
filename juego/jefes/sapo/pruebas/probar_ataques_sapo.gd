@@ -405,7 +405,7 @@ func _parte_inflar() -> void:
 	_ver("queda inflado", sapo.inflado)
 	arana.katana.atacar()
 	await _esperar(0.7)
-	_ver("el corte le rebota a la araña", golpes == 1 and is_equal_approx(arana.vida.actual, 94.0) and sapo.vida.actual == vida_sapo, arana.vida.actual)
+	_ver("el corte le rebota a la araña", golpes == 1 and is_equal_approx(arana.vida.actual, 100.0 - 12.0 * Sapo.REBOTE_PARTE) and sapo.vida.actual == vida_sapo, arana.vida.actual)
 	await _esperar(2.2)
 	_ver("se desinfla y descansa", not sapo.inflado and sapo.ataque == "" and sapo._descanso > 0.5, sapo._descanso)
 	arana.colocar(Vector3(8.0, 0, 6))
