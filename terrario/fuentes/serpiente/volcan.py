@@ -164,20 +164,26 @@ def campanario():
 
 # ---- la rama: va a lo largo de X, de 0 a RAMA; la escena la acuesta en diagonal
 RAMA = 51.6
+CAIDA = .252   # lo que sube la rama por metro: con esto la punta de abajo queda a plomo
+escuadra = lambda a: (abs(cos(a))**3+abs(sin(a))**3)**(-1/3)   # tronco algo cuadrado, para que se vea como el choque
+def viga(a, b, ra, rb, ya=0., yb=0., plomo=0.):
+    """el choque de un tronco: costados a plomo, lomo chato y una sola pieza. Con caras inclinadas o uniones la arania
+    no lo puede trepar: cruza de golpe al otro lado y se cae"""
+    return np.array([(x+y*plomo*(x == a), c+y, z) for x, r, c in ((a, ra, ya), (b, rb, yb)) for y in (-r, r) for z in (-r, r)])
 def rama():
     m = Malla(); C = []; n = 44; xs = np.linspace(0, RAMA, n); g = ruidos(7., 3); g2 = ruidos(1.6, 5)
     grueso = lambda x: lerp(1.75, 1.0, x/RAMA)
-    m.tubo(np.c_[xs, .10*np.sin(xs*.35), .22*np.sin(xs*.21)], lambda i, a: grueso(xs[i])*(1+.05*sin(a*5+xs[i]*.4)+.09*g(np.array(xs[i]), cos(a), sin(a))+.05*g2(np.array(xs[i]), cos(a), sin(a))), 'corteza_volcan', 16, ('corte', 'corte'), (1/11, 1))
-    for i in range(5): a, b = RAMA*i/5, RAMA*(i+1)/5; C.append(tubo_choque(((a, 0, 0), (b, 0, 0)), (grueso(a), grueso(b))))
+    m.tubo(np.c_[xs, .10*np.sin(xs*.35), .22*np.sin(xs*.21)], lambda i, a: escuadra(a)*grueso(xs[i])*(1+.05*sin(a*5+xs[i]*.4)+.09*g(np.array(xs[i]), cos(a), sin(a))+.05*g2(np.array(xs[i]), cos(a), sin(a))), 'corteza_volcan', 16, ('corte', 'corte'), (1/11, 1))
+    C.append(viga(0, RAMA, .96*grueso(0), .96*grueso(RAMA), plomo=CAIDA))
     for x, d, L, r in ((8, (.5, .5, -1), 2.6, .5), (17, (.6, .9, .5), 2.2, .42), (26, (.7, -.3, -1), 3.2, .5), (41, (.5, .8, -.6), 2.6, .36)):   # ramas quebradas
         d = np.array(d); P = [np.array([x, 0, 0])+d*(t*L+.4*(t > 0)) for t in np.linspace(0, 1, 5)]; m.tubo(P, lambda i, a: r*(1.3-.5*i/4)*(1+.1*sin(a*3)), 'corteza_volcan', 9, (None, 'corte'), (.12, .35))
     guardar(m, 'rama', C)
 def rama_chica():
     """la que se abre para el lado de ella: desde la punta se llega a su cabeza. De 0 a 11 en X, casi acostada"""
     m = Malla(); P = [(0, 0, 0), (2.4, .15, .15), (5, .1, .1), (7.6, .25, -.1), (10.5, .2, 0)]
-    m.tubo(P, lambda i, a: lerp(.95, .55, i/4)*(1+.07*sin(a*3+i)), 'corteza_volcan', 11, (None, 'corte'), (.1, .6))
+    m.tubo(P, lambda i, a: escuadra(a)*lerp(.95, .7, i/4)*(1+.07*sin(a*3+i)), 'corteza_volcan', 11, (None, 'corte'), (.1, .6))
     for q, d in ((2, (.8, .7, .9)), (3, (.9, .5, -.8))): p = np.array(P[q]); m.tubo([p, p+np.array(d)*1.1, p+np.array(d)*2.1+[.3, .3, 0]], lambda i, a: (.30, .2, .05)[i], 'corteza_volcan', 6, uv=(.12, .3))
-    guardar(m, 'rama_chica', [tubo_choque(((0, 0, 0), (5.2, .1, 0)), (.95, .75)), tubo_choque(((5.2, .1, 0), (10.5, .2, 0)), (.75, .55))])
+    guardar(m, 'rama_chica', [viga(0, 10.5, .95, .7, 0, .2)])
 
 
 # ---- la muda: la piel vieja, enganchada en la rama. Mismos ejes que la rama, sin choque

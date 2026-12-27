@@ -1150,6 +1150,9 @@ func _probar_trepar(delta: float, d: Vector2) -> void:
 	var hacia := Vector3(d.x, 0, d.y).normalized()
 	var desde := global_position + Vector3.UP * AGARRA
 	var r := _rayo(desde, desde + hacia * (RADIO + 0.45))
+	if r.is_empty():  # algo atravesado a la altura del lomo (un tronco): no pasa por abajo, así que también lo trepa
+		desde = global_position + Vector3.UP * (ALTO - 0.05)
+		r = _rayo(desde, desde + hacia * (RADIO + 0.45))
 	if r.is_empty() or absf(r.normal.y) > 0.5 or r.collider is CharacterBody3D or hacia.dot(-r.normal) < DE_FRENTE:
 		_empuje = 0.0
 		return
@@ -1272,6 +1275,10 @@ func _trepar(delta: float, d: Vector2, rapidez := 0.0) -> void:
 				en_aire = false
 				global_position = (piso.position if not piso.is_empty() else vuelta.position) + Vector3.UP * 0.05
 				patas.apoyar()
+				return
+			if vuelta.normal.y < -0.5 and vuelta.position.y - _piso_bajo(vuelta.position + Vector3.DOWN * 0.1) < ALTO:
+				if not moscas.comiendo():  # abajo de eso no entra el cuerpo: baja al piso
+					soltarse()
 				return
 			_pasar_a(vuelta.position, vuelta.normal, -n, d)
 			return
