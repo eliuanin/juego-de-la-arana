@@ -13,7 +13,7 @@ signal carga_envenenada
 signal carga_retumba
 ## Con las garras fantasma de la mantis: lo mismo, y el corte se volvió ráfaga, con sus hoces fantasma.
 signal carga_fantasma
-## Con el farol del gekko: lo mismo, y empieza a revolear el farol; al soltar lo estrella.
+## Con el farol del gekko: lo mismo, y el corte se volvió barrida con el farol.
 signal carga_farol
 
 ## Cada pose: dónde está la mano, hacia dónde apunta la hoja y hacia dónde mira el filo.
@@ -93,11 +93,11 @@ const GOLPES := [
 			[Vector3(0.0, 1.35, 1.12), Vector3(0.0, 0.65, 0.76), Vector3(0, -0.72, 0.70)],
 			[Vector3(0.0, 0.82, 1.18), Vector3(0.0, -0.12, 1.0), Vector3(0, -1, -0.1)]],
 	},
-	{ # el farolazo: con la katana en alto revolea el farol, atado de un hilo a la punta, y lo baja de un latigazo. No corta: pega el farol
-		"dano": 50.0, "fuerza": 2.6, "prep": 0.24, "corte": 0.20, "vuelta": 0.60, "impulso": 2.0, "torso": [0.25, -0.15],
-		"poses": [[Vector3(-0.04, 1.50, 0.66), Vector3(0.0, 0.95, 0.10), Vector3(0, 0.1, 1)],
-			[Vector3(0.0, 1.38, 1.05), Vector3(0.0, 0.75, 0.66), Vector3(0, -0.66, 0.75)],
-			[Vector3(0.0, 0.92, 1.15), Vector3(0.0, 0.05, 1.0), Vector3(0, -1, 0.05)]],
+	{ # el farolazo: la katana atrás y abajo, con el farol atado de un hilo a la punta, y barre al ras en forma de hoz. No corta: pega el farol
+		"dano": 62.0, "fuerza": 2.6, "prep": 0.22, "corte": 0.34, "vuelta": 0.55, "impulso": 2.0, "torso": [-0.75, 0.65],
+		"poses": [[Vector3(-0.28, 0.86, 0.80), Vector3(-0.92, 0.04, -0.38), Vector3(0, 0, 1)],
+			[Vector3(0.0, 0.90, 1.18), Vector3(0.0, -0.04, 1.0), Vector3(1, 0, 0)],
+			[Vector3(0.28, 0.96, 0.92), Vector3(0.95, 0.10, 0.05), Vector3(0.2, 0, -1)]],
 	},
 ]
 ## El orden del combo en el piso. En el aire sale EN_CAIDA o CLAVADA.
@@ -149,18 +149,19 @@ const COLA_REBOTA := 0.55
 const SEGUIDO := 0.04
 ## Cuánto más allá de la hoja cortan las hoces fantasma, en metros. Las dibuja trofeos/garras.gd.
 const HOCES := 1.3
-## Con el farol del gekko: el mismo rato de más, y lo revolea mientras se siga apretando. Al soltar lo estrella donde está el
-## enemigo (o a FAROL_SUELTO si no hay ninguno) y queda fuego en el piso. El golpe, las quemaduras del revoleo y el fuego
-## entero suman 90, como los demás premios (ver combate/farolazo.gd).
-const FAROL_CERCA := 2.0
-const FAROL_LEJOS := 7.5
-const FAROL_SUELTO := 5.0
-## Hasta qué altura le llega a uno que está trepado. Más bajo que FAROL_SUBE, lo estrella contra el piso.
+## Con el farol del gekko: el mismo rato de más, y lo junta atrás. Al soltar barre al ras de derecha a izquierda, como la barrida
+## del gekko: abre hasta donde está el enemigo (o a FAROL_SUELTO si no hay ninguno) y se cierra, así dibuja una hoz, y deja fuego
+## por donde pasa. El golpe y el fuego entero suman 90, como los demás premios (ver combate/farolazo.gd).
+const FAROL_CERCA := 3.4
+const FAROL_LEJOS := 6.8
+const FAROL_SUELTO := 5.2
+## A qué distancia arranca y termina, y desde qué ángulo hasta qué ángulo barre (0 es adelante; negativo, su derecha).
+const FAROL_PUNTAS := 2.6
+const FAROL_BARRE := Vector2(-1.4, 1.4)
+## A qué altura va, y hasta cuál sube si el enemigo está trepado (si está más abajo que FAROL_SUBE, va al ras).
+const FAROL_RAS := 0.62
 const FAROL_SUBE := 2.4
 const FAROL_ALTO := 6.0
-## Vueltas por segundo, y cuánto acompaña la mano.
-const FAROL_GIRA := 1.7
-const FAROL_MANO := 0.07
 ## Un toque hecho un poco antes de tiempo igual cuenta.
 const MEMORIA := 0.35
 const ALCANCE_AYUDA := 4.6
@@ -198,10 +199,11 @@ var con_tambor := false
 var con_garras := false
 ## Lleva el farol del gekko: el cargado puede terminar en farolazo. Lo pone arana.gd.
 var con_farol := false
-## Dónde va a caer el farol, en el mundo, y por dónde va el revoleo, en radianes.
-var farol_blanco := Vector3.ZERO
-var farol_giro := 0.0
-var _quemadas := 0
+## Dónde va el medio del farol mientras carga y barre, en el mundo.
+var farol_lugar := Vector3.ZERO
+var _farol_abre := FAROL_SUELTO   # hasta dónde abre la hoz, y a qué altura
+var _farol_sube := 0.0
+var _farolazo: Farolazo
 var cargando := false      ## junta fuerza para el cargado, hasta que se suelte
 var bloqueada := false     ## mientras defiende o está aturdida, no arranca ningún corte
 var en_aire := false
@@ -354,11 +356,10 @@ func actualizar(delta: float) -> void:
 		apuntar()
 	if golpe == RETUMBO and not cargando and _t < GOLPES[RETUMBO].prep:
 		apuntar()  # soltó recién: hasta que baja la cola sigue la mira
-	if golpe == FAROLAZO:
-		if cargando or _t < GOLPES[FAROLAZO].prep:
-			farol_giro += TAU * FAROL_GIRA * delta
-		if not cargando and _t < GOLPES[FAROLAZO].prep:
+	if golpe == FAROLAZO and (cargando or _t < GOLPES[FAROLAZO].prep):
+		if not cargando:
 			apuntar()
+		farol_lugar = farol_en(0.0)
 	inclinacion = lerpf(inclinacion, _inclina_meta, 1.0 - exp(-RAPIDEZ_INCLINA * delta))
 	if golpe >= 0:
 		_avanzar(delta)
@@ -451,8 +452,6 @@ func _cargar(delta: float) -> void:
 				_volverse_farolazo()
 			else:
 				_volverse_aguijon()
-	elif golpe == FAROLAZO:
-		_quemar_alrededor()
 	if apretado:
 		return
 	cargando = false
@@ -496,31 +495,25 @@ func _volverse_rafaga() -> void:
 func _volverse_farolazo() -> void:
 	golpe = FAROLAZO
 	_t = 0.0
-	farol_giro = PI  # arranca atrás, donde estaba colgado
-	_quemadas = 0
 	_partir_de_aca()
 	Sonidos.tocar(arana, "cargada", 0.0, 0.85)
 	Sonidos.tocar(arana, "tela_tira", 0.0, 0.8)
 	carga_farol.emit()
 
 
-## El farol dando vueltas quema a los que están al lado: una vez por vuelta, y no más de Farolazo.QUEMADAS por carga, así no
-## conviene quedarse revoleando.
-func _quemar_alrededor() -> void:
-	var vuelta := int((farol_giro - PI) / TAU)
-	if vuelta <= _quemadas:
-		return
-	Sonidos.tocar(arana, "dash", -6.0, 0.75)
-	if _quemadas < Farolazo.QUEMADAS:
-		Farolazo.quemar(arana, arana.global_position, Farolazo.ANILLO, Farolazo.QUEMA)
-	_quemadas = vuelta
+## Por dónde va el farol: s de 0 (a la derecha) a 1 (a la izquierda). Abre hasta el enemigo en el medio y se cierra en las puntas.
+func farol_en(s: float) -> Vector3:
+	var a := lerpf(FAROL_BARRE.x, FAROL_BARRE.y, s)
+	var medio := pow(sin(clampf(s, 0.0, 1.0) * PI), 0.8)
+	var hacia := arana.global_basis.orthonormalized() * Vector3(sin(a), 0.0, cos(a))
+	return arana.global_position + hacia * lerpf(FAROL_PUNTAS, _farol_abre, medio) + Vector3.UP * lerpf(FAROL_RAS, maxf(_farol_sube, FAROL_RAS), medio)
 
 
-## El farol llegó: revienta ahí.
-func _estrellar() -> void:
-	var g: Dictionary = GOLPES[FAROLAZO]
-	var extra := _multiplicador()
-	Farolazo.estrellar(arana, farol_blanco, g.dano * extra, g.fuerza)
+## Un paso de la barrida.
+func _barrer_farol(s: float) -> void:
+	if s <= 0.0 or not _farolazo:
+		_farolazo = Farolazo.new(arana, GOLPES[FAROLAZO].dano * _multiplicador(), GOLPES[FAROLAZO].fuerza)
+	farol_lugar = _farolazo.pasar(farol_en(smoothstep(0.0, 1.0, s) * 0.6 + s * 0.4))
 
 
 ## Terminó un corte de la ráfaga: arranca el que sigue, desde donde quedó la katana. Puede corregir hacia dónde va.
@@ -661,8 +654,6 @@ func _animar() -> void:
 		_torso = lerpf(_desde_torso, g.torso[0], s)
 		if cargando:  # tiembla cada vez más
 			_mano += Vector3(sin(_t * 71.0), sin(_t * 93.0), 0.0) * 0.012 * filo.carga
-		if golpe == FAROLAZO:  # la mano acompaña la vuelta del farol
-			_mano += Vector3(sin(farol_giro), 0.0, cos(farol_giro)) * FAROL_MANO * s
 	elif _t < g.prep + g.corte:
 		if not _cortando:
 			_cortando = true
@@ -683,6 +674,9 @@ func _animar() -> void:
 					cam.sacudir(0.12 * extra)
 			_sonar_corte(extra)
 			cortando.emit()
+			_farolazo = null
+		if golpe == FAROLAZO:
+			_barrer_farol((_t - g.prep) / g.corte)
 		var s: float = (_t - g.prep) / g.corte * 2.0
 		var i := mini(int(s), 1)
 		_mezclar(p[i][0], _orientar(p[i]), p[i + 1][0], _orientar(p[i + 1]), s - i)
@@ -693,7 +687,8 @@ func _animar() -> void:
 			_retumbar()
 		elif golpe == FAROLAZO and _cortando:
 			_cortando = false
-			_estrellar()
+			_barrer_farol(1.0)
+			_farolazo = null
 		filo.terminar()
 		var s: float = (_t - g.prep - g.corte) / g.vuelta
 		s = smoothstep(0.55 if _es_cargado() else 0.25, 1.0, s)  # el cargado se queda un momento en la pose
@@ -703,9 +698,11 @@ func _animar() -> void:
 
 ## En el combo cada corte suena un poco más agudo que el anterior; el cierre, el de caída y el cargado son pesados.
 func _sonar_corte(extra: float) -> void:
-	if golpe in [RETUMBO, FAROLAZO]:
+	if golpe == RETUMBO:
 		Sonidos.tocar(arana, "dash", 0.0, 0.7)
 		return
+	if golpe == FAROLAZO:
+		Sonidos.tocar(arana, "dash", 2.0, 0.6)
 	if golpe == AGUIJON:
 		Sonidos.tocar(arana, "veneno_escupe")
 	if golpe in RAFAGA and golpe != RAFAGA[-1]:  # cada uno más agudo que el anterior; el último suena entero
@@ -836,18 +833,16 @@ func _apuntar_aguijon() -> void:
 	_inclina_meta = clampf(atan2(hacia.y - 0.95, maxf(Vector2(hacia.x, hacia.z).length(), 2.0)), INCLINA.x, INCLINA.y)
 
 
-## Gira hacia el que busca y elige dónde cae el farol: encima de él, o adelante si no hay nadie. No atraviesa paredes.
+## Gira hacia el que busca y abre la hoz hasta él.
 func _apuntar_farol() -> void:
 	var hacia := _buscar_en_el_medio(ALCANCE_AYUDA_AGUIJON)
-	var va := arana.global_basis.z * Vector3(1, 0, 1)
-	var lejos := FAROL_SUELTO
-	var alto := 0.0
-	if hacia != Vector3.INF:
-		arana.mirar_hacia(Vector2(hacia.x, hacia.z))
-		va = hacia * Vector3(1, 0, 1)
-		lejos = clampf(va.length(), FAROL_CERCA, FAROL_LEJOS)
-		alto = hacia.y if hacia.y > FAROL_SUBE else 0.0
-	farol_blanco = Farolazo.donde_cae(arana, va.normalized() * lejos + Vector3.UP * minf(alto, FAROL_ALTO))
+	_farol_abre = FAROL_SUELTO
+	_farol_sube = 0.0
+	if hacia == Vector3.INF:
+		return
+	arana.mirar_hacia(Vector2(hacia.x, hacia.z))
+	_farol_abre = clampf(Vector2(hacia.x, hacia.z).length(), FAROL_CERCA, FAROL_LEJOS)
+	_farol_sube = minf(hacia.y, FAROL_ALTO) if hacia.y > FAROL_SUBE else 0.0
 
 
 ## Dónde está, desde la araña, el que queda más cerca del medio de la pantalla (o de donde mira ella, si no la maneja el

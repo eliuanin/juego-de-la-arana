@@ -86,12 +86,12 @@ func _capturar() -> void:
 		var n := 0
 		var armada := 0
 		var suelta := 0
-		while suelta < 75:
+		while suelta < 60:
 			armada += int(k.golpe == KatanaArana.FAROLAZO and k.cargando)
 			suelta += int(armada > 0 and not k.cargando)
-			if armada == 50:
+			if armada == 40:
 				k.apretado = false
-			if (armada > 0 and armada % 8 == 1 and suelta == 0) or (suelta > 0 and suelta % 5 == 1):
+			if (armada > 0 and armada % 8 == 1 and suelta == 0) or (suelta > 0 and suelta % 3 == 1):
 				await _foto("ataque_%02d" % n)
 				n += 1
 			await process_frame

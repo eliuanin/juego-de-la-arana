@@ -1,7 +1,8 @@
 class_name FarolArana
 extends BoneAttachment3D
 ## El farol del gekko, colgado de una caña de bambú atada al lomo de la araña. Mientras anda se hamaca y alumbra un poco.
-## Cargando crece la llama; después se descuelga, lo revolea con un hilo de seda atado a la punta de la katana y lo estrella.
+## Cargando crece la llama; después se descuelga, queda atrás atado con un hilo de seda a la punta de la katana, y barre al ras
+## dejando una hoz de fuego en el aire.
 ## Es solo dibujo: el daño es combate/farolazo.gd, y los tiempos, el golpe FAROLAZO de arana/katana.gd.
 ## Los modelos salen de terrario/fuentes/trofeos/gekko.py.
 
@@ -23,12 +24,13 @@ const HILO := 0.10
 const CAIDA := 32.0
 const ROCE := 3.0
 const HAMACA := 0.55
-## El revoleo: a qué distancia de la punta de la katana va el nudo, y cuánto baja.
-const VUELO := 2.0
-const BAJA := 0.75
-## Cuánto tarda en descolgarse, en qué parte de la vuelta del golpe queda en el piso, y cuánto tarda en volver.
-const SALE := 0.28
-const QUEDA := 0.30
+## La hoz que dibuja en el aire: cuánto dura cada parte, qué tan ancha es, y cuánto se asoma la tinta.
+const ESTELA := 0.26
+const ESTELA_ANCHO := 1.9
+const TINTA := Color(0.106, 0.071, 0.094)
+## Cuánto tarda en descolgarse, cuánto espera al terminar de barrer, y cuánto tarda en volver.
+const SALE := 0.24
+const QUEDA := 0.10
 const VUELVE := 0.34
 ## Al morir la araña, con qué envión cae al costado de ella.
 const RUEDA := 5.0
@@ -36,7 +38,7 @@ const LUZ := 0.40
 const LUZ_FURIA := 0.95
 const ALCANCE := 7.0
 
-enum Va { COLGADO, REVOLEA, CAE, VUELVE, APAGADO }
+enum Va { COLGADO, JUNTA, BARRE, VUELVE, APAGADO }
 
 ## Quién lo lleva.
 var arana: Arana
@@ -57,6 +59,9 @@ var _desde := Vector3.ZERO   # dónde estaba, y para dónde colgaba, al cambiar 
 var _colgaba := Vector3.DOWN
 var _cambio := 0.0           # segundos desde que cambió
 var _t := 0.0
+var _estela := []             # por dónde pasó al barrer, y cuándo
+var _dibujo := ImmediateMesh.new()
+var _pinturas: Array[StandardMaterial3D] = []
 var _cae_a := 0.0            # la altura del piso donde cae al morir la araña
 
 
@@ -120,6 +125,20 @@ func _ready() -> void:
 	_hilo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_hilo)
 	_armar_llamas()
+	var hoz := MeshInstance3D.new()
+	hoz.mesh = _dibujo
+	hoz.top_level = true
+	hoz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hoz.custom_aabb = AABB(Vector3(-80, -50, -80), Vector3(160, 100, 160))
+	add_child(hoz)
+	for i in 3:  # la tinta abajo y los colores encima
+		var pintura := StandardMaterial3D.new()
+		pintura.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		pintura.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		pintura.cull_mode = BaseMaterial3D.CULL_DISABLED
+		pintura.vertex_color_use_as_albedo = true
+		pintura.render_priority = i
+		_pinturas.append(pintura)
 
 
 ## Las llamas que va dejando atrás mientras vuela.
@@ -194,10 +213,10 @@ func _process(delta: float) -> void:
 	match va:
 		Va.COLGADO:
 			_colgar(delta, punta)
-		Va.REVOLEA:
-			_revolear(k)
-		Va.CAE:
-			_caer(k)
+		Va.JUNTA:
+			_juntar(k)
+		Va.BARRE:
+			_barrer(k)
 		Va.VUELVE:
 			var s := smoothstep(0.0, 1.0, _cambio / VUELVE)
 			_nudo = _desde.lerp(punta + Vector3.DOWN * HILO, s) + Vector3.UP * sin(s * PI) * 1.2
@@ -209,6 +228,7 @@ func _process(delta: float) -> void:
 			_desplomarse(delta)
 	_crecer(delta, k)
 	_poner(k, punta)
+	_dibujar_estela()
 
 
 func _mirar_estado(k: KatanaArana) -> void:
@@ -217,15 +237,15 @@ func _mirar_estado(k: KatanaArana) -> void:
 	var pega := k.golpe == KatanaArana.FAROLAZO
 	var baja: bool = pega and not k.cargando and k.momento() >= KatanaArana.GOLPES[KatanaArana.FAROLAZO].prep
 	if pega and not baja and va in [Va.COLGADO, Va.VUELVE]:
-		_cambiar(Va.REVOLEA)
-	elif baja and va == Va.REVOLEA:
-		_cambiar(Va.CAE)
-	elif not pega and va == Va.REVOLEA or va == Va.CAE and (not pega or _en_el_piso(k) > QUEDA):
+		_cambiar(Va.JUNTA)
+	elif baja and va == Va.JUNTA:
+		_cambiar(Va.BARRE)
+	elif not pega and va == Va.JUNTA or va == Va.BARRE and (not pega or _desde_que_barrio(k) > QUEDA):
 		_cambiar(Va.VUELVE)
 
 
-## Segundos desde que se estrelló.
-func _en_el_piso(k: KatanaArana) -> float:
+## Segundos desde que terminó de barrer.
+func _desde_que_barrio(k: KatanaArana) -> float:
 	var g: Dictionary = KatanaArana.GOLPES[KatanaArana.FAROLAZO]
 	return k.momento() - g.prep - g.corte
 
@@ -257,29 +277,42 @@ func _aquietar(punta: Vector3) -> void:
 	_antes = _peso
 
 
-## En círculo alrededor de la punta de la katana, tirando para afuera.
-func _revolear(k: KatanaArana) -> void:
-	var mano := k.filo.punta()
-	var frente := arana.global_basis.orthonormalized()
-	var afuera := frente * Vector3(sin(k.farol_giro), 0.0, cos(k.farol_giro))
-	var meta := mano + afuera * VUELO + Vector3.DOWN * BAJA
+## Atrás y al costado, tironeando del hilo, listo para barrer.
+func _juntar(k: KatanaArana) -> void:
 	var s := smoothstep(0.0, 1.0, _cambio / SALE)
-	_nudo = _desde.lerp(meta, s)
-	_cuelga = _colgaba.lerp((meta - mano).normalized(), s).normalized()
+	var tira := (k.farol_lugar - k.filo.punta()).normalized()
+	var medio := k.farol_lugar + Vector3(sin(_t * 9.0), 0.8 * sin(_t * 13.0), cos(_t * 11.0)) * 0.10
+	_cuelga = _colgaba.lerp(tira, s).normalized()
+	_nudo = _desde.lerp(medio - tira * MEDIO * _tamano, s)
 
 
-## Pasa por arriba y baja derecho al blanco.
-func _caer(k: KatanaArana) -> void:
-	var g: Dictionary = KatanaArana.GOLPES[KatanaArana.FAROLAZO]
-	var s := clampf((k.momento() - g.prep) / g.corte, 0.0, 1.0)
-	s = s * s * (2.0 - s)
-	var fin := k.farol_blanco + Vector3.UP * (0.45 + FONDO * _tamano * 0.35)
-	var arriba := (_desde + fin) * 0.5
-	arriba.y = maxf(_desde.y, fin.y) + 2.2
-	_nudo = _desde.lerp(arriba, s).lerp(arriba.lerp(fin, s), s)
-	var hacia := (k.farol_blanco - arana.global_position) * Vector3(1, 0, 1)
-	var echado := (hacia.normalized() * 0.9 + Vector3.DOWN * 0.45).normalized()
-	_cuelga = _colgaba.lerp(echado, s).normalized()
+func _barrer(k: KatanaArana) -> void:
+	_cuelga = (k.farol_lugar - k.filo.punta()).normalized()
+	_nudo = k.farol_lugar - _cuelga * MEDIO * _tamano
+	if _desde_que_barrio(k) <= 0.0:
+		_estela.push_front([k.farol_lugar, _t])
+
+
+## Una hoz: ancha y clara donde va el farol, y se afina hacia atrás. El filo de afuera es por donde pasa.
+func _dibujar_estela() -> void:
+	while _estela and _t - _estela[-1][1] > ESTELA:
+		_estela.pop_back()
+	_dibujo.clear_surfaces()
+	if _estela.size() < 2:
+		return
+	var centro := arana.global_position
+	for capa: Array in [[TINTA, 1.0, 0.10, 0.0, 0], [Color("e8501c"), 1.0, 0.0, 0.02, 1], [Color("ffc24a"), 0.5, -0.05, 0.04, 2]]:
+		_dibujo.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, _pinturas[capa[4]])
+		for i in _estela.size():
+			var p: Vector3 = _estela[i][0]
+			var queda: float = 1.0 - (_t - _estela[i][1]) / ESTELA
+			var afuera := ((p - centro) * Vector3(1, 0, 1)).normalized()
+			var ancho: float = ESTELA_ANCHO * capa[1] * sin(minf(queda * 1.15, 1.0) * PI * 0.5) * queda
+			_dibujo.surface_set_color(Color(capa[0], minf(queda * 3.0, 0.9)))
+			_dibujo.surface_add_vertex(p + afuera * (0.45 + capa[2]) * minf(queda * 2.0, 1.0) + Vector3.UP * capa[3])
+			_dibujo.surface_set_color(Color(capa[0], minf(queda * 3.0, 0.9)))
+			_dibujo.surface_add_vertex(p + afuera * (0.45 - ancho - capa[2]) * minf(queda * 2.0, 1.0) + Vector3.UP * capa[3])
+		_dibujo.surface_end()
 
 
 func _desplomarse(delta: float) -> void:
@@ -298,7 +331,7 @@ func _desplomarse(delta: float) -> void:
 func _crecer(delta: float, k: KatanaArana) -> void:
 	var meta := CHICO
 	var arde := 0.0
-	if va in [Va.REVOLEA, Va.CAE]:
+	if va in [Va.JUNTA, Va.BARRE]:
 		meta = GRANDE
 		arde = 1.0
 	elif va == Va.APAGADO:
@@ -319,11 +352,11 @@ func _poner(k: KatanaArana, punta: Vector3) -> void:
 	_luz.light_energy = (lerpf(LUZ, LUZ_FURIA, _llama) if _llama >= 0.0 else LUZ * (1.0 + _llama)) * titila
 	_luz.visible = _llama > -0.97
 	_llamas.global_position = _nudo + _cuelga * MEDIO * _tamano
-	_llamas.emitting = va == Va.REVOLEA or va == Va.CAE and _en_el_piso(k) < 0.0
+	_llamas.emitting = va == Va.JUNTA or va == Va.BARRE and _desde_que_barrio(k) < 0.0
 	# el hilo: de la caña, o de la punta de la katana. Al volver lo recoge la caña
 	var de := punta
-	if va in [Va.REVOLEA, Va.CAE]:
-		de = punta.lerp(k.filo.punta(), smoothstep(0.0, 1.0, _cambio / SALE) if va == Va.REVOLEA else 1.0)
+	if va in [Va.JUNTA, Va.BARRE]:
+		de = punta.lerp(k.filo.punta(), smoothstep(0.0, 1.0, _cambio / SALE) if va == Va.JUNTA else 1.0)
 	var d := _nudo - de
 	_hilo.visible = va != Va.APAGADO and d.length() > 0.02
 	if _hilo.visible:

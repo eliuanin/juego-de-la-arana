@@ -1,10 +1,10 @@
 extends SceneTree
-## El farol del gekko: se gana, se pone y se deja en el terrario, y con él el cargado que se sigue apretando revolea el farol y
-## lo estrella, con fuego en el piso.
+## El farol del gekko: se gana, se pone y se deja en el terrario, y con él el cargado que se sigue apretando barre con el farol
+## en forma de hoz y deja fuego en el piso.
 ## godot --headless --path juego --fixed-fps 120 --script res://pruebas/probar_farol.gd -- [premio|farolazo|jefes]
 
 const ARCHIVO := "user://progreso_farol.cfg"
-const GOLPE := 50.0
+const GOLPE := 62.0
 
 var arana: Arana
 var golpes: Array[Golpe] = []
@@ -79,11 +79,11 @@ func _probar() -> void:
 func _premio() -> void:
 	change_scene_to_file("res://terrarios/casa.tscn")
 	await _esperar(5)
-	_ver("sin vencerlo no hay nada", not current_scene.has_node("PosteFarol") and not current_scene.has_node("PerchaGekko") and not current_scene.has_node("ColaGekko"))
+	_ver("sin vencerlo no hay nada", not current_scene.has_node("PosteFarol") and not current_scene.has_node("PerchaGekko") and not current_scene.has_node("ArmaduraGekko"))
 	change_scene_to_file("res://terrarios/pelea_gekko.tscn")
 	await _esperar(5)
 	current_scene.jefe.vida.agotada.emit()
-	_ver("vencerlo queda guardado y el cartel nombra el farol y la cola", Progreso.vencido("gekko") and "farol" in current_scene.cartel.text and "cola" in current_scene.cartel.text, current_scene.cartel.text)
+	_ver("vencerlo queda guardado y el cartel nombra el farol y la armadura", Progreso.vencido("gekko") and "farol" in current_scene.cartel.text and "armadura" in current_scene.cartel.text, current_scene.cartel.text)
 	Progreso.vencer("escorpion")
 	Progreso.vencer("sapo")
 	Progreso.vencer("mantis")
@@ -94,7 +94,7 @@ func _premio() -> void:
 	arana = current_scene.get_node("Arana")
 	arana.controlada = false
 	var poste: SoporteTrofeo = current_scene.get_node("PosteFarol")
-	_ver("están el farol y la cola, atrás", poste._objeto.visible and current_scene.get_node("ColaGekko").find_children("cola_gekko", "MeshInstance3D", true, false).size() == 1 and current_scene.get_node("ColaGekko").position.z < poste.position.z - 2.0)
+	_ver("están el farol y la armadura, atrás", poste._objeto.visible and current_scene.get_node("ArmaduraGekko").find_children("armadura_gekko", "MeshInstance3D", true, false).size() == 1 and current_scene.get_node("ArmaduraGekko").position.z < poste.position.z - 2.0)
 	var perchas := current_scene.find_children("Percha*", "StaticBody3D", false, false)
 	var separadas := perchas.size() == 4
 	for a: Node3D in perchas:
@@ -146,22 +146,24 @@ func _farolazo() -> void:
 	k.atacar()
 	k.apretado = true
 	await _esperar(240)
-	_ver("aguantado un poco más, lo revolea y crece", k.cargando and k.golpe == KatanaArana.FAROLAZO and arana.farol.va == FarolArana.Va.REVOLEA and arana.farol.tamano() > FarolArana.CHICO * 1.4, arana.farol.tamano())
+	_ver("aguantado un poco más, junta el farol atrás y crece", k.cargando and k.golpe == KatanaArana.FAROLAZO and arana.farol.va == FarolArana.Va.JUNTA and arana.farol.tamano() > FarolArana.CHICO * 1.4, arana.farol.tamano())
 	_ver("y gasta lo mismo", absf(arana.estamina.actual - 75.0) < 1.0, arana.estamina.actual)
-	_ver("de lejos el revoleo no quema", golpes.is_empty(), _danos())
+	_ver("cargando no pega ni quema", golpes.is_empty() and get_nodes_in_group("fuego_farol").is_empty(), _danos())
 	k.apretado = false
-	await _esperar(70)
-	_ver("al soltar le pega a 6 metros", GOLPE in _danos(), _danos())
-	_ver("y queda fuego", get_nodes_in_group("fuego_farol").size() == 1)
+	await _esperar(90)
+	_ver("al soltar le pega a 6 metros, una vez", _danos().count(GOLPE) == 1, _danos())
+	_hoz()
 	await _esperar(520)
-	_ver("el fuego lo sigue quemando y se apaga", _suma() == GOLPE + FuegoFarol.QUEMA * 4 and get_nodes_in_group("fuego_farol").is_empty(), _danos())
+	_ver("el fuego lo quema cuatro veces aunque pise varias manchas, y se apaga", _suma() == 90.0 and get_nodes_in_group("fuego_farol").is_empty(), _danos())
 	_ver("el farol vuelve a la caña, chico", arana.farol.va == FarolArana.Va.COLGADO and is_equal_approx(arana.farol.tamano(), FarolArana.CHICO) and not k.atacando())
 
 	await _ubicar(muneco, Vector3(2.6, 0, 0))
 	await _apretar(800)
-	_ver("de cerca, revoleando mucho rato, quema solo tres veces", _danos() == [4.0, 4.0, 4.0], _danos())
-	await _esperar(600)
-	_ver("todo junto suma 90", _suma() == 90.0, _danos())
+	_ver("de cerca, por más que aguante, cargando no quema", golpes.is_empty(), _danos())
+	await _esperar(90)
+	_ver("de cerca también pega, una vez", _danos().count(GOLPE) == 1, _danos())
+	await _esperar(520)
+	_ver("nunca suma más de 90", _suma() <= 90.0, _danos())
 	_ver("a ella no la quema", arana.vida.actual == arana.vida.maxima)
 
 	await _ubicar(muneco, Vector3(2.8, 0, 0))
@@ -190,8 +192,13 @@ func _farolazo() -> void:
 	arana.estamina.llenar()
 	await _esperar(20)
 	await _apretar(240)
-	await _esperar(70)
-	_ver("contra el vidrio cae adentro", Terrario.INTERIOR.grow(0.1).has_point(k.farol_blanco), k.farol_blanco)
+	var adentro := true
+	for i in 70:
+		await _esperar(1)
+		adentro = adentro and Terrario.INTERIOR.grow(0.1).has_point(k.farol_lugar)
+	for f: Node3D in get_nodes_in_group("fuego_farol"):
+		adentro = adentro and Terrario.INTERIOR.grow(0.1).has_point(f.global_position + Vector3.UP * 0.5)
+	_ver("contra el vidrio no sale, ni el fuego", adentro)
 
 	arana.vida.inmortal = false
 	arana.vida.recibir(Golpe.new(1000.0))
@@ -202,6 +209,22 @@ func _farolazo() -> void:
 	_ver("las manos no se sueltan de la katana", peor_brazo <= 1.0, peor_brazo)
 	casa.queue_free()
 	await process_frame
+
+
+## El fuego queda como una medialuna adelante de ella: nada atrás, lejos en el medio y cerca en las puntas.
+func _hoz() -> void:
+	var manchas := get_nodes_in_group("fuego_farol")
+	var adelante := true
+	var medio := 0.0
+	var puntas := 0.0
+	for f: Node3D in manchas:
+		var p := arana.to_local(f.global_position)
+		adelante = adelante and p.z > -0.5
+		if absf(p.x) < 1.2:
+			medio = maxf(medio, p.z)
+		if absf(p.x) > 2.2:
+			puntas = maxf(puntas, p.z)
+	_ver("y deja una medialuna de fuego adelante", manchas.size() >= 5 and adelante and medio > 5.0 and puntas < medio, [manchas.size(), medio, puntas])
 
 
 func _jefes() -> void:
@@ -226,6 +249,6 @@ func _jefes() -> void:
 			await _ubicar(j, Vector3(0, -j.global_position.y, 6))
 			await _apretar(240)
 			await _esperar(80)
-			_ver("Gekko trepado a la pared: lo alcanza", GOLPE in _danos(), [_danos(), j.global_position, arana.katana.farol_blanco])
+			_ver("Gekko trepado a la pared: lo alcanza", GOLPE in _danos(), [_danos(), j.global_position, arana.katana.farol_lugar])
 		e.queue_free()
 		await process_frame

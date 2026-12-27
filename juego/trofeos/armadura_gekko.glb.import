@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://yfnhaya647no"
-path="res://.godot/imported/cola_gekko.glb-1672f12bfbcb0c501388a99e7c2b90f6.scn"
+uid="uid://cgmbilba77sy1"
+path="res://.godot/imported/armadura_gekko.glb-b9a70b63ffa2174419583360dbc4add7.scn"
 
 [deps]
 
-source_file="res://trofeos/cola_gekko.glb"
-dest_files=["res://.godot/imported/cola_gekko.glb-1672f12bfbcb0c501388a99e7c2b90f6.scn"]
+source_file="res://trofeos/armadura_gekko.glb"
+dest_files=["res://.godot/imported/armadura_gekko.glb-b9a70b63ffa2174419583360dbc4add7.scn"]
 
 [params]
 

@@ -1,8 +1,8 @@
 """Lo que deja el gekko, hecho en Blender: su farol (el mismo de la pelea) para la arana, la cana de bambu con la que lo lleva en
-el lomo, el poste de guardia donde queda, y su cola colgada de una percha de puesto de guardia.
+el lomo, el poste de guardia donde queda, y su armadura con el casco, que se le caen a media pelea, colgados de un porton de guardia.
 Uso: python gekko.py   (necesita bpy; escribe los .glb en juego/trofeos y gekko.blend aca al lado)
-Ejes de Blender: Z arriba, el frente mira a -Y. El nombre de cada material es el que viste EstiloMundo; "piel" y "puesto" son las
-dos pinturas del gekko y las pone el juego."""
+Ejes de Blender: Z arriba, el frente mira a -Y. El nombre de cada material es el que viste EstiloMundo; "puesto" es la
+pintura del gekko y la pone el juego."""
 import bpy, os
 import numpy as np
 from math import pi, sin, cos, radians
@@ -69,7 +69,7 @@ def malla(n):
     """vertices, caras y dibujo de una malla del gekko"""
     me = next(o for o in bpy.data.objects if o.type == 'MESH' and o.name.split('.')[0] == n and len(o.data.materials)).data
     return np.array([v.co[:] for v in me.vertices]), [tuple(p.vertices) for p in me.polygons], [me.uv_layers[0].data[l].uv[:] for p in me.polygons for l in p.loop_indices]
-SACADO = {n: malla(n) for n in ('farol', 'papel', 'cola')}
+SACADO = {n: malla(n) for n in ('farol', 'papel', 'armadura', 'casco')}
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 
 def farol():
@@ -147,30 +147,27 @@ def percha():
     return juntar('percha_gekko', P)
 
 
-# ---- la cola: la de verdad, doblada en el plano de adelante y colgada de tres sogas. El origen es la viga
+# ---- la armadura: la de verdad, parada como en un exhibidor: el lomo mira adelante, los hombros arriba y el casco encima. Todo
+# colgado de una cana que cruza los hombros, con dos sogas hasta la viga. El origen es la viga
 
-BAJA, LARGO = 3.05, 6.0
-def camino(s):
-    """a lo largo s (0 el corte, LARGO la bolita): lugar (x, z) y direccion"""
-    t = np.linspace(-.5, LARGO+.3, 3000); a = np.radians(np.interp(t, [-.5, 0, 1.6, 3.2, 4.3, 5.2, 6.3], [-42, -40, -14, 14, 62, 150, 275])); a = np.convolve(np.pad(a, 60, 'edge'), np.ones(121)/121, 'valid')
-    x, z = [np.r_[0, np.cumsum(f(a[1:])*np.diff(t))] for f in (np.cos, np.sin)]; i = np.searchsorted(t, 0); m = np.searchsorted(t, 2.8); x -= x[m]-.68; z -= z.min()
-    return [np.interp(s, t, f) for f in (x, z, a)]
-
-def cola():
-    V, F, UV = SACADO['cola']; eje = .93; s = V[:, 1]-H['cola1'][1]; x, z, a = camino(s); h = V[:, 2]-eje
-    W = np.stack([x-h*np.sin(a), -V[:, 0], z+h*np.cos(a)-BAJA-.9], 1); c = objeto(W, F, 'piel', UV); c.name = c.data.name = 'cola_gekko'
-    S = []; ancho = lambda q: np.percentile(np.hypot(V[:, 0], h)[np.abs(s-q) < .15], 85)
-    for q in (.45, 2.2, 4.0):                                                  # donde la agarra cada soga
-        px, pz, pa = [float(k) for k in camino(q)]; pz -= BAJA+.9; r = ancho(q); S.append(soga((px, 0, pz), r+.03, 4, (cos(pa), 0, sin(pa)), .05))
-        S.append(tubo([(px, 0, pz+r*.9), (px, 0, pz*.5), (px, 0, 0)], .045, 'soga', 6, (.8, .2))); S.append(soga((px, 0, -.0), .29, 3, (1, 0, 0), .05))
-    # el corte, y la argolla de hierro de donde colgaba el farol
-    px, pz, pa = [float(k) for k in camino(.0)]; e = np.array((cos(pa), 0, sin(pa))); p = np.array((px, 0, pz-BAJA-.9)); r = ancho(.12); S.append(tubo([p-e*.10, p-e*.02, p+e*.08], [r*.35, r*.92, r*.90], 'carne_gekko', 18)); S.append(tubo([p-e*.17, p-e*.06], [r*.20, r*.26], 'hueso_cortado', 10))
-    print('cola', W.min(0).round(2), W.max(0).round(2)); return [c, juntar('sogas', S)]
+TAMANO, CASCO_Z, HOMBROS = .72, -1.62, -2.20
+def armadura():
+    P = []
+    V, F, UV = SACADO['armadura']; V = (V-[0, -1.2, 1.1])*TAMANO                # -Y es la cabeza, Z el lomo: girada, la cabeza queda arriba y el lomo adelante
+    W = np.stack([-V[:, 0], -V[:, 2], -V[:, 1]+HOMBROS], 1); P.append(objeto(W, F, 'puesto', UV)); print('armadura', W.min(0).round(2), W.max(0).round(2))
+    V, F, UV = SACADO['casco']; c = (V.min(0)+V.max(0))/2; C = (V-[0, c[1], V[:, 2].min()])*TAMANO*.95+[0, -.35, CASCO_Z]; P.append(objeto(C, F, 'puesto', UV)); print('casco', C.min(0).round(2), C.max(0).round(2))
+    o = juntar('armadura_gekko', P, False)
+    S = []; x0 = 1.95; z0 = HOMBROS-.25
+    S.append(tubo([(x, .12, z0) for x in np.linspace(-x0-.35, x0+.35, 9)], [.09, .09, .105, .09, .09, .09, .105, .09, .09], 'bambu', 10, (.5, 1)))
+    S.append(tubo([(0, .12, z0-2.6), (0, .12, CASCO_Z+.55)], .10, 'viga_guardia', 8))   # el palo que sostiene el casco
+    S.append(soga((0, .12, z0), .14, 3, (1, 0, 0), .04))
+    for s in (-1, 1): S += [soga((s*x0, .12, z0), .12, 3, (1, 0, 0), .045), tubo([(s*x0, .12, z0), (s*x0, .06, z0*.5), (s*x0, 0, 0)], .05, 'soga', 6, (.8, .2)), soga((s*x0, 0, 0), .30, 3, (1, 0, 0), .05)]
+    return [o, juntar('sogas', S)]
 
 
-a = farol(); exportar('farol.glb', a); b = cana(); exportar('cana_farol.glb', [b]); c = poste(); exportar('poste_farol.glb', [c]); d = percha(); exportar('percha_gekko.glb', [d]); e = cola(); exportar('cola_gekko.glb', e)
+a = farol(); exportar('farol.glb', a); b = cana(); exportar('cana_farol.glb', [b]); c = poste(); exportar('poste_farol.glb', [c]); d = percha(); exportar('percha_gekko.glb', [d]); e = armadura(); exportar('armadura_gekko.glb', e)
 # el .blend para abrir y mirar: los colores aproximan los del juego, y cada cosa en su lugar
-for n, x in {'piel': 'cfcac0', 'puesto': 'e8b25a', 'negro_laca': '2b2632', 'viga_guardia': '6b4a40', 'tabla_guardia': '8a6252', 'hierro_guardia': '39394a', 'laton': 'd9a83a', 'bambu': '9aa04c', 'soga': 'c9ab62', 'carne_gekko': 'b0404a', 'hueso_cortado': 'e0d2ae'}.items():
+for n, x in {'puesto': 'e8b25a', 'negro_laca': '2b2632', 'viga_guardia': '6b4a40', 'tabla_guardia': '8a6252', 'hierro_guardia': '39394a', 'laton': 'd9a83a', 'bambu': '9aa04c', 'soga': 'c9ab62'}.items():
     material(n).diffuse_color = (*[(int(x[i:i+2], 16)/255)**2.2 for i in (0, 2, 4)], 1)
 for o in a: o.location = GANCHO; o.scale = (.6,)*3
 b.location = (3, 0, 0); d.location = (0, 3.1, 0)
