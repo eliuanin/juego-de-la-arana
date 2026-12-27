@@ -34,12 +34,13 @@ const SERPENTEA := 0.17
 const SERPENTEA_RITMO := 2.6
 const LATIGAZO := 0.42
 const LATIGAZO_DURA := 0.55
-## Colgado, revolea el farol con la cola: la dobla hacia donde está, adelantándose en los envíones, y hace contrapeso con el
-## cuerpo. Al farol lo lleva el ataque, así que esto no cambia por dónde pasa.
-const REVOLEO := 0.21
-const REVOLEO_ADELANTA := 0.10
-const REVOLEO_TOPE := 1.15
+## La cola manda y el farol la sigue: el ataque le dice con cola_a para dónde apuntar, siempre antes de mover el farol. Qué
+## tan pegada sigue a ese punto, y qué tan rápido deja la animación y vuelve a ella.
+const COLA_SIGUE := 30.0
+const COLA_TOMA := 16.0
+const COLA_SUELTA := 7.0
 const CONTRAPESO := 0.16
+const CONTRAPESO_TOPE := 1.15
 
 ## La velocidad sobre la superficie donde está, en el mundo.
 var velocidad := Vector3.ZERO
@@ -47,6 +48,8 @@ var rapidez := 1.0
 ## Hacia dónde mira, en el mundo. INF: donde diga la animación.
 var mirar_a := Vector3.INF
 var farol := FarolGecko.new()
+## A dónde apunta la cola en este paso, en el mundo. INF: donde diga la animación. Hay que darlo en cada paso.
+var cola_a := Vector3.INF
 var temblor := 0.0
 var lengua := LenguaGecko.new()
 ## Si dice algo, solo se ven estas mallas (la cola suelta usa el mismo modelo).
@@ -66,9 +69,10 @@ var _frente := Basis.IDENTITY
 var _arrastre := Vector2.ZERO  # al costado y para arriba, en cada tramo de la cola
 var _arrastre_va := Vector2.ZERO
 var _iba := 0.0
-var _revoleo := Vector2.ZERO   # hacia adelante y al costado
-var _revoleo_va := Vector2.ZERO
-var _tira := Vector2.ZERO
+var _contra := Vector2.ZERO     # el contrapeso: hacia adelante y al costado
+var _contra_va := Vector2.ZERO
+var _cola_va := Vector3.BACK    # para dónde apunta la cola, en sus ejes, y cuánto le gana a la animación
+var _cola_peso := 0.0
 var _vida := 0.0            # cuánto serpentea
 var _onda := 0.0
 var _latigazo := 2.0        # cuánto falta para el próximo; negativo, cuánto hace que arrancó
@@ -157,11 +161,12 @@ func pasar(delta: float) -> void:
 	position = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * temblor + Vector3.UP * panza * PANZA
 	rotation.z = panza * PI
 	_doblar_cola()
-	_revolear(delta)
+	_contrapesar(delta)
 	_serpentear(delta)
 	_mirar(delta)
 	if encima.is_valid():
 		encima.call()
+	_apuntar(delta)
 	farol.pasar(delta)
 
 
@@ -186,20 +191,42 @@ func _doblar_cola() -> void:
 	torcer("pecho", Vector3.UP, -_arrastre.x * 0.6)
 
 
-func _revolear(delta: float) -> void:
+## Colgado, el cuerpo hace contrapeso con la cola.
+func _contrapesar(delta: float) -> void:
 	var meta := Vector2.ZERO
-	if _gesto == "cuelga":
-		var d := to_local(farol.lugar) - to_local(hueso("cola2"))
-		var tira := Vector2(atan2(d.z, maxf(d.y, 1.0)), -atan2(d.x, maxf(d.y, 1.0)))
-		meta = (tira + ((tira - _tira) / delta).limit_length(9.0) * REVOLEO_ADELANTA).limit_length(REVOLEO_TOPE)
-		_tira = tira
-	_revoleo_va += ((meta - _revoleo) * RESORTE * 1.6 - _revoleo_va * RESORTE_FRENO * 1.3) * delta
-	_revoleo += _revoleo_va * delta
-	if _revoleo.length() < 0.004:
+	if _gesto == "cuelga" and cola_a.is_finite():
+		var d := to_local(cola_a) - to_local(hueso("cola2"))
+		meta = Vector2(atan2(d.z, maxf(d.y, 1.0)), -atan2(d.x, maxf(d.y, 1.0))).limit_length(CONTRAPESO_TOPE)
+	_contra_va += ((meta - _contra) * RESORTE * 1.6 - _contra_va * RESORTE_FRENO * 1.3) * delta
+	_contra += _contra_va * delta
+	if _contra.length() < 0.004:
 		return
-	for h: Array in [["lomo", -CONTRAPESO], ["pecho", -CONTRAPESO]] + range(2, 8).map(func(i: int) -> Array: return ["cola%d" % i, REVOLEO]):
-		torcer(h[0], Vector3.RIGHT, _revoleo.x * h[1])
-		torcer(h[0], Vector3.BACK, _revoleo.y * h[1])
+	for h: String in ["lomo", "pecho"]:
+		torcer(h, Vector3.RIGHT, -_contra.x * CONTRAPESO)
+		torcer(h, Vector3.BACK, -_contra.y * CONTRAPESO)
+
+
+## Arquea la cola entera, pareja, hasta que la punta quede en la línea que va de su base a "cola_a".
+func _apuntar(delta: float) -> void:
+	var apunta := cola_a.is_finite()
+	var base := to_local(hueso("cola2"))
+	var punta := (to_local(farol.nace()) - base).normalized()
+	if apunta:
+		var hacia := (to_local(cola_a) - base).normalized()
+		_cola_va = hacia if _cola_peso < 0.01 else _cola_va.slerp(hacia, 1.0 - exp(-COLA_SIGUE * delta)).normalized()
+	_cola_peso = lerpf(_cola_peso, 1.0 if apunta else 0.0, 1.0 - exp(-(COLA_TOMA if apunta else COLA_SUELTA) * delta))
+	cola_a = Vector3.INF
+	if _cola_peso < 0.01:
+		return
+	var meta := punta.slerp(_cola_va, _cola_peso)
+	for vuelta in 3:
+		var falta := punta.angle_to(meta)
+		var eje := punta.cross(meta)
+		if falta < 0.01 or eje.length() < 0.0001:
+			return
+		for i in range(2, 8):
+			torcer("cola%d" % i, eje.normalized(), falta * 0.28)
+		punta = (to_local(farol.nace()) - base).normalized()
 
 
 ## En los golpes la cola la maneja la animación. La cola suelta tiene su propio vaivén, en cola_gecko.gd.

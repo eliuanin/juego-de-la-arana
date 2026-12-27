@@ -111,6 +111,14 @@ func llevar(medio: Vector3) -> void:
 	_inquieto = 1.0
 
 
+## El chicotazo: con la cola ya apuntando, el farol sale de atrás de la punta, pasa por arriba y cae en el blanco, siempre a
+## cadena de la cola. desde: dónde estaba el centro visto desde la punta. k: de 0 a 1.
+func chicotear(desde: Vector3, blanco: Vector3, k: float) -> void:
+	var va := blanco - nace()
+	var arriba := (Vector3.UP + (va * Vector3(1, 0, 1)).normalized() * 0.35).normalized() * (desde.length() + va.length()) * 0.5
+	llevar(nace() + desde.slerp(arriba, k).slerp(arriba.slerp(va, k), k))
+
+
 ## Un paso. Se llama después de posar el cuerpo.
 func pasar(delta: float) -> void:
 	_t += delta
