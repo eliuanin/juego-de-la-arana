@@ -1729,6 +1729,8 @@ func _al_golpear(golpe: Golpe) -> void:
 		_t_desviado = Ataques.POSTURA_ROTA - PARTE_ABRE
 		get_tree().call_group("camara_accion", "sacudir", 0.35)
 		return
+	if golpe.corta and _cortar_ataque():
+		return
 	if estado == Estado.AIRE:
 		_cortes_aire += 1
 		if _cortes_aire >= Ataques.AIRE_CORTES:
@@ -1747,6 +1749,26 @@ func _al_golpear(golpe: Golpe) -> void:
 	Sonidos.tocar(self, "escorpion_amenaza", 2.0, 1.15)
 	_t_golpe = modelo.animacion.get_animation("golpe_recibido").length
 	modelo.reproducir("golpe_recibido", 0.05, true)
+
+
+## Le entró un cargado especial en medio de un ataque, hasta enfurecido: lo suelta y se sacude. Devuelve si tenía algo que cortar.
+func _cortar_ataque() -> bool:
+	if estado not in [Estado.ATACANDO, Estado.ENTERRANDO, Estado.ESCUPIENDO, Estado.LATIGANDO, Estado.AGARRANDO, Estado.EMPUJANDO]:
+		return false
+	_soltar_agarrada(Vector3.ZERO)
+	_terminar_enterrar()
+	_soltar_ataque()
+	_furia = false
+	if colas:
+		colas.soltar_todo()
+	estado = Estado.GOLPEADO
+	_t_golpe = Golpe.CORTA_DURA
+	_pausa = Golpe.CORTA_DURA + Ataques.DESCANSO_DESVIADO
+	_sin_reaccion = Ataques.ENTRE_REACCIONES * REACCION_FASE[fase - 1]
+	modelo.reproducir("golpe_recibido", 0.05, true)
+	Sonidos.tocar(self, "escorpion_chillido", 0.0, 1.12)
+	get_tree().call_group("camara_accion", "sacudir", 0.25)
+	return true
 
 
 ## Le pegaron en la parte que se le puede cortar en esta fase. Devuelve si con este golpe se la cortaron.

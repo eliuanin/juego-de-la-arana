@@ -227,6 +227,7 @@ var _rematado := false          # ya le clavaron la katana en este descuido
 var enojado := false
 var inflado := false       # los cortes le rebotan
 var _despedido := false    # lo pincharon, y todavía va para atrás
+var _cortado := false       # le cortaron el salto en el aire: cae sin ola
 var _sin_postura := false  # la perdió, y todavía no cayó
 var _espera_tragar := 0.0
 var _espera_inflar := 6.0
@@ -821,6 +822,9 @@ func _caer() -> void:
 	if vida.actual <= 0.0:  # lo vencieron en el aire
 		_vencido()
 		return
+	if _cortado:
+		_cortar_ataque()
+		return
 	var onda := OndaRedonda.new()
 	onda.autor = self
 	onda.position = global_position
@@ -840,7 +844,7 @@ func _hacer_lugar() -> bool:
 	if d.length() > libre or arana.global_position.y > 4.0:
 		return false
 	var desviado := false
-	if vida.actual > 0.0 and d.length() <= SALTO_APLASTA:
+	if vida.actual > 0.0 and not _cortado and d.length() <= SALTO_APLASTA:
 		var golpe := Golpe.new(SALTO_DANO, 1.6, self)
 		golpe.direccion = Vector3.DOWN
 		golpe.punto = arana.global_position + Vector3.UP * 0.6
@@ -1020,6 +1024,7 @@ func al_borde() -> bool:
 func _perder_postura() -> void:
 	_rematado = false
 	_sin_postura = false
+	_cortado = false
 	_bobo = false
 	_lengua.guardar()
 	_agarrada = false
@@ -1278,6 +1283,24 @@ func _al_golpear(golpe: Golpe) -> void:
 		else:
 			_por_rugir = true
 			Sonidos.tocar(self, "sapo_croa", 3.0, 1.2)
+	if golpe.corta:
+		_cortar_ataque()
+
+
+## Le entró un cargado especial en medio de un ataque: lo suelta y queda mareado un momento. Si estaba saltando, cae sin
+## aplastar ni largar la ola. Con ella ya en la boca no hay nada que cortar.
+func _cortar_ataque() -> void:
+	if ataque in ["", "descubierto", "tragar"] or _sin_postura or vida.actual <= 0.0:
+		return
+	if _volando:
+		_cortado = true
+		Sonidos.tocar(self, "sapo_croa", 3.0, 0.8)
+		return
+	_perder_postura()
+	modelo.estirado = 1.0
+	_rematado = true
+	_t = POSTURA_ROTA - Golpe.CORTA_DURA
+	_enderezarse(Golpe.CORTA_DURA)
 
 
 func _rugir() -> void:

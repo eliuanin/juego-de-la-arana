@@ -30,6 +30,8 @@ Hecho en Godot 4.8. Para jugar: en Godot, **Import**, elegir `project.godot` de 
 | Empezar de nuevo | Ctrl + Shift + R; con la pelea terminada, Enter | con la pelea terminada, A si te venció y Vista si ganaste |
 | Pausa y ajustes | Esc | Start |
 
+Los cuatro cargados especiales (aguijón, coletazo, ráfaga y farolazo) le cortan el ataque al jefe si le entran, también los rojos: queda `CORTA_DURA` segundos sin hacer nada (`combate/golpe.gd`). Cada jefe lo resuelve en su `_cortar_ataque()`. El cargado común no corta. Prueba: `pruebas/probar_cortar_ataque.gd`.
+
 En la pausa, Opciones > Cámara cambia la vista desde la normal hasta la misma que queda al fijar a un enemigo, y se ve en el momento. Prueba: `pruebas/probar_vista_libre.gd`.
 
 Para probar el juego, Opciones > Inmortal (desarrollador): los golpes se sienten, pero la araña no pierde vida. Queda guardado, y mientras está prendido se lee INMORTAL abajo a la derecha. Prueba: `pruebas/probar_inmortal.gd`.

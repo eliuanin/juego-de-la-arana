@@ -59,7 +59,7 @@ func _pegar_en(desde: Vector3, hasta: Vector3) -> void:
 		if zona.vida in _tocados:
 			continue
 		_tocados.append(zona.vida)
-		_pegar(_arana, zona, _dano, _fuerza, hasta)
+		_pegar(_arana, zona, _dano, _fuerza, hasta, true)
 		_arana.get_tree().call_group("camara_accion", "sacudir", 0.26)
 		Sonidos.tocar(_arana, "sapo_aplasta", -5.0, 1.45)
 
@@ -117,8 +117,9 @@ static func _alcanza(arana: Node3D, forma: Shape3D, donde: Transform3D) -> Array
 	return zonas
 
 
-static func _pegar(arana: Node3D, zona: ZonaGolpeable, dano: float, fuerza: float, desde: Vector3) -> void:
+static func _pegar(arana: Node3D, zona: ZonaGolpeable, dano: float, fuerza: float, desde: Vector3, corta := false) -> void:
 	var golpe := Golpe.new(dano, fuerza, arana)
+	golpe.corta = corta  # el farol sí; el fuego que deja, no
 	golpe.de_lejos = true  # no es la katana: no se la frena ni se la contesta
 	golpe.zona = zona
 	var medio := zona.global_position

@@ -806,6 +806,21 @@ func _defender_en_cruce(golpe: Golpe) -> Golpe.Resultado:
 
 func _al_golpear(golpe: Golpe) -> void:
 	modelo.encajar(golpe.fuerza)
+	if golpe.corta:
+		_cortar_ataque()
+
+
+## Le entró un cargado especial en medio de un ataque, o ya lanzada a hacerlo: lo suelta y queda abierta un momento.
+func _cortar_ataque() -> void:
+	if estado not in ["ataque", "acecho", "lanzada"] or _cruce or vida.actual <= 0.0:
+		return
+	_sigue = ""
+	modelo.agazapada = 0.0
+	modelo.inclinada = 0.0
+	_romper(false)
+	_rematada = true
+	_dura = Golpe.CORTA_DURA
+	get_tree().call_group("camara_accion", "sacudir", 0.25)
 
 
 func _transformarse() -> void:
