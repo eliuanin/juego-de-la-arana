@@ -93,8 +93,8 @@ const GOLPES := [
 			[Vector3(0.0, 1.35, 1.12), Vector3(0.0, 0.65, 0.76), Vector3(0, -0.72, 0.70)],
 			[Vector3(0.0, 0.82, 1.18), Vector3(0.0, -0.12, 1.0), Vector3(0, -1, -0.1)]],
 	},
-	{ # el farolazo: la katana se cruza adelante y no se mueve de ahí; pega el farol, que sale del lomo y da la vuelta entera
-		"dano": 62.0, "fuerza": 2.6, "prep": 0.20, "corte": 0.62, "vuelta": 0.55, "impulso": 0.0, "torso": [-0.22, 0.28],
+	{ # el farolazo: la katana se cruza adelante y no se mueve de ahí; ella tira la cola al costado, y con ese envión la cadena hace girar el farol
+		"dano": 62.0, "fuerza": 2.6, "prep": 0.20, "corte": 0.74, "vuelta": 0.45, "impulso": 0.0, "torso": [-0.22, 0.28],
 		"poses": [[Vector3(-0.05, 0.86, 1.02), Vector3(-0.95, 0.28, 0.10), Vector3(0.1, 0.3, 1)],
 			[Vector3(-0.05, 0.92, 1.04), Vector3(-0.95, 0.22, 0.15), Vector3(0.1, 0.3, 1)],
 			[Vector3(-0.05, 0.96, 1.02), Vector3(-0.95, 0.18, 0.18), Vector3(0.1, 0.3, 1)]],
@@ -151,7 +151,7 @@ const COLA_REBOTA := 0.55
 const SEGUIDO := 0.04
 ## Cuánto más allá de la hoja cortan las hoces fantasma, en metros. Las dibuja trofeos/garras.gd.
 const HOCES := 1.3
-## Con el farol del gekko: el mismo rato de más. Al soltar, el farol da la vuelta entera alrededor de ella, arrastrándose por el
+## Con el farol del gekko: el mismo rato de más. Al soltar tira la cola al costado, y por la inercia el farol da la vuelta entera alrededor de ella, arrastrándose por el
 ## piso, como la barrida del gekko: sale de atrás, abre hasta donde está el enemigo (o a FAROL_SUELTO si no hay ninguno), vuelve
 ## atrás, y deja fuego por donde pasa. El golpe y el fuego entero suman 90, como los demás premios (ver combate/farolazo.gd).
 const FAROL_CERCA := 3.4
@@ -159,7 +159,14 @@ const FAROL_LEJOS := 6.8
 const FAROL_SUELTO := 5.2
 ## A qué distancia arranca y termina, y desde qué ángulo sale (0 es adelante; negativo, su derecha).
 const FAROL_PUNTAS := 2.8
-const FAROL_DESDE := -2.7
+const FAROL_DESDE := -3.4
+## El coletazo que lo hace girar: cuánto la echa para el otro lado al cargar, hasta dónde la tira, y cuánto la corre el farol
+## cuando llega de vuelta (radianes; positivo, a su derecha). En qué parte de la vuelta termina de tirarla, y desde cuál se mueve
+## el farol, que sale tarde.
+const COLETAZO := Vector3(-0.60, 0.95, -0.28)
+const COLETAZO_ALZA := 0.20
+const COLETAZO_DURA := 0.20
+const FAROL_TARDA := 0.10
 ## A qué altura va, y hasta cuál sube si el enemigo está trepado (si está más abajo que FAROL_SUBE, va al ras).
 const FAROL_RAS := 0.50
 const FAROL_SUBE := 2.4
@@ -516,7 +523,23 @@ func farol_en(s: float) -> Vector3:
 func _barrer_farol(u: float) -> void:
 	if u <= 0.0 or not _farolazo:
 		_farolazo = Farolazo.new(arana, GOLPES[FAROLAZO].dano * _multiplicador(), GOLPES[FAROLAZO].fuerza)
-	farol_lugar = _farolazo.pasar(farol_en(smoothstep(0.0, 1.0, u) * 0.5 + u * 0.5))
+	var v := maxf(u - FAROL_TARDA, 0.0) / (1.0 - FAROL_TARDA)
+	farol_lugar = _farolazo.pasar(farol_en(smoothstep(0.0, 1.0, v) * 0.7 + pow(v, 1.5) * 0.3))
+
+
+## Cuánto tira la cola al costado en este momento (ver COLETAZO).
+func coletazo() -> float:
+	if golpe != FAROLAZO:
+		return 0.0
+	var g: Dictionary = GOLPES[FAROLAZO]
+	if cargando or _t < g.prep:
+		return COLETAZO.x * smoothstep(0.0, 0.25, _t)
+	var u: float = (_t - g.prep) / g.corte
+	if u < COLETAZO_DURA:
+		return lerpf(COLETAZO.x, COLETAZO.y, ease(u / COLETAZO_DURA, 0.6))
+	if u < 1.0:
+		return lerpf(COLETAZO.y, COLETAZO.z, smoothstep(COLETAZO_DURA + 0.15, 1.0, u))
+	return COLETAZO.z * (1.0 - smoothstep(0.0, 0.8, (_t - g.prep - g.corte) / g.vuelta))
 
 
 ## Terminó un corte de la ráfaga: arranca el que sigue, desde donde quedó la katana. Puede corregir hacia dónde va.
@@ -529,10 +552,12 @@ func _seguir_rafaga() -> void:
 	apuntar()
 
 
-## Cuánto levanta la cola (radianes; negativo, contra el piso). Solo con el tambor.
+## Cuánto levanta la cola (radianes; negativo, contra el piso). Con el tambor, y apenas con el farol.
 func cola() -> float:
 	if golpe == CARGADO and cargando and con_tambor:
 		return COLA_JUNTA * carga_de_veneno()
+	if golpe == FAROLAZO:  # al tirarla la despega un poco
+		return COLETAZO_ALZA * absf(coletazo())
 	if golpe != RETUMBO:
 		return 0.0
 	var g: Dictionary = GOLPES[RETUMBO]

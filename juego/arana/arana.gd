@@ -318,6 +318,8 @@ func _physics_process(delta: float) -> void:
 		desvio.bajar()
 		if katana.golpe == KatanaArana.RETUMBO:  # se inclina adelante con la cola en alto, y al pegar se sienta
 			patas.perfilar(0.0, -0.22 * katana.cola(), 0.06)
+		elif katana.golpe == KatanaArana.FAROLAZO:  # acompaña el coletazo con todo el cuerpo, agachada
+			patas.perfilar(0.28 * katana.coletazo(), 0.10, 0.16)
 		elif katana.cargando:  # se agazapa a medida que junta fuerza
 			patas.perfilar(0.0, 0.20 * katana.carga(), 0.05 + 0.20 * katana.carga())
 		else:
@@ -382,6 +384,7 @@ func _physics_process(delta: float) -> void:
 	patas.pegada = pegada
 	patas.pared = _pared
 	patas.cola_alta = katana.cola()
+	patas.cola_al_costado = katana.coletazo()
 	patas.actualizar(delta, get_real_velocity(), katana.pose(), katana.torso())
 	katana.despues_de_mover(patas.katana_en_mundo)
 	moscas.despues_de_mover(patas.mano_en_mundo)
@@ -899,6 +902,7 @@ func _estar_agarrada(delta: float) -> void:
 	patas.en_aire = true
 	patas.pegada = false
 	patas.cola_alta = katana.cola()
+	patas.cola_al_costado = katana.coletazo()
 	patas.actualizar(delta, Vector3.ZERO, katana.pose(), katana.torso())
 	katana.despues_de_mover(patas.katana_en_mundo)
 	moscas.despues_de_mover(patas.mano_en_mundo)
