@@ -113,7 +113,7 @@ def cola():
 # ---------- lo que lleva puesto: x, y, ancho, alto en su textura (0 a 1) ----------
 R_BANDA, R_SODE, R_CASCO, R_NUCA = (0, 0, 1, .22), (0, .23, .5, .22), (0, .46, .5, .22), (0, .69, 1, .13)
 R_FAROL = (.51, .23, .49, .45)
-LISOS = dict(negro=(.05, .90), oro=(.15, .90), soga=(.25, .90), forro=(.35, .90), roto=(.45, .90), papel=(.55, .90))
+LISOS = dict(negro=(.05, .90), oro=(.15, .90), soga=(.25, .90), forro=(.35, .90), roto=(.45, .90), papel=(.55, .90), hierro=(.65, .90))
 
 
 def liso(p, n): p.uv = [(LISOS[n],) * len(c) for c in p.f]; return p
@@ -188,7 +188,7 @@ def casco():
     return [_pone_casco(p) for p in P]
 
 
-LARGO_SOGA, ALTO_FAROL, R_F = .55, 1.35, .60
+LARGO_SOGA, ALTO_FAROL, R_F = 1.75, 1.35, .60
 def farol():
     """farol de papel con costillas, colgado de la punta de la cola. El papel va aparte: es lo que se enciende."""
     P0 = PUNTA + [0, -.06, 0]; z1 = P0[2] - LARGO_SOGA; nu, nv = 41, 45; g = np.linspace(0, 2 * np.pi, nu)[:-1]; Q = np.zeros((nu - 1, nv, 3))
@@ -200,10 +200,20 @@ def farol():
         P.append(liso(barrido(0, np.array([(0, P0[1], z + h * k) for k in (-.5, -.49, .49, .5)]), np.array([.02, .35, .35, .02]), np.array([.02, .35, .35, .02]), (0, 1, 0), 24).hueso('cuelga'), 'negro'))
         P.append(liso(barrido(0, np.stack([.36 * np.sin(vu), P0[1] - .36 * np.cos(vu), 0 * vu + z], 1), .025, .03, (0, 0, 1), 6).hueso('cuelga'), 'oro'))
     a = np.linspace(-1.5, 1.5, 15); P.append(liso(barrido(0, np.stack([.24 * np.sin(a), 0 * a + P0[1], z1 + .26 * np.cos(a)], 1), .025, .025, (0, 1, 0), 6).hueso('cuelga'), 'oro'))
-    P.append(liso(barrido(0, np.linspace(P0 + [0, 0, .02], (0, P0[1], z1 + .24), 8), .04, .04, (0, 1, 0), 8).hueso('soga'), 'soga'))
-    for k in range(3): P.append(liso(barrido(0, PUNTA + np.stack([.13 * np.sin(vu), -.14 + .075 * k + 0 * vu, .125 * np.cos(vu)], 1), .042, .042, (0, 1, 0), 8).hueso(f'cola{N_COLA}'), 'soga'))
+    # la argolla de hierro: dos bandas ceñidas antes de la bolita, y abajo el aro donde engancha la cadena
+    for k in range(2): P.append(liso(barrido(0, PUNTA + np.stack([.145 * np.sin(vu), -.12 + .10 * k + 0 * vu, .14 * np.cos(vu)], 1), .05, .05, (0, 1, 0), 8).hueso(f'cola{N_COLA}'), 'hierro'))
+    P.append(liso(barrido(0, P0 + np.stack([.10 * np.sin(vu), 0 * vu, -.16 + .10 * np.cos(vu)], 1), .038, .038, (0, 1, 0), 8).hueso(f'cola{N_COLA}'), 'hierro'))
     z = z1 - .14 - ALTO_FAROL - .10; P.append(liso(barrido(0, np.array([(0, P0[1], z), (0, P0[1], z - .10), (0, P0[1], z - .16), (0, P0[1], z - .22), (0, P0[1], z - .62)]), np.array([.03, .03, .09, .065, .12]), np.array([.03, .03, .09, .065, .12]), (0, 1, 0), 12).hueso('cuelga'), 'soga'))
     return papel, P
+
+
+def cadena():
+    """la cadena quieta, para verla en Blender. En el juego se esconde y la hace cadena_gecko.gd, que se mueve sola"""
+    P0 = PUNTA + [0, -.06, 0]; a = P0[2] - .22; b = P0[2] - LARGO_SOGA + .24; n = round((a - b) / .244); g = np.linspace(0, 2 * np.pi, 25); P = []
+    for k in range(n):
+        u, h = .067 * np.sin(g), .067 * np.cos(g) + .055 * np.sign(np.round(np.cos(g), 6)); z = a + (b - a) * (k + .5) / n; o = 0 * g
+        P.append(liso(barrido(0, np.stack([u, P0[1] + o, z + h] if k % 2 else [o, P0[1] + u, z + h], 1), .048, .048, (0, 1, 0) if k % 2 else (1, 0, 0), 8).hueso('soga'), 'hierro'))
+    return P
 
 
 def anillo():
@@ -219,7 +229,7 @@ def huesos():
          ('cola0', (0, 1.9, .95), (0, CORTE, .93), 'cadera')]
     y = np.linspace(CORTE, PUNTA[1], N_COLA + 1)
     for k in range(N_COLA): H.append((f'cola{k + 1}', (0, y[k], .93), (0, y[k + 1], .94), f'cola{k}'))
-    z = PUNTA[2]; f = PUNTA[1] - .06; H += [('soga', (0, f, z), (0, f, z - LARGO_SOGA + .24), f'cola{N_COLA}'), ('cuelga', (0, f, z - LARGO_SOGA + .24), (0, f, z - LARGO_SOGA - 1.4), 'soga')]
+    z = PUNTA[2]; f = PUNTA[1] - .06; H += [('soga', (0, f, z - .22), (0, f, z - LARGO_SOGA + .24), f'cola{N_COLA}'), ('cuelga', (0, f, z - LARGO_SOGA + .24), (0, f, z - LARGO_SOGA - 1.4), 'soga')]
     for l, s in (('L', 1), ('R', -1)):
         for n, P, pa in ((('brazo', 'antebrazo', 'mano'), BRAZO, 'pecho'), (('muslo', 'canilla', 'pie'), PATA, 'cadera')):
             Q = P * [s, 1, 1]; fin = Q[3] + (Q[3] - Q[2]) * [1, 1, 0]

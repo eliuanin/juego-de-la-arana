@@ -62,6 +62,7 @@ func _ready() -> void:
 			papel = malla
 		else:
 			_vestir(malla)
+	esconder(["cadena"])  # la del modelo es para mirarlo en Blender; en el juego la hace cadena_gecko.gd
 	if solo:
 		esconder(["cuerpo", "ojos"] + DE_LA_COLA.filter(func(n: String) -> bool: return n not in solo) + DE_ENCIMA)
 	add_child(farol)
@@ -176,6 +177,8 @@ func esconder(nombres: Array) -> void:
 	for n: String in nombres:
 		for m: Node3D in find_children(n, "MeshInstance3D", true, false) + find_children(n + "_tinta", "MeshInstance3D", true, false):
 			m.hide()
+	if "farol" in nombres:
+		farol.cadena.hide()
 
 
 ## La fase 2: la piel se le oscurece y se le encienden los ojos.

@@ -20,6 +20,9 @@ Pedido por DrSaper: mirada enojada y no triste (el párpado baja del lado del ho
 - `cola` y `soga_cola` (el anillo donde se corta), `farol` y `papel` (lo que se enciende). Son lo que queda peleando solo en la fase 2.
 - `armadura` (lomo y hombreras) y `casco`, que se le caen.
 
+## La cadena (v1.58, pedida por DrSaper)
+El farol está enganchado a una argolla de hierro en la punta de la cola con una cadena. En el juego la hace `juego/jefes/gecko/cadena_gecko.gd`: va sola de la argolla (hueso `soga`) al farol, cuelga, se tensa y suelta más eslabones si el farol se aleja. Para una animación nueva se mueven la cola (`cola1` a `cola7`) y el farol (`farol.llevar(punto)`), y la cadena los sigue. La malla `cadena` del modelo es para verla en Blender y en el juego se esconde. El largo colgando es `LARGO_SOGA`, en `piezas_gecko.py`.
+
 ## Huesos
 - `raiz`, `cadera`, `lomo`, `pecho`, `cuello`, `cabeza`, `mandibula`, `yelmo` (el casco)
 - `cola0` (el muñón), `cola1` a `cola7`, `soga` y `cuelga` (el farol)

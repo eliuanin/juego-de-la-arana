@@ -126,7 +126,7 @@ func _physics_process(delta: float) -> void:
 					_pasar("ronda", INF)
 	if not viva() and _floja > 0.0:  # el farol queda volcado al lado de la punta
 		var punta := modelo.farol.nace()
-		var volcado := punta + (punta - modelo.hueso("cola4")).slide(Vector3.UP).normalized() * (modelo.farol.soga_corta + FarolGecko.CENTRO)
+		var volcado := punta + (punta - modelo.hueso("cola4")).slide(Vector3.UP).normalized() * (modelo.farol.corta + FarolGecko.CENTRO)
 		volcado.y = 0.55
 		modelo.farol.llevar(modelo.farol.centro().lerp(volcado, 1.0 - exp(-10.0 * delta)))
 	_dobla = lerpf(_dobla, _meta_dobla, 1.0 - exp(-14.0 * delta))
