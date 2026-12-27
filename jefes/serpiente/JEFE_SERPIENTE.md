@@ -71,6 +71,12 @@ A media vida se le cae la máscara, se le desata el obi y abre la capucha. Deja 
 
 La cola le queda muy lejos de la cabeza cuando está desenrollada: por eso acá no hay coletazos. `latigo_en` y `latigo_va` (en `cuerpo_serpiente.gd`) son el cuerpo que pega de costado; `retroceder()` la echa para atrás por su huella; `limite` es el vidrio.
 
+## Cómo entra y cómo muere
+Los tiempos están arriba de cada archivo, y las tomas de la cámara abajo de todo.
+- `entrada_kiyohime.gd` (unos 11 s): a oscuras cruza por delante de la araña; se prende la lámpara y ya la rodeó; se enrosca en la campana; se alza, se queda quieta y sisea. En cada corte `tendida()` la pone de golpe a lo largo de un camino.
+- `muerte_kiyohime.gd` (unos 20 s, más la vista desde afuera): se arrastra hacia la campana, apoya la frente, la voltea y mira adentro: no hay nadie. Se enrosca igual, apoya la cabeza arriba, y se apagan la campana y la lámpara. En el corte la campana se corre a `LUGAR`, donde entra todo. Si la saltean antes, se apaga donde cayó.
+- `destapar()` en `campana.gd` abre la boca de la campana, que parada tiene una tapa de luz.
+
 ## La música
 `juego/sonido/generar_musica.py`, `serpiente()`: `python3 generar_musica.py serpiente` rehace `sonido/musica/serpiente_*.ogg`. Es la obra Dōjōji del teatro Nō, la de la leyenda de Kiyohime y la campana.
 - La tónica es sol, la nota del campanazo que avisa (unos 98 Hz). La flauta del Nō (nōkan) da vueltas alrededor de ese sol, como ella alrededor de la campana, y termina siempre en la bemol, medio tono arriba, sin posarse. El que lo toca es su campanazo. En la fase 2 la flauta por fin cae en el sol. Escala in: G Ab C D Eb.

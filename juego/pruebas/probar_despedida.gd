@@ -1,7 +1,7 @@
 extends SceneTree
 ## Cómo muere cada jefe: la cámara lo muestra, sale del terrario, recién ahí aparece el cartel, y después la araña
 ## vuelve a ser del jugador. También que se pueda saltear y que cada muerte haga lo suyo.
-## godot --headless --fixed-fps 60 --path juego --script res://pruebas/probar_despedida.gd -- [sapo|mantis|escorpion|gekko|gekko_salteada]
+## godot --headless --fixed-fps 60 --path juego --script res://pruebas/probar_despedida.gd -- [sapo|mantis|escorpion|gekko|gekko_salteada|serpiente|serpiente_salteada]
 
 var fallas := 0
 
@@ -23,7 +23,7 @@ func _esperar(segundos: float) -> void:
 func _armar(cual: String) -> Node3D:
 	var e: Node3D = load("res://terrarios/pelea_%s.tscn" % cual).instantiate()
 	root.add_child(e)
-	var jefe: Node3D = e.get_node(cual.capitalize())
+	var jefe: Node3D = e.jefe
 	jefe.ataca = false
 	await _esperar(2.5)
 	e.con_despedida = true
@@ -104,6 +104,15 @@ func _probar() -> void:
 		await _gekko()
 	if not pide or "gekko_salteada" in pide:
 		await _saltear("gekko")
+	if not pide or "serpiente" in pide:
+		print("---- serpiente")
+		await _serpiente()
+	if not pide or "serpiente_salteada" in pide:
+		await _saltear("serpiente")
+	if pide and pide[0].begins_with("serpiente"):
+		print("%d fallas" % fallas)
+		quit(fallas)
+		return
 	print("suelta")
 	var e: Node3D = load("res://terrarios/pelea_sapo.tscn").instantiate()
 	root.add_child(e)
@@ -284,6 +293,53 @@ func _detras_de_la_pared(m: ModeloGekko) -> float:
 				z += pesos[k] * (huesos[cuales[k]] * puntos[v]).z
 		menos = minf(menos, z)
 	return menos - Terrario.INTERIOR.position.z
+
+
+## Con la campana en su lugar, tirada en un rincón y contra el vidrio: entra todo, y se apaga todo.
+func _serpiente() -> void:
+	for donde: Vector3 in [Vector3.INF, Vector3(-26, 0, 44), Vector3(26, 0, 2)]:
+		print("la campana en ", donde)
+		var e := await _armar("serpiente")
+		var ella: Kiyohime = e.jefe
+		ella.vida.defensa = ella._defender
+		ella.vida.recibir(Golpe.new(ella.vida.maxima, 1.0, e.arana))
+		ella.vida.actual = ella.vida.maxima * 0.4
+		while ella.fase == 1:
+			await physics_frame
+		await _esperar(2.0)
+		ella.vida.defensa = Callable()
+		if donde.is_finite():
+			ella.campana.position = donde
+		var peor := {"salto": 0.0, "afuera": -INF, "por": "", "hondo": 0.0, "antes": Vector3.INF, "paso": "", "donde": ""}
+		var medir := func() -> void:
+			var adios := ella.adios
+			if not adios:
+				return
+			var c := ella.modelo.cuerpo
+			if adios._paso == peor.paso and peor.antes.is_finite() and c.cabeza.origin.distance_to(peor.antes) > peor.salto:
+				peor.salto = c.cabeza.origin.distance_to(peor.antes)
+				peor.donde = "%s %.2f" % [adios._paso, adios._t]
+			peor.paso = adios._paso
+			peor.antes = c.cabeza.origin
+			for v in c.vertebras:
+				var p := ella.position + v.origin
+				var sale := maxf(absf(p.x) - 42.0, absf(p.z) - 30.0)
+				if sale > peor.afuera:
+					peor.afuera = sale
+					peor.por = "%s %.2f %v" % [adios._paso, adios._t, p]
+				peor.hondo = maxf(peor.hondo, -v.origin.y)
+		physics_frame.connect(medir)
+		await _entera(e)
+		physics_frame.disconnect(medir)
+		_ver(peor.salto < 0.45, "la cabeza no pega saltos (%.2f en %s)" % [peor.salto, peor.donde])
+		_ver(peor.afuera < 0.0 and peor.hondo <= 0.0, "nada del cuerpo sale del terrario (%.1f en %s)" % [peor.afuera, peor.por])
+		_ver(absf(ella.campana.global_basis.y.y) < 0.01, "la campana quedó acostada")
+		_ver(ella.campana.calor == 0.0 and e.get_node("Terrario").lampara == 0.0, "la campana y la lámpara se apagaron")
+		var cabeza := ella.modelo.cuerpo.cabeza
+		_ver(cabeza.origin.distance_to(ella.adios._almohada(5.35)) < 0.8, "la cabeza está apoyada en la campana")
+		await _esperar(1.0)
+		_ver(cabeza.is_equal_approx(ella.modelo.cuerpo.cabeza), "no se mueve más")
+		e.free()
 
 
 func _escorpion() -> void:

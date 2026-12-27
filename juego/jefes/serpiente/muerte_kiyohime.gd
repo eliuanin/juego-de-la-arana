@@ -32,7 +32,7 @@ const MEDIO := 5.6
 const ROSCA := Vector2(7.4, 5.9)
 const ULTIMO := 9.0
 ## Hasta dónde puede estar la campana para que entre todo, desde el medio del terrario.
-const LUGAR := Rect2(-16, -20, 32, 38)
+const LUGAR := Rect2(-16, -17.5, 32, 35)
 
 const LEJOS := 16.0
 const ALTO := 5.0
@@ -160,6 +160,8 @@ func _poner_la_escena() -> void:
 	_o -= medio
 	jefe.campana.position = _en(_o, 0.0)
 	jefe.campana.destapar()
+	if jefe.mascara:  # que no quede abajo de la rosca
+		jefe.mascara.position = _en(_centro() + _d * 7.5 + _z * 7.5, 0.35)
 	# cruza por adelante, pega la vuelta y llega
 	_ruta = Curve2D.new()
 	var lejos := 23.0 * _d - Vector2(_o.x, 0) * _d.abs()

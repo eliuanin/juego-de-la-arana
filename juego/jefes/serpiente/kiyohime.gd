@@ -75,6 +75,8 @@ const ABRAZA := 0.25
 var con_despedida := false
 var adios: MuerteKiyohime
 var entrada: EntradaKiyohime
+## La máscara, ya en el piso.
+var mascara: Node3D
 
 var fase := 1
 var estado := "vigila"
@@ -364,6 +366,7 @@ func _soltarse() -> void:
 
 func _tirar_mascara() -> void:
 	var suelta := modelo.pedazo("antifaz")
+	mascara = suelta
 	modelo.soltar("mascara")
 	add_child(suelta)
 	var x := modelo.cuerpo.cabeza

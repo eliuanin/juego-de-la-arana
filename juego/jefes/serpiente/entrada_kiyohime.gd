@@ -22,7 +22,7 @@ const ENROSCA := 27.0
 const LLEGA: Array[Vector2] = [Vector2(-24, 46), Vector2(-28, 30), Vector2(-26, 17), Vector2(-17, 16.5)]
 ## La guía en cada corte, en metros desde que empieza la vuelta: cruzando, con la vuelta casi cerrada, y yendo a la campana.
 const CRUZA := -24.0
-const CERRADA := 41.0
+const CERRADA := 46.0
 const SE_VA := 84.0
 ## Cuándo se prende la lámpara en la segunda toma: los titileos, y cuánto alumbra desde cada uno.
 const TITILA := [[0.0, 0.0], [0.30, 0.7], [0.38, 0.0], [0.55, 0.35], [0.62, 0.0], [0.74, 1.0]]
