@@ -40,7 +40,7 @@ func _paso(antes: Array[Transform3D]) -> void:
 		if i <= CuerpoSerpiente.AIRE:
 			continue
 		var va := x.origin - antes[i].origin  # de costado, en el piso
-		var lado := Vector3(x.basis.x.x, 0, x.basis.x.z).normalized()
+		var lado := Vector3(x.basis.z.z, 0, -x.basis.z.x).normalized()  # no el eje x: con la capucha, ahí abajo se tuerce
 		if va.length() > 0.02:
 			patina = maxf(patina, absf(va.dot(lado)) / va.length())
 		for j in range(i + CuerpoSerpiente.VECINAS, CuerpoSerpiente.CUANTAS):
@@ -72,6 +72,54 @@ func _revisar(donde: String) -> void:
 	_ver(donde + ": el cuello no se quiebra", dobla < 32.0, "%.0f grados" % dobla)
 	_ver(donde + ": no se hunde en el piso", piso > -0.05, "%.2f" % piso)
 	_ver(donde + ": nada pega saltos", salto < 0.45, "%.2f por cuadro" % salto)
+
+
+## La capucha abre y no se retuerce; se sueltan la máscara y el obi; las puntas cuelgan, pegan y vuelven.
+func _fase_2(huesos: Skeleton3D) -> void:
+	var se_ve := func(n: String) -> bool: return (k.find_child(n, true, false) as Node3D).visible
+	_ver("en la fase 1 no hay capucha ni puntas", not se_ve.call("capucha") and not se_ve.call("puntas"))
+	ver.fase_2()
+	_correr(3.0)
+	_revisar("cobra")
+	_ver("la máscara y el obi se fueron, con su tinta", not (["antifaz", "cordon", "obi", "lazo", "cordon_obi", "antifaz_tinta", "obi_tinta", "lazo_tinta"].any(se_ve)))
+	_ver("la capucha está abierta", se_ve.call("capucha") and (k.find_child("capucha", true, false) as MeshInstance3D).get_blend_shape_value(0) == 1.0)
+	var arana: Node3D = ver.arana
+	var tuerce := 0.0
+	var largo := 0.0
+	var piso_puntas := INF
+	var tiron := 0.0
+	for i in 720:
+		arana.global_position = Vector3(sin(i / 360.0 * TAU), 0, cos(i / 360.0 * TAU)) * 14.0
+		if i == 360:
+			ver._salir()
+		var antes := k.puntas_en[0].duplicate()
+		ver._physics_process(PASO)
+		for j in 7:
+			var a := k.cuerpo.vertebras[j].basis
+			var b := k.cuerpo.vertebras[j + 1].basis
+			tuerce = maxf(tuerce, rad_to_deg((Quaternion(b.z, a.z) * b.x).angle_to(a.x)))
+		for p in k.puntas_en:
+			for j in range(1, p.size()):
+				largo = maxf(largo, p[j].distance_to(p[j - 1]))
+				piso_puntas = minf(piso_puntas, p[j].y)
+		for j in antes.size():
+			tiron = maxf(tiron, antes[j].distance_to(k.puntas_en[0][j]))
+	_ver("la capucha no se retuerce", tuerce < 12.0, "%.0f grados por vértebra" % tuerce)
+	_ver("las puntas no se estiran solas ni se hunden", largo < ModeloKiyohime.TRAMO * 1.1 and piso_puntas > 0.1, [largo, piso_puntas])
+	_ver("las puntas no pegan saltos", tiron < 1.6, "%.2f por cuadro" % tiron)
+	var blanco := Vector3(20, 4, 20)
+	k.puntas[0] = func(u: float) -> Vector3: return k.nace_punta(0).lerp(blanco, u)
+	_correr(0.3)
+	var hueso := huesos.global_transform * huesos.get_bone_global_pose(huesos.find_bone("punta13_L")).origin
+	_ver("el latigazo llega a donde le dicen", k.puntas_en[0][-1].distance_to(blanco) < 0.01 and k.to_local(hueso).distance_to(blanco) < k.puntas_en[0][0].distance_to(blanco) / 13.0)
+	_ver("la otra sigue colgando", k.puntas_peso[1] == 0.0)
+	k.puntas[0] = Callable()
+	_correr(1.0)
+	_ver("y vuelve a su largo", k.puntas_en[0][5].distance_to(k.puntas_en[0][6]) < ModeloKiyohime.TRAMO * 1.1)
+	var va := Time.get_ticks_usec()
+	for i in 300:
+		k.posar(PASO)
+	print("fase 2: cuesta %.2f ms por cuadro" % ((Time.get_ticks_usec() - va) / 300000.0))
 
 
 func _probar() -> void:
@@ -115,5 +163,6 @@ func _probar() -> void:
 	for i in 300:
 		k.posar(PASO)
 	print("cuesta %.2f ms por cuadro" % ((Time.get_ticks_usec() - va) / 300000.0))
+	_fase_2(huesos)
 	print("FALLAS: ", fallas)
 	quit(int(fallas > 0))

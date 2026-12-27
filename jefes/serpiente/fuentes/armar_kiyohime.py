@@ -26,8 +26,9 @@ def objeto(nombre, partes, mat):
             for val in np.unique(w[w > 0]): g.add(np.nonzero(w == val)[0].tolist(), float(val), 'REPLACE')
     return o
 
-mat = {n: material(n, imagen('piel_' + n, getattr(pintura, n)())) for n in ('cuerpo', 'cabeza', 'ojo', 'tela', 'piezas')}
-M = [objeto('cuerpo', [Z.cuerpo()], mat['cuerpo']), objeto('cara', Z.cabeza(), mat['cabeza']), objeto('boca', Z.boca(), mat['piezas']), objeto('ojos', Z.ojos(), mat['ojo']), objeto('antifaz', Z.mascara(), mat['piezas']), objeto('cordon', Z.cordones(), mat['piezas']), objeto('obi', [Z.faja()] + Z.mono(), mat['tela'])]
+mat = {n: material(n, imagen('piel_' + n, getattr(pintura, n)())) for n in ('cuerpo', 'cabeza', 'ojo', 'tela', 'piezas', 'capucha')}
+M = [objeto('cuerpo', [Z.cuerpo()], mat['cuerpo']), objeto('cara', Z.cabeza(), mat['cabeza']), objeto('boca', Z.boca(), mat['piezas']), objeto('ojos', Z.ojos(), mat['ojo']), objeto('antifaz', Z.mascara(), mat['piezas']), objeto('cordon', Z.cordones(), mat['piezas']), objeto('cordon_obi', Z.cordones_faja(), mat['piezas']), objeto('obi', [Z.faja()], mat['tela']), objeto('lazo', Z.mono(), mat['tela']), objeto('puntas', Z.puntas(), mat['tela'])]
+cap, abierta = Z.capucha(); o = objeto('capucha', [cap], mat['capucha']); M.append(o); o.shape_key_add(name='cerrada'); o.shape_key_add(name='abierta').data.foreach_set('co', a_blender(abierta).astype(np.float32).ravel())
 ad = bpy.data.armatures.new('esqueleto'); arm = bpy.data.objects.new('kiyohime', ad); S.collection.objects.link(arm); bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT')
 for n, a, b, p in Z.huesos():
     e = ad.edit_bones.new(n); e.head, e.tail = a_blender(a), a_blender(b); d = e.tail - e.head; e.align_roll(Vector((0, 1, 0)) if abs(d.z) > .6 * d.length else Vector((0, 0, 1)))
@@ -36,7 +37,7 @@ bpy.ops.object.mode_set(mode='OBJECT')
 for o in M: o.parent = arm; o.modifiers.new('esqueleto', 'ARMATURE').object = arm
 def exportar(archivo, objetos):
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in objetos]
-    bpy.ops.export_scene.gltf(filepath=f'{SAL}/{archivo}', export_format='GLB', use_selection=True, export_animations=False, export_image_format='JPEG', export_jpeg_quality=90, export_yup=True)
+    bpy.ops.export_scene.gltf(filepath=f'{SAL}/{archivo}', export_format='GLB', use_selection=True, export_animations=False, export_morph_normal=True, export_image_format='JPEG', export_jpeg_quality=90, export_yup=True)
 exportar('kiyohime.glb', M + [arm]); cam = objeto('campana', Z.campana_templo(), material('bronce', imagen('bronce', pintura.bronce()))); luz = objeto('lumbre', Z.lumbre(), material('lumbre', imagen('lumbre', pintura.lumbre()))); exportar('campana.glb', [cam, luz])
 for o in M + [cam, luz]: print(o.name, len(o.data.polygons))
 print('TRIÁNGULOS', sum(len(o.data.polygons) for o in M), 'HUESOS', len(ad.bones)); cam.location.x = luz.location.x = 8
