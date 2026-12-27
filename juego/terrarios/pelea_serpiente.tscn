@@ -1,6 +1,6 @@
 [gd_scene load_steps=8 format=3]
 
-[ext_resource type="PackedScene" path="res://terrarios/arena_vacia.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://terrarios/arena_serpiente.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://arana/arana.tscn" id="2"]
 [ext_resource type="Script" path="res://arana/camara_arana.gd" id="3"]
 [ext_resource type="PackedScene" path="res://jefes/serpiente/jefe_kiyohime.tscn" id="4"]
@@ -19,7 +19,6 @@ afuera_desde = Vector3(40, 26, 62)
 afuera_mira = Vector3(0, 4, -8)
 
 [node name="Terrario" parent="." instance=ExtResource("1")]
-interior = AABB(-42, 0, -30, 84, 18, 60)
 
 [node name="Arana" parent="." instance=ExtResource("2")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 20)
@@ -52,7 +51,7 @@ theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 22
 
 [node name="Salida" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 38, 0, 26)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28, 0, 26)
 script = ExtResource("circulo")
 destino = "res://terrarios/casa.tscn"
 texto = "Volver"

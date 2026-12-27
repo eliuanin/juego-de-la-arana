@@ -1,0 +1,255 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://terrarios/serpiente/arena_serpiente.gd" id="arena"]
+[ext_resource type="Script" path="res://terrarios/mantis/marco_tatami.gd" id="marco"]
+[ext_resource type="Shader" path="res://terrarios/mantis/mesa_tatami.gdshader" id="mesa"]
+[ext_resource type="Texture2D" path="res://terrarios/escorpion/tabla.png" id="tabla"]
+[ext_resource type="Shader" path="res://terrarios/serpiente/piso_volcan.gdshader" id="piso"]
+[ext_resource type="Shader" path="res://terrarios/tejido.gdshader" id="tejido"]
+[ext_resource type="Shader" path="res://terrarios/vineta.gdshader" id="vineta"]
+[ext_resource type="Shader" path="res://terrarios/haz.gdshader" id="haz"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/pared_fondo.glb" id="pared_fondo"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/pared_frente.glb" id="pared_frente"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/pared_izquierda.glb" id="pared_izquierda"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/pared_derecha.glb" id="pared_derecha"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/rincon_izquierda.glb" id="rincon_izquierda"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/rincon_derecha.glb" id="rincon_derecha"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/rincon_frente.glb" id="rincon_frente"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/fondo_izquierda.glb" id="fondo_izquierda"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/fondo_medio.glb" id="fondo_medio"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/fondo_derecha.glb" id="fondo_derecha"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/repisa_a.glb" id="repisa_a"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/repisa_b.glb" id="repisa_b"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/repisa_c.glb" id="repisa_c"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/campanario.glb" id="campanario"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/rama.glb" id="rama"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/rama_chica.glb" id="rama_chica"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/muda.glb" id="muda"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/lampara.glb" id="lampara"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/foco.glb" id="foco"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/bebedero.glb" id="bebedero"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/sandalia.glb" id="sandalia"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/baston.glb" id="baston"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/cascotes.glb" id="cascotes"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/tapa.glb" id="tapa"]
+
+[sub_resource type="ShaderMaterial" id="volcan"]
+shader = ExtResource("piso")
+
+[sub_resource type="ShaderMaterial" id="rayo"]
+shader = ExtResource("haz")
+shader_parameter/color = Color(1, 0.66, 0.36, 1)
+shader_parameter/fuerza = 0.2
+
+[sub_resource type="ShaderMaterial" id="techo"]
+shader = ExtResource("tejido")
+
+[sub_resource type="PlaneMesh" id="techo_malla"]
+material = SubResource("techo")
+size = Vector2(84, 60)
+
+[sub_resource type="ShaderMaterial" id="mesa"]
+shader = ExtResource("mesa")
+shader_parameter/tabla = ExtResource("tabla")
+shader_parameter/apoyo = Vector2(43.6, 31.6)
+
+[sub_resource type="BoxMesh" id="mesa_malla"]
+material = SubResource("mesa")
+size = Vector3(140, 3, 116)
+
+[sub_resource type="ShaderMaterial" id="vineta"]
+shader = ExtResource("vineta")
+
+[sub_resource type="Environment" id="noche"]
+background_mode = 1
+background_color = Color(0.03, 0.03, 0.05, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.80, 0.80, 0.92, 1)
+ambient_light_energy = 0.4
+
+[node name="ArenaSerpiente" type="Node3D"]
+script = ExtResource("arena")
+altas = Array[StringName]([&"Rama", &"RamaChica", &"Muda", &"Lampara", &"Foco", &"Campanario"])
+macizas = Array[StringName]([&"RinconIzquierda", &"RinconDerecha", &"RinconFrente"])
+interior = AABB(-42, 0, -30, 84, 18, 60)
+
+[node name="Modelo" type="Node3D" parent="."]
+
+[node name="Piso" type="CSGBox3D" parent="Modelo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+use_collision = true
+collision_layer = 1
+size = Vector3(86, 1, 62)
+material = SubResource("volcan")
+
+[node name="ParedFondo" type="CSGBox3D" parent="Modelo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9, -30.5)
+layers = 0
+cast_shadow = 0
+use_collision = true
+collision_layer = 1
+size = Vector3(86, 18, 1)
+
+[node name="Vista" parent="Modelo/ParedFondo" instance=ExtResource("pared_fondo")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -9, 0.5)
+
+[node name="ParedFrente" type="CSGBox3D" parent="Modelo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9, 30.5)
+layers = 0
+cast_shadow = 0
+use_collision = true
+collision_layer = 1
+size = Vector3(86, 18, 1)
+
+[node name="Vista" parent="Modelo/ParedFrente" instance=ExtResource("pared_frente")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -9, -0.5)
+
+[node name="ParedIzquierda" type="CSGBox3D" parent="Modelo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -42.5, 9, 0)
+layers = 0
+cast_shadow = 0
+use_collision = true
+collision_layer = 1
+size = Vector3(1, 18, 60)
+
+[node name="Vista" parent="Modelo/ParedIzquierda" instance=ExtResource("pared_izquierda")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.5, -9, 0)
+
+[node name="ParedDerecha" type="CSGBox3D" parent="Modelo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42.5, 9, 0)
+layers = 0
+cast_shadow = 0
+use_collision = true
+collision_layer = 1
+size = Vector3(1, 18, 60)
+
+[node name="Vista" parent="Modelo/ParedDerecha" instance=ExtResource("pared_derecha")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -0.5, -9, 0)
+
+[node name="Tapa" type="CSGBox3D" parent="Modelo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 18.25, 0)
+layers = 0
+cast_shadow = 0
+use_collision = true
+collision_layer = 1
+size = Vector3(86, 0.5, 62)
+
+[node name="Vidrio" type="MeshInstance3D" parent="Modelo/Tapa"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
+cast_shadow = 0
+mesh = SubResource("techo_malla")
+
+[node name="Vista" parent="Modelo/Tapa" instance=ExtResource("tapa")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
+
+[node name="RinconIzquierda" parent="Modelo" instance=ExtResource("rincon_izquierda")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+
+[node name="RinconDerecha" parent="Modelo" instance=ExtResource("rincon_derecha")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+
+[node name="RinconFrente" parent="Modelo" instance=ExtResource("rincon_frente")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+
+[node name="Campanario" parent="Modelo" instance=ExtResource("campanario")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+
+[node name="SalientesFondo" type="Node3D" parent="Modelo"]
+
+[node name="Izquierda" parent="Modelo/SalientesFondo" instance=ExtResource("fondo_izquierda")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+
+[node name="Medio" parent="Modelo/SalientesFondo" instance=ExtResource("fondo_medio")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+
+[node name="Derecha" parent="Modelo/SalientesFondo" instance=ExtResource("fondo_derecha")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+
+[node name="SalientesDerecha" type="Node3D" parent="Modelo"]
+
+[node name="Baja" parent="Modelo/SalientesDerecha" instance=ExtResource("repisa_a")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 42, 4.5, 12)
+
+[node name="Media" parent="Modelo/SalientesDerecha" instance=ExtResource("repisa_b")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 42, 8.5, 1.5)
+
+[node name="Alta" parent="Modelo/SalientesDerecha" instance=ExtResource("repisa_c")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 42, 12, -7.5)
+
+[node name="Rama" parent="Modelo" instance=ExtResource("rama")]
+transform = Transform3D(0.43685, -0.11014, 0.89277, 0.24447, 0.96966, -0, -0.86568, 0.21826, 0.45052, -40.8, 0.6, 13)
+
+[node name="Muda" parent="Modelo" instance=ExtResource("muda")]
+transform = Transform3D(0.43685, -0.11014, 0.89277, 0.24447, 0.96966, -0, -0.86568, 0.21826, 0.45052, -40.8, 0.6, 13)
+
+[node name="RamaChica" parent="Modelo" instance=ExtResource("rama_chica")]
+transform = Transform3D(0.99592, -0.086237, 0.026474, 0.086268, 0.99627, -0, -0.026375, 0.0022838, 0.99965, -23.545, 10.257, -21.194)
+
+[node name="Lampara" parent="Modelo" instance=ExtResource("lampara")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 18, -20)
+
+[node name="Foco" parent="Modelo" instance=ExtResource("foco")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 18, -20)
+
+[node name="Bebedero" parent="Modelo" instance=ExtResource("bebedero")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 35.5, 0, 22.5)
+
+[node name="Decorado" type="Node3D" parent="."]
+
+[node name="Cascotes" parent="Decorado" instance=ExtResource("cascotes")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+
+[node name="Sandalia" parent="Decorado" instance=ExtResource("sandalia")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+
+[node name="Baston" parent="Decorado" instance=ExtResource("baston")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 31.2, 5.5, -21)
+
+[node name="Afuera" type="Node3D" parent="."]
+
+[node name="Marco" type="Node3D" parent="Afuera"]
+script = ExtResource("marco")
+medio = Vector2(42, 30)
+
+[node name="Mesa" type="MeshInstance3D" parent="Afuera"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.8, 0)
+cast_shadow = 0
+mesh = SubResource("mesa_malla")
+
+[node name="Ambiente" type="WorldEnvironment" parent="."]
+environment = SubResource("noche")
+
+[node name="Sol" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.6644, 0.5972, -0.4494, 0, 0.6013, 0.799, 0.7474, 0.5308, -0.3995, -8.5, 15, -8)
+light_color = Color(0.84, 0.87, 1, 1)
+light_energy = 0.42
+shadow_enabled = true
+shadow_blur = 0.0
+directional_shadow_mode = 0
+directional_shadow_max_distance = 110.0
+
+[node name="Foco" type="SpotLight3D" parent="."]
+light_color = Color(1, 0.74, 0.47, 1)
+light_energy = 1.5
+light_specular = 0.0
+light_cull_mask = 1
+shadow_enabled = true
+shadow_blur = 0.0
+spot_attenuation = 0.0
+spot_angle_attenuation = 0.05
+
+[node name="Haz" type="MeshInstance3D" parent="."]
+material_override = SubResource("rayo")
+cast_shadow = 0
+
+[node name="Bordes" type="CanvasLayer" parent="."]
+layer = -1
+
+[node name="Vineta" type="ColorRect" parent="Bordes"]
+material = SubResource("vineta")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2

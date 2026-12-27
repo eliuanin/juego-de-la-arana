@@ -1,6 +1,6 @@
 class_name EstiloMundo
 ## Viste los modelos de escenario: a cada superficie le pone la pintura que dice el nombre de su material.
-## Los modelos y las pinturas salen de terrario/fuentes/escorpion y terrario/fuentes/sapo.
+## Los modelos y las pinturas salen de terrario/fuentes, una carpeta por jefe.
 
 const MUNDO := preload("res://estilo/comic_mundo.gdshader")
 const TINTA := preload("res://estilo/tinta.gdshader")
@@ -103,6 +103,17 @@ const PINTADOS := {
 	"casa_azul": ["", "3b5488", 2.0],
 	"casa_espejo": ["", "7f93b8", 0.0],
 	"casa_luz_piso": ["", "a9b4d6", 0.0],
+	# el volcán de Kiyohime
+	"corteza_volcan": ["corteza", "a58f92", 2.8],
+	"madera_quemada": ["serpiente/madera_quemada", "ffffff", 2.4],
+	"carbon": ["", "1f1a22", 1.4],
+	"cobre_verde": ["", "256b64", 2.4],
+	"cobre_borde": ["", "37877b", 1.6],
+	"bronce_viejo": ["", "b0653c", 1.8],
+	"muda": ["serpiente/muda", "ffffff", 1.8],
+	"porcelana": ["", "d9d4cc", 2.0],
+	"paja_sandalia": ["", "c9ab62", 1.8],
+	"trapo_monje": ["", "c9822f", 1.6],
 }
 ## Piedra: caras planas y pintura proyectada.
 const TALLADOS := {
@@ -135,6 +146,11 @@ const TALLADOS := {
 	"grieta": ["", "", "2e2a35", 0.0],
 	"pedestal": ["sapo/piedra", "sapo/piedra", "a8a4b0", 2.4],
 	"pino_oscuro": ["sapo/agujas", "sapo/agujas", "4a6a3a", 2.4],
+	# el volcán de Kiyohime
+	"basalto": ["serpiente/basalto", "serpiente/basalto_arriba", "aaa5a5", 2.6],
+	"basalto_fondo": ["serpiente/basalto", "serpiente/basalto_arriba", "827f86", 1.8],
+	"canto_lava": ["", "", "3b3a42", 1.4],
+	"canto_lava_claro": ["", "", "5f5e68", 1.4],
 }
 ## Lo que brilla solo o no recibe luz.
 const PLANOS := {"negro": "06050a", "foco": "fff0b0", "brasa": "ff8a2b", "lumbre": "ffc65c", "pantalla": "9fc7a8", "papel": "d6d3bd"}
