@@ -48,7 +48,7 @@ func _hacer(cual: String, con: String, lejos := 6.0, variante := "") -> Dictiona
 	gekko.ataca = false
 	gekko.azar.seed = 5
 	gekko.combate.fuerza_variante = variante
-	var cuenta := {"F": 0, "bien": 0, "dano": 0.0, "fuego": 0.0, "estados": {}}
+	var cuenta := {"F": 0, "bien": 0, "dano": 0.0, "fuego": 0.0, "manchas": 0, "estados": {}}
 	arana.desvio.desvio.connect(func(_g: Golpe) -> void: cuenta.F += 1)
 	arana.esquivo_rojo.connect(func(_j: Node) -> void: cuenta.bien += 1)
 	arana.vida.golpeada.connect(func(g: Golpe) -> void: cuenta["fuego" if g.de_lejos else "dano"] += g.dano)
@@ -68,6 +68,7 @@ func _hacer(cual: String, con: String, lejos := 6.0, variante := "") -> Dictiona
 	for i in 60 * 7:
 		await physics_frame
 		cuenta.estados[gekko.estado] = true
+		cuenta.manchas = maxi(cuenta.manchas, get_nodes_in_group("fuego_piso").filter(func(f: FuegoPiso) -> bool: return f._t < FuegoPiso.DURA - FuegoPiso.SE_APAGA).size())
 		if gekko.estado == "ataque":
 			var golpes := _cuando(cual)
 			if con == "tela" and gekko.combate.t > 1.0 and not tela:
@@ -94,8 +95,10 @@ func _probar() -> void:
 	var c: Dictionary
 	c = await _hacer("ronda", "")
 	_ver("la ronda le pega tres veces a la que se queda quieta", c.dano >= 38.0, c)
+	_ver("  y el farol deja fuego", c.manchas == 1, c)
 	c = await _hacer("ronda", "F")
 	_ver("la ronda se desvía entera", c.F == 3 and c.dano == 0.0, c)
+	_ver("  y desviado no deja fuego", c.manchas == 0 and c.fuego == 0.0, c)
 	c = await _hacer("ronda", "F", 6.0, "tarde")
 	_ver("también con el farol tardando", c.F == 3 and c.dano == 0.0, c)
 	c = await _hacer("ronda", "", 6.0, "tarde")
@@ -104,10 +107,12 @@ func _probar() -> void:
 	_ver("la barrida le pega dos veces", c.dano >= 30.0, c)
 	c = await _hacer("barrida", "salta", 6.0, "ras")
 	_ver("la barrida al ras se salta, y vale", c.bien == 2 and c.dano == 0.0, c)
+	_ver("  la segunda vuelta deja un anillo de fuego, y saltando ahí no quema", c.manchas > 10 and c.fuego == 0.0, c)
 	c = await _hacer("barrida", "F", 6.0, "ras")
 	_ver("y con F no se frena", c.F == 0 and c.dano >= 30.0, c)
 	c = await _hacer("barrida", "salta", 6.0, "media")
 	_ver("la vuelta a media altura se desvía", c.F == 1 and c.bien == 1 and c.dano == 0.0, c)
+	_ver("  y desviada apaga el reguero", get_nodes_in_group("fuego_piso").all(func(f: FuegoPiso) -> bool: return f._t >= FuegoPiso.DURA - FuegoPiso.SE_APAGA), c)
 	c = await _hacer("barrida", "salta", 9.0, "ras")
 	_ver("también de lejos", c.bien == 2 and c.dano == 0.0, c)
 	c = await _hacer("embestida", "", 12.0)

@@ -29,11 +29,18 @@ const SOGA := 0.25
 const RAS := 0.62
 const MEDIA := 1.55
 const BARRE := 11.0
-## La cola va adelante y el farol atrás: cuánto en la barrida (radianes), cuánto antes en los del techo, y en el farolazo,
-## cuándo sale el farol (la cola ya salió).
+## La cola va adelante y el farol atrás: cuánto en la barrida (radianes), y en el farolazo, cuándo sale el farol (la cola ya
+## salió). En los del techo la cola es un látigo: cuánto más tarde que la base va la punta (segundos); en el péndulo, cuánto se
+## abre al tomar envión y hasta dónde cruza de un tirón (radianes desde abajo); en la pesca, cuánto se echa para atrás, cuánto
+## levanta el farol al hacerlo y cuánto se pasa de largo al pegar.
 const ADELANTA := 0.50
 const ATRASA := 0.30
-const ANTES := 0.17
+const LATIGO_ATRASA := 0.11
+const LATIGO_ABRE := 1.75
+const LATIGO_CRUZA := 1.15
+const PESCA_RECOGE := 1.95
+const PESCA_LEVANTA := 1.6
+const PESCA_PASA := 0.45
 const SUELTA := 1.86
 ## Cada cuánto la vuelta de la barrida viene a media altura.
 const CAMBIA := 0.5
@@ -42,6 +49,9 @@ const TARDA := 0.38
 const TARDA_EN := 1.80
 const SOGA_LARGA := 12.5
 const BAJO := 1.0
+## El reguero de fuego de la segunda vuelta de la barrida: cada cuánto cae una mancha, y cada cuántas hay una que alumbra.
+const REGUERO := 2.7
+const REGUERO_LUZ := 6
 
 var gekko: Gekko
 var nombre := ""
@@ -62,6 +72,10 @@ var _antes: Array[Vector3] = []
 var _pega := []                 # el golpe que está entrando
 var _centro := Vector3.ZERO
 var _hacia := Vector3.RIGHT
+var _desviado := false          # le desvió el golpe con el farol: ese no deja fuego
+var _reboto := 0.0
+var _reguero: Array[FuegoPiso] = []
+var _iba := 0.0                 # por dónde iba el reguero, en radianes
 var _brillo := Destello.new()
 var _sale: Transform3D
 var _llega: Transform3D
@@ -83,6 +97,8 @@ func empezar(cual: String) -> void:
 	_hecho.clear()
 	_antes.clear()
 	_pega = []
+	_desviado = false
+	_reguero.clear()
 	_vuela = 0.0
 	_espera = 0.0
 	_datos = AtaquesGekko.PISO.get(cual, {})
@@ -223,12 +239,18 @@ func _por_arriba(arana: Arana) -> void:
 			_puesto = gekko.to_local(farol.centro())
 		var cuelga := gekko.global_basis * Vector3(0, lerpf(-1.6, 0.9, smoothstep(1.35, 1.76, t)), lerpf(-0.6, -2.6, smoothstep(1.3, 1.7, t)))
 		farol.llevar(gekko.to_global(_puesto).lerp(farol.nace() + cuelga, smoothstep(1.2, 1.5, t)))
+	elif _desviado:  # rebota para arriba, y la cadena lo trae de vuelta
+		if _una_vez("rebota"):
+			_visto = farol.centro()
+			_reboto = t
+		var k := clampf((t - _reboto) / 0.35, 0.0, 1.0)
+		farol.llevar(_visto.lerp(farol.nace() + Vector3.DOWN * 1.8, k * k) + Vector3.UP * 9.0 * k * (1.0 - k))
 	else:
 		if _una_vez("silba"):
 			_visto = farol.centro() - farol.nace()
 			Sonidos.tocar(gekko, "corte_cargado", 1.0, 0.75)
 		farol.chicotear(_visto, gekko.to_global(_blanco), pow(clampf((t - SUELTA) / (2.0 - SUELTA), 0.0, 1.0), 1.5))
-	if t >= 2.0 and _una_vez("cae"):
+	if t >= 2.0 and not _desviado and _una_vez("cae"):
 		estrellar(gekko.to_global(_blanco - Vector3(0, 0.7, 0)))
 
 
@@ -251,9 +273,27 @@ func _al_ras() -> void:
 		gekko.modelo.farol.llevar(_adentro(gekko.to_global(medio)))
 	else:
 		_puesto = gekko.to_local(gekko.modelo.farol.centro())
+	if t > 1.58 and t < 1.92:
+		_sembrar_fuego()
 	for cuando: float in [0.72, 1.62]:
 		if t >= cuando and _una_vez("gira %s" % cuando):
 			Sonidos.tocar(gekko, "corte_cargado", 3.0, 0.6 if cuando < 1.0 or not _media else 0.85)
+
+
+## La segunda vuelta deja un reguero de fuego por donde pasa el farol: queda encerrada con él. Si se la desvían, no.
+func _sembrar_fuego() -> void:
+	if _desviado:
+		return
+	var d := (gekko.modelo.farol.centro() - gekko.global_position) * Vector3(1, 0, 1)
+	var va := atan2(d.x, d.z)
+	if _una_vez("reguero"):
+		_iba = va
+	var paso := REGUERO / BARRE
+	while absf(angle_difference(_iba, va)) >= paso:
+		_iba += paso * signf(angle_difference(_iba, va))
+		var p := gekko.global_position + Vector3(sin(_iba), 0, cos(_iba)) * BARRE
+		if _reguero.size() * paso < TAU - paso and Terrario.INTERIOR.grow(-0.5).has_point(p + Vector3.UP):
+			_reguero.append(FuegoPiso.prender(gekko.get_parent(), p, true, _reguero.size() % REGUERO_LUZ == 0))
 
 
 ## El farol no atraviesa las paredes: en un rincón la soga se acorta.
@@ -267,7 +307,7 @@ func _adentro(p: Vector3) -> Vector3:
 func _pendulo(delta: float, arana: Arana) -> bool:
 	var farol := gekko.modelo.farol
 	var ella := _medio(arana)
-	var tiempos := AtaquesGekko.PENDULO
+	var tiempos: Array = AtaquesGekko.PENDULO
 	if _una_vez("arranca"):
 		_centro = ella
 		_hacia = ((gekko.global_position - ella) * Vector3(1, 0, 1)).normalized()
@@ -283,7 +323,7 @@ func _pendulo(delta: float, arana: Arana) -> bool:
 	gekko.seguir_en_el_techo(_centro + _hacia * 3.0, delta)
 	var lugar := _en_el_pendulo(t)
 	if t < tiempos[-1] + 0.2:
-		gekko.modelo.cola_a = _en_el_pendulo(t + ANTES * (1.0 if t > tiempos[0] else 3.0))
+		gekko.modelo.latigo = func(donde: float) -> Vector3: return _tramo_latigo(_hacia, _latigo_pendulo(t - LATIGO_ATRASA * donde), donde)
 	if t < tiempos[0]:
 		lugar = gekko.to_global(_puesto).lerp(lugar, smoothstep(0.1, tiempos[0], t))
 	if t < tiempos[-1]:
@@ -303,7 +343,7 @@ func _pendulo(delta: float, arana: Arana) -> bool:
 
 ## Dónde está el péndulo en ese momento.
 func _en_el_pendulo(cuando: float) -> Vector3:
-	var tiempos := AtaquesGekko.PENDULO
+	var tiempos: Array = AtaquesGekko.PENDULO
 	var x := 1.0 if cuando < tiempos[0] else -1.0
 	for i in 3:
 		if cuando >= tiempos[i] and cuando < tiempos[i + 1]:
@@ -312,6 +352,26 @@ func _en_el_pendulo(cuando: float) -> Vector3:
 	var lugar := _centro + _hacia * lejos
 	lugar.y = BAJO + SOGA_LARGA - sqrt(SOGA_LARGA * SOGA_LARGA - lejos * lejos)
 	return _adentro(lugar)
+
+
+## La cola en el péndulo, en radianes desde abajo. Antes de cada pasada se abre del lado de donde sale; ahí pega el tirón y
+## cruza entera antes de que el farol llegue al medio.
+func _latigo_pendulo(cuando: float) -> float:
+	var tiempos: Array = AtaquesGekko.PENDULO
+	if cuando < tiempos[0]:
+		return LATIGO_ABRE * smoothstep(0.05, tiempos[0] - 0.12, cuando)
+	for i in 3:
+		if cuando < tiempos[i + 1]:
+			var k: float = (cuando - tiempos[i]) / (tiempos[i + 1] - tiempos[i])
+			var lado := 1.0 if i % 2 == 0 else -1.0
+			var tiron := lerpf(LATIGO_ABRE, -LATIGO_CRUZA, smoothstep(0.0, 0.40, k))
+			return lado * lerpf(tiron, -LATIGO_ABRE if i < 2 else -LATIGO_CRUZA, smoothstep(0.55, 1.0, k))
+	return -LATIGO_CRUZA * (1.0 - smoothstep(0.0, 0.5, cuando - tiempos[-1]))
+
+
+## Para dónde va un tramo de la cola colgada. La base se dobla menos: arriba está el cuerpo.
+func _tramo_latigo(hacia: Vector3, angulo: float, donde: float) -> Vector3:
+	return Vector3.DOWN.rotated(Vector3.DOWN.cross(hacia).normalized(), angulo * lerpf(0.45, 1.1, donde))
 
 
 func _pesca(delta: float, arana: Arana) -> bool:
@@ -328,19 +388,24 @@ func _pesca(delta: float, arana: Arana) -> bool:
 	var pega: float = cae + AtaquesGekko.PESCA_CAE
 	if _una_vez("sube %d" % vez):
 		_centro = farol.centro()
+	# la cola la busca; antes de soltarlo se echa toda para atrás, levantándolo, y pega el latigazo
+	var levanta := Vector3.UP * PESCA_LEVANTA * smoothstep(cae - 0.42, cae - 0.10, t)
+	var base := gekko.modelo.hueso("cola2")
+	var d := (_blanco if t >= cae else ella) - base
+	var hacia := (d * Vector3(1, 0, 1)).normalized() if (d * Vector3(1, 0, 1)).length() > 0.3 else gekko.global_basis.z
+	var busca := atan2(d.dot(hacia), maxf(-d.y, 0.5))
+	gekko.modelo.latigo = func(donde: float) -> Vector3:
+		var u := t - LATIGO_ATRASA * 0.8 * donde - cae
+		var angulo := lerpf(busca, -PESCA_RECOGE, smoothstep(-0.45, -0.18, u) * (1.0 - smoothstep(-0.12, 0.03, u)))
+		angulo += PESCA_PASA * smoothstep(-0.05, 0.05, u) * (1.0 - smoothstep(0.12, 0.45, u))
+		return _tramo_latigo(hacia, angulo, donde)
 	if t < cae:
 		var arriba := Vector3(ella.x, minf(AtaquesGekko.PESCA_ALTO, Terrario.INTERIOR.end.y - AtaquesGekko.PESCA_CUELGA), ella.z)
 		_centro = _centro.lerp(arriba, 1.0 - exp(-11.0 * delta))
-		# la cola la busca primero; antes de soltarlo lo recoge para el otro lado, y larga el tirón
-		var recoge := smoothstep(cae - 0.40, cae - 0.16, t) * (1.0 - smoothstep(cae - 0.12, cae, t))
-		var base := gekko.modelo.hueso("cola2")
-		var atras := base + ((base - ella) * Vector3(1, 0, 1) - gekko.global_basis.z * 3.0).normalized() * 6.0 + Vector3.DOWN * 2.5
-		gekko.modelo.cola_a = ella.lerp(atras, recoge * 0.8)
 		_blanco = Vector3(_centro.x, 0.75, _centro.z)
-		farol.llevar(_centro)
+		farol.llevar(_adentro(_centro + levanta))
 	else:
-		gekko.modelo.cola_a = _blanco
-		farol.llevar(_adentro(_centro.lerp(_blanco, pow(clampf((t - cae) / AtaquesGekko.PESCA_CAE, 0.0, 1.0), 1.6))))
+		farol.llevar(_adentro((_centro + levanta).lerp(_blanco, pow(clampf((t - cae) / AtaquesGekko.PESCA_CAE, 0.0, 1.0), 1.6))))
 	var g := [pega, "farol", AtaquesGekko.PESCA_DANO, false, AtaquesGekko.FUERTE]
 	_avisar(g, (pega - t) / Gekko.RAPIDEZ)
 	if t >= cae and _una_vez("silba %d" % vez):
@@ -490,6 +555,11 @@ func _le_pasa_cerca(g: Array, arana: Arana) -> bool:
 func anotar_desvio() -> Array:
 	if _pega:
 		_anotar("F")
+		if _pega[1] in ["farol", "soga"]:
+			_desviado = true
+			for f in _reguero:
+				if is_instance_valid(f):
+					f.apagar()
 	return _pega
 
 
@@ -503,7 +573,7 @@ func estrellar(punto: Vector3) -> void:
 	get_tree().call_group("camara_accion", "sacudir", 0.18)
 	if gekko.cara.y > 0.5 or punto.y < 1.0:
 		PisoRoto.golpear(gekko.get_parent(), punto, 2.2)
-		FuegoPiso.prender(gekko.get_parent(), punto)
+		_reguero.append(FuegoPiso.prender(gekko.get_parent(), punto))
 
 
 # ---- avisar
