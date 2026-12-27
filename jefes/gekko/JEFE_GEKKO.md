@@ -91,7 +91,13 @@ Los ojos en la oscuridad (v1.64): `ojos_gekko.gd` les pone un halo que de lejos 
 - Fase 2: la marcha se desarma (`pulso_hasta = 2` en el nodo Musica): el tambor pierde la cuenta, el kokyū llora el tema en hirajōshi (D E F A Bb), la caracola se queda sin aire y una nota fina que tiembla es la llama del farol.
 Ningún chasquido en la música: los suyos avisan sus ataques.
 
-Falta: el premio de la araña, su trofeo en la casa, la escena de muerte y seguir puliendo cómo se mueve (pedido de DrSaper).
+Falta: seguir puliendo cómo se mueve (pedido de DrSaper).
+
+## La muerte: la última guardia (v1.73, elegida por DrSaper)
+Está en `juego/jefes/gekko/muerte_gekko.gd`, con los tiempos arriba, y solo corre jugando. Va rengo hasta la ventana, trepa, se le suelta una mano y resbala, llega, chasquea tres veces cada vez más bajo, el farol tirado parpadea y se apaga, se le apagan los ojos y queda pegado. Después su tablita se da vuelta en el tablero (`dar_vuelta_la_suya`, en `arena_guardia.gd`) y la cámara sale por el lado de la puerta de la casa.
+- Todo va por código: no usa animaciones nuevas. `modelo.rendido` suma la pose antes de apoyar las patas; en `patas_gekko.gd`, `sueltas` deja una pata colgando, `arrastrar` las hace resbalar y `apoya` las reparte entre el piso y la pared.
+- El primer corte de cámara ahorra el camino hasta la pared. Si la saltean, lo camina entero.
+- Prueba: `pruebas/probar_despedida.gd -- gekko` y `-- gekko_salteada`; fotos: `pruebas/capturar_despedida.gd -- gekko fotos=CARPETA:1,2,3`.
 
 ## Elegido por Claude, sin confirmar
 Los números de la pelea.

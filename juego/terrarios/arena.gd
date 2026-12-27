@@ -95,6 +95,8 @@ class Pieza:
 				velo.set_instance_shader_parameter("adentro", adentro)
 		velada = escondida
 
+## Con la cámara afuera, que no se esconda la pared que tiene adelante.
+var con_paredes := false
 var _piezas: Array[Pieza] = []
 var _mapa: Image            # la pintura del piso del jardín del sapo
 
@@ -277,7 +279,7 @@ func despejar_vista(camara: Vector3, _activo := true) -> void:
 		"Derecha": p.x > INTERIOR.end.x - ANTES_PARED,
 	}
 	for lado: String in ocultas:
-		(modelo.get_node("Pared" + lado) as Node3D).visible = not ocultas[lado]
+		(modelo.get_node("Pared" + lado) as Node3D).visible = con_paredes or not ocultas[lado]
 	var tapa := modelo.get_node_or_null("Tapa") as Node3D
 	if tapa:  # mirando desde arriba del terrario, el tejido no molesta
 		tapa.visible = p.y < INTERIOR.end.y

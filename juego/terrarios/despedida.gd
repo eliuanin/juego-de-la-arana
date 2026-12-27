@@ -10,6 +10,9 @@ extends Node
 ##   frente()         desde qué lado conviene mirarlo (un vector acostado, del jefe hacia la cámara)
 ##   LEJOS y ALTO     a qué distancia y a qué altura va la cámara
 ##   desde_afuera()   opcional: la cámara está saliendo
+##   toma()           opcional: dónde va la cámara ahora, o null para la de siempre. Con "corta" en true, pasa de una
+##   salida() y sale_mirando()   opcional: en vez de salir de a poco, corta a ese lugar de afuera y de ahí se aleja
+##   volvio()         opcional: la cámara ya no lo mira más, porque terminó o porque la saltearon
 ## Se puede saltear: la muerte sigue sola, y la cámara y el control vuelven enseguida.
 
 signal afuera      # es el momento del cartel
@@ -21,7 +24,7 @@ const QUEDA := 3.6
 const VUELVE := 1.6
 const SALTEA := 0.5
 ## Si algo sale mal, igual sale después de esto.
-const ESPERA_MAX := 22.0
+const ESPERA_MAX := 26.0
 ## Desde cuándo se puede saltear: la que venía apretando botones no la pierde.
 const SALTEA_DESDE := 0.8
 ## Si para mostrar al jefe hay que dar más vuelta que esto alrededor de él (en grados), corta en vez de ir de a poco.
@@ -126,6 +129,11 @@ func _physics_process(delta: float) -> void:
 				_sale_mirando = _mira if _lado != Vector3.ZERO else jefe.global_position
 				if adios and adios.has_method("desde_afuera"):
 					adios.desde_afuera()
+				if adios and adios.has_method("salida") and _camara:
+					_sale_de = adios.salida().origin
+					_sale_mirando = adios.sale_mirando()
+					_camara.filmar(_saliendo(0.0), CIERRA_JEFE)
+					_camara.cortar_a_la_toma()
 		Paso.SALE:
 			if _en_paso >= SALE:
 				_cambiar(Paso.AFUERA)
@@ -150,6 +158,8 @@ func _volver(tarda: float) -> void:
 		_mostrar_textos()
 		afuera.emit()
 	_cambiar(Paso.VUELVE)
+	if jefe.adios and jefe.adios.has_method("volvio"):
+		jefe.adios.volvio()
 	if _camara:
 		_camara.dejar_de_filmar(tarda)
 	_soltar()
@@ -167,7 +177,13 @@ func _process(delta: float) -> void:
 		return
 	var adios: Node = jefe.adios
 	if paso == Paso.MUERE:
-		if adios:  # si cayó en el aire, recién cuando toca el piso
+		var toma: Variant = adios.toma() if adios and adios.has_method("toma") else null
+		if toma != null:
+			_camara.filmar(toma, CIERRA_JEFE)
+			if adios.corta:
+				adios.corta = false
+				_camara.cortar_a_la_toma()
+		elif adios:  # si cayó en el aire, recién cuando toca el piso
 			var recien := _lado == Vector3.ZERO
 			_seguir(delta, adios)
 			var estaba := (_camara.global_position - _mira) * Vector3(1, 0, 1)

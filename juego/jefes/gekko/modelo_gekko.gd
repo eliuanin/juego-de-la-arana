@@ -63,6 +63,8 @@ var ojos := OjosGekko.new()
 var solo: Array = []
 ## Lo que se le suma a la pose antes de colgar el farol.
 var encima: Callable
+## Lo que se le suma antes de apoyar las patas: se mueve el cuerpo y ellas quedan donde pisan (muerte_gekko.gd).
+var rendido: Callable
 ## Patas para arriba, de 0 a 1.
 var panza := 0.0
 
@@ -180,6 +182,8 @@ func pasar(delta: float) -> void:
 	_contrapesar(delta)
 	_serpentear(delta)
 	_mirar(delta)
+	if rendido.is_valid():
+		rendido.call()
 	if not solo:
 		_patas.pasar(delta, _gesto in PISA and panza <= 0.0)
 	if encima.is_valid():
@@ -211,6 +215,12 @@ func _culebrear(delta: float) -> void:
 	corre.x += (pecho.x - _huesos.get_bone_global_pose(_pecho).origin.x) * PECHO_QUIETO
 	var padre := _huesos.get_bone_global_pose(_huesos.get_bone_parent(_cadera)).basis
 	_huesos.set_bone_pose_position(_cadera, _cadera_pose + padre.inverse() * corre)
+
+
+## Baja el cuerpo contra lo que pisa.
+func hundir(cuanto: float) -> void:
+	var padre := _huesos.get_bone_global_pose(_huesos.get_bone_parent(_cadera)).basis
+	_huesos.set_bone_pose_position(_cadera, _huesos.get_bone_pose_position(_cadera) + padre.inverse() * Vector3.DOWN * cuanto)
 
 
 ## Para qué lado mira un hueso en el piso, según cuánto giró desde que está parado.
