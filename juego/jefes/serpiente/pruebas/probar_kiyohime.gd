@@ -119,18 +119,20 @@ func _fase_2(huesos: Skeleton3D) -> void:
 	_ver("y vuelve a su largo", k.puntas_en[0][5].distance_to(k.puntas_en[0][6]) < 0.8 * 1.1)
 	for i in 720:  # con ella dura, la tela puede terminar de caer, pero no ir y venir
 		k.posar(PASO)
-	var tiembla := 0.0
 	var pasos := [k.puntas_en.duplicate(true)]
 	for i in 120:
 		k.posar(PASO)
 		pasos.append(k.puntas_en.duplicate(true))
-	for i in range(2, pasos.size()):
-		for q in 2:
-			for n in k.puntas_en[q].size():
+	var tiembla := 0  # cuántas veces va y viene el peor punto en un segundo; un resbalón suelto no es temblar
+	for q in 2:
+		for n in k.puntas_en[q].size():
+			var veces := 0
+			for i in range(2, pasos.size()):
 				var va: Vector3 = pasos[i][q][n] - pasos[i - 1][q][n]
-				if va.dot(pasos[i - 1][q][n] - pasos[i - 2][q][n]) < 0.0:
-					tiembla = maxf(tiembla, va.length() / PASO)
-	_ver("apoyada no tiembla", tiembla < 1.5, "%.2f m/s" % tiembla)
+				if va.length() > 0.5 * PASO and va.dot(pasos[i - 1][q][n] - pasos[i - 2][q][n]) < 0.0:
+					veces += 1
+			tiembla = maxi(tiembla, veces)
+	_ver("apoyada no tiembla", tiembla < 4, tiembla)
 	var va := Time.get_ticks_usec()
 	for i in 300:
 		k.posar(PASO)

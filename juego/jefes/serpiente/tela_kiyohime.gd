@@ -3,15 +3,15 @@ class_name TelaKiyohime
 ## el medio, atado de un lado, y las dos orillas, que van sueltas alrededor. Cae, se comba, flamea, y se apoya en el cuerpo, en la
 ## campana y en el piso. El Blender (piezas_kiyohime.py, TIRAS) le pone un hueso a cada punto. Trabaja en los ejes del modelo.
 
-const PESO := 34.0
-const FRENO := 0.7
-const TOPE := 0.6                     # lo más que se mueve por cuadro, suelta
+const PESO := 90.0
+const FRENO := 3.5
+const TOPE := 0.35                    # lo más que se mueve por cuadro, suelta
 const GORDA := 0.16
 ## No se pliega del todo: lo más cerca que quedan dos puntos salteados, en tramos.
 const DURA := 1.75
 ## Cuánto la frena el aire de plano, y cuánto y a qué ritmo flamea cuando va rápido.
-const AIRE := 4.5
-const FLAMEA := 3.5
+const AIRE := 2.0
+const FLAMEA := 0.5
 const FLAMEA_RITMO := 11.0
 ## Lo que tarda en agarrarla y en soltarla un golpe (por segundo), y cuánto se encoge cada tramo si quedó estirada.
 const AGARRA := 4.5
@@ -144,7 +144,7 @@ func mover(delta: float, tiempo: float, nace: Vector3, sale: Vector3, ancho: Vec
 			toca[i] += x - p[i]
 			p[i] = p[i - 1] + (x - p[i - 1]).limit_length(_mide * 1.06) if vez == 4 else x
 	for i in range(1, _tramos + 1):
-		p[i] = _sin_temblar(p[i], iba[i], toca[i], i, _ultimo)
+		p[i] = _sin_temblar(p[i], iba[i], i)
 		_antes[i] = _al_rozar(p[i], _antes[i], toca[i], delta)
 	if lleva:
 		var largo := 0.0
@@ -159,9 +159,9 @@ func mover(delta: float, tiempo: float, nace: Vector3, sale: Vector3, ancho: Vec
 	_mover_orillas(cerca, iba, ancho, delta)
 
 
-## Un punto apretado entre dos cosas va y viene en el lugar: si vuelve sobre sus pasos, la mitad.
-func _sin_temblar(x: Vector3, estaba: Vector3, toca: Vector3, i: int, venia: PackedVector3Array) -> Vector3:
-	if toca != Vector3.ZERO and i < venia.size() and (x - estaba).dot(venia[i]) < 0.0:
+## Un punto apretado, o tironeado por sus vecinos, va y viene en el lugar: si vuelve sobre sus pasos, la mitad.
+func _sin_temblar(x: Vector3, estaba: Vector3, i: int) -> Vector3:
+	if i < _ultimo.size() and (x - estaba).dot(_ultimo[i]) < 0.0:
 		return (x + estaba) * 0.5
 	return x
 
