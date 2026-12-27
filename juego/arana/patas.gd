@@ -64,7 +64,11 @@ var _aplaste := 0.0
 ## Cuánto levanta la cola, en radianes. La pone arana.gd en cada paso, para el coletazo del tambor.
 var cola_alta := 0.0
 var _alza := 0.0
+## Cuánto tira la cola al costado, en radianes (positivo, a su derecha). También la pone arana.gd, para el farolazo.
+var cola_al_costado := 0.0
+var _coletea := 0.0
 const RAPIDEZ_COLA := 45.0
+const RAPIDEZ_COLETAZO := 45.0
 ## De perfil: giro, inclinación hacia atrás y cuánto se agacha. Es solo la pose; el frente de la araña no cambia.
 var _perfil := Vector3.ZERO
 var _meta_perfil := Vector3.ZERO
@@ -460,7 +464,8 @@ func _acomodar_cuerpo(delta: float, torso: float) -> void:
 	_giro_previo = global_rotation.y
 	_cola = lerpf(_cola, clampf(-giro * 0.06, -0.25, 0.25), 1.0 - exp(-7.0 * delta))
 	_alza = lerpf(_alza, cola_alta, 1.0 - exp(-RAPIDEZ_COLA * delta))
-	_girar(_abdomen, Basis(Vector3.UP, _cola) * Basis(Vector3.RIGHT, respira * 0.02 + _alza))
+	_coletea = lerpf(_coletea, cola_al_costado, 1.0 - exp(-RAPIDEZ_COLETAZO * delta))
+	_girar(_abdomen, Basis(Vector3.UP, _cola + _coletea) * Basis(Vector3.RIGHT, respira * 0.02 + _alza))
 	for i in 2:
 		_girar(_palpos[i], Basis(Vector3.RIGHT, sin(_tiempo * 3.1 + i * 2.2) * 0.07))
 

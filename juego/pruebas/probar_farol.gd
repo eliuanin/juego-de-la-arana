@@ -165,10 +165,15 @@ func _farolazo() -> void:
 	_ver("lo espera atrás de ella, en el piso", atras.z < -0.8 and atras.y < 1.0, atras)
 	_ver("y gasta lo mismo", absf(arana.estamina.actual - 75.0) < 1.0, arana.estamina.actual)
 	_ver("cargando no pega ni quema", golpes.is_empty() and get_nodes_in_group("fuego_farol").is_empty(), _danos())
+	var abdomen := func() -> float: return arana.to_local(arana.lugar_farol().origin).x
+	var antes: float = abdomen.call()
+	var farol_antes := k.farol_lugar
 	k.apretado = false
-	await _esperar(24 + 26)
-	_ver("la cadena sale del lomo, no de la katana, y llega al farol", arana.to_local(arana.farol._cadena._puntos[0]).distance_to(FarolArana.PEGANDO) < 0.9 and arana.farol._cadena._puntos[-1].distance_to(arana.farol._nudo) < 0.01)
-	await _esperar(40)
+	await _esperar(14)
+	_ver("tira la cola al costado, y el farol sale después", antes > 0.3 and abdomen.call() < -0.3 and k.farol_lugar.distance_to(farol_antes) < 1.2, [antes, abdomen.call(), k.farol_lugar.distance_to(farol_antes)])
+	await _esperar(36)
+	_ver("la cadena sale del lomo, no de la katana, y llega al farol", arana.farol._cadena._puntos[0].distance_to(arana.lugar_farol().origin) < 1.6 and arana.farol._cadena._puntos[0].distance_to(k.filo.punta()) > 1.0 and arana.farol._cadena._puntos[-1].distance_to(arana.farol._nudo) < 0.01)
+	await _esperar(55)
 	_ver("al soltar le pega a 6 metros, una vez", _danos().count(GOLPE) == 1, _danos())
 	_vuelta()
 	await _esperar(520)

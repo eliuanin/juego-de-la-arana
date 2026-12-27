@@ -8,7 +8,8 @@ extends BoneAttachment3D
 
 const MODELO := preload("res://trofeos/farol.glb")
 const PINTURA := preload("res://jefes/gekko/gekko_gekko_puesto.jpg")
-## De dónde sale la cadena, con los ejes de la araña: atrás del abdomen. Pegando sale de arriba del lomo, del lado del farol.
+## De dónde sale la cadena, con los ejes de la araña: de la punta de la cola. Cuando el
+## farol pasa por adelante sale de arriba del lomo, así no la atraviesa.
 const PUNTA := Vector3(0, 0.98, -1.86)
 const PEGANDO := Vector3(0, 1.62, -1.15)
 const PEGANDO_ANCHO := 0.40
@@ -243,10 +244,10 @@ func _desde_que_barrio(k: KatanaArana) -> float:
 ## De dónde sale la cadena, en el mundo.
 func _de_donde_sale(delta: float, k: KatanaArana) -> Vector3:
 	var pega := va in [Va.JUNTA, Va.BARRE]
-	_pega = lerpf(_pega, 1.0 if pega else 0.0, 1.0 - exp(-14.0 * delta))
 	if pega:
 		var d := arana.to_local(k.farol_lugar)
 		_gira = atan2(d.x, d.z)
+	_pega = lerpf(_pega, smoothstep(-0.6, 0.2, cos(_gira)) if pega else 0.0, 1.0 - exp(-20.0 * delta))
 	_cadena.lomo = arana.lugar_farol() * lugar().affine_inverse()
 	_cadena.sale = PUNTA.lerp(PEGANDO + Vector3(sin(_gira), 0, cos(_gira)) * PEGANDO_ANCHO, _pega)
 	return _cadena.lomo * _cadena.sale
@@ -317,7 +318,7 @@ func _juntar(k: KatanaArana, punta: Vector3) -> void:
 func _barrer(k: KatanaArana, punta: Vector3) -> void:
 	var tira := _acostado(k.farol_lugar - punta)
 	if _desde_que_barrio(k) <= 0.0:
-		tira = (tira - Vector3.UP.cross(tira) * 0.45).normalized()
+		tira = (tira - Vector3.UP.cross(tira) * 0.6).normalized()
 		_estela.push_front([k.farol_lugar, _t])
 	_cuelga = _cuelga.lerp(tira, 0.5).normalized()
 	_nudo = k.farol_lugar - _cuelga * MEDIO * _tamano
