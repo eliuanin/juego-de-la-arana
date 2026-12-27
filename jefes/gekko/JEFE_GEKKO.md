@@ -63,8 +63,9 @@ Los números están en `ataques_gekko.gd`; cómo pega cada uno, en `combate_gekk
 
 En el piso hace dos o tres ataques, se trepa y sigue desde arriba:
 - `ronda`: mordida, mordida y farolazo, que deja fuego, salvo que se lo desvíen. Si siempre se esquiva antes de tiempo, el farolazo tarda.
-- `barrida`: el farol al ras (saltar), dos veces. A veces la segunda viene a media altura (F). La segunda deja un anillo de fuego por donde pasa el farol; si se la desvían, se apaga (`_sembrar_fuego`).
-- `embestida`: no se desvía, dash al costado.
+- `barrida`: el farol al ras (F o saltar), dos veces. A veces la segunda viene a media altura (solo F): antes levanta la cola y el farol. La segunda deja un anillo de fuego por donde pasa el farol; si se la desvían, se apaga (`_sembrar_fuego`).
+- `embestida`: roja, dash al costado. Agazapado va a media velocidad (`lento`), para que se vea venir.
+- Regla de DrSaper (v1.71): "poder hacer parry a todo menos a los ataques rojos". Rojos son solo `embestida`, `chasquidos` y `caida`: el farol, la luz que tira y los ojos se ponen rojos (`_peligro`), y en la caída también la sombra. Nada que se desvíe usa rojo.
 - `pendulo` (techo): el farol cruza tres veces, cada vez más rápido.
 - `pesca` (techo): el farol la sigue y cae dos veces. Desviarlo lo despega.
 - Los dos del techo llegan hasta `PENDULO_LLEGA` y `PESCA_LLEGA` desde abajo de él (v1.70; antes el farol cruzaba toda la arena). Primero se le pone encima (`TECHO_CERCA`) y mientras pega la sigue despacio: alejándose se zafa.
