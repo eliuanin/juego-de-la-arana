@@ -18,7 +18,11 @@ const HUELLA := 0.25
 ## Lo más cerrado que dobla, y la onda con la que avanza: cuánto se va a cada lado y cada cuántos metros se repite.
 const GIRO := 4.6
 const ONDA := 1.25
+const ONDA_SUELTA := 1.6
 const ONDA_LARGO := 13.0
+## Suelta: lo que frena por segundo si nadie la lleva (cuanto más rápido venía, más), y cuánto se apura y se afloja en cada curva de la onda.
+const FRENA := 14.0
+const ENVION := 0.16
 ## Enroscada: del borde de la primera vuelta al de la última, y cuántas vueltas da.
 const ROSCA := Vector2(4.3, 3.5)
 const VUELTAS := 2.6
@@ -33,7 +37,14 @@ const BAJA := 7.0
 ## El cuello: lo más que dobla en cada vértebra, y la cabeza contra el cuello (radianes).
 const DOBLA := 0.42
 const DOBLA_CABEZA := 0.55
-## Alzada como cobra, la cabeza va a escuadra con el cuello.
+## Lo de más abajo de la cabeza, en sus ejes (z para adelante), para que no se meta en el piso: la cabeza, la mandíbula (que gira
+## en GOZNE) y la máscara. MUERDE: cuánto se clavan los dientes con la boca abierta.
+const APOYOS: Array[Vector3] = [Vector3(0, -0.77, -0.4), Vector3(0, -0.75, 0.4), Vector3(1.5, -0.23, 0.9), Vector3(-1.5, -0.23, 0.9), Vector3(0.7, -0.25, 2.1), Vector3(-0.7, -0.25, 2.1), Vector3(0.5, -0.27, 2.75), Vector3(-0.5, -0.27, 2.75), Vector3(0, -0.06, 3.2)]
+const APOYOS_BOCA: Array[Vector3] = [Vector3(0, -0.74, 0.6), Vector3(0, -0.62, 1.6), Vector3(0, -0.46, 2.4), Vector3(0, -0.31, 3.2), Vector3(0.9, -0.4, 1.9), Vector3(-0.9, -0.4, 1.9)]
+const APOYOS_MASCARA: Array[Vector3] = [Vector3(1.9, -0.7, 0.5), Vector3(1.5, -0.4, 1.3), Vector3(1.6, -0.4, -0.1), Vector3(2.2, 0.3, 0.6)]
+const GOZNE := Vector3(0, -0.25, 0.65)
+const MUERDE := 0.2
+## Alzada como cobra, o apoyada en el piso, la cabeza va a escuadra con el cuello.
 const DOBLA_COBRA := 1.1
 ## Cuánto puede girar cada tramo por segundo, por cada metro por segundo que se mueve la cabeza.
 const GIRA_CUELLO := 0.35
@@ -84,6 +95,12 @@ var aprieta := 1.0
 ## Un tramo del cuerpo que pega de costado: cuál (el que pasa por ahí) y cuánto se corre.
 var latigo_en := Vector2.INF
 var latigo_va := Vector2.ZERO
+## Cuánto tiene abierta la boca, en radianes, y si lleva puesta la máscara: es lo que apoya en el piso.
+var mandibula := 0.0
+var con_mascara := true
+## Sin rosca que cuidar, va con envión: acelera de a poco, frena resbalando y dobla suave.
+var suelta := false
+var acelera := 20.0
 ## Hasta dónde puede ir la guía: el vidrio.
 var limite := Rect2(-1000, -1000, 2000, 2000)
 
@@ -101,6 +118,8 @@ var _apuro := 0.0
 var _angulo := INF
 var _recorria := 0.0
 var _atras := 0.0
+var _va := 0.0                         # a cuánto va, y si este cuadro alguien la llevó
+var _llevada := false
 var _casa := {}                        # cómo estaba enroscada antes de salir, para volver igual
 
 
@@ -124,6 +143,8 @@ static func radio(m: float) -> float:
 ## La pone entera, de golpe, estirada detrás de este punto.
 func estirar(donde: Vector2, hacia: Vector2) -> void:
 	_casa = {}
+	suelta = false
+	_va = 0.0
 	_recorria = 0.0
 	guia = donde
 	rumbo = hacia.normalized()
@@ -180,11 +201,17 @@ func correr(metros: float, cuanto: Vector2) -> void:
 ## Deja la rosca para siempre: ya no tiene a dónde volver.
 func soltar() -> void:
 	_casa = {}
+	suelta = true
 
 
 ## Va para atrás por su propia huella, mientras le quede.
 func retroceder(delta: float, rapidez: float) -> void:
-	_atras += rapidez * delta
+	_llevada = true
+	_va = move_toward(_va, 0.0 if _va > 0.5 else -rapidez, acelera * delta)
+	if suelta and _va > 0.0:  # primero frena
+		_seguir(delta, _va)
+		return
+	_atras += (-_va if suelta else rapidez) * delta
 	var saca := int(_atras / HUELLA)
 	if saca == 0 or _huella.size() - saca < int(LARGO / HUELLA) + 24:
 		return
@@ -237,11 +264,22 @@ func enroscar(delta: float, centro: Vector2, rapidez: float) -> bool:
 
 
 func _ir(delta: float, destino: Vector2, rapidez: float, cerrado: float) -> void:
+	if suelta:
+		_llevada = true
+		_va = move_toward(maxf(_va, 0.0), rapidez, acelera * delta)
+		rapidez = _va * (1.0 + ENVION * ondula * sin(recorrido * TAU / ONDA_LARGO * 2.0))
 	var falta := wrapf((destino - guia).angle() - rumbo.angle(), -PI, PI)
-	rumbo = rumbo.rotated(clampf(falta, -rapidez * delta / cerrado, rapidez * delta / cerrado))
+	var gira := rapidez * delta / cerrado
+	if suelta:
+		falta *= minf(rapidez * delta * 0.9, 1.0) if absf(falta) < 0.4 else 1.0
+	rumbo = rumbo.rotated(clampf(falta, -gira, gira))
+	_seguir(delta, rapidez)
+
+
+func _seguir(delta: float, rapidez: float) -> void:
 	guia = (guia + rumbo * rapidez * delta).clamp(limite.position, limite.end)
 	recorrido += rapidez * delta
-	var va := guia + rumbo.orthogonal() * ONDA * ondula * sin(recorrido * TAU / ONDA_LARGO)
+	var va := guia + _onda()
 	var ultimo := _huella[-1]
 	while ultimo.distance_to(va) >= HUELLA:
 		ultimo = ultimo.move_toward(va, HUELLA)
@@ -250,9 +288,14 @@ func _ir(delta: float, destino: Vector2, rapidez: float, cerrado: float) -> void
 		_huella = _huella.slice(_huella.size() - int(LARGO / HUELLA) - 16)
 
 
+## Cuánto se corre para el costado, culebreando.
+func _onda() -> Vector2:
+	return rumbo.orthogonal() * (ONDA_SUELTA if suelta else ONDA) * ondula * sin(recorrido * TAU / ONDA_LARGO)
+
+
 ## Un punto de la huella, a esta distancia de la guía para atrás.
 func _en_huella(atras: float) -> Vector2:
-	var va := guia + rumbo.orthogonal() * ONDA * ondula * sin(recorrido * TAU / ONDA_LARGO)
+	var va := guia + _onda()
 	var resto := _huella[-1].distance_to(va)
 	if atras <= resto:
 		return va.lerp(_huella[-1], atras / maxf(resto, 0.0001))
@@ -270,6 +313,11 @@ func _asentar() -> void:
 
 ## Pone cada vértebra en su lugar. Va después de avanzar y de decir dónde va la cabeza.
 func acomodar(delta: float) -> void:
+	if suelta and not _llevada:  # nadie la lleva: frena resbalando
+		_va = move_toward(_va, 0.0, (FRENA + 14.0 * _va) * delta)
+		if _va > 0.0:
+			_seguir(delta, _va)
+	_llevada = false
 	var plano := PackedVector2Array()
 	plano.resize(CUANTAS)
 	for i in range(AIRE, CUANTAS):
@@ -358,6 +406,7 @@ func _levantar(delta: float) -> void:
 	_vara[AIRE + 1] = base
 	_cabeza_real = _cabeza_real.move_toward(_esquivar(cabeza_en, 1.5), INF if de_golpe else rapidez_cuello * delta)
 	var h := base + (_cabeza_real - base).limit_length((CUELLO - CABEZA) * estira * 0.97)
+	h.y = maxf(h.y, _apoya(_mirando(mira, Vector3.UP)))
 
 	# para dónde se arquea lo que le sobra: para arriba, para atrás y para afuera de lo que tiene en el medio
 	var arco := Vector3.UP * 0.9 - Vector3(mira.x, 0, mira.z).normalized() * arquea
@@ -421,21 +470,49 @@ func _levantar(delta: float) -> void:
 		arriba = Quaternion(antes, d) * arriba  # lleva el lomo sin retorcerlo
 		antes = d
 		vertebras[i] = Transform3D(_mirando(d, arriba), _vara[i + 1])
-	cabeza = Transform3D(_mirando(_hasta(antes, mira, lerpf(DOBLA_CABEZA, DOBLA_COBRA, capucha)), Vector3.UP), _vara[0])
+	var escuadra := maxf(capucha, smoothstep(4.0, 2.0, h.y))
+	cabeza = Transform3D(_mirando(_hasta(antes, mira, lerpf(DOBLA_CABEZA, DOBLA_COBRA, escuadra)), Vector3.UP), _vara[0])
 	arriba = Quaternion(antes, cabeza.basis.z) * arriba
+	var sube := _apoya(cabeza.basis) - cabeza.origin.y
+	if sube > 0.0:  # la cabeza choca con el piso, y el cuello la acompaña
+		cabeza.origin.y += sube
+		for i in AIRE:
+			var cuanto := sube * smoothstep(0.0, 1.0, float(AIRE - i) / AIRE)
+			vertebras[i].origin.y += cuanto
+	for i in AIRE:
+		vertebras[i].origin.y = maxf(vertebras[i].origin.y, radios[i])
+	for i in AIRE + 1:
+		_vara[i].y = cabeza.origin.y if i == 0 else vertebras[i - 1].origin.y
 	# lo que quedó torcido contra la cabeza se reparte antes de llegar al moño, que queda derecho. Sigue contando pasada la
 	# media vuelta, para no dar un latigazo.
 	var tuerce := arriba.signed_angle_to(cabeza.basis.y, cabeza.basis.z)
 	var cambia := wrapf(tuerce - _tuerce, -PI, PI)
-	_tuerce += cambia if de_golpe else clampf(cambia, -TUERCE_VA * delta, TUERCE_VA * delta)
+	_tuerce += cambia if de_golpe else clampf(cambia, -TUERCE_VA * delta * (1.0 + 4.0 * capucha), TUERCE_VA * delta * (1.0 + 4.0 * capucha))
 	if absf(_tuerce) > TUERCE_TOPE:
 		_tuerce = wrapf(_tuerce, -PI, PI)
 	# con la capucha abierta se tuerce más abajo, para que la capucha quede de frente entera
 	var desde := lerpf(3.0, 7.0, capucha)
 	var hasta := lerpf(AIRE, AIRE + 5.0, capucha)
+	var tarde := wrapf(tuerce - _tuerce, -PI, PI) * capucha  # y no puede llegar tarde: le quedaría de costado
 	for i in ceili(hasta):
 		var b := vertebras[i].basis
-		vertebras[i].basis = b.rotated(b.z, _tuerce * smoothstep(hasta, desde, i))
+		vertebras[i].basis = b.rotated(b.z, (_tuerce + tarde) * smoothstep(hasta, desde, i))
+
+
+## Lo más bajo que puede estar la cabeza girada así, con la boca como la tiene, sin meterse en el piso.
+func _apoya(gira: Basis) -> float:
+	var baja := 0.0
+	for p in APOYOS:
+		baja = minf(baja, (gira * p).y)
+	var abre := gira * Basis(Vector3.RIGHT, mandibula)
+	var gozne := gira * GOZNE
+	for p in APOYOS_BOCA:
+		baja = minf(baja, (gozne + abre * (p - GOZNE)).y)
+	baja += MUERDE * smoothstep(0.2, 0.7, mandibula)
+	if con_mascara:
+		for p in APOYOS_MASCARA:
+			baja = minf(baja, (gira * p).y)
+	return 0.04 - baja
 
 
 ## Cuánto mide el tramo de la vara que sale de ese punto para atrás.

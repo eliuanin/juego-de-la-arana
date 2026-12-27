@@ -1,7 +1,7 @@
 extends SceneTree
 ## Cada combo de Kiyohime, con la araña quieta y contestando: que toque, que se desvíe, y qué le pasa a ella.
 ## godot --headless --path juego --fixed-fps 60 --script res://jefes/serpiente/pruebas/probar_pelea_serpiente.gd [-- parte]
-## Partes: combos, techo, abrazo, turnos, larga, cambio, furia, furia_techo, furia_larga. Sin parte, todas.
+## Partes: piso, combos, techo, abrazo, turnos, larga, cambio, furia, furia_techo, furia_larga. Sin parte, todas.
 
 var fallas := 0
 var e: Node3D
@@ -296,10 +296,66 @@ func _furia_larga() -> void:
 	_ver("y la cabeza no sale del vidrio", afuera < 0.0, afuera)
 
 
+## Lo más bajo de una malla, con el esqueleto como está. Uno de cada tantos vértices, sin la lengua.
+func _mas_bajo(malla: MeshInstance3D, puntos: Array) -> float:
+	var huesos := malla.get_node(malla.skeleton) as Skeleton3D
+	var pone: Array[Transform3D] = []
+	for i in malla.skin.get_bind_count():
+		pone.append(huesos.get_bone_global_pose(huesos.find_bone(malla.skin.get_bind_name(i))) * malla.skin.get_bind_pose(i))
+	var bajo := INF
+	for p: Array in puntos:
+		var y := 0.0
+		for q: Array in p[1]:
+			y += (pone[q[0]] * (p[0] as Vector3)).y * q[1]
+		bajo = minf(bajo, y)
+	return bajo
+
+
+func _puntos_de(malla: MeshInstance3D) -> Array:
+	var datos := malla.mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = datos[Mesh.ARRAY_VERTEX]
+	if malla.mesh.get_blend_shape_count():
+		v = malla.mesh.surface_get_blend_shape_arrays(0)[0][Mesh.ARRAY_VERTEX]
+	var por: int = datos[Mesh.ARRAY_BONES].size() / v.size()
+	var puntos := []
+	for i in range(0, v.size(), 11):
+		var lleva := []
+		for j in range(i * por, i * por + por):
+			if datos[Mesh.ARRAY_WEIGHTS][j] > 0.0:
+				lleva.append([datos[Mesh.ARRAY_BONES][j], datos[Mesh.ARRAY_WEIGHTS][j]])
+		if not str(malla.skin.get_bind_name(lleva[0][0])).begins_with("lengua"):
+			puntos.append([v[i], lleva])
+	return puntos
+
+
+## Que muerda el piso sin atravesarlo, y que la capucha tampoco se hunda.
+func _piso() -> void:
+	for cual: String in ["desprecio", "leyenda", "cobra", "persecucion", "campana", "abrazo"]:
+		var furiosa := cual in DONDE2
+		await _armar(DONDE2[cual] if furiosa else DONDE[cual])
+		if furiosa:
+			await _enfurecer(DONDE2[cual])
+		var mallas := {}
+		for n: String in ["cara", "boca", "capucha"] if furiosa else ["cara", "boca", "antifaz"]:
+			var malla := ella.modelo.find_child(n, true, false) as MeshInstance3D
+			mallas[malla] = _puntos_de(malla)
+		ella.atacar(cual)
+		var bajo := {}
+		for i in 120 * 8:
+			await physics_frame
+			if i % 4 == 0:
+				for malla: MeshInstance3D in mallas:
+					bajo[malla.name] = minf(bajo.get(malla.name, INF), _mas_bajo(malla, mallas[malla]))
+			if ella.estado != "ataque" and ella.estado != "descanso":
+				break
+		_ver("%s: la cabeza no atraviesa el piso" % cual, bajo.values().min() > -0.45, bajo)
+		_ver("  y llega a tocarlo", minf(bajo.cara, bajo.boca) < 0.4, bajo)
+
+
 func _probar() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["combos", "techo", "abrazo", "turnos", "larga", "cambio", "furia", "furia_techo", "furia_larga"]
+		partes = ["piso", "combos", "techo", "abrazo", "turnos", "larga", "cambio", "furia", "furia_techo", "furia_larga"]
 	for p in partes:
 		await call("_" + p)
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)

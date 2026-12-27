@@ -223,6 +223,7 @@ def COLGANTE(s):
 
 # ---------- la fase 2: la capucha de cobra y las puntas del obi ----------
 CAPUCHA = (3.8, 12.6)  # de dónde a dónde, en metros desde el hocico
+BISAGRA = 1.0                                                           # desde qué distancia del medio es ala
 def capucha():
     """devuelve la malla cerrada, pegada al cuello, y dónde va cada punto cuando está abierta. La vuelta arranca en el medio de la panza;
     en la textura el dorso es la mitad izquierda y la panza la derecha"""
@@ -232,7 +233,10 @@ def capucha():
     bulto = np.sqrt(np.clip(1 - np.minimum(au * an / w0, 1) ** 2, 0, None)); fino = .15 * np.sqrt(np.clip(1 - au ** 2, 0, None))
     y = -.26 * an * au ** 2 + np.where(lomo, hu * bulto + fino + .07, -hd * bulto - fino - .07); abierta = np.stack([U * an, y, np.broadcast_to(-m[:, None], y.shape)], -1)
     a = np.where(lomo, np.pi / 2 - U * np.pi / 2, -np.pi / 2 + U * np.pi / 2); x, y = seccion(a[None], w0 + .05, hu + .05, hd + .05); cerrada = np.stack([x, y, np.broadcast_to(-m[:, None], x.shape)], -1)
-    uv = np.stack(np.broadcast_arrays(np.where(lomo, U * .25 + .25, U * .25 + .75)[None], 1 - q[:, None]), -1); W = de_vertebras(np.repeat(m, len(U)))
+    uv = np.stack(np.broadcast_arrays(np.where(lomo, U * .25 + .25, U * .25 + .75)[None], 1 - q[:, None]), -1); x = abierta[..., 0].ravel(); W = {}
+    for h, w in de_vertebras(np.repeat(m, len(U))).items():                # las alas llevan huesos propios: el juego las pliega cuando el cuello dobla
+        W[h] = np.where(abs(x) <= BISAGRA, w, 0)
+        for s, l in ((1, 'L'), (-1, 'R')): W[f'capa{h[1:]}_{l}'] = np.where(x * s > BISAGRA, w, 0)
     return Pieza(cerrada, grilla(n, len(U), True), uv, W), abierta
 
 PUNTAS, TRAMO = 14, 1.15                                                # huesos de cada punta, y cuánto mide cada uno
@@ -260,6 +264,7 @@ def huesos():
     for s, l in ((1, 'L'), (-1, 'R')):
         H += [(f'ala1_{l}', B + [.15 * s, 0, 0], B + [1.7 * s, .75, -.1], 'nudo'), (f'ala2_{l}', B + [1.7 * s, .75, -.1], B + [3.2 * s, 1.0, -.2], f'ala1_{l}')]; C, _ = curva(COLGANTE(s), 41); a = 'nudo'
         for i, (p, q) in enumerate(((3, 15), (15, 28), (28, 40))): H.append((f'cinta{i + 1}_{l}', C[p], C[q], a)); a = f'cinta{i + 1}_{l}'
+        for i in range(10): b = np.array([s * BISAGRA, 0, -(VERTEBRA + i)]); H.append((f'capa{i:02d}_{l}', b, b + [s * 1.5, 0, 0], 'raiz'))
         for i in range(PUNTAS): b = base_punta(s) + [s * TRAMO * i, 0, 0]; H.append((f'punta{i:02d}_{l}', b, b + [s * TRAMO * .9, 0, 0], 'raiz'))
     return [(n, np.array(a, float), np.array(b, float), p) for n, a, b, p in H]
 

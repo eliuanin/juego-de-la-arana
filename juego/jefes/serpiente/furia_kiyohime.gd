@@ -6,6 +6,7 @@ extends CombateKiyohime
 ## A cuánto de la araña se arrima para cada cosa.
 const ARRIMA := 9.0
 const RAPIDO := 44.0
+const ACELERA := 130.0
 const CINTA_GORDA := 0.35
 const CABEZA_GORDA := 0.95
 const CUERPO_GORDO := 0.75
@@ -31,13 +32,14 @@ func cortar() -> void:
 func _acercar(a: Vector3, cerca: float, falta: float, _lejos: float, delta: float) -> void:
 	var c := cuerpo()
 	c.ondula = move_toward(c.ondula, 0.3, delta)
+	c.acelera = ACELERA
 	var meta := jefe.adentro(Vector2(a.x, a.z))
 	var d := meta - c.guia
 	var va := d.length() - cerca
 	if va > 0.05:
 		c.salir(delta, meta, minf(va / maxf(falta, 0.06), RAPIDO))
 	elif va < -3.5 and cerca > 6.0:
-		c.retroceder(delta, 16.0)
+		c.retroceder(delta, 9.0)
 
 
 func _otro(g: Dictionary, delta: float, arana: Arana) -> bool:
@@ -68,7 +70,8 @@ func _plano(v: Vector3) -> Vector3:
 
 ## Alzada como cobra, mirándola.
 func _alzada(delta: float, ella: Vector3, alto := 8.5, rapidez := 7.0) -> void:
-	var donde := _base() + _plano(ella - _base()) * 3.4 + Vector3.UP * alto
+	var c := cuerpo()
+	var donde := Vector3(c.guia.x, _base().y, c.guia.y) + _plano(ella - _base()) * 3.4 + Vector3.UP * alto
 	var va := 1.0 - exp(-rapidez * delta)
 	_llevar(_cabeza.lerp(donde, va), _mira.slerp((ella - donde).normalized(), va), ESTIRA_PISO, delta)
 
@@ -129,8 +132,9 @@ func _embestir(g: Dictionary, delta: float, arana: Arana) -> bool:
 	if falta > AtaquesKiyohime.CORRE:  # se agacha y toma carrera, deslizándose de costado
 		var d := Vector2(_blanco.x, _blanco.z) - c.guia
 		c.ondula = move_toward(c.ondula, 0.5, delta)
+		c.acelera = ACELERA
 		if d.length() < 17.0:
-			c.retroceder(delta, 14.0)
+			c.retroceder(delta, 10.0)
 		else:
 			c.salir(delta, jefe.adentro(Vector2(_blanco.x, _blanco.z) + d.orthogonal().normalized() * 6.0), 9.0)
 		var va := 1.0 - exp(-7.0 * delta)
