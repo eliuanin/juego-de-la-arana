@@ -37,7 +37,7 @@ for o in M: o.parent = arm; o.modifiers.new('esqueleto', 'ARMATURE').object = ar
 def exportar(archivo, objetos):
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in objetos]
     bpy.ops.export_scene.gltf(filepath=f'{SAL}/{archivo}', export_format='GLB', use_selection=True, export_animations=False, export_image_format='JPEG', export_jpeg_quality=90, export_yup=True)
-exportar('kiyohime.glb', M + [arm]); cam = objeto('campana', Z.campana_templo(), material('bronce', imagen('bronce', pintura.bronce()))); exportar('campana.glb', [cam])
-for o in M + [cam]: print(o.name, len(o.data.polygons))
-print('TRIÁNGULOS', sum(len(o.data.polygons) for o in M), 'HUESOS', len(ad.bones)); cam.location.x = 8
+exportar('kiyohime.glb', M + [arm]); cam = objeto('campana', Z.campana_templo(), material('bronce', imagen('bronce', pintura.bronce()))); luz = objeto('lumbre', Z.lumbre(), material('lumbre', imagen('lumbre', pintura.lumbre()))); exportar('campana.glb', [cam, luz])
+for o in M + [cam, luz]: print(o.name, len(o.data.polygons))
+print('TRIÁNGULOS', sum(len(o.data.polygons) for o in M), 'HUESOS', len(ad.bones)); cam.location.x = luz.location.x = 8
 bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=SAL + '/kiyohime.blend', compress=True)

@@ -76,7 +76,7 @@ var combate: CombateKiyohime
 
 @onready var vida: Vida = $Vida
 @onready var modelo: ModeloKiyohime = $Modelo
-@onready var campana: Node3D = $Campana
+@onready var campana: CampanaKiyohime = $Campana
 @onready var pecho: Marker3D = $Pecho
 @onready var postura := Postura.new(vida)
 
@@ -413,6 +413,7 @@ func sonar_campana() -> void:
 
 func _mover_campana(delta: float) -> void:
 	_suena_campana = move_toward(_suena_campana, 0.0, delta * 0.8)
+	campana.calor = 1.0 + 2.5 * _suena_campana * _suena_campana
 	campana.rotation.x = 0.05 * _suena_campana * sin(_t * 38.0)
 
 

@@ -1,16 +1,43 @@
 class_name CampanaKiyohime
 extends Node3D
 ## La campana de cobre que Kiyohime abraza: la pantalla caída de su lámpara. Viste campana.glb y le pone su choque.
+## Adentro sigue prendida: la luz sale por las ventanas y late despacio, como si respirara con ella.
 
 const TINTA := 2.4
 const RADIO := 2.1
 const ALTO := 7.0
+## La luz de adentro: su color, cuánto alumbra alrededor y hasta dónde, y cada cuántos segundos late.
+const LUZ := Color(1.0, 0.58, 0.24)
+const LUZ_FUERZA := 2.4
+const LUZ_ALCANCE := 9.0
+const LATE := 4.2
+## El reflejo del metal.
+const BRILLO := 0.55
+const BRILLO_CORTE := 0.90
+
+## Cuánto brilla: 1 es lo normal. Un campanazo la puede subir.
+var calor := 1.0
+var _tiempo := 0.0
+var _lumbre := StandardMaterial3D.new()
+var _luz := OmniLight3D.new()
 
 
 func _ready() -> void:
 	for malla: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
-		malla.material_override = EstiloComic.pintura((malla.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture)
+		var pintura := (malla.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture
+		if malla.name == "lumbre":
+			_lumbre.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			_lumbre.cull_mode = BaseMaterial3D.CULL_DISABLED
+			_lumbre.albedo_texture = pintura
+			malla.material_override = _lumbre
+			malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			continue
+		malla.material_override = EstiloComic.pintura(pintura, Color.WHITE, BRILLO, BRILLO_CORTE)
 		EstiloComic.agregar_tinta(malla, 0, TINTA, 14.0)
+	_luz.light_color = LUZ
+	_luz.omni_range = LUZ_ALCANCE
+	_luz.position.y = ALTO * 0.75
+	add_child(_luz)
 	var choque := CollisionShape3D.new()
 	var forma := CylinderShape3D.new()
 	forma.radius = RADIO
@@ -20,3 +47,10 @@ func _ready() -> void:
 	var cuerpo := StaticBody3D.new()
 	cuerpo.add_child(choque)
 	add_child(cuerpo)
+
+
+func _process(delta: float) -> void:
+	_tiempo += delta
+	var late := calor * (0.88 + 0.12 * sin(_tiempo * TAU / LATE))
+	_lumbre.albedo_color = Color(late, late, late)
+	_luz.light_energy = LUZ_FUERZA * late

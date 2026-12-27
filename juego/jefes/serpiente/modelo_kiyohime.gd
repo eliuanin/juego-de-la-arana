@@ -269,6 +269,21 @@ func _colgar(delta: float) -> void:
 		_colgar_cinta(k, delta)
 
 
+## La tela no se mete en la campana: resbala por el costado, o se apoya arriba si le queda más cerca.
+func _fuera_de_la_campana(x: Vector3) -> Vector3:
+	if cuerpo.tesoro == Vector2.INF:
+		return x
+	var d := Vector2(x.x, x.z) - cuerpo.tesoro
+	var falta := CampanaKiyohime.RADIO + 0.25 - d.length()
+	var sube := CampanaKiyohime.ALTO + 0.2 - x.y
+	if falta <= 0.0 or sube <= 0.0:
+		return x
+	if sube < falta:
+		return x + Vector3.UP * sube
+	d = d.normalized() * falta
+	return x + Vector3(d.x, 0, d.y)
+
+
 func _colgar_cinta(k: int, delta: float) -> void:
 	var l := "LR"[k]
 	var nudo := _huesos.get_bone_global_pose(_h["nudo"]) * _huesos.get_bone_global_rest(_h["nudo"]).affine_inverse()
@@ -294,6 +309,7 @@ func _colgar_cinta(k: int, delta: float) -> void:
 				var junto := cuerpo.radios[j] * 1.12 + 0.28
 				if d.length() < junto:
 					p[i] += d.normalized() * (junto - d.length())
+			p[i] = _fuera_de_la_campana(p[i])
 			p[i].y = maxf(p[i].y, 0.15)
 			p[i] = p[i - 1] + (p[i] - p[i - 1]).normalized() * quieto[i].distance_to(quieto[i - 1])
 	var lleva := nudo.basis.orthonormalized()

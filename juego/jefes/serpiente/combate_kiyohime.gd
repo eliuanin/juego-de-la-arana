@@ -342,8 +342,8 @@ func _descansar_cabeza(delta: float) -> void:
 
 func _tocar_campana(g: Dictionary, delta: float, arana: Arana) -> bool:
 	var falta: float = g.a - t
-	var arriba := Vector3(0, 11.2, 0.9)
-	var abajo := Vector3(0, 8.9, 1.0)
+	var arriba := Vector3(0, 11.9, 0.9)
+	var abajo := Vector3(0, 9.6, 1.1)
 	var mira := Vector3(0, -0.72, 0.69)
 	if cuerpo().afuera() > 0.0:
 		cuerpo().volver(delta, 22.0)
