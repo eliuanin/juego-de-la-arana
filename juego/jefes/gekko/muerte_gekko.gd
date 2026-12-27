@@ -22,6 +22,8 @@ const GIRA := 2.6
 const COSTADO := 4.4
 const DESDE := 6.4
 const ESCALERA := 5.6
+## Más cerca que esto de la pared, en el piso no le entran los dedos: pisa la pared.
+const DEDOS := 1.5
 ## Hasta dónde trepa, cuánto resbala y en cuánto tiempo, y cuánto queda colgado de una mano.
 const ARRIBA := 7.4
 const RESBALA := 2.5
@@ -43,8 +45,10 @@ const OJOS_DURA := 2.3
 const OJOS_TARDAN := 1.5
 const TABLITA := 0.45
 const TABLITA_DURA := 1.3
-## Cuánto se le hunde el cuerpo: tirado, andando y al final. Y cuánto le cuelga la cabeza.
-const HUNDE := Vector3(0.62, 0.40, 0.52)
+## Cuánto se le hunde el cuerpo: tirado, y andando por el piso. En la pared la panza queda apoyada: más que PEGADO, y más
+## al final, se mete en el vidrio (lo mide probar_despedida.gd). Y cuánto le cuelga la cabeza.
+const HUNDE := Vector2(0.62, 0.40)
+const PEGADO := Vector2(0.06, 0.14)
 const CABEZA := 0.34
 const NOCHE := 0.75
 
@@ -70,6 +74,7 @@ var _fuerza := 0.0
 var _sube := 0.0              # apoyado entre el piso y la pared, el ángulo
 var _dobla := 0.0             # cuánto levanta el pecho para apoyar las manos en la pared
 var _hunde := 0.0
+var _vencido := 0.0          # cuánto se aflojó contra el vidrio, al final
 var _cuelga := 0.0
 var _suelta := 0.0            # cuánto se le fue la mano, de 0 a 1
 var _lado := 1.0
@@ -191,6 +196,7 @@ func _a_los_tirones(delta: float) -> float:
 ## Los últimos pasos en el piso: va levantando el pecho para apoyar las manos.
 func _al_pie(delta: float) -> void:
 	var llega := _pared + ESCALERA * 0.5
+	jefe.modelo._patas.apoya = _al_piso_o_la_pared
 	jefe.global_position.z = maxf(jefe.global_position.z - _a_los_tirones(delta) * delta, llega)
 	jefe.velocity = Vector3.FORWARD * PASO
 	_dobla = smoothstep(llega + 2.4, llega, jefe.global_position.z)
@@ -200,20 +206,21 @@ func _al_pie(delta: float) -> void:
 
 ## Como una escalera apoyada: las manos suben por la pared y los pies se acercan por el piso.
 func _subiendo(delta: float) -> void:
-	jefe.modelo._patas.apoya = _al_piso_o_la_pared
 	_sube = minf(_sube + _a_los_tirones(delta) / ESCALERA * 1.5 * delta, PI * 0.5)
 	var medio := Vector3(jefe.global_position.x, sin(_sube) * ESCALERA * 0.5, _pared + cos(_sube) * ESCALERA * 0.5)
 	jefe.velocity = (medio - jefe.global_position) / delta
 	jefe.global_transform = jefe.parado(medio, Vector3(0, cos(_sube), sin(_sube)), Vector3(0, sin(_sube), -cos(_sube)))
 	_dobla = cos(_sube)
 	if _sube >= PI * 0.5:
-		jefe.modelo._patas.apoya = Callable()
 		jefe.cara = Vector3.BACK
 		_seguir_con("trepando")
 
 
-func _al_piso_o_la_pared(p: Vector3) -> Vector3:
-	return Vector3(p.x, maxf(p.y, 0.3), _pared) if p.z - _pared < p.y else Vector3(p.x, 0.0, maxf(p.z, _pared + 0.3))
+## Dónde pisa esa pata, y hacia dónde mira lo que pisa.
+func _al_piso_o_la_pared(p: Vector3) -> Array[Vector3]:
+	if p.z - _pared < maxf(p.y, DEDOS):
+		return [Vector3(p.x, maxf(p.y, 0.4), _pared), Vector3.BACK]
+	return [Vector3(p.x, 0.0, p.z), Vector3.UP]
 
 
 # ---- en la pared
@@ -236,6 +243,7 @@ func _trepando(delta: float) -> void:
 	jefe.modelo.mirar_a = Vector3.INF
 	if _aca().y >= ARRIBA:
 		_de = _aca()
+		jefe.modelo._patas.apoya = Callable()
 		_seguir_con("resbalando")
 
 
@@ -318,8 +326,7 @@ func _se_apaga(delta: float) -> void:
 	_respirar_menos(delta)
 	var s := smoothstep(0.35, 0.35 + OJOS_TARDAN, _t)
 	_ojos = lerpf(1.0 - 0.18 * LISTA.size(), 0.0, s)
-	_hunde = lerpf(HUNDE.y, HUNDE.z, s)
-	_cuelga = CABEZA * 0.8 * s
+	_vencido = s
 	jefe.modelo.rapidez = 1.0 - s
 	if _t > 0.5 and _una("suspira"):
 		Sonidos.tocar(jefe, "sapo_desinfla", -8.0, 1.5)
@@ -353,20 +360,21 @@ func _puesto() -> Vector2:
 	return PUESTO * Vector2(_lado, 1.0)
 
 
-## La puerta de la casa, por la ventana.
+## La puerta de la casa, por la ventana. Con la cara contra el vidrio, mira derecho: si agachara la cabeza lo atravesaría.
 func _puerta() -> Vector3:
-	return ArenaGuardia.VENTANA + Vector3(0, 4.0, -30.0) if jefe.cara != Vector3.BACK else Vector3(0, 12.0, _pared - 14.0)
+	return ArenaGuardia.VENTANA + Vector3(0, 4.0, -30.0) if jefe.cara != Vector3.BACK else jefe.to_global(Vector3(1.5 * _lado, 1.1, 9.0))
 
 
 ## Lo que se le suma al cuerpo, antes de apoyar las patas.
 func _posar() -> void:
 	var m := jefe.modelo
 	var renguea := (1.0 - _fuerza) if _paso in ["yendo", "al_pie", "subiendo", "trepando", "llegando"] else 0.0
-	m.hundir(_hunde + 0.16 * renguea)
+	var pared := sin(_sube)
+	m.hundir(lerpf(_hunde + 0.16 * renguea, PEGADO.x + (PEGADO.y - PEGADO.x) * _vencido, pared))
 	m.torcer("cadera", Vector3.BACK, 0.10 * renguea * _lado)
-	m.torcer("pecho", Vector3.RIGHT, 0.10 * renguea - 0.10 * _hunde)
-	m.torcer("cuello", Vector3.RIGHT, _cuelga * 0.6 + 0.12 * renguea - 0.22 * _chasquido)
-	m.torcer("cabeza", Vector3.RIGHT, _cuelga * 0.4 - 0.20 * _chasquido)
+	m.torcer("pecho", Vector3.RIGHT, (0.10 * renguea - 0.10 * _hunde) * (1.0 - pared))
+	m.torcer("cuello", Vector3.RIGHT, (_cuelga * 0.6 + 0.12 * renguea) * (1.0 - pared) - 0.22 * _chasquido)
+	m.torcer("cabeza", Vector3.RIGHT, _cuelga * 0.4 * (1.0 - pared) - 0.20 * _chasquido)
 	m.torcer("mandibula", Vector3.RIGHT, 0.10 + 0.60 * _chasquido + 0.12 * renguea)
 	m.torcer("cola0", Vector3.RIGHT, -0.22)
 	if _dobla > 0.0:

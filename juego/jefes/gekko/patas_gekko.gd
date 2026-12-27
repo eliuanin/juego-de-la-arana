@@ -19,6 +19,7 @@ const APURO_GIRO := 1.6
 const DURA := Vector2(0.17, 0.085)
 const ALTO := 0.55
 const ABRE := 0.22
+const RINCON := 0.8
 ## Pisa adelantada, para que el cuerpo le pase por encima.
 const ADELANTA := 0.95
 ## Una diagonal sale recién cuando a la otra, ya apoyada, le queda adelante esta parte: así van parejas, una y una.
@@ -45,7 +46,7 @@ const DEDOS_SIGUEN := 32.0
 var apoyo := 0
 ## Las que no pisan: cuál, y dónde está colgando, en los ejes del modelo.
 var sueltas := {}
-## Si dice algo, dónde se apoya una pata que iba a ese lugar del mundo: para el rincón entre el piso y la pared.
+## Si dice algo, dónde se apoya una pata que iba a ese lugar del mundo, y hacia dónde mira lo que pisa: para el rincón entre el piso y la pared.
 var apoya: Callable
 
 var _huesos: Skeleton3D
@@ -177,18 +178,31 @@ func _dar_pasos(delta: float) -> void:
 			var parada := _parada(i)
 			var va := (_rapidez + _gira.cross(parada - aca)).slide(piso)  # lo que se le mueve el lugar a esta pata
 			var hasta := parada + va * dura * (1.0 - u) + va.limit_length(CORRIENDO) / CORRIENDO * ADELANTA
+			if apoya.is_valid():
+				hasta = _apoyada(i, hasta)[0]
 			var afuera := _huesos.global_basis.x.normalized() * signf(_patas[i][1].x)
 			var alto := sin(pow(u, 0.8) * PI)
 			_pisa[i] = _de[i].lerp(hasta, s) + (piso * ALTO + afuera * ABRE) * alto
 			# la muñeca: sale colgando y llega con la palma para adelante
 			var cae := 0.65 * sin(PI * minf(u * 1.6, 1.0)) - 0.30 * sin(PI * maxf(u * 1.6 - 0.6, 0.0))
 			var derecha := _huesos.global_basis.get_rotation_quaternion() * Quaternion(Vector3.RIGHT, cae * lerpf(0.5, 1.0, corre)) * (_patas[i][2] as Quaternion)
+			if apoya.is_valid():  # la palma contra lo que pisa, no contra la panza
+				derecha = Quaternion(piso, _apoyada(i, _huesos.to_global(_patas[i][1]))[1]) * derecha
 			_mira[i] = _mira_de[i].slerp(derecha, s)
+			if apoya.is_valid():  # en el rincón la levanta más, para no patear la pared
+				_pisa[i] += _apoyada(i, hasta)[1] * RINCON * alto
 
 
 func _parada(i: int) -> Vector3:
 	var p := _huesos.to_global(_patas[i][1])
-	return apoya.call(p) if apoya.is_valid() else p
+	return _apoyada(i, p)[0] if apoya.is_valid() else p
+
+
+## La muñeca va un poco despegada de lo que pisa: esa altura se mantiene, sobre el piso o sobre la pared.
+func _apoyada(i: int, muneca: Vector3) -> Array[Vector3]:
+	var alto: float = _patas[i][1].y
+	var pisa: Array[Vector3] = apoya.call(muneca - _huesos.global_basis.y.normalized() * alto)
+	return [pisa[0] + pisa[1] * alto, pisa[1]]
 
 
 ## Qué parte de su largo está usando una pata.
