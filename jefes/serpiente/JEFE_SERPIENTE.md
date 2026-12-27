@@ -1,6 +1,6 @@
 # Jefe: Kiyohime, la serpiente
 
-Quinto jefe. Una pitón blanca enorme, orgullosa, enroscada en la campana de cobre de un templo, que en realidad es la pantalla caída de su lámpara. Está hecho el modelo de la fase 1 y cómo se mueve el cuerpo. Faltan los ataques, los choques, el terrario y el portal. La fase 2 no se hace hasta que DrSaper la pida.
+Quinto jefe. Una pitón blanca enorme, orgullosa, enroscada en la campana de cobre de un templo, que en realidad es la pantalla caída de su lámpara. Está hecho el modelo de la fase 1 y cómo se mueve el cuerpo. Se la visita por su portal, en la pecera vacía (`terrarios/arena_vacia.tscn`). Faltan los ataques, los choques, su terrario y su estatua. La fase 2 no se hace hasta que DrSaper la pida.
 
 Pedido por DrSaper: el obi y la campana; cara de serpiente y no de mujer, con la máscara enganchada al costado; la serpiente blanca, con la paleta jade y cobre.
 

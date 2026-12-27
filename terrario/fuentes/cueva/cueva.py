@@ -97,7 +97,9 @@ def sala():
         a, r = k.uniform(0, 2*pi), k.uniform(R-5.5, R-1.2); L, q = k.uniform(.7, 2.3), k.uniform(.2, .45); x, z = r*cos(a), r*sin(a); dx, dz = k.uniform(-.1, .1, 2)
         m.tubo([(x+dx*t, ALTO+.35-(L+.35)*t, z+dz*t) for t in (0, .25, .55, .8, 1)], lambda i, w: q*(1.5, 1., .62, .34, .04)[i], 'cascara', 6)
     n = 36; b = np.linspace(0, 2*pi, n+1); f = 1/cos(pi/n)
-    choques = [np.array([(r*cos(a), y, r*sin(a)) for a in b[i:i+2] for r in (R*f, R*f+2) for y in (-1, ALTO+1)]) for i in range(n)]
+    # cada pared sigue medio metro por atras de la vecina: si terminan justo juntas queda un pelo de luz, y la arana se trepa al canto y sale
+    sigue = lambda i, s: .5*s*np.array([-sin(b[i]+pi/n), 0, cos(b[i]+pi/n)])
+    choques = [np.array([np.array([r*cos(b[i+j]), y, r*sin(b[i+j])])+sigue(i, 2*j-1) for j in (0, 1) for r in (R*f, R*f+2) for y in (-1, ALTO+1)]) for i in range(n)]
     choques += [bloque((-R-2, ALTO, -R-2), (R+2, ALTO+2, R+2)), bloque((-R-2, -2, -R-2), (R+2, 0, R+2))]
     m.guardar(SALIDA+'/sala', choques)
 
