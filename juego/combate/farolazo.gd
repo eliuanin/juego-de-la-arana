@@ -6,8 +6,8 @@ extends RefCounted
 ## Pega el farol y también la cadena, así no se saltea al que está pegado. Qué tan gruesos son.
 const GRUESO := 1.1
 ## Cada cuántos metros cae una mancha de fuego, y cada cuántas hay una que alumbra.
-const REGUERO := 1.5
-const REGUERO_LUZ := 3
+const REGUERO := 1.8
+const REGUERO_LUZ := 4
 ## Qué franja de altura quema, desde el piso.
 const ALTO := 3.0
 ## Lo que lo frena: el terrario, los estorbos y lo que hay para trepar.
@@ -37,15 +37,15 @@ func _init(arana: Node3D, dano: float, fuerza: float) -> void:
 			n = n.get_parent()
 
 
-## El farol va hacia ahí, y con fuego deja el reguero. Devuelve dónde quedó de verdad: contra una pared, la cadena se acorta.
-func pasar(hacia: Vector3, fuego: bool) -> Vector3:
+## El farol va hacia ahí, dejando el reguero. Devuelve dónde quedó de verdad: contra una pared, la cadena se acorta.
+func pasar(hacia: Vector3) -> Vector3:
 	var desde := _arana.global_position + Vector3.UP * 0.9
 	var r := _arana.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(desde, hacia, CAPAS_TAPAN, _de_paso))
 	if r and (r.normal as Vector3).y < 0.6:  # una lomita no lo frena
 		hacia = (r.position as Vector3).move_toward(desde, DE_LA_PARED)
+	hacia = al_piso(_arana, hacia, _de_paso)
 	_pegar_en(desde, hacia)
-	if fuego:
-		_sembrar(hacia)
+	_sembrar(hacia)
 	return hacia
 
 
@@ -70,6 +70,11 @@ func _sembrar(lugar: Vector3) -> void:
 	_ultima = lugar
 	FuegoFarol.encender(_arana, piso(_arana, lugar, _de_paso), _quemados, _manchas % REGUERO_LUZ == 1)
 	_manchas += 1
+
+
+## Sube o baja con el piso, si no es parejo.
+static func al_piso(arana: Node3D, lugar: Vector3, sin: Array[RID] = []) -> Vector3:
+	return lugar + Vector3.UP * clampf(piso(arana, lugar, sin).y - arana.global_position.y, -1.5, 1.0)
 
 
 static func piso(arana: Node3D, punto: Vector3, sin: Array[RID] = []) -> Vector3:

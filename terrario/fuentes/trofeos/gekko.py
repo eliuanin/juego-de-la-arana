@@ -1,5 +1,5 @@
-"""Lo que deja el gekko, hecho en Blender: su farol (el mismo de la pelea) para la arana, el arnes con el que lleva la cola de el
-atada al lomo (la cola es la de gekko.glb: la pone cola_farol.gd), la argolla de la punta, el poste de guardia donde queda, y su armadura con el casco, que se le caen a media pelea, colgados de un porton de guardia.
+"""Lo que deja el gekko, hecho en Blender: su farol (el mismo de la pelea) para la arana,
+el poste de guardia donde queda, y su armadura con el casco, que se le caen a media pelea, colgados de un porton de guardia.
 Uso: python gekko.py   (necesita bpy; escribe los .glb en juego/trofeos y gekko.blend aca al lado)
 Ejes de Blender: Z arriba, el frente mira a -Y. El nombre de cada material es el que viste EstiloMundo; "puesto" es la
 pintura del gekko y la pone el juego."""
@@ -86,27 +86,6 @@ def farol():
     return P
 
 
-# ---- el arnes: ata la cola del gekko al lomo de la arana, con los ejes de ella. Y la argolla de hierro de la punta de la cola,
-# de donde sale la cadena: viene pegada al farol del gekko, y queda en el lugar que tiene en el
-
-ATADA = (0, 1.20, 1.02)                                                        # donde nace la cola: esta tambien en cola_farol.gd
-def arnes():
-    P = []; x, y, z = ATADA
-    for y, rx, rz in ((1.00, .50, .455), (1.38, .50, .455)):                   # dos sogas que dan la vuelta al abdomen
-        g = np.linspace(0, 2*pi, 49); P.append(tubo([(rx*sin(x), y+.03*cos(x), .80+rz*cos(x)) for x in g], .042, 'soga', 6, (.8, .2)))
-    for s in (-1, 1): P.append(tubo([(s*.24, .98, 1.20), (s*.29, 1.19, 1.27), (s*.24, 1.40, 1.20)], .042, 'soga', 6, (.8, .2)))
-    P.append(soga((0, 1.20, 1.27), .285, 3, (0, .12, 1), .042))                # y la que ajusta la cola
-    return juntar('arnes', P)
-
-def argolla():
-    V, F, UV = SACADO['farol']; f2, uv2, k = [], [], 0
-    for f in F:
-        if max(V[i][2]-H['cuelga'][2] for i in f) >= .06: f2.append(f); uv2 += UV[k:k+len(f)]
-        k += len(f)
-    usa = sorted({i for f in f2 for i in f}); va = {i: j for j, i in enumerate(usa)}; o = objeto(V[usa], [tuple(va[i] for i in f) for f in f2], 'puesto', uv2)
-    o.name = o.data.name = 'argolla'; print('argolla', V[usa].min(0).round(2), V[usa].max(0).round(2)); return o
-
-
 # ---- el poste de guardia: GANCHO esta tambien en poste_farol.gd
 
 GANCHO = (0, -.55, 2.30)
@@ -169,12 +148,11 @@ def armadura():
     return [o, juntar('sogas', S)]
 
 
-a = farol(); exportar('farol.glb', a); b = [arnes(), argolla()]; exportar('arnes_cola.glb', b); c = poste(); exportar('poste_farol.glb', [c]); d = percha(); exportar('percha_gekko.glb', [d]); e = armadura(); exportar('armadura_gekko.glb', e)
+a = farol(); exportar('farol.glb', a); c = poste(); exportar('poste_farol.glb', [c]); d = percha(); exportar('percha_gekko.glb', [d]); e = armadura(); exportar('armadura_gekko.glb', e)
 # el .blend para abrir y mirar: los colores aproximan los del juego, y cada cosa en su lugar
 for n, x in {'puesto': 'e8b25a', 'negro_laca': '2b2632', 'viga_guardia': '6b4a40', 'tabla_guardia': '8a6252', 'hierro_guardia': '39394a', 'laton': 'd9a83a', 'bambu': '9aa04c', 'soga': 'c9ab62'}.items():
     material(n).diffuse_color = (*[(int(x[i:i+2], 16)/255)**2.2 for i in (0, 2, 4)], 1)
 for o in a: o.location = GANCHO; o.scale = (.6,)*3
-for o in b: o.location = (3, 0, 0)
 d.location = (0, 3.1, 0)
 for o in e: o.location = (0, 3.1, ALTURA)
 bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=AQUI+'/gekko.blend', compress=True)

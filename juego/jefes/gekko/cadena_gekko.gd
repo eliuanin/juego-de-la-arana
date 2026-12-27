@@ -26,7 +26,7 @@ const ROCE := 5.0
 const FLOJA := 1.03
 const VUELTAS := 8
 
-## Su tamaño. La que lleva la araña es más chica, igual que la cola donde se enrosca (trofeos/cola_farol.gd).
+## Su tamaño. La que lleva la araña es más chica (trofeos/cadena_lomo.gd).
 var escala := 1.0
 
 var _puntos: Array[Vector3] = []
