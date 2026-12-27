@@ -18,7 +18,7 @@ Hecho en Godot 4.8. Para jugar: en Godot, **Import**, elegir `project.godot` de 
 | Comer una mosca envuelta en seda: cura 40, hay tres por pelea. También trepada a la pared o al techo | G | Y |
 | Ponerte o dejar lo que ganaste, en tu terrario: el sombrero del escorpión, el tambor del sapo, las garras fantasma de la mantis o el farol del gekko (aparecen al vencerlos; se lleva uno por vez) | T | Cruceta para abajo |
 | Saltar | Espacio | A |
-| Katana: combo de 4 cortes con toques seguidos | Clic izquierdo | X |
+| Katana: combos de 6 golpes con toques seguidos. Hay tres y se van turnando; cada golpe pega más que el anterior | Clic izquierdo | X |
 | Colgada de una pared o del techo: dos cortes, parry y dash sin soltarse. Si le entra un golpe, se cae | Los mismos de siempre | Los mismos |
 | Soltarse de la pared o del techo, y caer pegando | Espacio, y clic izquierdo en el aire | A, y X en el aire |
 | Ataque cargado (en el piso) | Mantener clic izquierdo y soltar | Mantener X y soltar |
@@ -39,7 +39,7 @@ Para probar el juego, Opciones > Inmortal (desarrollador): los golpes se sienten
 Los controles que se cambian en el menú se guardan solos en esa computadora.
 
 ## Dónde está cada cosa
-- `arana/arana.gd`, `_moverse_colgada` y `mirar_colgada`: pelear agarrada de la pared o del techo. El combo son dos cortes (`COMBO_COLGADA` en `arana/katana.gd`) y no se carga. Si el enemigo fijado también está en el techo, la cámara los mira desde abajo (`ALTURA_TECHO` en `camara_arana.gd`). Prueba: `pruebas/probar_colgada.gd`.
+- `arana/arana.gd`, `_moverse_colgada` y `mirar_colgada`: pelear agarrada de la pared o del techo. El combo son siempre los mismos dos cortes (`COMBO_COLGADA` en `arana/katana.gd`) y no se carga. Si el enemigo fijado también está en el techo, la cámara los mira desde abajo (`ALTURA_TECHO` en `camara_arana.gd`). Prueba: `pruebas/probar_colgada.gd`.
 - `sonido/sonidos.gd`: todos los sonidos salen de acá, con el volumen de cada uno. `sonido/ambiente.gd`: el fondo de cada terrario. Los `.wav` los hace desde cero `sonido/generar.py`; no hay grabaciones de terceros.
 - `sonido/musica.gd`: la música de cada pelea, en capas que entran según la fase del jefe. Los temas (`sonido/musica/*.ogg`) los hace desde cero `sonido/generar_musica.py`.
 - `terrarios/casa.tscn`: el terrario de la araña, de 52 x 34 x 11 (el modelo sale de `../terrario/fuentes/terrario.py`). Al fondo están los trofeos: sapo, mantis, escorpión y gekko, cada 12,8; la fila del fondo quedó completa. Adelante, `terrarios/madriguera.gd`: la cuevita que lleva a los portales. No tiene círculo: `terrarios/boca.gd` hace que la araña se agache, tantee y se meta corriendo, y del otro lado la muestra saliendo; la salida de la sala usa lo mismo. Tiempos y cámaras arriba en ese archivo; fotos: `pruebas/capturar_entrada.gd`.

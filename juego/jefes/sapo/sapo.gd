@@ -183,8 +183,8 @@ const PINCHADO := 2.6
 const PINCHADO_LEJOS := 4.0
 const PINCHADO_VUELA := 0.45
 const PINCHADO_ALTO := 1.3
-## Si le pegan tantas veces en este rato, se infla en cuanto puede.
-const HARTO_GOLPES := 5
+## Si le pegan tantas veces en este rato (un combo entero y una más), se infla en cuanto puede.
+const HARTO_GOLPES := 7
 const HARTO_RATO := 5.0
 
 ## Cuánto queda descubierto cuando pierde la postura: mareado, con la lengua afuera, sin girar ni atacar.

@@ -168,11 +168,16 @@ func _golpes() -> void:
 		var uno := golpes
 		var animo: bool = esc.estado != esc.Estado.MUERTO
 		_comprobar(uno == 1 and animo, "%s: un corte pega una sola vez (%d)" % [lado[0], uno])
-		await _enfrentar(lado[1], lado[2])
-		for i in 4:
-			arana.katana.atacar()
-			await _esperar(45 if i < 3 else 130)
-		_comprobar(golpes == 4 and total - esc.vida.actual == 57.0, "%s: el combo de cuatro cortes, %d golpes, %d de daño" % [lado[0], golpes, total - esc.vida.actual])
+		for cual in KatanaArana.COMBOS.size():
+			await _enfrentar(lado[1], lado[2])
+			total = esc.vida.actual
+			arana.estamina.llenar()
+			arana.katana.cancelar()
+			arana.katana._cual = cual
+			for i in 6:
+				arana.katana.atacar()
+				await _esperar(45 if i < 5 else 130)
+			_comprobar(golpes == 6 and total - esc.vida.actual >= 127.0, "%s: el combo %d entero, %d golpes, %d de daño" % [lado[0], cual, golpes, total - esc.vida.actual])
 	await _enfrentar(Vector3(-3.5, 0, 0), Vector3(8.5, 0, 0))
 	arana.katana.atacar()
 	await _esperar(130)

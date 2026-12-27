@@ -49,6 +49,8 @@ func _armar(donde: Vector3, angulo: float, lejos: float) -> void:
 	esc.objetivo = null
 	esc.colocar(donde, angulo)
 	esc._espera_cubrir = 0.0
+	esc._se_cubre = false
+	esc._hartos.clear()
 	esc.vida.actual = esc.vida.maxima
 	arana.direccion = Vector2.ZERO
 	arana.vida.actual = arana.vida.maxima
@@ -144,10 +146,8 @@ func _cubierto() -> void:
 
 	await _armar(Vector3.ZERO, 0.0, 6.5)
 	esc.ataca = true
-	esc.estado = esc.Estado.ATACANDO
-	esc.atacar("pinzazo")
-	for i in esc.vida.postura():
-		esc.al_ser_desviado(Golpe.new(1.0, 1.0, esc))
+	esc._perder_postura()
+	_comprobar(esc.estado == esc.Estado.DESVIADO, "pierde la postura")
 	for i in Ataques.HARTO_CORTES + 1:
 		_corte()
 		await _pasar(20)

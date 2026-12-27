@@ -2,6 +2,8 @@ extends SceneTree
 ## Le pega al muñeco y comprueba el combate.
 ## godot --headless --path juego --fixed-fps 120 --script res://pruebas/probar_combate.gd
 
+const COMBOS := KatanaArana.COMBOS
+
 var arana: Arana
 var muneco: Muneco
 var golpes: Array[Golpe] = []
@@ -49,6 +51,25 @@ func _apretar(pasos: int) -> void:
 	arana.katana.apretado = false
 
 
+## Elige con qué combo empieza el próximo corte.
+func _tocar_combo(cual: int) -> void:
+	arana.katana.cancelar()
+	arana.katana._cual = cual
+
+
+## Clics rápidos hasta que arranquen tantos golpes.
+func _combo(cuantos: int) -> void:
+	var antes := INF
+	while cuantos > 0:
+		arana.katana.atacar()
+		await _esperar(1)
+		if arana.katana.momento() < antes:  # arrancó otro
+			cuantos -= 1
+		antes = arana.katana.momento()
+	arana.katana._pedido = 0.0
+	await _esperar(110)
+
+
 func _probar() -> void:
 	var casa: Node3D = load("res://terrarios/casa.tscn").instantiate()
 	root.add_child(casa)
@@ -65,58 +86,55 @@ func _probar() -> void:
 	_comprobar(golpes.size() == 1, "un corte pega una sola vez (%d)" % golpes.size())
 	_comprobar(not arana.katana.atacando(), "el corte termina solo")
 
-	await _ubicar(2.4)
-	for i in 4:
-		arana.katana.atacar()
-		await _esperar(40 if i < 3 else 130)
-	var total := 0.0
-	for g in golpes:
-		total += g.dano
-	_comprobar(golpes.size() == 4 and total == 57.0, "los cuatro cortes encadenan y pegan (%d golpes, %d de daño)" % [golpes.size(), total])
+	for cual in KatanaArana.COMBOS.size():
+		await _ubicar(2.4)
+		_tocar_combo(cual)
+		await _combo(6)
+		var danos_combo := golpes.map(func(g: Golpe) -> float: return g.dano)
+		_comprobar(danos_combo == [12.0, 12.0, 15.0, 20.0, 26.0, 42.0], "combo %d: los seis golpes encadenan, y cada uno pega más %s" % [cual, danos_combo])
 	_comprobar(muneco.vida.actual == muneco.vida.maxima, "el muñeco no muere")
 
 	await _ubicar(2.4)
 	var orden := []
 	arana.katana.cortando.connect(func() -> void: orden.append(arana.katana.golpe))
 	arana.katana.estamina = null  # acá interesa el orden, no el cansancio
-	for i in 5:  # clics tranquilos: cada uno recién cuando el corte anterior ya terminó
+	_tocar_combo(0)
+	for i in 7:  # clics tranquilos: cada uno recién cuando el corte anterior ya terminó
 		arana.katana.atacar()
 		await _esperar(95)
-	_comprobar(orden == [0, 1, 4, 2, 0], "con clics tranquilos también sigue el combo, y después del cierre vuelve a empezar %s" % [orden])
+	_comprobar(orden == COMBOS[0] + [COMBOS[1][0]], "con clics tranquilos también sigue el combo, y después del cierre empieza otro %s" % [orden])
 	await _esperar(130)
 	orden.clear()
-	arana.katana.atacar()
-	await _esperar(160)
-	arana.katana.atacar()
-	await _esperar(110)
-	_comprobar(orden == [0, 0], "si pasa un rato, el combo empieza de nuevo %s" % [orden])
+	_tocar_combo(0)
+	for i in 4:
+		arana.katana.atacar()
+		await _esperar(160)
+	_comprobar(orden == [COMBOS[0][0], COMBOS[1][0], COMBOS[2][0], COMBOS[0][0]], "si pasa un rato, empieza por el primer golpe de otro combo %s" % [orden])
 	arana.katana.estamina = arana.estamina
 
 	# estamina: dos combos seguidos sí, tres no
 	await _ubicar(2.4)
 	orden.clear()
-	for i in 8:
-		arana.katana.atacar()
-		await _esperar(80 if i == 3 else 40)  # el cierre tarda más
-	await _esperar(30)
-	_comprobar(orden == [0, 1, 4, 2, 0, 1, 4, 2] and arana.estamina.actual >= EstaminaArana.DASH, "salen dos combos seguidos y queda para un dash (%.0f)" % arana.estamina.actual)
+	_tocar_combo(0)
+	await _combo(12)
+	_comprobar(orden == COMBOS[0] + COMBOS[1] and arana.estamina.actual >= EstaminaArana.DASH, "salen dos combos seguidos, distintos, y queda para un dash (%.0f) %s" % [arana.estamina.actual, orden])
 	await _ubicar(2.4)
 	orden.clear()
 	for i in 36:  # seis segundos apretando a lo loco
 		arana.katana.atacar()
 		await _esperar(20)
-	_comprobar(orden.size() >= 9 and orden.size() <= 13, "apretando a lo loco se cansa: %d cortes en 6 s" % orden.size())
-	arana.estamina.actual = 5.0
+	_comprobar(orden.size() >= 12 and orden.size() <= 17, "apretando a lo loco se cansa: %d cortes en 6 s" % orden.size())
+	arana.estamina.actual = 4.0
 	await _esperar(130)
 	orden.clear()
-	arana.estamina.actual = 5.0
+	arana.estamina.actual = 4.0
 	arana.estamina.esperar()
 	arana.katana.atacar()
 	await _esperar(20)
 	_comprobar(orden.is_empty() and arana.estamina.falta > 0.0, "sin estamina no sale el corte y la barra avisa")
 	arana.desvio.pedir()
 	await _esperar(5)
-	_comprobar(arana.desvio.activo() and arana.estamina.actual <= 5.0, "el parry sale igual, sin gastar")
+	_comprobar(arana.desvio.activo() and arana.estamina.actual <= 4.0, "el parry sale igual, sin gastar")
 	await _ubicar(2.4)
 	await _apretar(300)
 	_comprobar(absf(arana.estamina.actual - 75.0) < 1.0, "el cargado lleno gasta 25 y aguantarlo no recupera (queda %.0f)" % arana.estamina.actual)
@@ -132,10 +150,11 @@ func _probar() -> void:
 	for pasos: int in [12, 30, 80, 200, 400]:  # cuánto queda apretado, a 120 por segundo
 		await _ubicar(2.4)
 		orden.clear()
+		_tocar_combo(0)
 		await _apretar(pasos)
 		await _esperar(130)
 		danos[pasos] = [orden.duplicate(), golpes.size(), golpes[0].dano if golpes else 0.0]
-	_comprobar(danos[12] == [[0], 1, 10.0] and danos[30] == [[0], 1, 10.0], "un clic, corto o algo largo, es un corte común %s" % danos)
+	_comprobar(danos[12] == [[0], 1, 12.0] and danos[30] == [[0], 1, 12.0], "un clic, corto o algo largo, es un corte común %s" % danos)
 	_comprobar(danos[80][0] == [KatanaArana.CARGADO] and danos[80][2] > 20.0 and danos[80][2] < 60.0, "a media carga pega intermedio (%.0f)" % danos[80][2])
 	_comprobar(danos[200] == [[KatanaArana.CARGADO], 1, 60.0] and danos[400] == danos[200], "cargado del todo pega 60, y aguantarlo más no cambia nada")
 
@@ -143,6 +162,7 @@ func _probar() -> void:
 
 	await _ubicar(2.4)
 	orden.clear()
+	_tocar_combo(0)
 	arana.katana.atacar()
 	await _esperar(25)
 	await _apretar(220)
