@@ -1,6 +1,6 @@
 extends SceneTree
 ## Fotos de un ataque de Yamori, con la cámara del juego fijada o de costado.
-## godot --path juego --resolution 960x540 --fixed-fps 60 --script res://pruebas/capturar_ataques_gecko.gd -- CARPETA ataque juego|costado momento momento...
+## godot --path juego --resolution 960x540 --fixed-fps 60 --script res://pruebas/capturar_ataques_gecko.gd -- CARPETA ataque juego|costado|cola momento momento...
 
 func _initialize() -> void:
 	_capturar(OS.get_cmdline_user_args())
@@ -34,7 +34,11 @@ func _capturar(a: PackedStringArray) -> void:
 		cam.far = 330.0
 		e.add_child(cam)
 		cam.make_current()
-		cam.look_at_from_position(Vector3(16, 5, 5), Vector3(0, 3.0 if gecko.cara == Vector3.UP else 6.0, -1.5))
+		if a[2] == "cola":
+			cam.fov = 38.0
+			cam.look_at_from_position(gecko.modelo.farol.centro() + Vector3(7.5, 1.2, 4.5), gecko.modelo.farol.centro() + Vector3.UP * 1.0)
+		else:
+			cam.look_at_from_position(Vector3(16, 5, 5), Vector3(0, 3.0 if gecko.cara == Vector3.UP else 6.0, -1.5))
 	for i in 40:
 		await process_frame
 	gecko.atacar(a[1])

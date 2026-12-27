@@ -6,7 +6,7 @@ import piezas_gecko as Z
 hexc = lambda s: np.array([int(s[i:i + 2], 16) for i in (0, 2, 4)], np.float32) / 255
 CENIZA, HUMO, CARBON, PANZA, CLARO = hexc('A09B95'), hexc('585159'), hexc('2E2932'), hexc('C6B99F'), hexc('D6D0C4')
 CARNE, HONDO, TINTA = hexc('C9787A'), hexc('5A1F2B'), hexc('15141a')
-BORDO, SOMBRA, ORO, SOGA, NEGRO = hexc('5C171E'), hexc('360C12'), hexc('B98F45'), hexc('CDB98A'), hexc('231D20')
+BORDO, SOMBRA, ORO, SOGA, NEGRO, HIERRO = hexc('5C171E'), hexc('360C12'), hexc('B98F45'), hexc('CDB98A'), hexc('231D20'), hexc('4D4A57')
 PAPEL, MANCHADO, REMIENDO = hexc('F3D9A0'), hexc('D9A860'), hexc('F7ECD2')
 def mez(a, b, t): t = np.clip(t, 0, 1)[..., None]; return a * (1 - t) + b * t
 
@@ -93,7 +93,7 @@ def puesto(N=2048):
             for t in np.linspace(.1, .9, 6): c = A + (B - A) * t; d = np.array([-(B - A)[1], (B - A)[0]]) / np.linalg.norm(B - A) * 9; cv2.line(im, tuple(np.rint(c - d).astype(int).tolist()), tuple(np.rint(c + d).astype(int).tolist()), tuple(map(float, HONDO)), 4, cv2.LINE_AA)
         b[:] = im
     b[(np.abs((Y * 11) % 1 - .0) < .05)] *= .72
-    for n_, c in dict(negro=NEGRO, oro=ORO, soga=SOGA, forro=SOMBRA, roto=CLARO, papel=PAPEL).items(): x, y = [int(k * N) for k in Z.LISOS[n_]]; T[y - 60:y + 60, x - 60:x + 60] = c
+    for n_, c in dict(negro=NEGRO, oro=ORO, soga=SOGA, forro=SOMBRA, roto=CLARO, papel=PAPEL, hierro=HIERRO).items(): x, y = [int(k * N) for k in Z.LISOS[n_]]; T[y - 60:y + 60, x - 60:x + 60] = c
     return np.clip(T, 0, 1)
 
 

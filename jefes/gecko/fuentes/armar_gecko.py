@@ -32,7 +32,7 @@ def objeto(nombre, p):
 pc = juntar(Z.cuerpo() + [Z.cola()]); cuerpo = objeto('cuerpo', pc)
 solo(cuerpo); m = cuerpo.modifiers.new('m', 'DECIMATE'); m.ratio = .5; bpy.ops.object.modifier_apply(modifier='m'); cuerpo.data.polygons.foreach_set('use_smooth', [True] * len(cuerpo.data.polygons))
 papel, resto = Z.farol()
-puestos = dict(armadura=Z.armadura() + Z.hombreras(), casco=Z.casco(), farol=resto, papel=[papel], soga_cola=Z.anillo())
+puestos = dict(armadura=Z.armadura() + Z.hombreras(), casco=Z.casco(), farol=resto, papel=[papel], soga_cola=Z.anillo(), cadena=Z.cadena())
 puestos = {n: objeto(n, juntar(p)) for n, p in puestos.items()}
 
 # ---------- texturas ----------
