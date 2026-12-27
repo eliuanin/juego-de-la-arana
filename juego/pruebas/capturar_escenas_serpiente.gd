@@ -1,7 +1,6 @@
 extends SceneTree
 ## Fotos de la entrada o la muerte de Kiyohime, con la cámara del juego, en esos segundos.
-## godot --path juego --resolution 1280x720 --fixed-fps 30 --script res://pruebas/capturar_escenas_serpiente.gd -- entrada|muerte CARPETA 1,2.5,4 [campana=x,z]
-## La campana va en los ejes de Kiyohime: es para cuando la tiró antes de morir.
+## godot --path juego --resolution 1280x720 --fixed-fps 30 --script res://pruebas/capturar_escenas_serpiente.gd -- entrada|muerte CARPETA 1,2.5,4
 
 
 func _initialize() -> void:
@@ -29,10 +28,6 @@ func _capturar(args: PackedStringArray) -> void:
 			await physics_frame
 		for i in 240:
 			await physics_frame
-		for p in args:
-			if p.begins_with("campana="):
-				var v := p.trim_prefix("campana=").split_floats(",")
-				ella.campana.position = Vector3(v[0], 0, v[1])
 		ella.vida.recibir(Golpe.new(9999.0, 1.0, arana))
 	var va := 0
 	for s in args[2].split_floats(","):

@@ -76,6 +76,6 @@ func destapar() -> void:
 	malla.mesh = nueva
 
 
-## Si choca o no: en el aire no empuja a nadie.
+## Si choca o no: mientras se cae no empuja a nadie.
 func chocar(si: bool) -> void:
 	cuerpo.collision_layer = 1 if si else 0

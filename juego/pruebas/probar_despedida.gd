@@ -295,10 +295,10 @@ func _detras_de_la_pared(m: ModeloGekko) -> float:
 	return menos - Terrario.INTERIOR.position.z
 
 
-## Con la campana en su lugar, tirada en un rincón y contra el vidrio: entra todo, y se apaga todo.
+## La venzan peleando, lejos, o descansando en su campana: entra todo, y se apaga todo.
 func _serpiente() -> void:
-	for donde: Vector3 in [Vector3.INF, Vector3(-26, 0, 44), Vector3(26, 0, 2)]:
-		print("la campana en ", donde)
+	for caso: String in ["recién cambiada", "lejos", "en la campana"]:
+		print(caso)
 		var e := await _armar("serpiente")
 		var ella: Kiyohime = e.jefe
 		ella.vida.defensa = ella._defender
@@ -308,8 +308,17 @@ func _serpiente() -> void:
 			await physics_frame
 		await _esperar(2.0)
 		ella.vida.defensa = Callable()
-		if donde.is_finite():
-			ella.campana.position = donde
+		if caso == "lejos":
+			e.arana.colocar(Vector3(-30, 0, 20))
+			ella.modelo.estirada(Vector2(-18, 38), Vector2(-1, 0))
+			ella.modelo.cuerpo.suelta = true
+			await _esperar(1.0)
+		elif caso == "en la campana":
+			ella._rodeo = 0.0
+			ella._pasar("vuelve", 0.0)
+			while ella.estado == "vuelve":
+				await physics_frame
+			await _esperar(0.8)
 		var peor := {"salto": 0.0, "afuera": -INF, "por": "", "hondo": 0.0, "antes": Vector3.INF, "paso": "", "donde": ""}
 		var medir := func() -> void:
 			var adios := ella.adios

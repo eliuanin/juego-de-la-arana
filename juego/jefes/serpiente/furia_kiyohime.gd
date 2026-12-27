@@ -52,8 +52,6 @@ func _otro(g: Dictionary, delta: float, arana: Arana) -> bool:
 			return _pegar_de_costado(g, delta, arana)
 		"barre":
 			return _barrer(g, delta, arana)
-		"campana_vuela":
-			return _tirar_campana(g, delta, arana)
 		"caida":
 			return _caer_encima(g, delta, arana)
 	return false
@@ -244,47 +242,6 @@ func _barrer(g: Dictionary, delta: float, arana: Arana) -> bool:
 		var filo: Array[Vector3] = [jefe.to_global(c.vertebras[4].origin), jefe.to_global(c.vertebras[1].origin), jefe.to_global(c.cabeza.origin), boca()]
 		_tocar("barre %d pega" % _i, g, filo, ARANA + CABEZA_GORDA, arana)
 	return falta > -0.3
-
-
-# ---- la campana
-
-## Las dos cintas la agarran de donde quedó, la revolean y se la tiran.
-func _tirar_campana(g: Dictionary, delta: float, arana: Arana) -> bool:
-	var falta: float = g.a - t
-	var ella := _medio(arana)
-	var sale: float = g.a - AtaquesKiyohime.CAMPANA_VUELA
-	if t < sale:
-		var s := (t - _ini) / (sale - _ini)
-		var asa := jefe.campana.position + Vector3.UP * 7.6
-		for k in 2:
-			var nace := jefe.modelo.nace_punta(k)
-			jefe.modelo.puntas[k] = func(u: float) -> Vector3:
-				return nace.lerp(asa, u * smoothstep(0.0, 0.35, s)) + Vector3.DOWN * 3.0 * sin(u * PI) * smoothstep(0.7, 0.2, s)
-		if s > 0.35 and _una_vez("agarra"):
-			Sonidos.tocar(jefe, "tela_pega", 6.0, 0.6)
-		if s > 0.4:
-			jefe.campana.position.y = 2.2 * smoothstep(0.4, 0.95, s)
-			jefe.campana.rotation.z = 0.25 * sin(t * 22.0) * smoothstep(0.4, 0.9, s)
-		_alzada(delta, ella if s < 0.15 or s > 0.7 else asa, 8.0)
-	else:
-		if _una_vez("vuela"):
-			for k in 2:
-				jefe.modelo.puntas[k] = Callable()
-			Sonidos.tocar(jefe, "serpiente_campana", 0.0, 1.3)
-			Sonidos.tocar(jefe, "corte_cargado", 4.0, 0.6)
-			jefe.lanzar_campana(ella - Vector3.UP * 3.0, falta, 3.5)
-		_alzada(delta, ella)
-	_avisar(g, falta, jefe.campana.global_position + Vector3.UP * 3.0)
-	if falta <= 0.0 and _una_vez("campanazo"):
-		get_tree().call_group("camara_accion", "sacudir", 0.22)
-		var medio := jefe.campana.position + Vector3.UP * 3.0
-		if medio.distance_to(ella) < AtaquesKiyohime.CAMPANA_TOCA and arana.vida.actual > 0.0:
-			var golpe := _dar(g, arana, arana.global_position + Vector3.UP, _plano(ella - _base()))
-			if golpe.resultado == Golpe.Resultado.DESVIADO:
-				jefe.volver_campana()
-				return true
-		jefe.apoyar_campana()
-	return falta > 0.0
 
 
 # ---- la caída

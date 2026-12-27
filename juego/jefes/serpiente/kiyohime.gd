@@ -8,7 +8,7 @@ extends CharacterBody3D
 ## pegaron mucho pierde la paciencia. Si le desviaron algún golpe del combo, la cabeza queda en el piso: ese es el turno de
 ## la araña. Si no, vuelve enseguida a su campana. En el cuerpo la hoja pica. Los combos van apareciendo de a poco.
 ## A media vida se le cae la máscara, se le desata el obi y abre la capucha: suelta la campana y la persigue por todo el
-## terrario, siempre alzada como una cobra.
+## terrario, siempre alzada como una cobra. Cada tantos combos vuelve a la campana a descansar, y ahí se le puede pegar gratis.
 ## Los movimientos están en combate_kiyohime.gd y furia_kiyohime.gd, y los números en ataques_kiyohime.gd.
 
 signal se_presento
@@ -67,6 +67,15 @@ const ESPERA2 := Vector2(0.95, 0.5)
 const CERCA2 := 14.0
 const LEJOS2 := 23.0
 const ABRAZA := 0.25
+## Cada cuántos combos vuelve a la campana a descansar y cuánto se queda; y cómo le da la vuelta: el radio, qué tan rápido,
+## cuánto gira por lo menos, y cuánto puede tardar.
+const DESCANSA_CADA := 3
+const DESCANSA := 2.0
+const VUELTA_RADIO := 5.4
+const VUELTA_VA := 24.0
+const VUELTA_ACELERA := 40.0
+const VUELTA_CUANTO := 2.2
+const VUELTA_TOPE := 6.0
 
 @export var se_mueve := true
 @export var ataca := true
@@ -103,7 +112,9 @@ var _choque_cabeza := CollisionShape3D.new()
 var _suena_campana := 0.0
 var _hizo := 0               # cuánto va del cambio de fase
 var _lado := 1.0             # para dónde le da la vuelta
-var _vuelo := {}             # la campana en el aire: de, a, t, dura, arco, luego
+var _van := 0                # la fase 2: cuántos combos hizo desde que descansó
+var _rodeo := 0.0            # cuánto lleva dado alrededor de la campana, en radianes
+var _cansada := false        # está descansando en la campana
 
 var zonas := ZonasKiyohime.new()
 var combate: CombateKiyohime
@@ -203,7 +214,15 @@ func _comportarse(delta: float, arana: Arana) -> void:
 		"ronda":
 			_rondar(delta, arana)
 			if _t >= _dura and ataca and arana.vida.actual > 0.0:
-				_decidir_furiosa(arana)
+				if _van >= DESCANSA_CADA:
+					_van = 0
+					_rodeo = 0.0
+					_pasar("vuelve", 0.0)
+				else:
+					_van += 1
+					_decidir_furiosa(arana)
+		"vuelve":
+			_volver_a_la_campana(delta)
 		"vigila":
 			if modelo.cuerpo.afuera() > 0.0:
 				modelo.cuerpo.volver(delta, VUELVE)
@@ -215,7 +234,10 @@ func _comportarse(delta: float, arana: Arana) -> void:
 			var va := minf(_t / CAE, 1.0)
 			_bajar_cabeza(delta, 7.0 if estado == "descanso" else 13.0)
 			modelo.boca = 0.0 if estado == "descanso" else 0.35 * va
+			if _cansada:  # jadea
+				modelo.boca = va * (0.16 + 0.12 * sin(_t * 9.0))
 			if _t >= _dura:
+				_cansada = false
 				Sonidos.tocar(self, "serpiente_escamas", 3.0)
 				modelo.cuerpo.rapidez_cuello = 40.0
 				if fase == 2:
@@ -423,7 +445,7 @@ func _decidir_furiosa(arana: Arana) -> void:
 	if arana.pegada and ella.y > CombateKiyohime.COLGADA:
 		puede = ["cobra", "cintas"]
 	elif lejos > LEJOS2:
-		puede = ["campana", "persecucion"]
+		puede = ["caida", "persecucion"]
 	elif lejos > CERCA2:
 		puede = ["persecucion", "cintas"]
 	else:
@@ -434,19 +456,31 @@ func _decidir_furiosa(arana: Arana) -> void:
 	atacar(puede[0])
 
 
-## Vuela hasta ahí. Qué pasa al llegar lo dice combate, con volver_campana() o apoyar_campana().
-func lanzar_campana(a: Vector3, dura: float, arco: float) -> void:
-	campana.chocar(false)
-	_vuelo = {"de": campana.position, "a": a, "t": 0.0, "dura": dura + 0.02, "arco": arco, "luego": ""}
-
-
-func volver_campana() -> void:
-	_vuelo = {"de": campana.position, "a": Vector3.ZERO, "t": 0.0, "dura": AtaquesKiyohime.CAMPANA_VUELVE, "arco": 1.5, "luego": "le vuelve"}
-
-
-func apoyar_campana() -> void:
-	var p := adentro(Vector2(campana.position.x, campana.position.z), 3.0)
-	_vuelo = {"de": campana.position, "a": Vector3(p.x, 0, p.y), "t": 0.0, "dura": maxf(sqrt(maxf(campana.position.y, 0.0) / 30.0), 0.05), "arco": 0.0, "luego": "cae"}
+## Va hasta su campana, la rodea como antes, y termina mirando para afuera.
+func _volver_a_la_campana(delta: float) -> void:
+	var c := modelo.cuerpo
+	var centro := Vector2(campana.position.x, campana.position.z)
+	var antes := c.guia - centro
+	c.acelera = VUELTA_ACELERA
+	c.ondula = move_toward(c.ondula, 0.2, delta)
+	c.rodear(delta, centro, VUELTA_RADIO, VUELTA_VA)
+	var ahora := c.guia - centro
+	if ahora.length() < VUELTA_RADIO + 2.0:
+		_rodeo += absf(antes.angle_to(ahora))
+	var frente := Vector3(c.rumbo.x, 0, c.rumbo.y)
+	var base := Vector3(c.guia.x, c.vertebras[CuerpoSerpiente.AIRE].origin.y, c.guia.y)
+	var cansada := smoothstep(0.0, PI, _rodeo)  # la cabeza se le va cayendo
+	var donde := base + frente * lerpf(4.0, 6.5, cansada) + Vector3.UP * lerpf(7.0, 4.0, cansada)
+	var va := 1.0 - exp(-6.0 * delta)
+	modelo.lleva = (modelo.lleva if modelo.lleva.is_finite() else c.cabeza_en).lerp(donde, va)
+	modelo.lleva_mira = c.cabeza_mira.slerp((frente + Vector3.DOWN * 0.3 * cansada).normalized(), va)
+	c.rapidez_cuello = 60.0
+	if _rodeo > VUELTA_CUANTO and c.rumbo.y > 0.8 or _t > VUELTA_TOPE:
+		_cansada = true
+		sonar_campana()
+		Sonidos.tocar(self, "serpiente_campana", -2.0, 0.7)
+		_acostar(0.0)
+		_pasar("descanso", CAE + DESCANSA)
 
 
 # ---- la cabeza en el piso
@@ -563,6 +597,7 @@ func _romper() -> void:
 	if vida.actual <= 0.0 or estado == "rota":
 		return
 	combate.cortar()
+	_cansada = false
 	_acostar(1.0)
 	_rematada = false
 	_sacude = 1.0
@@ -691,28 +726,6 @@ func sonar_campana() -> void:
 
 func _mover_campana(delta: float) -> void:
 	if adios and adios.con_campana:
-		return
-	if _vuelo:
-		_vuelo.t += delta
-		var s := clampf(_vuelo.t / _vuelo.dura, 0.0, 1.0)
-		var a: Vector3 = _vuelo.a if _vuelo.luego != "le vuelve" else modelo.cuerpo.cabeza.origin - Vector3.UP * 3.0
-		campana.position = (_vuelo.de as Vector3).lerp(a, s if _vuelo.luego != "cae" else s * s) + Vector3.UP * _vuelo.arco * 4.0 * s * (1.0 - s)
-		campana.rotation.z = lerpf(campana.rotation.z, 0.0, s) if _vuelo.luego == "cae" else campana.rotation.z + 7.0 * delta
-		if s >= 1.0:
-			var luego: String = _vuelo.luego
-			_vuelo = {}
-			if luego == "le vuelve":
-				le_volvio(campana.global_position + Vector3.UP * 3.0, AtaquesKiyohime.CAMPANA_LE_HACE, AtaquesKiyohime.CAMPANA_POSTURA)
-				apoyar_campana()
-			elif luego == "cae":
-				campana.rotation = Vector3.ZERO
-				campana.chocar(true)
-				Sonidos.tocar(self, "serpiente_campana", 3.0, 0.9)
-				PisoRoto.golpear(get_parent(), campana.global_position, 2.6)
-				get_tree().call_group("camara_accion", "sacudir", 0.2)
-				var arana := get_tree().get_first_node_in_group("aranas") as Arana
-				if arana and not arana.agarrada:
-					arana.salir_de_adentro.call_deferred(campana.cuerpo)
 		return
 	_suena_campana = move_toward(_suena_campana, 0.0, delta * 0.8)
 	campana.calor = 1.0 + 2.5 * _suena_campana * _suena_campana

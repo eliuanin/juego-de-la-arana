@@ -66,15 +66,17 @@ A media vida se le cae la máscara, se le desata el obi y abre la capucha. Deja 
 | cobra | cerca, o colgada | picada, picada, pausa, picada fuerte |
 | cintas | cerca o a media distancia, o colgada | una punta del obi, la otra, picada |
 | persecucion | media distancia o lejos | embestida, y el cuerpo que le pasó al lado le pega de costado (se salta) |
-| campana | lejos | campana arrojada (desviada le vuelve y le saca 40), embestida, caída roja a lo largo (dash al costado) |
+| caida | lejos | embestida, caída roja a lo largo (dash al costado) |
 | abrazo | con menos de un cuarto de la vida | cinta, cinta, cabeza a ras, abrazo rojo |
+
+Cada tres combos (`DESCANSA_CADA`) vuelve a la campana, le da la vuelta y descansa dos segundos con la cabeza en el piso, jadeando: ahí se le pega gratis (pedido de DrSaper, en lugar de la campana arrojada). Un campanazo grave avisa que se echó.
 
 La cola le queda muy lejos de la cabeza cuando está desenrollada: por eso acá no hay coletazos. `latigo_en` y `latigo_va` (en `cuerpo_serpiente.gd`) son el cuerpo que pega de costado; `retroceder()` la echa para atrás por su huella; `limite` es el vidrio.
 
 ## Cómo entra y cómo muere
 Los tiempos están arriba de cada archivo, y las tomas de la cámara abajo de todo.
 - `entrada_kiyohime.gd` (unos 11 s): a oscuras cruza por delante de la araña; se prende la lámpara y ya la rodeó; se enrosca en la campana; se alza, se queda quieta y sisea. En cada corte `tendida()` la pone de golpe a lo largo de un camino.
-- `muerte_kiyohime.gd` (unos 20 s, más la vista desde afuera): se arrastra hacia la campana, apoya la frente, la voltea y mira adentro: no hay nadie. Se enrosca igual, apoya la cabeza arriba, y se apagan la campana y la lámpara. En el corte la campana se corre a `LUGAR`, donde entra todo. Si la saltean antes, se apaga donde cayó.
+- `muerte_kiyohime.gd` (unos 20 s, más la vista desde afuera): se arrastra hacia la campana, apoya la frente, la voltea y mira adentro: no hay nadie. Se enrosca igual, apoya la cabeza arriba, y se apagan la campana y la lámpara. En el corte la campana se adelanta un paso (`LUGAR`), para que la rosca no toque las piedras del fondo. Si la saltean antes, se apaga donde cayó.
 - `destapar()` en `campana.gd` abre la boca de la campana, que parada tiene una tapa de luz.
 
 ## La música
