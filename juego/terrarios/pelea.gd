@@ -8,7 +8,7 @@ extends Node3D
 ## Si el nombre es de alguien ("Antares, el Ronin de la Arena") y no de un bicho ("Sapo"): los carteles
 ## no le agregan "EL" adelante, y usan solo lo que va antes de una coma si la tiene.
 @export var nombre_propio := false
-## Con qué nombre se guarda la victoria en Progreso, y qué se gana. Vacíos: no deja trofeo.
+## Con qué nombre se guarda la victoria en Progreso, y qué se gana. Sin trofeo no se guarda; sin premio, el cartel no lo nombra.
 @export var trofeo := ""
 @export var premio := ""
 ## La forma de su barra de vida.
@@ -125,7 +125,7 @@ func _terminar(mensaje: String) -> void:
 	var vencida := arana.vida.actual <= 0.0
 	var otra := "\nEnter%s: pelear de nuevo" % ("" if Input.get_connected_joypads().is_empty() else (" o A" if vencida else " o Vista"))
 	cartel.text = mensaje + otra
-	if not vencida and trofeo and Progreso.vencer(trofeo):
+	if not vencida and trofeo and Progreso.vencer(trofeo) and premio:
 		cartel.text = mensaje + "\n" + premio + otra
 		cartel.add_theme_font_size_override("font_size", 44)
 	if con_despedida and not vencida:

@@ -9,9 +9,10 @@ SALIDA = JUEGO+'/terrarios/cueva'
 sys.argv[1:] = [SALIDA, SALIDA]
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'escorpion'))
 from modelos import *
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
+MEDIDAS = {'gecko': (5.6, 7.2, 8.4, -.7)}      # las que no entran con esas: alto, ancho, largo y cuanto se corre para adelante
 ALTO, ANCHO, LARGO = 6.6, 7.2, 8.4          # hasta donde puede llegar la figura, sin el pedestal
 TRIANGULOS = 16000
 # jefe: animacion, en que parte de ella se queda (0 a 1), lo que no va
@@ -19,7 +20,13 @@ JEFES = {
     'escorpion': ('amenaza', .5, ()),
     'sapo': ('golpe_tambor', .38, ()),
     'mantis': ('tijera', .45, ()),
+    'gecko': ('ronda', .55, ()),
 }
+# lo que brilla ademas de los ojos
+BRILLA = ('ojos', 'papel')
+# la cola del gekko, levantada al costado para que el farol se vea de frente: para donde va cada hueso (ejes de Blender)
+COLA_GECKO = [(.15, 1, .15), (.55, .7, .7), (.6, .3, 1), (.45, .05, 1), (.35, -.1, 1), (.30, -.3, 1), (.55, -.5, .7), (.8, -.5, .1)]
+MIRA_GECKO = .32                            # cuanto baja la cabeza en cada uno de los dos huesos del cuello
 # por donde se rompe cada una: (punto, para donde se va lo que se cae, medio ancho del corte). El punto va en partes de la
 # figura: x y z de -1 a 1 desde el medio, y de 0 (los pies) a 1. Lo que se corta queda tirado al pie. Que la cara se reconozca
 COMUNES = [((.45, .62, 0), (1, .5, 0), 2.2), ((-.5, .85, 0), (-.6, 1, 0), 1.6)]
@@ -27,6 +34,7 @@ ROTURAS = {
     'escorpion': [((.0, .62, -.2), (.1, 1, -.1), 1.5), ((-.45, .55, .3), (-.4, 1, .2), 1.5)],
     'sapo': [((.42, .58, 0), (.9, .8, -.1), 3.2), ((-.45, .66, .2), (-.9, 1, .2), 2.2)],
     'mantis': [((.34, .60, 0), (1, .35, 0), 2.6), ((-.72, .8, 0), (-.8, .8, 0), 1.2)],
+    'gecko': [((.62, .60, -.5), (1, .25, 0), 2.0), ((.35, .50, -.8), (.3, 1, 0), 1.6), ((.52, .36, .45), (.5, -.45, .8), 1.3)],
 }
 # a que altura la cruzan las rajaduras, de 0 a 1. Al escorpion no por el medio: ahi estan los ojos y el sombrero
 GRIETAS = {'escorpion': (.60,)}
@@ -58,6 +66,27 @@ def pedestal(m, r=2.75):
     return 1.3
 
 
+def pose_gecko(arm):
+    """de guardia: la cola con el farol colgando derecho, y devuelve donde apoya cada mano"""
+    for i, d in enumerate(COLA_GECKO):
+        h = arm.pose.bones[f'cola{i}']; bpy.context.view_layer.update(); d = Vector(d).normalized(); q = h.matrix.to_3x3().normalized(); giro = q.col[1].rotation_difference(d)
+        h.matrix = Matrix.Translation(h.matrix.translation)@(giro.to_matrix()@q).to_4x4()
+    bpy.context.view_layer.update(); h = arm.pose.bones['soga']; h.matrix = Matrix.Translation(h.matrix.translation)@arm.data.bones['soga'].matrix_local.to_3x3().to_4x4(); arm.pose.bones['cuelga'].matrix_basis = Matrix()
+    for h in ('cuello', 'cabeza'):                                      # que mire al que llega, y no al techo
+        h = arm.pose.bones[h]; h.matrix = Matrix.Translation(h.matrix.translation)@Matrix.Rotation(MIRA_GECKO, 4, 'X')@h.matrix.to_3x3().to_4x4(); bpy.context.view_layer.update()
+    return [arm.matrix_world@((arm.pose.bones[h].head+arm.pose.bones[h].tail*2)/3) for h in ('mano_L', 'mano_R')]
+
+
+def almena(m, manos, r):
+    """el pedazo de muralla donde el gekko apoya las manos: un muro bajo con dos dientes"""
+    k = np.random.default_rng(8); z = float(np.mean([q[2] for q in manos])); n = len(m.V); cajas = [((0, .7, z), (1.55, 1., .5))]
+    for x, y, _ in manos: cajas.append(((x, (y-.3)/2, z), (.62, (y+.3)/2, .58)))
+    for c, h in cajas:
+        V = [np.array(c)+[sx*h[0]*g, sy*h[1], sz*h[2]*g]+k.uniform(-.035, .035, 3)*[1, 0, 1] for sy, g in ((-1, 1.04), (.8, 1), (1, .9)) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        m.sumar(V, [(i*4+j, i*4+4+j, i*4+4+(j+1) % 4, i*4+(j+1) % 4) for i in range(2) for j in range(4)]+[(0, 1, 2, 3), (11, 10, 9, 8)], 'pedestal')
+    return m.V[n:]
+
+
 def estatua(jefe):
     anima, parte, sin = JEFES[jefe]
     bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=f'{JUEGO}/jefes/{jefe}/{jefe}.glb')
@@ -68,8 +97,9 @@ def estatua(jefe):
     arm.animation_data.action = None                                    # la pose queda; ahora se puede tocar
     if jefe == 'escorpion':
         for h, e in COLA.items(): arm.data.bones[h].inherit_scale = 'NONE'; arm.pose.bones[h].scale = e
+    manos = pose_gecko(arm) if jefe == 'gecko' else []
     bpy.context.view_layer.update()
-    partes = [(o, o.matrix_world.copy(), 'ojos' if o.name == 'ojos' else 'estatua') for o in bpy.data.objects
+    partes = [(o, o.matrix_world.copy(), 'ojos' if o.name in BRILLA else 'estatua') for o in bpy.data.objects
               if o.type == 'MESH' and any(x.type == 'ARMATURE' for x in o.modifiers) and o.name not in sin]
     if jefe == 'escorpion':
         lugar = arm.matrix_world@arm.pose.bones['cuerpo'].matrix; antes = set(bpy.data.objects)
@@ -79,15 +109,20 @@ def estatua(jefe):
             if o.type == 'MESH' and o.name.startswith('sombrero'): partes.append((o, lugar@g@Matrix.Rotation(-pi/2, 4, 'X'), 'estatua'))
     mallas = [(a_godot(o, t), mat) for o, t, mat in partes]; total = sum(len(me.polygons) for me, _ in mallas)
     P = [(achicar(me, TRIANGULOS/total), mat) for me, mat in mallas]
-    T = np.concatenate([V for (V, _), _ in P]); a, b = T.min(0), T.max(0); e = min(ALTO/(b[1]-a[1]), ANCHO/(b[0]-a[0]), LARGO/(b[2]-a[2]))
-    print(jefe, 'mide', (b-a).round(2), 'escala', round(e, 2)); c = np.array([(a[0]+b[0])/2, a[1], (a[2]+b[2])/2])
+    T = np.concatenate([V for (V, _), _ in P]); a, b = T.min(0), T.max(0); alto, ancho, largo, corre = MEDIDAS.get(jefe, (ALTO, ANCHO, LARGO, 0)); e = min(alto/(b[1]-a[1]), ancho/(b[0]-a[0]), largo/(b[2]-a[2]))
+    print(jefe, 'mide', (b-a).round(2), 'escala', round(e, 2)); c = np.array([(a[0]+b[0])/2, a[1], (a[2]+b[2])/2-corre/e])
     global RADIO_PEDESTAL
     RADIO_PEDESTAL = max(2.75, min(3.3, e*max(b[0]-a[0], b[2]-a[2])*.46)); m = Malla(); piso = pedestal(m, RADIO_PEDESTAL)
+    if manos:                                                           # la altura justa abajo de cada palma
+        cerca = lambda q: T[np.hypot(T[:, 0]-q[0], T[:, 2]-q[2]) < .5]; manos = [np.array([q.x, q.z, -q.y]) for q in manos]
+        manos = [(np.array([q[0], cerca(q)[:, 1].min(), q[2]])-c)*e+[0, piso, 0] for q in manos]; almena(m, manos, RADIO_PEDESTAL)
+        print('  manos', np.round(manos, 2).tolist())
+    muros = [np.array(V) for V in m.V[3:]]
     for (V, F), mat in P: m.sumar((V-c)*e+[0, piso-.04, 0], F, mat)
     for x in list(bpy.data.materials): bpy.data.materials.remove(x)      # si no, la estatua se lleva la pintura del jefe
     cuerpo = (T-c)*e+[0, piso, 0]
-    m.guardar(f'{SALIDA}/estatua_{jefe}', [m.V[0], m.V[1], m.V[2], bulto(cuerpo, aprieta=90)])
-    romper(jefe, mallas, c, e, piso)
+    m.guardar(f'{SALIDA}/estatua_{jefe}', [m.V[0], m.V[1], m.V[2], *muros, bulto(cuerpo, aprieta=90)])
+    romper(jefe, mallas, c, e, piso, manos)
 
 
 # ---- la rota
@@ -130,7 +165,7 @@ def cuna(p, d, medio, k, mat, grueso=9., aspero=.16, n=9):
     F += [(x, y, N+y, N+x) for x, y in zip(b, b[1:]+b[:1])]; o = objeto(V, F, [mat]); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free(); return o
 
 
-def romper(jefe, mallas, c, e, piso):
+def romper(jefe, mallas, c, e, piso, manos):
     k = np.random.default_rng(3); V, F, ojos = [], [], []; n = 0
     for me, mat in mallas:
         q = np.array([(v.co.x, v.co.z, -v.co.y) for v in me.vertices]); V.append((q-c)*e+[0, piso-.04, 0]); ojos += [(V[-1]+.055*np.array([(v.normal.x, v.normal.z, -v.normal.y) for v in me.vertices]), [tuple(p.vertices) for p in me.polygons])] if mat == 'ojos' else []; F += [tuple(i+n for i in p.vertices) for p in me.polygons]; n += len(q)
@@ -147,10 +182,10 @@ def romper(jefe, mallas, c, e, piso):
     for y, d in zip(GRIETAS.get(jefe, (.30, .50)), ((.35, 1, .2), (-.5, 1, .15))):  # rajaduras que la cruzan
         o = cortar(o, cuna(lugar((0, y, 0)), d, 5., k, 'grieta', .11, .30, 13), 'DIFFERENCE')
     sin_sueltos(o)
-    m = Malla(); pedestal(m, RADIO_PEDESTAL); ped = objeto(np.concatenate(m.V), m.F+[tuple(range(q, q+8)) for q in (0, 32, 64)], ['pedestal']); bm = bmesh.new(); bm.from_mesh(ped.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(ped.data); bm.free()
-    r = RADIO_PEDESTAL; ped = cortar(ped, cuna((r*.60, .95, r*.52), (1, .75, .9), 1.6, k, 'estatua_quebrada'), 'DIFFERENCE')
+    m = Malla(); pedestal(m, RADIO_PEDESTAL); muros = almena(m, manos, RADIO_PEDESTAL) if manos else []; ped = objeto(np.concatenate(m.V), m.F+[tuple(range(q, q+8)) for q in (0, 32, 64)], ['pedestal']); bm = bmesh.new(); bm.from_mesh(ped.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(ped.data); bm.free()
+    r = RADIO_PEDESTAL; ped = cortar(ped, cuna((r*.60, .95, r*.52), (1, .75, .9), 2.4 if manos else 1.6, k, 'estatua_quebrada'), 'DIFFERENCE')
     ped = cortar(ped, cuna((-r*.35, .5, 0), (1, .12, -.25), 4., k, 'grieta', .07, .25, 13), 'DIFFERENCE')
-    m = Malla(); choques = [np.concatenate(pedazo) for pedazo in [[prisma_pedestal(r, 1.0, -.3, .45)], [prisma_pedestal(r, .8, .4, 1.2)]]]
+    m = Malla(); choques = [np.concatenate(pedazo) for pedazo in [[prisma_pedestal(r, 1.0, -.3, .45)], [prisma_pedestal(r, .8, .4, 1.2)]]]+[np.minimum(V, [9, 1., 9]) if V[:, 0].min() > 0 else np.array(V) for V in muros]   # el diente de ese lado se quebro
     def poner(V, F, M):
         for mat in dict.fromkeys(M):
             f = [t for t, x in zip(F, M) if x == mat]; u = sorted({i for t in f for i in t}); w = {i: j for j, i in enumerate(u)}; m.sumar(V[u], [tuple(w[i] for i in t) for t in f], mat)
@@ -164,7 +199,7 @@ def romper(jefe, mallas, c, e, piso):
         if len(W) < 20: print('  corte vacio', jefe, i); continue
         g = np.linalg.svd(W-W.mean(0), full_matrices=False)[2]; g = np.array([g[0], g[2], np.cross(g[0], g[2])]); W = (W-W.mean(0))@g.T
         w = (.35, -.5)[i % 2]; cw, sw = cos(w), sin(w); W = W@np.array([[cw, 0, sw], [0, 1, 0], [-sw, 0, cw]]).T
-        x = (1 if i % 2 == 0 else -1)*(r+.15+min(1., abs(W[:, 0]).max()*.45)); W += [x, -.06-W[:, 1].min(), 1.5-.5*i]; poner(W, F, M); y = np.quantile(W[:, 1], .85); choques.append(np.concatenate([W*[1, 0, 1]+[0, h, 0] for h in (-.05, y)]))   # costados derechos y techo plano: se trepa
+        x = (1 if i % 2 == 0 else -1)*(r+.15+min(1., abs(W[:, 0]).max()*.45)); W += [x, -.06-W[:, 1].min(), 1.5-.5*i if i < 2 else 3.1]; poner(W, F, M); y = np.quantile(W[:, 1], .85); choques.append(np.concatenate([W*[1, 0, 1]+[0, h, 0] for h in (-.05, y)]))   # costados derechos y techo plano: se trepa
         print('  caido', i, np.ptp(W, axis=0).round(1), 'en', W.mean(0).round(1))
     bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1); I = np.array([v.co for v in bm.verts]); T = [tuple(v.index for v in f.verts) for f in bm.faces]; bm.free()
     for _ in range(34):                                                         # cascotes

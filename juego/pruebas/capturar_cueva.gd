@@ -3,10 +3,6 @@ extends SceneTree
 ## godot --path juego --script res://pruebas/capturar_cueva.gd -- CARPETA [estatuas]
 ## Con "estatuas", solo la sala: cada estatua entera y como queda al vencer a su jefe.
 
-const ESTATUAS := [["6_sapo", Vector3(-7, 3.4, -3.5), Vector3(-13, 3.4, -13), 55.0], ["7_mantis", Vector3(0, 3.4, -6), Vector3(0, 3.6, -18), 55.0],
-	["8_escorpion", Vector3(7, 3.4, -3.5), Vector3(13, 3.4, -13), 55.0]]
-
-
 func _initialize() -> void:
 	_capturar(OS.get_cmdline_user_args()[0])
 
@@ -43,17 +39,23 @@ func _vistas(e: Node3D, destino: String, vistas: Array) -> void:
 		await _foto(destino, v[0])
 
 
+## Una foto de frente y un poco de costado por cada estatua de la sala.
+func _estatuas(cueva: Node3D, cola := "") -> Array:
+	return cueva.get_node("Terrario/Portales").get_children().map(func(p: PortalJefe) -> Array:
+		return ["estatua_" + p.jefe + cola, p.to_global(Vector3(2.5, 3.4, 5.0)), p.to_global(Vector3(0, 3.4, -PortalJefe.ATRAS)), 55.0])
+
+
 func _capturar(destino: String) -> void:
 	var enteras := await _abrir("cueva")
-	await _vistas(enteras, destino, ESTATUAS.map(func(v: Array) -> Array: return [v[0] + "_entera"] + v.slice(1)))
+	await _vistas(enteras, destino, _estatuas(enteras, "_entera"))
 	enteras.free()
-	for jefe: String in ["escorpion", "sapo", "mantis"]:
+	for jefe: String in ["escorpion", "sapo", "mantis", "gecko"]:
 		Progreso.vencer(jefe)
 	if not "estatuas" in OS.get_cmdline_user_args():
 		await _la_casa(destino)
 	var cueva := await _abrir("cueva")
 	await _foto(destino, "5_sala")
-	await _vistas(cueva, destino, ESTATUAS + [["9_salida", Vector3(-4, 4, 4), Vector3(0, 2.6, 20), 60.0], ["10_arriba", Vector3(0, 34, 30), Vector3(0, 0, 0), 50.0]])
+	await _vistas(cueva, destino, _estatuas(cueva) + [["9_salida", Vector3(-4, 4, 4), Vector3(0, 2.6, 20), 60.0], ["10_arriba", Vector3(0, 34, 30), Vector3(0, 0, 0), 50.0]])
 	DirAccess.remove_absolute(Progreso.archivo)
 	quit()
 

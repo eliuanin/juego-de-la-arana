@@ -33,6 +33,7 @@ func _las_rotas() -> void:
 		DirAccess.remove_absolute(Progreso.archivo)
 		if vencido:
 			Progreso.vencer("sapo")
+			Progreso.vencer("gecko")
 		var cueva: Node3D = load("res://terrarios/cueva.tscn").instantiate()
 		cueva.get_node("Terrario/Portales").add_child(sin_estatua)
 		root.add_child(cueva)
@@ -47,7 +48,7 @@ func _las_rotas() -> void:
 			var pelea: Node = load(p.destino).instantiate()
 			_ver("%s: su jefe es el de su pelea y tiene estatua rota" % p.name, p.jefe == pelea.trofeo and p.rota != null, p.jefe)
 			pelea.free()
-			var toca := vencido and p.jefe == "sapo"
+			var toca := vencido and p.jefe in ["sapo", "gecko"]
 			_ver("%s: %s" % [p.name, "rota y apagada" if toca else "entera y con los ojos prendidos"],
 				p.figura.scene_file_path == (p.rota if toca else p.estatua).resource_path and _brilla(p.figura) != toca)
 			if not toca:
@@ -64,7 +65,7 @@ func _las_rotas() -> void:
 					await physics_frame
 					alto = maxf(alto, arana.global_position.y)
 				arana.direccion = Vector2.ZERO
-				_ver("la rota se trepa (%d)" % lado, alto > 2.5, alto)
+				_ver("%s: la rota se trepa (%d)" % [p.name, lado], alto > 2.5, alto)
 		cueva.free()
 	DirAccess.remove_absolute(Progreso.archivo)
 

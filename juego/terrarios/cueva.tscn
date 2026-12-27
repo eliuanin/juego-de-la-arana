@@ -11,6 +11,8 @@
 [ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_mantis_rota.glb" id="mantis_rota"]
 [ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_escorpion.glb" id="escorpion"]
 [ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_escorpion_rota.glb" id="escorpion_rota"]
+[ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_gecko.glb" id="gecko"]
+[ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_gecko_rota.glb" id="gecko_rota"]
 [ext_resource type="PackedScene" path="res://arana/arana.tscn" id="arana"]
 [ext_resource type="Script" path="res://arana/camara_arana.gd" id="camara"]
 [ext_resource type="Script" path="res://terrarios/circulo.gd" id="circulo"]
@@ -86,6 +88,9 @@ script = ExtResource("portal")
 destino = "res://terrarios/pelea_gecko.tscn"
 texto = "Gekko"
 color = Color(1, 0.62, 0.2, 1)
+estatua = ExtResource("gecko")
+jefe = "gecko"
+rota = ExtResource("gecko_rota")
 
 [node name="Ambiente" type="WorldEnvironment" parent="Terrario"]
 environment = SubResource("penumbra")
