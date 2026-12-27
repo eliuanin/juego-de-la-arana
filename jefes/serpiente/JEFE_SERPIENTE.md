@@ -46,3 +46,12 @@ Bajo el 65 % a veces encadena dos. Al terminar, la cabeza queda en el piso (más
 Cómo llega: `salir()` desenrolla el cuerpo atrás de la cabeza y `volver()` lo guarda por la misma huella. `lleva` y `lleva_mira` (del modelo) ponen la cabeza; `estira` alarga el cuello, sobre todo para el techo. La cola va por `cola` y `cola_peso`. El abrazo es el cuerpo de verdad dando la vuelta con `rodear()`; `correr()` hace que el anillo la siga y `aprieta` lo cierra.
 
 Si la cabeza queda a menos de 7 de donde se levanta el cuello, el cuello se quiebra: por eso `CUELLO_JUNTO` y `CERCA` en `combate_kiyohime.gd`.
+
+## La música
+`juego/sonido/generar_musica.py`, `serpiente()`: `python3 generar_musica.py serpiente` rehace `sonido/musica/serpiente_*.ogg`. Es la obra Dōjōji del teatro Nō, la de la leyenda de Kiyohime y la campana.
+- La tónica es sol, la nota del campanazo que avisa (unos 98 Hz). La flauta del Nō (nōkan) da vueltas alrededor de ese sol, como ella alrededor de la campana, y termina siempre en la bemol, medio tono arriba, sin posarse. El que lo toca es su campanazo. En la fase 2 la flauta por fin cae en el sol. Escala in: G Ab C D Eb.
+- `fondo`: la campana que zumba sola y respira, un bordón de sol, y en el koto la canción de cuando estaba enamorada, que termina en re, esperando.
+- `pulso`: el ranbyōshi. El tambor de hombro (kotsuzumi) solo, los gritos de los músicos (yoo, ho, iya) y silencios largos: ella quieta antes de atacar. Cada ciclo dura 8 segundos.
+- `furia`, para la fase 2: el baile rápido (kyū-no-mai) con el tambor de palillos, la flauta que chilla y cae en el sol, el fuego que ruge abajo y la campana que se derrite. Va con `pulso_hasta = 2` en el nodo Musica: el ranbyōshi se va.
+- Para no confundir con sus avisos: ningún golpe de campana, nada de siseos largos, nada grave y seco como la mordida, y ningún crujido como el de las escamas.
+- En `terrarios/pelea_serpiente.tscn` el nodo `Musica` lleva `tema = "serpiente"` y `pulso_hasta = 2`. Hasta que exista la fase 2, suenan el fondo y el ranbyōshi.
