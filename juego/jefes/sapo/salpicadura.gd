@@ -43,7 +43,7 @@ static func ola(padre: Node, donde: Transform3D, ambar := false) -> void:
 	s._ola.scale = donde.basis.get_scale()
 	s._alto = s._ola.scale.y
 	s.add_child(s._ola)
-	s._soltar_gotas(0.5, ambar)
+	s._soltar_gotas(0.5 * s._ola.scale.x, ambar)
 	s._dibujar()
 
 

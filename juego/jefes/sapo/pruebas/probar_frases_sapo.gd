@@ -1,8 +1,8 @@
 extends SceneTree
 ## Las frases del sapo: que los golpes caigan parejos sobre el pulso, que avise siempre igual, que todo se pueda desviar, y que
-## solo la llave bien contestada le rompa la postura.
+## solo seis desvíos seguidos le rompan la postura.
 ## godot --headless --path juego --fixed-fps 120 --script res://jefes/sapo/pruebas/probar_frases_sapo.gd
-## Con "-- pulso", "-- contestar", "-- llaves", "-- avisos", "-- bobo" o "-- solo_f" corre solo esa parte.
+## Con "-- pulso", "-- contestar", "-- seguidos", "-- avisos", "-- bobo" o "-- solo_f" corre solo esa parte.
 
 const CENTRO := Vector3(0, 0, 6)
 
@@ -29,7 +29,7 @@ func _esperar(segundos: float) -> void:
 
 func _probar() -> void:
 	var partes := OS.get_cmdline_user_args()
-	for parte: String in ["pulso", "contestar", "llaves", "avisos", "solo_f", "bobo"]:
+	for parte: String in ["pulso", "contestar", "seguidos", "avisos", "solo_f", "bobo"]:
 		if partes.is_empty() or parte in partes:
 			print("-- ", parte)
 			var e: Node3D = load("res://terrarios/pelea_sapo.tscn").instantiate()
@@ -65,6 +65,8 @@ func _acomodar(lejos: float) -> void:
 	sapo.global_position = CENTRO
 	sapo.rotation.y = PI
 	arana.direccion = Vector2.ZERO
+	await physics_frame  # que el choque del sapo ya esté ahí: si no, la saca de donde él estaba
+	await physics_frame
 	arana.colocar(CENTRO + Vector3(0, 0, -lejos))
 	arana.vida.actual = arana.vida.maxima
 	arana.estamina.actual = 100.0
@@ -174,47 +176,39 @@ func _parte_contestar() -> void:
 		_ver("%s a %.0f: se salta" % a, desvios == 0 and golpes == 0, [desvios, golpes])
 
 
-func _parte_llaves() -> void:
-	# desviar no alcanza nunca, ni la llave
-	for i in 12:
-		sapo.al_ser_desviado(Golpe.new(10.0, 1.0, sapo))
-	_ver("doce desvíos lo dejan al borde y nada más", sapo.al_borde() and not sapo._sin_postura and sapo.ataque == "", sapo.postura.gastada)
-	await _contestar("doble", 12.0, "f", 0.08)
-	_ver("la llave desviada tampoco lo tira", desvios == 1 and sapo.ataque != "descubierto", sapo.ataque)
-	sapo.postura.gastada = 5.0
-	await _contestar("grave", 12.0, "salto", 0.25)
-	_ver("saltar una onda que no es la llave, tampoco", golpes == 0 and sapo.ataque != "descubierto", sapo.ataque)
-	for borde: bool in [true, false]:
-		sapo.postura.reponer()
-		if borde:
-			sapo.postura.gastada = 5.0
-		await _contestar("doble", 12.0, "salto", 0.25)
-		_ver("el doble saltado justo %s" % ["al borde: pierde la postura y se remata" if borde else "entero: se abre un rato, sin remate"],
-			golpes == 0 and sapo.ataque == "descubierto" and sapo.se_remata() == borde, [sapo.ataque, sapo._t, golpes])
+func _parte_seguidos() -> void:
+	# lo que no es desviar no suma
+	for a: Array in [["grave", 12.0, "salto", 0.25], ["doble", 12.0, "salto", 0.25], ["lengua", 14.0, "dash", 0.18], ["salto", 14.0, "nada", 0.0]]:
+		sapo.postura.gastada = 5.0
+		if a[2] == "nada":  # se va de la sombra a último momento
+			await _acomodar(a[1])
+			sapo.atacar("salto")
+			while not sapo._volando:
+				await physics_frame
+			await _esperar(sapo._dura - 0.3)
+			arana.colocar(sapo._cae_en + Vector3(0, 0, -5.2))
+			await _esperar(0.18)
+			arana.salto.pedir(Vector3.FORWARD)
+			await _esperar(0.2)
+		else:
+			await _contestar(a[0], a[1], a[2], a[3])
+		_ver("%s con %s: ni suma ni lo deja bobo" % [a[0], a[2]], golpes == 0 and sapo.postura.gastada == 5.0 and sapo.ataque != "descubierto", [golpes, sapo.postura.gastada, sapo.ataque])
+	# el sexto, sea cual sea
+	for a: Array in [["manotazo", 9.0], ["golpe_tambor", 14.0], ["grave", 12.0], ["doble", 12.0], ["lengua", 14.0], ["salto", 14.0]]:
+		sapo.postura.gastada = 5.0
+		await _contestar(a[0], a[1], "f", 0.08)
+		_ver("el sexto con %s: pierde la postura y se remata" % a[0], desvios >= 1 and sapo.ataque == "descubierto" and sapo.se_remata() and not sapo._bobo, [desvios, sapo.ataque])
 		await _esperar(4.0)
-		_ver("  y se repone", sapo.ataque == "", sapo.ataque)
+		_ver("  se repone y vuelve a contar de cero", sapo.ataque == "" and sapo.postura.gastada == 0.0, [sapo.ataque, sapo.postura.gastada])
+	# seguidos: un golpe corta la cuenta, el tiempo no
 	sapo.postura.gastada = 5.0
-	await _contestar("doble", 16.0, "salto", 0.62)
-	_ver("saltado temprano no cuenta", sapo.ataque != "descubierto", [sapo.ataque, golpes])
-
-	# la lengua: en la primera fase cuenta como un desvío; con la lluvia se le pega al piso
-	sapo.postura.gastada = 1.0
-	await _contestar("lengua", 14.0, "dash", 0.18)
-	_ver("en la primera fase la lengua esquivada gasta postura", golpes == 0 and sapo.ataque != "descubierto" and sapo.postura.gastada >= 1.9, [sapo.postura.gastada, golpes])
-	await _enojar()
-	for borde: bool in [true, false]:
-		sapo.postura.reponer()
-		if borde:
-			sapo.postura.gastada = 5.0
-		await _contestar("lengua", 14.0, "dash", 0.18)
-		var pegada: bool = sapo._lengua.paso == LenguaSapo.Paso.PEGADA and sapo._lengua.visible
-		_ver("con lluvia, la lengua se pega al piso%s" % [" y se remata" if borde else ""], golpes == 0 and pegada and sapo.ataque == "descubierto" and sapo.se_remata() == borde,
-			[sapo.ataque, golpes, pegada])
-		var abierto := 0.2
-		while sapo.ataque == "descubierto":
-			await physics_frame
-			abierto += 1.0 / 120.0
-		_ver("  queda abierto lo que tiene que quedar y la guarda", absf(abierto - (Sapo.POSTURA_ROTA if borde else Sapo.PEGADA_ABRE)) < 0.35 and not sapo._lengua.visible, "%.2f s" % abierto)
+	await _esperar(12.0)
+	_ver("esperar no le devuelve la postura", sapo.postura.gastada == 5.0, sapo.postura.gastada)
+	await _contestar("golpe_tambor", 20.0, "f", 0.3)
+	_ver("frenado a medias, empieza de nuevo", golpes == 1 and sapo.postura.gastada == 0.0, [golpes, desvios, sapo.postura.gastada])
+	sapo.postura.gastada = 5.0
+	await _contestar("golpe_tambor", 14.0, "nada", 0.1)
+	_ver("si le pega, empieza de nuevo", golpes == 1 and sapo.postura.gastada == 0.0, [golpes, sapo.postura.gastada])
 
 
 ## Desviarle la lengua con F lo deja bobo, con la lengua colgando: se le puede pegar, pero no clavarle la katana.
@@ -222,11 +216,11 @@ func _parte_bobo() -> void:
 	for fase: int in [1, 2]:
 		if fase == 2:
 			await _enojar()
-		for borde: bool in [false, true]:
-			sapo.postura.gastada = 5.0 if borde else 0.0
+		for casi: bool in [false, true]:
+			sapo.postura.gastada = 4.0 if casi else 0.0
 			await _contestar("lengua", 14.0, "f", 0.08)
 			var bobo: bool = sapo.ataque == "descubierto" and sapo._lengua.paso == LenguaSapo.Paso.COLGANDO and sapo._lengua.visible
-			_ver("fase %d%s: desviada con F queda bobo, sin remate" % [fase, " al borde" if borde else ""], bobo and golpes == 0 and desvios == 1 and not sapo.se_remata(), [sapo.ataque, golpes, desvios])
+			_ver("fase %d%s: desviada con F queda bobo, sin remate" % [fase, " con cuatro" if casi else ""], bobo and golpes == 0 and desvios == 1 and not sapo.se_remata(), [sapo.ataque, golpes, desvios])
 			await _esperar(0.5)
 			var punta := sapo._lengua.punta - sapo.global_position
 			_ver("  la lengua le cuelga sobre el tambor", punta.y < 2.7 and sapo.to_local(sapo._lengua.punta).z > 7.5, punta)
@@ -268,7 +262,7 @@ func _parte_avisos() -> void:
 	_ver("  desinflado no queda nada", not sapo._burbuja.visible and sapo.modelo.alarma == 0.0 and sapo.modelo._alarma == 0.0)
 
 
-## Una araña que solo aprieta F y no se equivoca nunca, un minuto y medio: no lo tira ni una vez, y le llegan los dos graves.
+## Una araña que solo aprieta F y no se equivoca nunca, un minuto y medio: lo tira una vez cada seis.
 func _parte_solo_f() -> void:
 	arana.vida.inmortal = true
 	arana.colocar(CENTRO + Vector3(0, 0, -9))
@@ -301,6 +295,4 @@ func _parte_solo_f() -> void:
 				arana.desvio.pedir()
 		elif sapo.ataque != "manotazo" or sapo._hecho:
 			pedido["mano"] = false
-	_ver("desvía mucho y no lo tira nunca", desvios > 20 and caidas == 0, [desvios, golpes, caidas, usados])
-	_ver("  queda al borde, esperando la llave", sapo.al_borde())
-	_ver("  la llave le aparece seguido", usados.get("doble", 0) >= 4, usados)
+	_ver("lo tira cada seis desvíos", desvios > 20 and absi(caidas - desvios / 6) <= 2 and caidas > 0, [desvios, golpes, caidas, usados])

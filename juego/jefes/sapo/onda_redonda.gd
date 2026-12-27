@@ -34,8 +34,6 @@ var color := Color("e39a35")
 var autor: Node3D
 var radio := DESDE
 var velocidad := VELOCIDAD
-## La del doble tamborazo: saltada a último momento, lo deja abierto (sapo.gd).
-var llave := false
 ## La araña ya desvió la caída que la hizo: a ella no le pega.
 var perdona := false
 
@@ -80,8 +78,6 @@ func _buscar() -> void:
 	var lejos := arana.global_position.distance_to(global_position)
 	if radio - ANCHO / 2.0 > lejos:
 		_paso = true
-		if autor is Sapo and not arana.pegada and not _tapada(arana) and Respuesta.acierta(arana, Respuesta.Cual.SALTAR, Vector3.ZERO, 0.0, 0.0):
-			(autor as Sapo).al_ser_saltada(self, arana)
 	elif radio + ANCHO / 2.0 >= lejos and (arana.pegada or not arana.en_aire) and not _tapada(arana):
 		_paso = true
 		var golpe := Golpe.new(dano, fuerza, autor)

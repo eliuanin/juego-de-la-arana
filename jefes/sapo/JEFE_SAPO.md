@@ -36,26 +36,27 @@ Cuándo pega cada ataque lo decide `juego/jefes/sapo/sapo.gd`; las animaciones s
 
 En los dos golpes los pies no se mueven. La panza que tiembla, los papeles que se atrasan y la muñeca floja no se animan a mano: los calcula `carne()` en `movimientos.py`, en todo lo que no es bucle. Las poses clave se unen sin frenar en cada una (`_curva`). Los gestos chicos (parpadeo, mirarla, acomodarse) los suma `modelo_sapo.gd` encima.
 
-## La pelea nueva (v1.40)
+## La pelea nueva (v1.40, más difícil en la v1.61)
 Pelea con frases de cuatro golpes que caen parejos sobre un pulso (`FRASES` y `FRASES_LLUVIA` en `sapo.gd`). El pulso sale de la música, que va a 66: 1,36 s tranquilo y 0,91 s con lluvia. Con sonido, los golpes además caen a compás de la música (`_a_compas`, `_marcar_golpe`). Al terminar la frase descansa 1,8 s (1,26 enojado).
 
 Cada golpe avisa medio pulso antes, con un sonido y un color que son siempre los mismos:
 
 | Golpe | Suena | Se ve | Qué hace | Se contesta |
 |---|---|---|---|---|
-| `seco` | un toque de madera (`sapo_seco`) | celeste | manotazo de cerca, ola derecha de lejos | F, o correrse |
+| `seco` | un toque de madera (`sapo_seco`) | celeste | manotazo de cerca, ola derecha de lejos | F. No se salta (v1.61) |
 | `grave` | un golpe hondo (`sapo_grave`) | ámbar | onda redonda chica, 12 | F, o saltar |
-| `doble` | dos golpes hondos | ámbar, onda más alta y roja | onda redonda grande, 18 | F, o saltar: es la llave de la primera fase |
-| `lengua` | croa y se calla | rosa en la boca | la lengua | F (queda bobo), o dash al costado: es la llave de la segunda |
+| `doble` | dos golpes hondos | ámbar, onda más alta y roja | onda redonda grande, 18 | F, o saltar |
+| `lengua` | croa y se calla | rosa en la boca | la lengua | F (queda bobo), o dash al costado |
 | `silencio` | nada | levanta la mano y no la baja | no pega | nada: el que se apura, falla |
 
-- **Todo se desvía con F**, también la caída del salto. Pero desviar solo lo deja al borde de perder la postura (le tiembla la panza); se la rompe la llave contestada a último momento (`al_ser_esquivado`). Si no estaba al borde, queda abierto 1,7 s (2,4 con la lengua pegada) sin remate. Saltar justo un grave gasta postura igual que un desvío; esquivar la lengua en la primera fase, también.
-- Al borde, las frases con la llave salen tres veces más seguido (`LLAVE_PESA`). Después de ocho desvíos sin contestar de otra manera, la frase que sigue trae dos graves (`REPITE_F`).
-- **Con lluvia** el tercer golpe de la frase es siempre el silencio, y la lengua esquivada con un dash al costado se le pega al piso mojado. El redoble y los dos saltos van aparte, con su ritmo.
+- **Todo se desvía con F**, también la caída del salto. Pierde la postura SOLO con seis desvíos seguidos (v1.61, pedido de DrSaper): saltar, esquivar o salir de abajo no suma ni lo deja bobo. Seguidos quiere decir que si le entra un golpe del sapo, o lo frena a medias, la cuenta vuelve a cero (`_le_entro`); el tiempo no la baja. Con cinco le tiembla la panza (`al_borde`). Cada golpe del redoble cuenta uno.
+- **La ola celeste** (`onda_recta.gd`, v1.61): 3,6 de alto (el salto sube 2,4) y se abre de 6,8 a 13 de ancho a medida que avanza. El arranque del dash no salva de ella (`Golpe.pasa_el_dash`). Lo otro que sirve es quedar atrás de una piedra o un farol, o irse lejos con la telaraña. El manotazo, que también es celeste, llega a la misma altura; de ese se sale con el dash para atrás.
+- **Al escupirla** (v1.61): la tira hasta a 25 (antes, 11), no queda mareado, y a los 0,6 s se agacha para saltarle encima (`ESCUPE_*`, `_donde_escupirla`).
+- **Con lluvia** el tercer golpe de la frase es siempre el silencio. El redoble y los dos saltos van aparte, con su ritmo.
 - Cada golpe se decide al empezarlo (`_resolver`): el seco es manotazo u ola según la distancia, y si la araña se fue al costado pasa a grave, que es redondo. La lengua que no llega pasa a seco.
 - **Costado de piedra:** el corte entra a la mitad, suena a piedra (`sapo_piedra`), saltan esquirlas grises, el sapo ni se mueve y la araña sale para atrás. Del lado de carne, en cambio, destella entero.
 - **Inflado:** se pone colorado, lo rodea una burbuja roja que late (`burbuja.gdshader`) y se va aclarando cuando está por desinflarse.
-- **Lengua desviada con F** (v1.45, pedido de DrSaper): en las dos fases queda bobo 2 s, mareado y con la lengua tirada sobre el tambor (`BOBO`, `_quedar_bobo`). Se le puede pegar, pero no clavarle la katana. Corta la frase. No le rompe la postura: con lluvia, esquivarla sigue rindiendo más (2,4 s, y remate si estaba al borde).
+- **Lengua desviada con F** (v1.45, pedido de DrSaper): en las dos fases queda bobo 2 s, mareado y con la lengua tirada sobre el tambor (`BOBO`, `_quedar_bobo`). Se le puede pegar, pero no clavarle la katana. Corta la frase. Cuenta como un desvío más: si es el sexto, pierde la postura entera.
 - **Sin carteles** (v1.45, pedido de DrSaper: se tiene que entender viendo el juego). Adentro de la panza, la llaga late fuerte y se oye como un corazón.
 - Prueba: `pruebas/probar_frases_sapo.gd`.
 

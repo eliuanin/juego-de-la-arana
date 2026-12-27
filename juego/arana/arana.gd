@@ -79,6 +79,8 @@ const HILO_TRABADO := 0.12
 const HILO_ROZANDO := 0.35
 const AVANCE_MINIMO := 0.3
 const GRAVEDAD := 26.0
+## Cuánto pierde de envión por segundo en el aire, si nadie la empuja.
+const FRENO_AIRE := 9.0
 ## Cuánto queda sin poder hacer nada después de un golpe de lleno.
 const ATURDIDA := 0.5
 ## Con la katana levantada camina a esta parte de su velocidad.
@@ -956,7 +958,7 @@ func tiene_dash_aire() -> bool:
 func _defender(golpe: Golpe) -> Golpe.Resultado:
 	if agarrada or _lanzada:
 		return Golpe.Resultado.IGNORADO
-	if salto.a_salvo() and golpe.desviable:
+	if salto.a_salvo() and golpe.desviable and not golpe.pasa_el_dash:
 		return Golpe.Resultado.IGNORADO
 	return desvio.defender(golpe)
 
@@ -1358,7 +1360,7 @@ func _volar(delta: float, meta: Vector3) -> void:
 			var hacia := meta.normalized() * rapidez if meta.length() > 0.1 else plano
 			plano = plano.move_toward(hacia, (FRENO_ENVION if meta.dot(plano) < 0.0 else CONTROL_ENVION) * delta)
 		else:
-			plano = plano.move_toward(meta * (SaltoArana.AVANCE if _saltando else 1.0), 9.0 * delta)
+			plano = plano.move_toward(meta * (SaltoArana.AVANCE if _saltando else 1.0), FRENO_AIRE * delta)
 		velocity = Vector3(plano.x, velocity.y - (SaltoArana.GRAVEDAD if _saltando else GRAVEDAD) * delta, plano.z)
 
 
