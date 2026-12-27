@@ -15,7 +15,7 @@
 [ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_gekko_rota.glb" id="gekko_rota"]
 [ext_resource type="PackedScene" path="res://arana/arana.tscn" id="arana"]
 [ext_resource type="Script" path="res://arana/camara_arana.gd" id="camara"]
-[ext_resource type="Script" path="res://terrarios/circulo.gd" id="circulo"]
+[ext_resource type="Script" path="res://terrarios/boca.gd" id="boca"]
 [ext_resource type="Script" path="res://sonido/ambiente.gd" id="ambiente"]
 [ext_resource type="Shader" path="res://terrarios/vineta.gdshader" id="vineta"]
 
@@ -132,12 +132,18 @@ terrario = NodePath("../Terrario")
 giro_inicial = 0.0
 altura_inicial = 12.0
 
-[node name="Salida" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 18.4)
-script = ExtResource("circulo")
+[node name="Salida" type="Node3D" parent="." node_paths=PackedStringArray("arana", "camara", "estorba")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 21.7)
+script = ExtResource("boca")
+arana = NodePath("../Arana")
+camara = NodePath("../CamaraArana")
+estorba = NodePath("../Terrario/Modelo/Tunel")
 destino = "res://terrarios/casa.tscn"
-texto = "Volver al terrario"
-color = Color(0.3, 0.9, 1, 1)
+viene_de = "Casa"
+largo = 1.3
+sale_hasta = 12.0
+mira_entrar = Array[Vector3]([Vector3(2.8, 3, 9.5), Vector3(0, 1.4, 0)])
+mira_salir = Array[Vector3]([Vector3(5, 2.6, 8.5), Vector3(0, 1.3, 2)])
 
 [node name="Ambiente" type="Node" parent="."]
 script = ExtResource("ambiente")

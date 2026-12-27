@@ -794,6 +794,26 @@ func colocar(lugar: Vector3) -> void:
 	patas.apoyar()
 
 
+## Una escena la lleva caminando hasta ese lugar, sin chocar con nada (con su _physics_process apagado). rumbo es hacia
+## dónde mira; ladeo y agache, cómo pone el cuerpo.
+func caminar_a(delta: float, lugar: Vector3, rumbo: float, ladeo := 0.0, agache := 0.0) -> void:
+	var paso := lugar - global_position
+	velocity = Vector3(paso.x, 0, paso.z) / delta
+	global_position = Vector3(lugar.x, global_position.y, lugar.z)
+	rotation.y = lerp_angle(rotation.y, rumbo, 1.0 - exp(-giro * delta))
+	position.y = lerpf(position.y, patas.altura_del_suelo(), 1.0 - exp(-12.0 * delta))
+	patas.en_aire = false
+	patas.pegada = false
+	patas.perfilar(ladeo, 0.0, agache)
+	katana.bloqueada = true
+	katana.actualizar(delta)
+	patas.cola_alta = katana.cola()
+	patas.cola_al_costado = katana.coletazo()
+	patas.actualizar(delta, velocity, katana.pose(), katana.torso())
+	katana.despues_de_mover(patas.katana_en_mundo)
+	moscas.despues_de_mover(patas.mano_en_mundo)
+
+
 ## Termina cualquier salto, telaraña o dash del aire, y le devuelve el dash.
 func _reiniciar_vuelo() -> void:
 	_enganchada = false

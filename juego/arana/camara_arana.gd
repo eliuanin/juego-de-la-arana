@@ -122,6 +122,7 @@ var _toma_lleva := 0.0
 var _toma_desde: Transform3D
 var _filmando := false      # la toma la mueve otro, con filmar()
 var _toma_vuelve := TOMA_VUELVE
+var _filma_entra := FILMA_ENTRA
 var _sacudon := 0.0
 var _mira := Control.new()
 var _sin_tocar := 0.0
@@ -309,7 +310,8 @@ func _mirar_presentado() -> void:
 
 
 ## Otro maneja la cámara: la llama en cada cuadro con el lugar y cuánto se cierra (0 es lo normal). Va hasta ahí de a poco.
-func filmar(desde: Transform3D, cierra: float) -> void:
+func filmar(desde: Transform3D, cierra: float, tarda := FILMA_ENTRA) -> void:
+	_filma_entra = tarda
 	if not _filmando:
 		_filmando = true
 		if not siguiendo:
@@ -336,7 +338,7 @@ func dejar_de_filmar(tarda: float) -> void:
 
 func _pasar_toma(delta: float) -> void:
 	if _filmando:
-		_toma = move_toward(_toma, 1.0, delta / FILMA_ENTRA)
+		_toma = move_toward(_toma, 1.0, delta / _filma_entra)
 		return
 	if _presentado and not is_instance_valid(_presentado):
 		presentar(null)
