@@ -660,6 +660,7 @@ func _animar() -> void:
 			_cortando = true
 			var extra := _multiplicador()
 			var nuevo := Golpe.new(g.dano * extra, g.fuerza * sqrt(extra), arana)
+			nuevo.corta = golpe == AGUIJON or golpe in RAFAGA
 			if golpe == AGUIJON:
 				nuevo.veneno = VENENO
 				filo.veneno = true

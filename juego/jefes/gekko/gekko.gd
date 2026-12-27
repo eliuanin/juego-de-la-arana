@@ -838,6 +838,9 @@ func _defender(golpe: Golpe) -> Golpe.Resultado:
 
 
 func _al_golpear(golpe: Golpe) -> void:
+	if golpe.corta and vida.actual > 0.0 and estado in ["ataque", "acerca"]:
+		_cortar_ataque.call_deferred()
+		return
 	if vida.actual <= 0.0 or estado == "rota" or golpe.de_lejos:
 		return
 	_cadena = _cadena + 1 if _reloj - _ultimo_corte < CADENA_RATO else 1
@@ -856,6 +859,13 @@ func _al_golpear(golpe: Golpe) -> void:
 	if _cadena > TURNO and se_mueve and golpe.autor is Arana:
 		_cadena = 0
 		_trepar.call_deferred()
+
+
+## Le entró un cargado especial en medio de un ataque, o corriendo a hacerlo: lo suelta y queda mareado; trepado, además se cae.
+func _cortar_ataque() -> void:
+	if estado in ["ataque", "acerca"]:
+		get_tree().call_group("camara_accion", "sacudir", 0.25)
+		derribar(Golpe.CORTA_DURA)
 
 
 func _caer() -> void:

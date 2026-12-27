@@ -24,6 +24,10 @@ var duro := false
 var clava := false
 ## Daño que sigue entrando de a poco después del golpe, en total (el aguijón cargado del escorpión).
 var veneno := 0.0
+## Un cargado especial de la araña (aguijón, coletazo, ráfaga, farolazo): si le entra a un jefe en medio de un ataque, se lo
+## corta, y queda sin hacer nada este rato. No alcanza para el remate en el lomo. Cada jefe lo hace en su _cortar_ataque().
+var corta := false
+const CORTA_DURA := 1.1
 var resultado := Resultado.RECIBIDO
 ## Qué sonido hace si entra, y si lo desvían (ver sonido/sonidos.gd). El primero lo pone la vida que lo recibe.
 var suena := "golpe_carne"
