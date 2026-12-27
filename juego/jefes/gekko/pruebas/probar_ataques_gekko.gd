@@ -54,7 +54,7 @@ func _hacer(cual: String, con: String, lejos := 6.0, variante := "") -> Dictiona
 	arana.vida.golpeada.connect(func(g: Golpe) -> void: cuenta["fuego" if g.de_lejos else "dano"] += g.dano)
 	arana.colocar(Vector3(0, 0, 2))
 	if cual in ["pendulo", "pesca"]:
-		gekko._poner(gekko.sobre(Vector3(3, 0, -3), Vector3.DOWN), Vector3.DOWN, Vector3.BACK)
+		gekko._poner(gekko.sobre(Vector3(3, 0, -3) if lejos <= 6.0 else Vector3(0, 0, 2 - lejos), Vector3.DOWN), Vector3.DOWN, Vector3.BACK)
 	elif cual in ["salto", "chasquidos"]:
 		gekko._poner(gekko.sobre(Vector3(0, 8, -19), Vector3.BACK), Vector3.BACK, Vector3.DOWN)
 	else:
@@ -109,7 +109,12 @@ func _probar() -> void:
 	_ver("la barrida al ras se salta, y vale", c.bien == 2 and c.dano == 0.0, c)
 	_ver("  la segunda vuelta deja un anillo de fuego, y saltando ahí no quema", c.manchas > 10 and c.fuego == 0.0, c)
 	c = await _hacer("barrida", "F", 6.0, "ras")
-	_ver("y con F no se frena", c.F == 0 and c.dano >= 30.0, c)
+	_ver("y las dos vueltas al ras se desvían", c.F == 2 and c.dano == 0.0, c)
+	_ver("  y desviada la segunda no queda fuego", c.fuego == 0.0, c)
+	c = await _hacer("barrida", "F", 6.0, "media")
+	_ver("también si la segunda viene alta", c.F == 2 and c.dano == 0.0, c)
+	c = await _hacer("embestida", "F", 12.0)
+	_ver("la embestida es roja: con F no se frena", c.F == 0 and c.dano >= 24.0, c)
 	c = await _hacer("barrida", "salta", 6.0, "media")
 	_ver("la vuelta a media altura se desvía", c.F == 1 and c.bien == 1 and c.dano == 0.0, c)
 	_ver("  y desviada apaga el reguero", get_nodes_in_group("fuego_piso").all(func(f: FuegoPiso) -> bool: return f._t >= FuegoPiso.DURA - FuegoPiso.SE_APAGA), c)
@@ -127,6 +132,9 @@ func _probar() -> void:
 	_ver("la pesca le pega dos veces", c.dano >= 40.0, c)
 	c = await _hacer("pesca", "F")
 	_ver("desviarle la pesca lo baja y lo deja abierto", c.F == 1 and c.dano == 0.0 and gekko.estado == "abierto", [c, gekko.estado])
+	for cual: String in ["pendulo", "pesca"]:
+		c = await _hacer(cual, "", 19.0)
+		_ver("de lejos, desde el techo, el farol del %s no llega" % cual, c.dano <= 14.0, c)
 	c = await _hacer("salto", "")
 	_ver("el salto le pega", c.dano >= 20.0, c)
 	c = await _hacer("salto", "F")

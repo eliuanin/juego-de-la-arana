@@ -24,9 +24,14 @@ const ENERGIA := 1.5
 const ALCANCE := 14.0
 const PAPEL := Color(1.25, 1.1, 0.85)
 const FURIA := Color(1.9, 0.75, 0.32)
+## Cuando lo que viene no se desvía, el papel y la luz se ponen rojos.
+const PELIGRO := Color(2.0, 0.16, 0.10)
+const LUZ_PELIGRO := Color("ff3a22")
 
 ## De 0 a 1: cuánto creció la llama. Es el aviso de que viene un golpe con el farol.
 var llama := 0.0
+## De 0 a 1: cuánto se puso rojo.
+var peligro := 0.0
 var prendido := true
 ## Dónde está el nudo de arriba del farol, en el mundo.
 var lugar := Vector3.ZERO
@@ -45,6 +50,7 @@ var _farol: int
 var _papel := StandardMaterial3D.new()
 var _luz := OmniLight3D.new()
 var _brillo := 0.0
+var _rojo := 0.0
 var _t := 0.0
 
 
@@ -128,8 +134,11 @@ func pasar(delta: float) -> void:
 	_posar()
 	cadena.pasar(delta, nace(), lugar)
 	_brillo = lerpf(_brillo, llama if prendido else -1.0, 1.0 - exp(-16.0 * delta))
+	_rojo = lerpf(_rojo, peligro, 1.0 - exp(-14.0 * delta))
 	var titila := 1.0 + 0.05 * sin(_t * 13.0) + 0.04 * sin(_t * 21.7 + 1.0)
 	_papel.albedo_color = PAPEL.lerp(FURIA, maxf(_brillo, 0.0)) if _brillo >= 0.0 else PAPEL.lerp(Color(0.32, 0.29, 0.30), -_brillo)
+	_papel.albedo_color = _papel.albedo_color.lerp(PELIGRO, _rojo)
+	_luz.light_color = LUZ.lerp(LUZ_PELIGRO, _rojo)
 	_luz.global_position = centro()
 	_luz.light_energy = ENERGIA * maxf(1.0 + _brillo * (1.1 if _brillo > 0.0 else 1.0), 0.0) * titila
 	_luz.omni_range = ALCANCE * (1.0 + 0.25 * maxf(_brillo, 0.0))

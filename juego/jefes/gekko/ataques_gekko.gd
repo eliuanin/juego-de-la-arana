@@ -15,10 +15,10 @@ const PISO := {
 		"golpes": [[0.50, "boca", 10.0, false, CHICO], [1.05, "boca", 10.0, false, CHICO], [2.0, "farol", 20.0, false, FUERTE]],
 		"avances": [[0.36, 0.50, 3.4], [0.92, 1.05, 3.0]],
 	},
-	# Gira entero con el farol al ras: se salta. La vuelta a veces viene a media altura, y esa se desvía.
+	# Gira entero con el farol al ras: se desvía o se salta. La vuelta a veces viene a media altura, y esa solo se desvía.
 	"barrida": {
 		"dura": 2.5,
-		"golpes": [[0.87, "soga", 16.0, true, FUERTE], [1.77, "soga", 16.0, true, FUERTE]],
+		"golpes": [[0.87, "soga", 16.0, false, FUERTE], [1.77, "soga", 16.0, false, FUERTE]],
 		"giros": [[0.20, 0.70, -0.55], [0.72, 1.02, TAU + 0.55], [1.20, 1.60, 0.55], [1.62, 1.92, -TAU - 0.55]],
 		"avances": [],
 		"gira_hasta": 0.2,
@@ -29,6 +29,7 @@ const PISO := {
 		"golpes": [[1.0, "cuerpo", 24.0, true, FUERTE]],
 		"avances": [[0.83, 1.17, 15.0]],
 		"derecho": true,
+		"lento": [0.28, 0.74, 0.5],  # se menea agazapado, sin apuro: es el aviso
 		"gira_hasta": 0.70,
 	},
 }
@@ -40,10 +41,16 @@ const ELIGE := {
 	"embestida": {"peso": 3.0, "desde": 6.5, "hasta": 17.0},
 }
 
+## Hasta dónde llega el farol desde el techo, medido en el piso desde abajo de él: en la pesca, y el medio del péndulo. Más
+## lejos no la alcanza: pega donde llega.
+const PESCA_LLEGA := 6.0
+const PENDULO_LLEGA := 4.5
+## Mientras pega se le acerca a esta parte de lo que trepa: alejándose se sale del alcance.
+const TECHO_APURO := 0.3
 ## El péndulo: entre cada par de tiempos cruza de una punta a la otra, y por el medio pasa sobre la araña. Cada vez más rápido.
 const PENDULO := [0.75, 1.65, 2.40, 2.95]
 const PENDULO_DANO := 14.0
-const PENDULO_LEJOS := 8.5
+const PENDULO_LEJOS := 6.5
 const PENDULO_DURA := 3.5
 ## La pesca: el farol se le pone arriba, la sigue, y cae. Cuándo cae cada vez, cuánto tarda en caer y cuánto queda clavado.
 const PESCA := [1.05, 2.45]
