@@ -48,10 +48,19 @@ static func poner_garras(si: bool) -> void:
 	_poner("garras", si)
 
 
+## El farol del gekko.
+static func farol_puesto() -> bool:
+	return vencido("gekko") and _leer().get_value("puesto", "farol", false)
+
+
+static func poner_farol(si: bool) -> void:
+	_poner("farol", si)
+
+
 ## Se lleva una prenda por vez: ponerse una saca las otras.
 static func _poner(prenda: String, si: bool) -> void:
 	if si:
-		for otra: String in ["sombrero", "tambor", "garras"]:
+		for otra: String in ["sombrero", "tambor", "garras", "farol"]:
 			_leer().set_value("puesto", otra, false)
 	_leer().set_value("puesto", prenda, si)
 	_leer().save(archivo)

@@ -82,6 +82,8 @@ const PINTADOS := {
 	"techo_guardia": ["gekko/techo", "ffffff", 0.0],
 	"bandera_guardia": ["gekko/bandera", "ffffff", 1.6],
 	"yeso": ["gekko/yeso", "ffffff", 0.0],
+	"carne_gekko": ["", "a83a45", 1.6],
+	"hueso_cortado": ["", "e6dcc0", 0.0],
 	"azul_guardia": ["", "2f3c63", 1.8],
 	"carne_madera": ["", "d8b07a", 0.0],
 	"papel_viejo": ["", "c2b592", 0.0],

@@ -16,6 +16,7 @@ nombre = "Yamori, el Último Centinela"
 nombre_propio = true
 barra = 0
 trofeo = "gekko"
+premio = "Su farol y su cola te esperan en tu terrario"
 afuera_desde = Vector3(34, 13, 66)
 afuera_mira = Vector3(0, 14, 0)
 

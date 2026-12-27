@@ -45,6 +45,8 @@ var sombrero: SombreroArana
 var tambor: TamborArana
 ## Las garras fantasma de la mantis, si las lleva en la espalda. Tampoco van con las otras dos.
 var garras: GarrasArana
+## El farol del gekko, si lo lleva colgado de una caña en el lomo. Va solo, como las otras tres.
+var farol: FarolArana
 
 ## Frenar y doblar cortan más rápido que arrancar: así al soltar la tecla se queda donde uno quiere.
 const FRENADO := 70.0
@@ -249,6 +251,7 @@ func _ready() -> void:
 		llevar_sombrero(Progreso.sombrero_puesto())
 		llevar_tambor(Progreso.tambor_puesto())
 		llevar_garras(Progreso.garras_puestas())
+		llevar_farol(Progreso.farol_puesto())
 	vida.suena = "golpe_arana"
 	vida.golpeada.connect(_al_golpear)
 	vida.agotada.connect(func() -> void: Sonidos.tocar(self, "muerte_arana"))
@@ -672,17 +675,30 @@ func llevar_garras(si: bool) -> void:
 		katana.con_garras = true
 
 
+## Se cuelga o se saca el farol del gekko. Con él, el ataque cargado se puede volver farolazo.
+func llevar_farol(si: bool) -> void:
+	if si == (farol != null):
+		return
+	_dejar_prenda()
+	if si:
+		farol = FarolArana.poner(patas.esqueleto)
+		farol.arana = self
+		katana.con_farol = true
+
+
 ## Se saca lo que lleve puesto: va una sola prenda por vez.
 func _dejar_prenda() -> void:
-	for prenda: Node in [sombrero, tambor, garras]:
+	for prenda: Node in [sombrero, tambor, garras, farol]:
 		if prenda:
 			prenda.queue_free()
 	sombrero = null
 	tambor = null
 	garras = null
+	farol = null
 	katana.venenosa = false
 	katana.con_tambor = false
 	katana.con_garras = false
+	katana.con_farol = false
 
 
 ## Dónde queda en el mundo cada prenda puesta, la tenga o no.
@@ -696,6 +712,10 @@ func lugar_tambor() -> Transform3D:
 
 func lugar_garras() -> Transform3D:
 	return _lugar_puesto("cuerpo", GarrasArana.lugar())
+
+
+func lugar_farol() -> Transform3D:
+	return _lugar_puesto("abdomen", FarolArana.lugar())
 
 
 ## Lleva un lugar del modelo en descanso a donde está ahora ese hueso.

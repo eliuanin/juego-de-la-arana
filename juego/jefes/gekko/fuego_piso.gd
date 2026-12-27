@@ -10,11 +10,13 @@ const DANO := 5.0
 const CADA := 1.0
 const EMPIEZA := 0.45
 const MAXIMO := 4
+const LUZ := 0.75
 
 static var _todos: Array[FuegoPiso] = []
 
 var _t := 0.0
 var _quemo := 0.0
+var _brilla := LUZ
 var _llamas := CPUParticles3D.new()
 var _luz := OmniLight3D.new()
 
@@ -80,13 +82,17 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_t += delta
 	_quemo -= delta
-	_luz.light_energy = (0.75 + 0.12 * sin(_t * 17.0)) * clampf((DURA - _t) / SE_APAGA, 0.0, 1.0)
+	_luz.light_energy = _brilla * (1.0 + 0.16 * sin(_t * 17.0)) * clampf((DURA - _t) / SE_APAGA, 0.0, 1.0)
 	_llamas.emitting = _t < DURA - SE_APAGA
 	if _t >= DURA:
 		queue_free()
 		return
 	if _t < EMPIEZA or _t > DURA - SE_APAGA * 0.5 or _quemo > 0.0:
 		return
+	_quemar()
+
+
+func _quemar() -> void:
 	var arana := get_tree().get_first_node_in_group("aranas") as Arana
 	if not arana or arana.vida.actual <= 0.0 or arana.agarrada or arana.salto.esquivando():
 		return
