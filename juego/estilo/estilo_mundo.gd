@@ -69,19 +69,19 @@ const PINTADOS := {
 	"seda": ["", "e9e2d6", 1.4],
 	"seda_vieja": ["", "c2b7a6", 2.0],
 	"seda_piso": ["", "8f8697", 0.0],
-	# el puesto de guardia del gecko, y la entrada de la casa donde está su pecera
+	# el puesto de guardia del gekko, y la entrada de la casa donde está su pecera
 	"viga_guardia": ["tabla", "6b4a40", 2.0],
 	"tabla_guardia": ["tabla", "8a6252", 1.6],
 	"reja_guardia": ["", "4a2c26", 1.2],
 	"reja_fina": ["", "4a2c26", 0.0],
 	"tranca": ["tabla", "c08a5c", 2.6],
 	"hierro_guardia": ["", "39394a", 1.6],
-	"papel_guardia": ["gecko/papel", "ffffff", 0.0],
-	"noches": ["gecko/noches", "ffffff", 0.0],
-	"placas": ["gecko/placas", "ffffff", 0.0],
-	"techo_guardia": ["gecko/techo", "ffffff", 0.0],
-	"bandera_guardia": ["gecko/bandera", "ffffff", 1.6],
-	"yeso": ["gecko/yeso", "ffffff", 0.0],
+	"papel_guardia": ["gekko/papel", "ffffff", 0.0],
+	"noches": ["gekko/noches", "ffffff", 0.0],
+	"placas": ["gekko/placas", "ffffff", 0.0],
+	"techo_guardia": ["gekko/techo", "ffffff", 0.0],
+	"bandera_guardia": ["gekko/bandera", "ffffff", 1.6],
+	"yeso": ["gekko/yeso", "ffffff", 0.0],
 	"azul_guardia": ["", "2f3c63", 1.8],
 	"carne_madera": ["", "d8b07a", 0.0],
 	"papel_viejo": ["", "c2b592", 0.0],
@@ -139,7 +139,7 @@ const TALLADOS := {
 ## Lo que brilla solo o no recibe luz.
 const PLANOS := {"negro": "06050a", "foco": "fff0b0", "brasa": "ff8a2b", "lumbre": "ffc65c", "pantalla": "9fc7a8", "papel": "d6d3bd"}
 ## Lo mismo, con dibujo.
-const PLANOS_PINTADOS := {"vidrio_puerta": "gecko/vidrio_puerta"}
+const PLANOS_PINTADOS := {"vidrio_puerta": "gekko/vidrio_puerta"}
 const CASCADA := preload("res://terrarios/sapo/cascada.gdshader")
 const VIDRIO := preload("res://terrarios/vidrio.gdshader")
 const AGUA := preload("res://terrarios/escorpion/agua_plato.gdshader")
@@ -275,7 +275,7 @@ static func _hacer(nombre: String) -> Material:
 		return m
 	m.shader = MUNDO
 	_iluminar(m)
-	if nombre.begins_with("casa_"):  # la casa del gecko: su piso está mucho más abajo que la pecera
+	if nombre.begins_with("casa_"):  # la casa del gekko: su piso está mucho más abajo que la pecera
 		m.set_shader_parameter("suelo", -38.0)
 	var grosor := 0.0
 	if PINTADOS.has(nombre):
