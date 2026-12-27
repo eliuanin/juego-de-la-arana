@@ -112,6 +112,8 @@ const RETUMBO := 7
 const RAFAGA := [8, 9, 10, 11]
 const FAROLAZO := 12
 const MANO := Vector3(0.14, 0.66, 1.06)
+## Cuánto más grande que en el modelo se ve la katana, agrandada desde la empuñadura. Lo que corta crece igual.
+const ESCALA := 1.15
 const HOJA := Vector3(0.50, 0.86, 0.12)
 const FILO := Vector3(0.86, -0.50, 0.0)
 ## Desde qué momento de la vuelta se puede encadenar el golpe siguiente.
@@ -589,6 +591,11 @@ func _multiplicador() -> float:
 	return 1.0
 
 
+## Estira la malla de la katana alrededor de la mano (ver ESCALA). Las manos no se mueven.
+static func agrandada() -> Transform3D:
+	return Transform3D(Basis.from_scale(Vector3.ONE * ESCALA), MANO * (1.0 - ESCALA))
+
+
 ## Cómo se movió la katana respecto de su lugar de descanso.
 func pose() -> Transform3D:
 	var b := Basis(Vector3.RIGHT, -inclinacion) * Basis(_giro)
@@ -612,7 +619,7 @@ func _lanza() -> float:
 func despues_de_mover(katana: Transform3D) -> void:
 	var hoja := HOJA.normalized()
 	_medio = katana * (MANO + hoja * 1.0)
-	filo.mover(katana * (MANO + hoja * 0.40), katana * (MANO + hoja * (1.82 + _lanza())))
+	filo.mover(katana * (MANO + hoja * (0.40 * ESCALA)), katana * (MANO + hoja * (1.82 * ESCALA + _lanza())))
 
 
 func _empezar(n: int) -> void:
