@@ -54,8 +54,19 @@ static func es_vidrio(cuerpo: Node) -> bool:
 	return false
 
 
+## Un jefe o el muñeco. Algunas rocas también están en su capa, pero además en la del escenario.
+static func es_enemigo(cuerpo: Object) -> bool:
+	return cuerpo is CollisionObject3D and cuerpo.collision_layer & 9 == 8
+
+
 ## Punto del interior al que apunta una línea, aunque la cámara esté del otro lado del vidrio.
 func punto_apuntado(desde: Vector3, dir: Vector3) -> Vector3:
+	return apuntado(desde, dir).position
+
+
+## Lo mismo, y además a qué le da ("collider"; null si no le da a nada). Un enemigo que quedó del lado de la cámara,
+## atrás de la araña, no cuenta: se apunta a lo que ella tiene adelante.
+func apuntado(desde: Vector3, dir: Vector3) -> Dictionary:
 	var o := desde - global_position
 	var entra := 0.0
 	var sale := INF
@@ -68,10 +79,11 @@ func punto_apuntado(desde: Vector3, dir: Vector3) -> Vector3:
 		sale = minf(sale, maxf(a, b))
 	if sale <= entra:  # apunta afuera del terrario: el lugar más cercano
 		var p := o + dir * maxf(entra, 0.0)
-		return global_position + p.clamp(INTERIOR.position, INTERIOR.end)
+		return {"position": global_position + p.clamp(INTERIOR.position, INTERIOR.end), "collider": null}
 	var q := PhysicsRayQueryParameters3D.create(desde + dir * (entra + 0.02), desde + dir * (sale + 0.2), 1 | 8)
 	var arana := get_tree().get_first_node_in_group("aranas") as Node3D
 	var hasta_arana := (arana.global_position - desde).dot(dir) if arana else 0.0
+	var adelante := Vector3(dir.x, 0, dir.z).normalized()
 	var saltear: Array[RID] = []
 	for i in 8:
 		var r := get_world_3d().direct_space_state.intersect_ray(q)
@@ -80,11 +92,15 @@ func punto_apuntado(desde: Vector3, dir: Vector3) -> Vector3:
 		# lo escondido que quedó entre la cámara y la araña no se ve: se apunta a lo que hay detrás.
 		# Mirando para abajo, lo mismo con todo lo escondido y con lo que la araña tiene encima: al piso.
 		var pasa: bool = escondida(r.collider) and (dir.y < 0.0 or (r.position - desde).dot(dir) <= hasta_arana)
+		if arana and es_enemigo(r.collider):
+			# si ella está encima de él, o él colgado encima de ella, se le tira igual
+			pasa = (r.position - arana.global_position).dot(adelante) < 0.0 and r.collider.global_position.y < arana.global_position.y + 3.0 \
+					and (dir.y > 0.0 or (r.position - desde).dot(dir) <= hasta_arana)
 		if not pasa and not (dir.y < 0.0 and arana and _le_da_de_abajo(arana, r)):
-			return r.position
+			return r
 		saltear.append(r.rid)
 		q.exclude = saltear
-	return desde + dir * sale
+	return {"position": desde + dir * sale, "collider": null}
 
 
 ## Si la cámara ve esa pieza desde arriba pero la araña está debajo: su telaraña pegaría en la cara de abajo.

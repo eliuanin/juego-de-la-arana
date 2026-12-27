@@ -22,6 +22,9 @@ const TAMANO_ENEMIGO := 0.75
 ## De dónde sale, en ejes de la araña.
 const BOCA := Vector3(0, 0.95, 0.95)
 const ALCANCE := 45.0
+## A qué se puede pegar: a todo, o solo al escenario (los enemigos del medio no la frenan).
+const A_TODO := 1 | 8
+const AL_ESCENARIO := 1
 
 class Hilo:
 	var fin: Vector3
@@ -60,27 +63,37 @@ func _ready() -> void:
 
 
 ## Si una telaraña tirada ahora hacia ese punto engancharía en algo (sin tirarla).
-func llega(destino: Vector3) -> bool:
+func llega(destino: Vector3, capas := A_TODO) -> bool:
+	return not _hasta(destino, capas).is_empty()
+
+
+## Contra qué da, saliendo de la boca hacia ese punto.
+func _hasta(destino: Vector3, capas: int) -> Dictionary:
 	var boca := _boca()
-	var q := PhysicsRayQueryParameters3D.create(boca, boca + (destino - boca).normalized() * ALCANCE, 1 | 8)
-	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	var dir := (destino - boca).normalized()
+	var espacio := get_world_3d().direct_space_state
+	if capas & 8:  # muy pegada a un jefe grande, la boca puede quedar adentro de él: se le pega ahí mismo
+		var q := PhysicsRayQueryParameters3D.create(boca, destino, 8)
+		q.hit_from_inside = true
+		var adentro := espacio.intersect_ray(q)
+		if adentro and adentro.normal == Vector3.ZERO and Terrario.es_enemigo(adentro.collider):
+			adentro.normal = -dir
+			return adentro
+	return espacio.intersect_ray(PhysicsRayQueryParameters3D.create(boca, boca + dir * ALCANCE, capas))
 
 
 ## Tira hacia un punto del mundo. Devuelve si salió.
-func tirar(destino: Vector3) -> bool:
+func tirar(destino: Vector3, capas := A_TODO) -> bool:
 	if _espera > 0.0:
 		return false
-	var boca := _boca()
-	var dir := (destino - boca).normalized()
-	var q := PhysicsRayQueryParameters3D.create(boca, boca + dir * ALCANCE, 1 | 8)
-	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	var r := _hasta(destino, capas)
 	if not r:
 		return false
 	var h := Hilo.new()
 	h.fin = r.position
 	h.normal = r.normal
 	h.contra = r.collider
-	h.origen = boca
+	h.origen = _boca()
 	_hilos.append(h)
 	_espera = ESPERA
 	Sonidos.tocar(self, "tela_tira")
