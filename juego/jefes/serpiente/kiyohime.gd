@@ -14,7 +14,8 @@ extends CharacterBody3D
 signal se_presento
 
 const CAPA := 8
-## La presentación: duerme con la cabeza sobre la campana, la levanta, y sisea.
+## La presentación corta, al pelear de nuevo: duerme con la cabeza sobre la campana, la levanta, y sisea. La primera vez es
+## la larga (entrada_kiyohime.gd).
 const SALUDO := 2.6
 const DESPIERTA := 0.7
 ## Cuánto espera entre un combo y otro, al principio y cuando le queda poca vida.
@@ -79,6 +80,13 @@ const VUELTA_TOPE := 6.0
 @export var se_mueve := true
 @export var ataca := true
 
+## Muere con su escena (muerte_kiyohime.gd). Lo pone pelea.gd.
+var con_despedida := false
+var adios: MuerteKiyohime
+var entrada: EntradaKiyohime
+## La máscara, ya en el piso.
+var mascara: Node3D
+
 var fase := 1
 var estado := "vigila"
 var azar := RandomNumberGenerator.new()
@@ -131,13 +139,22 @@ func _ready() -> void:
 	_dura = ESPERA.x
 
 
-func entrar(_otra_vez: bool) -> void:
+func entrar(otra_vez: bool) -> void:
+	var arana := get_tree().get_first_node_in_group("aranas") as Arana
+	if not otra_vez and arana:
+		_pasar("entrada", INF)
+		entrada = EntradaKiyohime.new()
+		add_child(entrada)
+		entrada.empezar(self, arana)
+		return
 	modelo.lleva = Vector3(0, 8.6, 2.4)
 	modelo.lleva_mira = Vector3(0.25, -0.12, 1.0)
 	_pasar("entrada", SALUDO)
 
 
 func _physics_process(delta: float) -> void:
+	if adios and adios.duro and _firme:
+		return
 	var arana := get_tree().get_first_node_in_group("aranas") as Arana
 	velocity = Vector3.ZERO
 	_t += delta
@@ -154,6 +171,8 @@ func _physics_process(delta: float) -> void:
 				_termino_combo(arana)
 		else:
 			_comportarse(delta, arana)
+	elif adios:
+		adios.pasar(delta)
 	elif estado == "ataque":
 		combate.cortar()
 		_acostar(0.0)
@@ -175,6 +194,11 @@ func _physics_process(delta: float) -> void:
 func _comportarse(delta: float, arana: Arana) -> void:
 	match estado:
 		"entrada":
+			if entrada:
+				if not entrada.pasar(delta):
+					entrada = null
+					_pasar("vigila", ESPERA.x)
+				return
 			modelo.quietud = 1.0 if _t < DESPIERTA else 0.0
 			if _t >= DESPIERTA:
 				modelo.lleva = Vector3.INF
@@ -346,18 +370,25 @@ func _cambiar(delta: float) -> void:
 		combate.queue_free()
 		combate = FuriaKiyohime.new(self)
 		add_child(combate)
-		c.soltar()
-		modelo._enroscada = false
-		c.tesoro = Vector2.INF
-		c.limite = Rect2(adentro(Vector2(-999, -999)), adentro(Vector2(999, 999)) - adentro(Vector2(-999, -999)))
+		_soltarse()
 		_ultimo = ""
 		_antes_de_ese = ""
 		_enojo = 0.0
 		_pasar("ronda", 1.2)
 
 
+## Deja la campana: anda suelta por todo el terrario.
+func _soltarse() -> void:
+	var c := modelo.cuerpo
+	c.soltar()
+	modelo._enroscada = false
+	c.tesoro = Vector2.INF
+	c.limite = Rect2(adentro(Vector2(-999, -999)), adentro(Vector2(999, 999)) - adentro(Vector2(-999, -999)))
+
+
 func _tirar_mascara() -> void:
 	var suelta := modelo.pedazo("antifaz")
+	mascara = suelta
 	modelo.soltar("mascara")
 	add_child(suelta)
 	var x := modelo.cuerpo.cabeza
@@ -611,6 +642,9 @@ func _cortar_ataque() -> void:
 
 func _caer() -> void:
 	combate.cortar()
+	if con_despedida and fase == 1:  # en la pelea no puede pasar: no baja de media vida sin cambiar de fase
+		fase = 2
+		_soltarse()
 	_acostar(1.0)
 	modelo.mirar_a = Vector3.INF
 	modelo.quietud = 1.0
@@ -618,6 +652,11 @@ func _caer() -> void:
 	Sonidos.tocar(self, "sapo_cae", 2.0, 0.9)
 	get_tree().call_group("camara_accion", "sacudir", 0.3)
 	_pasar("muerta", 0.0)
+	if con_despedida:
+		adios = MuerteKiyohime.new()
+		add_child(adios)
+		adios.empezar(self)
+		return
 	var cae := create_tween()
 	cae.tween_method(func(_s: float) -> void: _bajar_cabeza(get_physics_process_delta_time(), 5.0), 0.0, 1.0, 2.0)
 	modelo.apagar_ojos(2.0)
@@ -686,6 +725,8 @@ func sonar_campana() -> void:
 
 
 func _mover_campana(delta: float) -> void:
+	if adios and adios.con_campana:
+		return
 	_suena_campana = move_toward(_suena_campana, 0.0, delta * 0.8)
 	campana.calor = 1.0 + 2.5 * _suena_campana * _suena_campana
 	campana.rotation.x = 0.05 * _suena_campana * sin(_t * 38.0)
@@ -728,7 +769,7 @@ func _chocar(arana: Arana) -> void:
 	if (_choque_rosca.shape as CylinderShape3D).height != alto:
 		(_choque_rosca.shape as CylinderShape3D).height = alto
 		_choque_rosca.position.y = alto / 2.0
-	var firme := estado in ["descanso", "abierto", "rota", "muerta"] and _t > CAE
+	var firme := estado in ["descanso", "abierto", "rota", "muerta"] and _t > CAE and (not adios or adios.duro)
 	for k in TRAMOS:
 		var i := 4 + k * TRAMO
 		var de := c.vertebras[i].origin

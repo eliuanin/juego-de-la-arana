@@ -53,7 +53,7 @@ var _mira := Vector3.ZERO
 var _sale_de := Vector3.ZERO     # desde dónde y mirando a qué empieza a salir
 var _sale_mirando := Vector3.ZERO
 var _escondidas: Array[Node] = []
-var _aviso := Label.new()
+var _aviso: Label
 
 
 func _ready() -> void:
@@ -66,22 +66,33 @@ func _ready() -> void:
 			_escondidas.append(capa)
 
 
-## Abajo en el rincón, chico: con qué se saltea.
 func _avisar() -> void:
+	_aviso = aviso(self)
+
+
+## Abajo en el rincón, chico: con qué se saltea. También lo usa la entrada de un jefe.
+static func aviso(en: Node) -> Label:
 	var capa := CanvasLayer.new()
-	_aviso.text = "Enter%s: saltear" % ("" if Input.get_connected_joypads().is_empty() else " o Vista")
-	_aviso.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 20)
-	_aviso.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_aviso.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_aviso.add_theme_font_override("font", Trazo.LETRA)
-	_aviso.add_theme_font_size_override("font_size", 18)
-	_aviso.add_theme_color_override("font_color", Trazo.PAPEL)
-	_aviso.add_theme_color_override("font_outline_color", Trazo.TINTA)
-	_aviso.add_theme_constant_override("outline_size", 6)
-	_aviso.modulate.a = 0.0
-	capa.add_child(_aviso)
-	add_child(capa)
-	_aviso.create_tween().tween_property(_aviso, "modulate:a", 0.75, 0.6).set_delay(SALTEA_DESDE)
+	var cartelito := Label.new()
+	cartelito.text = "Enter%s: saltear" % ("" if Input.get_connected_joypads().is_empty() else " o Vista")
+	cartelito.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 20)
+	cartelito.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	cartelito.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	cartelito.add_theme_font_override("font", Trazo.LETRA)
+	cartelito.add_theme_font_size_override("font_size", 18)
+	cartelito.add_theme_color_override("font_color", Trazo.PAPEL)
+	cartelito.add_theme_color_override("font_outline_color", Trazo.TINTA)
+	cartelito.add_theme_constant_override("outline_size", 6)
+	cartelito.modulate.a = 0.0
+	capa.add_child(cartelito)
+	en.add_child(capa)
+	cartelito.create_tween().tween_property(cartelito, "modulate:a", 0.75, 0.6).set_delay(SALTEA_DESDE)
+	return cartelito
+
+
+static func saltea(evento: InputEvent) -> bool:
+	return evento is InputEventKey and evento.physical_keycode in [KEY_ENTER, KEY_KP_ENTER] \
+			or evento is InputEventJoypadButton and evento.button_index == JOY_BUTTON_BACK
 
 
 ## La araña queda quieta y a salvo: no se maneja, y nada de lo que quedó en el aire la mata.
@@ -107,8 +118,7 @@ func _soltar() -> void:
 func _unhandled_input(evento: InputEvent) -> void:
 	if paso == Paso.VUELVE or _t < SALTEA_DESDE or not evento.is_pressed() or evento.is_echo():
 		return
-	if evento is InputEventKey and evento.physical_keycode in [KEY_ENTER, KEY_KP_ENTER] \
-			or evento is InputEventJoypadButton and evento.button_index == JOY_BUTTON_BACK:
+	if saltea(evento):
 		get_viewport().set_input_as_handled()
 		_volver(SALTEA)
 

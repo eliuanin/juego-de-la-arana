@@ -11,12 +11,17 @@ const LUZ := Color(1.0, 0.58, 0.24)
 const LUZ_FUERZA := 2.4
 const LUZ_ALCANCE := 9.0
 const LATE := 4.2
+## La tapa de luz de la boca (lumbre() en piezas_kiyohime.py) y el foquito del fondo: radio y altura.
+const BOCA_LUZ := Vector2(1.70, 0.3)
+const FOQUITO := Vector2(0.55, 6.3)
 ## El reflejo del metal.
 const BRILLO := 0.55
 const BRILLO_CORTE := 0.90
 
 ## Cuánto brilla: 1 es lo normal. Un campanazo la puede subir.
 var calor := 1.0
+## Su choque.
+var cuerpo: StaticBody3D
 var _tiempo := 0.0
 var _lumbre := StandardMaterial3D.new()
 var _luz := OmniLight3D.new()
@@ -44,7 +49,7 @@ func _ready() -> void:
 	forma.height = ALTO
 	choque.shape = forma
 	choque.position.y = ALTO / 2.0
-	var cuerpo := StaticBody3D.new()
+	cuerpo = StaticBody3D.new()
 	cuerpo.add_child(choque)
 	add_child(cuerpo)
 
@@ -54,3 +59,23 @@ func _process(delta: float) -> void:
 	var late := calor * (0.88 + 0.12 * sin(_tiempo * TAU / LATE))
 	_lumbre.albedo_color = Color(late, late, late)
 	_luz.light_energy = LUZ_FUERZA * late
+
+
+## Acostada se le ve el fondo: la luz de la boca, que es una tapa, pasa a ser lo que hay adentro. Un foquito.
+func destapar() -> void:
+	var malla := find_child("lumbre", true, false) as MeshInstance3D
+	var partes := malla.mesh.surface_get_arrays(0)
+	var puntos: PackedVector3Array = partes[Mesh.ARRAY_VERTEX]
+	for i in puntos.size():
+		var p := puntos[i]
+		if Vector2(p.x, p.z).length() < BOCA_LUZ.x + 0.02 and absf(p.y - BOCA_LUZ.y) < 0.02:
+			puntos[i] = Vector3(p.x * FOQUITO.x / BOCA_LUZ.x, FOQUITO.y, p.z * FOQUITO.x / BOCA_LUZ.x)
+	partes[Mesh.ARRAY_VERTEX] = puntos
+	var nueva := ArrayMesh.new()
+	nueva.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, partes)
+	malla.mesh = nueva
+
+
+## Si choca o no: mientras se cae no empuja a nadie.
+func chocar(si: bool) -> void:
+	cuerpo.collision_layer = 1 if si else 0
