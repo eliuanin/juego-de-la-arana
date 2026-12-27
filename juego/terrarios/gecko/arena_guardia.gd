@@ -7,18 +7,18 @@ extends Arena
 ## Medio lado del tatami, como en piso_guardia.gdshader.
 const TATAMI := Vector2(25.5, 17.0)
 ## La ventana: el centro, el radio, y para dónde entra la luna.
-const VENTANA := Vector3(0, 7.4, -23)
-const RADIO := 4.4
-const RUMBO := Vector3(0.10, -0.62, 0.78)
+const VENTANA := Vector3(0, 6.0, -23)
+const RADIO := 4.1
+const RUMBO := Vector3(0.10, -0.50, 0.78)
 ## Desde qué tan lejos alumbra: cuanto más, más parejo es el rayo.
 const LEJOS := 55.0
 
-## De 0 a 1: cuánto se cierra la noche. Con 1 queda casi solo el charco de luna. Es para cuando se apaga el farol.
+## De 0 a 1: cuánto se cierra la noche. Ya con 0 casi toda la luz es de la luna y del farol; con 1 queda casi solo el charco. Es para cuando se apaga el farol.
 var noche := 0.0:
 	set(valor):
 		noche = clampf(valor, 0.0, 1.0)
-		_ambiente.ambient_light_energy = _dia.x * (1.0 - 0.45 * noche)
-		_sol.light_energy = _dia.y * (1.0 - 0.6 * noche)
+		_ambiente.ambient_light_energy = _dia.x * (1.0 - 0.5 * noche)
+		_sol.light_energy = _dia.y * (1.0 - 0.9 * noche)
 
 @onready var _ambiente: Environment = ($Ambiente as WorldEnvironment).environment
 @onready var _sol: DirectionalLight3D = $Sol

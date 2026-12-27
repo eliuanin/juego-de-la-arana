@@ -75,7 +75,7 @@ func _probar() -> void:
 	await _esperar(0.4)
 	_ver("al pasar por el borde no entra", current_scene.name == "Cueva", current_scene.name)
 
-	var tamanos := {"Gecko": Vector3(58, 16, 46), "Sapo": Vector3(96, 16, 64), "Mantis": Vector3(48, 15, 38), "Escorpion": Vector3(52, 18, 42)}
+	var tamanos := {"Gecko": Vector3(58, 13, 46), "Sapo": Vector3(96, 16, 64), "Mantis": Vector3(48, 15, 38), "Escorpion": Vector3(52, 18, 42)}
 	for jefe: String in tamanos:
 		if current_scene.name == "Casa":
 			await _a_la_cueva()

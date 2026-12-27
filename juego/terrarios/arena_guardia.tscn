@@ -52,11 +52,11 @@ background_mode = 1
 background_color = Color(0.02, 0.022, 0.05, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.6, 0.64, 0.86, 1)
-ambient_light_energy = 0.44
+ambient_light_energy = 0.15
 
 [node name="ArenaGuardia" type="Node3D"]
 script = ExtResource("arena")
-interior = AABB(-29, 0, -23, 58, 16, 46)
+interior = AABB(-29, 0, -23, 58, 13, 46)
 
 [node name="Modelo" type="Node3D" parent="."]
 
@@ -68,51 +68,51 @@ size = Vector3(60, 1, 48)
 material = SubResource("guardia")
 
 [node name="ParedFondo" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, -23.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.5, -23.5)
 layers = 0
 cast_shadow = 0
 use_collision = true
 collision_layer = 1
-size = Vector3(60, 16, 1)
+size = Vector3(60, 13, 1)
 
 [node name="Vista" parent="Modelo/ParedFondo" instance=ExtResource("pared_fondo")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -8, 0.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -6.5, 0.5)
 
 [node name="ParedFrente" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 23.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.5, 23.5)
 layers = 0
 cast_shadow = 0
 use_collision = true
 collision_layer = 1
-size = Vector3(60, 16, 1)
+size = Vector3(60, 13, 1)
 
 [node name="Vista" parent="Modelo/ParedFrente" instance=ExtResource("pared_frente")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -8, -0.5)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -6.5, -0.5)
 
 [node name="ParedIzquierda" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -29.5, 8, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -29.5, 6.5, 0)
 layers = 0
 cast_shadow = 0
 use_collision = true
 collision_layer = 1
-size = Vector3(1, 16, 46)
+size = Vector3(1, 13, 46)
 
 [node name="Vista" parent="Modelo/ParedIzquierda" instance=ExtResource("pared_izquierda")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.5, -8, 0)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.5, -6.5, 0)
 
 [node name="ParedDerecha" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 29.5, 8, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 29.5, 6.5, 0)
 layers = 0
 cast_shadow = 0
 use_collision = true
 collision_layer = 1
-size = Vector3(1, 16, 46)
+size = Vector3(1, 13, 46)
 
 [node name="Vista" parent="Modelo/ParedDerecha" instance=ExtResource("pared_derecha")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -0.5, -8, 0)
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -0.5, -6.5, 0)
 
 [node name="Tapa" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 16.25, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 13.25, 0)
 layers = 0
 cast_shadow = 0
 use_collision = true
@@ -155,7 +155,7 @@ environment = SubResource("noche")
 [node name="Sol" type="DirectionalLight3D" parent="."]
 transform = Transform3D(-0.6644, 0.5972, -0.4494, 0, 0.6013, 0.799, 0.7474, 0.5308, -0.3995, -8.5, 15, -8)
 light_color = Color(0.62, 0.72, 1, 1)
-light_energy = 0.3
+light_energy = 0.05
 shadow_enabled = true
 shadow_blur = 0.0
 directional_shadow_mode = 0
@@ -163,7 +163,7 @@ directional_shadow_max_distance = 90.0
 
 [node name="Luna" type="SpotLight3D" parent="."]
 light_color = Color(0.66, 0.78, 1, 1)
-light_energy = 1.1
+light_energy = 1.35
 light_specular = 0.0
 spot_attenuation = 0.0
 spot_angle_attenuation = 0.05
