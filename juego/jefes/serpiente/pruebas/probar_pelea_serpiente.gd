@@ -291,6 +291,14 @@ func _campana() -> void:
 			await physics_frame
 			tarda += 1
 		_ver("  llega en %.1f s" % (tarda / 120.0), tarda < 120 * 5, tarda)
+		var c := ella.modelo.cuerpo
+		var vueltas := 0.0
+		for i in range(CuerpoSerpiente.AIRE + 1, CuerpoSerpiente.CUANTAS):
+			var de := Vector2(c.vertebras[i - 1].origin.x, c.vertebras[i - 1].origin.z)
+			var hasta := Vector2(c.vertebras[i].origin.x, c.vertebras[i].origin.z)
+			if hasta.length() < 6.0:
+				vueltas += absf(de.angle_to(hasta)) / TAU
+		_ver("  enroscada entera alrededor", vueltas > 2.2, vueltas)
 		var quieta := 0
 		var cerca := 0.0
 		var vida := ella.vida.actual
@@ -350,10 +358,12 @@ func _mas_bajo(malla: MeshInstance3D, puntos: Array) -> float:
 	for i in malla.skin.get_bind_count():
 		pone.append(huesos.get_bone_global_pose(huesos.find_bone(malla.skin.get_bind_name(i))) * malla.skin.get_bind_pose(i))
 	var bajo := INF
+	var abre := malla.get_blend_shape_value(0) if malla.mesh.get_blend_shape_count() else 0.0
 	for p: Array in puntos:
+		var x: Vector3 = p[0].lerp(p[2], abre)
 		var y := 0.0
 		for q: Array in p[1]:
-			y += (pone[q[0]] * (p[0] as Vector3)).y * q[1]
+			y += (pone[q[0]] * x).y * q[1]
 		bajo = minf(bajo, y)
 	return bajo
 
@@ -361,8 +371,9 @@ func _mas_bajo(malla: MeshInstance3D, puntos: Array) -> float:
 func _puntos_de(malla: MeshInstance3D) -> Array:
 	var datos := malla.mesh.surface_get_arrays(0)
 	var v: PackedVector3Array = datos[Mesh.ARRAY_VERTEX]
+	var abierta := v
 	if malla.mesh.get_blend_shape_count():
-		v = malla.mesh.surface_get_blend_shape_arrays(0)[0][Mesh.ARRAY_VERTEX]
+		abierta = malla.mesh.surface_get_blend_shape_arrays(0)[0][Mesh.ARRAY_VERTEX]
 	var por: int = datos[Mesh.ARRAY_BONES].size() / v.size()
 	var puntos := []
 	for i in range(0, v.size(), 11):
@@ -371,7 +382,7 @@ func _puntos_de(malla: MeshInstance3D) -> Array:
 			if datos[Mesh.ARRAY_WEIGHTS][j] > 0.0:
 				lleva.append([datos[Mesh.ARRAY_BONES][j], datos[Mesh.ARRAY_WEIGHTS][j]])
 		if not str(malla.skin.get_bind_name(lleva[0][0])).begins_with("lengua"):
-			puntos.append([v[i], lleva])
+			puntos.append([v[i], lleva, abierta[i]])
 	return puntos
 
 
