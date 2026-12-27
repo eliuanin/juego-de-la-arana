@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" path="res://arana/arana.tscn" id="2"]
 [ext_resource type="Script" path="res://arana/camara_arana.gd" id="3"]
 [ext_resource type="PackedScene" path="res://combate/muneco/muneco.tscn" id="4"]
-[ext_resource type="Script" path="res://terrarios/circulo.gd" id="circulo"]
+[ext_resource type="Script" path="res://terrarios/boca.gd" id="boca"]
 [ext_resource type="Script" path="res://terrarios/madriguera.gd" id="madriguera"]
 [ext_resource type="Script" path="res://sonido/ambiente.gd" id="ambiente"]
 [ext_resource type="Script" path="res://trofeos/mesita.gd" id="mesita"]
@@ -48,20 +48,22 @@ transform = Transform3D(-0.6, 0, 0.8, 0, 1, 0, -0.8, 0, -0.6, -13, -0.02, 1)
 [node name="Arana" parent="." instance=ExtResource("2")]
 practica = true
 
-[node name="Madriguera" type="Node3D" parent="." node_paths=PackedStringArray("arana", "camara", "terrario")]
+[node name="Madriguera" type="Node3D" parent="." node_paths=PackedStringArray("arana", "terrario", "boca")]
 transform = Transform3D(-0.749838, 0, 0.661622, 0, 1, 0, -0.661622, 0, -0.749838, -9.0, 0, 10.2)
 script = ExtResource("madriguera")
 arana = NodePath("../Arana")
-camara = NodePath("../CamaraArana")
 terrario = NodePath("../Terrario")
+boca = NodePath("EntradaCueva")
 
-[node name="EntradaCueva" type="Node3D" parent="Madriguera"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.2)
-script = ExtResource("circulo")
+[node name="EntradaCueva" type="Node3D" parent="Madriguera" node_paths=PackedStringArray("arana", "camara", "estorba")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.2)
+script = ExtResource("boca")
+arana = NodePath("../../Arana")
+camara = NodePath("../../CamaraArana")
+estorba = NodePath("..")
 destino = "res://terrarios/cueva.tscn"
-texto = "Portales"
-color = Color(0.78, 0.7, 1, 1)
-alto_texto = 6.4
+viene_de = "Cueva"
+sale_hasta = 13.0
 
 [node name="CamaraArana" type="Camera3D" parent="." node_paths=PackedStringArray("objetivo", "terrario")]
 fov = 45.0

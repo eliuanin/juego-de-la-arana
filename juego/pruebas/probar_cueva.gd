@@ -90,6 +90,7 @@ func _probar() -> void:
 	_ver("entran %d jefes sin que se toquen" % Cueva.ENTRAN, menor > 7.5, menor)
 	var salida: Vector3 = cueva.get_node("Salida").position
 	_ver("y la salida queda libre", lista.all(func(p: PortalJefe) -> bool: return p.global_position.distance_to(salida) > 5.0 and p.figura.global_position.distance_to(salida) > 5.5))
+	cueva.get_node("Salida").free()  # si no, corriendo contra la pared se iría por ahí
 
 	var bolas: Array[RigidBody3D] = []
 	var azar := RandomNumberGenerator.new()

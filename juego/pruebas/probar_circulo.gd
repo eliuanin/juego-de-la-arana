@@ -1,5 +1,6 @@
 extends SceneTree
-## Va del terrario a la cueva de los portales, de ahí a cada pelea, y vuelve, caminando hasta cada círculo.
+## Va del terrario a la cueva de los portales, de ahí a cada pelea, y vuelve: por las bocas (boca.gd) y caminando hasta
+## cada círculo.
 ## godot --headless --path juego --script res://pruebas/probar_circulo.gd
 
 var fallas := 0
@@ -40,26 +41,46 @@ func _ir(lugar: Vector3, limite := 8.0, pasar := false) -> void:
 
 ## Del terrario a la sala de los portales, entrando a la madriguera.
 func _a_la_cueva() -> void:
-	await _ir((current_scene.get_node("Madriguera/EntradaCueva") as Node3D).global_position)
-	await _esperar(1.5)
+	await _por_la_boca("Madriguera/EntradaCueva")
+
+
+## Camina para adentro de esa boca, y espera a que termine de salir del otro lado.
+func _por_la_boca(cual: String) -> void:
+	var boca: Boca = current_scene.get_node(cual)
+	var escena := current_scene
+	await _ir(boca.to_global(Vector3(0, 0, boca.largo + 3.0)))
+	await _ir(boca.global_position, 5.0)
+	while current_scene == escena and boca.ocupada():
+		await physics_frame
+	if current_scene == escena:
+		return
+	while not current_scene:
+		await physics_frame
+	await _esperar(4.0)
 
 
 func _probar() -> void:
 	change_scene_to_file("res://terrarios/casa.tscn")
 	await _esperar(1.5)
 	_ver("al empezar no entra sola", current_scene.name == "Casa")
-	_ver("en el terrario queda un solo círculo", current_scene.find_children("*", "Circulo", true, false).size() == 1)
+	_ver("en el terrario no quedan círculos", current_scene.find_children("*", "Circulo", true, false).is_empty())
+	var entrada: Boca = current_scene.get_node("Madriguera/EntradaCueva")
+	for x: float in [7.0, -7.0]:
+		await _ir(entrada.to_global(Vector3(x, 0, entrada.largo + 1.2)))
+	_ver("pasando por delante de la boca no entra", not entrada.ocupada() and current_scene.name == "Casa")
 	await _a_la_cueva()
 	_ver("la madriguera lleva a la sala de los portales", current_scene.name == "Cueva", current_scene.name)
+	var salida: Boca = current_scene.get_node("Salida")
+	_ver("sale caminando por el túnel y queda libre", not salida.ocupada() and current_scene.get_node("Arana").is_physics_processing()
+			and salida.to_local(current_scene.get_node("Arana").global_position).distance_to(Vector3(0, 0, salida.sale_hasta)) < 1.0)
 	_ver("la sala usa su tamaño", Terrario.INTERIOR.size == Vector3(44, 11, 44))
 	await _esperar(1.0)
 	_ver("en la sala no entra sola a nada", current_scene.name == "Cueva")
-	await _ir(current_scene.get_node("Salida").position)
-	await _esperar(1.5)
+	await _por_la_boca("Salida")
 	_ver("la salida vuelve al terrario", current_scene.name == "Casa", current_scene.name)
 	var arana: Arana = current_scene.get_node("Arana")
 	var cuevita: Madriguera = current_scene.get_node("Madriguera")
-	_ver("y aparece en la boca de la madriguera", arana.global_position.distance_to(cuevita.to_global(Madriguera.SALE)) < 1.0, arana.global_position)
+	_ver("y sale de la madriguera", not cuevita.boca.ocupada() and arana.global_position.distance_to(cuevita.boca.to_global(Vector3(0, 0, cuevita.boca.sale_hasta))) < 1.0, arana.global_position)
 	_ver("de espaldas a ella", arana.global_basis.z.dot(cuevita.global_basis.z) > 0.95)
 	await _a_la_cueva()
 

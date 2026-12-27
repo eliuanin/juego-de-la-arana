@@ -8,7 +8,7 @@ extends Node3D
 ## A qué altura va el texto.
 @export var alto_texto := 2.3
 
-## La escena de la que se salió por el último círculo: madriguera.gd la mira para saber por dónde aparece la araña.
+## La escena de la que se salió por el último círculo o boca: boca.gd la mira para saber si la araña aparece por ahí.
 static var vengo_de := ""
 
 const RADIO := 1.4
