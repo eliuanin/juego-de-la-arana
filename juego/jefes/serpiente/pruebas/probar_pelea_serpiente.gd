@@ -138,8 +138,16 @@ func _abrazo() -> void:
 
 
 func _turnos() -> void:
-	var c := await _hacer("desprecio", "", Vector3(1, 0, 15))
-	_ver("al terminar la cabeza queda en el piso", ella.estado == "descanso", ella.estado)
+	for cual: String in DONDE:
+		var s := await _hacer(cual, "", DONDE[cual])
+		var estaba := ella.estado
+		var tarda := 0
+		while ella.modelo.cuerpo.afuera() > Kiyohime.CASI and tarda < 1200:
+			await physics_frame
+			tarda += 1
+		_ver("%s sin parry: no se queda, vuelve a la campana en %.1f s" % [cual, tarda / 120.0], estaba == "vigila" and tarda < 260, [estaba, s])
+	var c := await _hacer("desprecio", "F", Vector3(1, 0, 15))
+	_ver("con parry la cabeza queda en el piso", ella.estado == "descanso", ella.estado)
 	for i in 80:
 		await physics_frame
 	var boca := ella.boca()
