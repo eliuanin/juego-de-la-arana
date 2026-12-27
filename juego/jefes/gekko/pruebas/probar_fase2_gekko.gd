@@ -164,10 +164,17 @@ func _del_camuflaje() -> void:
 		gekko.ataca = true
 		gekko.se_mueve = true
 		var de := gekko.global_position
+		var camara: CamaraArana = e.get_node("CamaraArana")
+		camara.fijar(gekko)
+		for i in 3:
+			await process_frame
+		var fijado := camara.fijado == gekko and arana.fijado == gekko
 		gekko._camuflarse()
 		for i in TICS:
 			await physics_frame
 			Engine.time_scale = 1.0
+		_ver("la cámara lo tenía fijado y lo suelta", fijado and not camara.fijado and not arana.fijado, [fijado, camara.fijado])
+		_ver("  y no se lo puede volver a fijar", camara._mas_cercano() != gekko)
 		_ver("camuflado no se ve la piel, y los ojos sí", gekko.modelo.camufla == 1.0 and gekko.modelo.ojos.visible and gekko.modelo.malla("ojos").visible, gekko.modelo.camufla)
 		if con == "tela":
 			arana.telarana.pegada.emit(gekko.global_position, gekko.cara, gekko)
@@ -184,6 +191,7 @@ func _del_camuflaje() -> void:
 		if con:
 			_ver("  una %s lo tira y se lo vuelve a ver" % con, gekko.cara == Vector3.UP and gekko.modelo.camufla == 0.0, [gekko.estado, gekko.modelo.camufla])
 		else:
+			_ver("  y de vuelta a la vista, sí", camara._mas_cercano() == gekko)
 			_ver("  se corrió, y al atacar se lo vuelve a ver", a_donde.distance_to(de) > 5.0 and gekko.modelo.camufla == 0.0, [a_donde, gekko.modelo.camufla])
 
 
