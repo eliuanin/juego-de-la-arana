@@ -3,7 +3,7 @@ extends RefCounted
 ## Una barrida del farol del gekko cuando lo lleva la araña: a quién le pega y dónde deja fuego. Por dónde pasa y cuándo lo
 ## decide arana/katana.gd; el dibujo del farol es trofeos/farol.gd.
 
-## Pega el farol y también el hilo, así no se saltea al que está pegado. Qué tan gruesos son.
+## Pega el farol y también la cadena, así no se saltea al que está pegado. Qué tan gruesos son.
 const GRUESO := 1.1
 ## Cada cuántos metros cae una mancha de fuego, y cada cuántas hay una que alumbra.
 const REGUERO := 1.5
@@ -37,14 +37,15 @@ func _init(arana: Node3D, dano: float, fuerza: float) -> void:
 			n = n.get_parent()
 
 
-## El farol va hacia ahí. Devuelve dónde quedó de verdad: contra una pared, el hilo se acorta.
-func pasar(hacia: Vector3) -> Vector3:
+## El farol va hacia ahí, y con fuego deja el reguero. Devuelve dónde quedó de verdad: contra una pared, la cadena se acorta.
+func pasar(hacia: Vector3, fuego: bool) -> Vector3:
 	var desde := _arana.global_position + Vector3.UP * 0.9
 	var r := _arana.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(desde, hacia, CAPAS_TAPAN, _de_paso))
 	if r and (r.normal as Vector3).y < 0.6:  # una lomita no lo frena
 		hacia = (r.position as Vector3).move_toward(desde, DE_LA_PARED)
 	_pegar_en(desde, hacia)
-	_sembrar(hacia)
+	if fuego:
+		_sembrar(hacia)
 	return hacia
 
 

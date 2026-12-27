@@ -1,6 +1,6 @@
 extends SceneTree
 ## El farol del gekko: puesto, y el farolazo cuadro por cuadro.
-## godot --path juego --resolution 960x540 --fixed-fps 60 --script res://pruebas/capturar_farol.gd -- CARPETA puesto|casa|ataque|muerte
+## godot --path juego --resolution 960x540 --fixed-fps 60 --script res://pruebas/capturar_farol.gd -- CARPETA puesto|casa|ataque|juego|muerte
 
 var _destino: String
 var _camara := Camera3D.new()
@@ -40,8 +40,9 @@ func _capturar() -> void:
 	RenderingServer.render_loop_enabled = false
 	var arana: Arana = casa.get_node("Arana")
 	arana.controlada = false
-	casa.get_node("CamaraArana").set_process(false)
-	casa.get_node("CamaraArana").set_physics_process(false)
+	if parte != "juego":
+		casa.get_node("CamaraArana").set_process(false)
+		casa.get_node("CamaraArana").set_physics_process(false)
 	_camara.fov = 42
 	_camara.far = 900.0
 	root.add_child(_camara)
@@ -63,6 +64,15 @@ func _capturar() -> void:
 		for v: Array in [["costado", Vector3(6.0, 2.2, 0.0)], ["tres", Vector3(3.4, 2.8, 4.6)], ["atras", Vector3(-2.6, 3.4, -6.4)]]:
 			_mirar(p + v[1], p + Vector3(0, 1.4, -0.7))
 			await _foto("puesto_" + v[0])
+	if parte == "juego":  # como se ve jugando, quieta y pegando
+		await _foto("juego_0")
+		arana.katana.atacar()
+		arana.katana.apretado = true
+		await _cuadros(125)
+		await _foto("juego_1")
+		arana.katana.apretado = false
+		await _cuadros(26)
+		await _foto("juego_2")
 	if parte == "muerte":
 		_mirar(arana.position + Vector3(6, 3.5, 4), arana.position + Vector3(0, 1, 0))
 		arana.vida.inmortal = false

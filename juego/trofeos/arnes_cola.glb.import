@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dx0tfhbht5thh"
-path="res://.godot/imported/cana_farol.glb-cf13d54ec9f4eb50145a94aa465c474f.scn"
+uid="uid://b3lnjg4cm21bt"
+path="res://.godot/imported/arnes_cola.glb-52597446df091033920c3f34504f05e4.scn"
 
 [deps]
 
-source_file="res://trofeos/cana_farol.glb"
-dest_files=["res://.godot/imported/cana_farol.glb-cf13d54ec9f4eb50145a94aa465c474f.scn"]
+source_file="res://trofeos/arnes_cola.glb"
+dest_files=["res://.godot/imported/arnes_cola.glb-52597446df091033920c3f34504f05e4.scn"]
 
 [params]
 

@@ -26,6 +26,9 @@ const ROCE := 5.0
 const FLOJA := 1.03
 const VUELTAS := 8
 
+## Su tamaño. La que lleva la araña es más chica, igual que la cola donde se enrosca (trofeos/cola_farol.gd).
+var escala := 1.0
+
 var _puntos: Array[Vector3] = []
 var _antes: Array[Vector3] = []
 var _eslabones := MultiMesh.new()
@@ -111,9 +114,10 @@ func _poner() -> void:
 	var i := TRAMOS
 	var p := _puntos[TRAMOS]
 	var lado := Vector3.RIGHT
+	var paso := PASO * escala
 	while n < MAXIMO:
 		var q := p
-		var falta := PASO
+		var falta := paso
 		while i > 0:  # avanza un paso por la línea quebrada
 			var tramo := q.distance_to(_puntos[i - 1])
 			if tramo >= falta:
@@ -123,13 +127,13 @@ func _poner() -> void:
 			falta -= tramo
 			q = _puntos[i - 1]
 			i -= 1
-		if falta > PASO * 0.6:
+		if falta > paso * 0.6:
 			break
 		var y := (q - p).normalized()
 		lado = lado.slide(y)
 		lado = lado.normalized() if lado.length() > 0.05 else y.cross(Vector3.BACK).normalized()
 		var x := lado if n % 2 == 0 else y.cross(lado)
-		_eslabones.set_instance_transform(n, Transform3D(Basis(x, y, x.cross(y)), p + y * PASO * 0.5))
+		_eslabones.set_instance_transform(n, Transform3D(Basis(x, y, x.cross(y)) * Basis.from_scale(Vector3.ONE * escala), p + y * paso * 0.5))
 		n += 1
 		p = q
 		if falta > 0.0:
@@ -137,18 +141,19 @@ func _poner() -> void:
 	_eslabones.visible_instance_count = _enroscar(n)
 
 
-## Lo que no está afuera da vueltas alrededor de la cola, pegado a la argolla.
+## Lo que no está afuera da vueltas alrededor de la cola, pegado a la argolla. Las medidas son las de los huesos, sin la escala.
 func _enroscar(n: int) -> int:
 	if not _huesos:
 		return n
 	var poses := _tramos.map(func(t: Array) -> Transform3D: return _huesos.global_transform * _huesos.get_bone_global_pose(t[0]) * _huesos.get_bone_global_rest(t[0]).affine_inverse())
-	var s := PASO - fposmod(_suelta, PASO)
+	var suelta := _suelta / escala
+	var s := PASO - fposmod(suelta, PASO)
 	var antes := Vector3.INF
 	var a := 0.0            # cuánto lleva por el eje, y girado
 	var giro := 0.0
 	var k := 0
 	var hecho := 0.0
-	while s < TOTAL - _suelta and n < MAXIMO:
+	while s < TOTAL - suelta and n < MAXIMO:
 		while k < _tramos.size() - 1 and a - hecho > _tramos[k][3]:
 			hecho += _tramos[k][3]
 			k += 1
@@ -163,7 +168,7 @@ func _enroscar(n: int) -> int:
 		var y := va
 		var z: Vector3 = (poses[k].basis * afuera).slide(y).normalized()
 		var de_canto: Vector3 = z.rotated(y, PI * 0.14 * (1.0 if n % 2 == 0 else -1.0))
-		_eslabones.set_instance_transform(n, Transform3D(Basis(y.cross(de_canto), y, de_canto), p))
+		_eslabones.set_instance_transform(n, Transform3D(Basis(y.cross(de_canto), y, de_canto) * Basis.from_scale(Vector3.ONE * escala), p))
 		antes = p
 		n += 1
 		s += PASO

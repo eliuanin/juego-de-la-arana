@@ -93,11 +93,11 @@ const GOLPES := [
 			[Vector3(0.0, 1.35, 1.12), Vector3(0.0, 0.65, 0.76), Vector3(0, -0.72, 0.70)],
 			[Vector3(0.0, 0.82, 1.18), Vector3(0.0, -0.12, 1.0), Vector3(0, -1, -0.1)]],
 	},
-	{ # el farolazo: la katana atrás y abajo, con el farol atado de un hilo a la punta, y barre al ras en forma de hoz. No corta: pega el farol
-		"dano": 62.0, "fuerza": 2.6, "prep": 0.22, "corte": 0.34, "vuelta": 0.55, "impulso": 2.0, "torso": [-0.75, 0.65],
-		"poses": [[Vector3(-0.28, 0.86, 0.80), Vector3(-0.92, 0.04, -0.38), Vector3(0, 0, 1)],
-			[Vector3(0.0, 0.90, 1.18), Vector3(0.0, -0.04, 1.0), Vector3(1, 0, 0)],
-			[Vector3(0.28, 0.96, 0.92), Vector3(0.95, 0.10, 0.05), Vector3(0.2, 0, -1)]],
+	{ # el farolazo: la katana se cruza adelante y no se mueve de ahí; pega la cola del gekko que lleva en el lomo, que barre con el farol
+		"dano": 62.0, "fuerza": 2.6, "prep": 0.20, "corte": 0.46, "vuelta": 0.55, "impulso": 0.0, "torso": [-0.22, 0.28],
+		"poses": [[Vector3(-0.05, 0.86, 1.02), Vector3(-0.95, 0.28, 0.10), Vector3(0.1, 0.3, 1)],
+			[Vector3(-0.05, 0.92, 1.04), Vector3(-0.95, 0.22, 0.15), Vector3(0.1, 0.3, 1)],
+			[Vector3(-0.05, 0.96, 1.02), Vector3(-0.95, 0.18, 0.18), Vector3(0.1, 0.3, 1)]],
 	},
 ]
 ## El orden del combo en el piso. En el aire sale EN_CAIDA o CLAVADA.
@@ -149,15 +149,19 @@ const COLA_REBOTA := 0.55
 const SEGUIDO := 0.04
 ## Cuánto más allá de la hoja cortan las hoces fantasma, en metros. Las dibuja trofeos/garras.gd.
 const HOCES := 1.3
-## Con el farol del gekko: el mismo rato de más, y lo junta atrás. Al soltar barre al ras de derecha a izquierda, como la barrida
-## del gekko: abre hasta donde está el enemigo (o a FAROL_SUELTO si no hay ninguno) y se cierra, así dibuja una hoz, y deja fuego
-## por donde pasa. El golpe y el fuego entero suman 90, como los demás premios (ver combate/farolazo.gd).
+## Con el farol del gekko: el mismo rato de más, y la cola lo echa para atrás. Al soltar sale desde atrás de ella y barre al ras
+## de derecha a izquierda, como la barrida del gekko: abre hasta donde está el enemigo (o a FAROL_SUELTO si no hay ninguno) y se
+## cierra, así dibuja una hoz, y deja fuego por donde pasa adelante. El golpe y el fuego entero suman 90, como los demás premios
+## (ver combate/farolazo.gd).
 const FAROL_CERCA := 3.4
 const FAROL_LEJOS := 6.8
 const FAROL_SUELTO := 5.2
 ## A qué distancia arranca y termina, y desde qué ángulo hasta qué ángulo barre (0 es adelante; negativo, su derecha).
 const FAROL_PUNTAS := 2.6
 const FAROL_BARRE := Vector2(-1.4, 1.4)
+## Cuánto más atrás espera, en partes de esa barrida, y a qué altura.
+const FAROL_ATRAS := 0.45
+const FAROL_ESPERA := 1.5
 ## A qué altura va, y hasta cuál sube si el enemigo está trepado (si está más abajo que FAROL_SUBE, va al ras).
 const FAROL_RAS := 0.62
 const FAROL_SUBE := 2.4
@@ -359,7 +363,7 @@ func actualizar(delta: float) -> void:
 	if golpe == FAROLAZO and (cargando or _t < GOLPES[FAROLAZO].prep):
 		if not cargando:
 			apuntar()
-		farol_lugar = farol_en(0.0)
+		farol_lugar = farol_en(-FAROL_ATRAS)
 	inclinacion = lerpf(inclinacion, _inclina_meta, 1.0 - exp(-RAPIDEZ_INCLINA * delta))
 	if golpe >= 0:
 		_avanzar(delta)
@@ -497,23 +501,25 @@ func _volverse_farolazo() -> void:
 	_t = 0.0
 	_partir_de_aca()
 	Sonidos.tocar(arana, "cargada", 0.0, 0.85)
-	Sonidos.tocar(arana, "tela_tira", 0.0, 0.8)
 	carga_farol.emit()
 
 
-## Por dónde va el farol: s de 0 (a la derecha) a 1 (a la izquierda). Abre hasta el enemigo en el medio y se cierra en las puntas.
+## Por dónde va el farol: s de 0 (a la derecha) a 1 (a la izquierda), y de -FAROL_ATRAS a 0 viene desde atrás de ella. Abre hasta
+## el enemigo en el medio y se cierra en las puntas.
 func farol_en(s: float) -> Vector3:
 	var a := lerpf(FAROL_BARRE.x, FAROL_BARRE.y, s)
 	var medio := pow(sin(clampf(s, 0.0, 1.0) * PI), 0.8)
 	var hacia := arana.global_basis.orthonormalized() * Vector3(sin(a), 0.0, cos(a))
-	return arana.global_position + hacia * lerpf(FAROL_PUNTAS, _farol_abre, medio) + Vector3.UP * lerpf(FAROL_RAS, maxf(_farol_sube, FAROL_RAS), medio)
+	var alto := lerpf(FAROL_RAS, maxf(_farol_sube, FAROL_RAS), medio) if s > 0.0 else lerpf(FAROL_RAS, FAROL_ESPERA, smoothstep(0.0, FAROL_ATRAS, -s))
+	return arana.global_position + hacia * lerpf(FAROL_PUNTAS, _farol_abre, medio) + Vector3.UP * alto
 
 
-## Un paso de la barrida.
-func _barrer_farol(s: float) -> void:
-	if s <= 0.0 or not _farolazo:
+## Un paso de la barrida: u de 0 a 1.
+func _barrer_farol(u: float) -> void:
+	if u <= 0.0 or not _farolazo:
 		_farolazo = Farolazo.new(arana, GOLPES[FAROLAZO].dano * _multiplicador(), GOLPES[FAROLAZO].fuerza)
-	farol_lugar = _farolazo.pasar(farol_en(smoothstep(0.0, 1.0, s) * 0.6 + s * 0.4))
+	var s := lerpf(-FAROL_ATRAS, 1.0, smoothstep(0.0, 1.0, u) * 0.6 + u * 0.4)
+	farol_lugar = _farolazo.pasar(farol_en(s), s >= 0.0)
 
 
 ## Terminó un corte de la ráfaga: arranca el que sigue, desde donde quedó la katana. Puede corregir hacia dónde va.
