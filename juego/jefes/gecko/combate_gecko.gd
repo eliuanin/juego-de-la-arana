@@ -329,7 +329,7 @@ func _pesca(delta: float, arana: Arana) -> bool:
 	if _una_vez("sube %d" % vez):
 		_centro = farol.centro()
 	if t < cae:
-		var arriba := Vector3(ella.x, AtaquesGecko.PESCA_ALTO, ella.z)
+		var arriba := Vector3(ella.x, minf(AtaquesGecko.PESCA_ALTO, Terrario.INTERIOR.end.y - AtaquesGecko.PESCA_CUELGA), ella.z)
 		_centro = _centro.lerp(arriba, 1.0 - exp(-11.0 * delta))
 		# la cola la busca primero; antes de soltarlo lo recoge para el otro lado, y larga el tirón
 		var recoge := smoothstep(cae - 0.40, cae - 0.16, t) * (1.0 - smoothstep(cae - 0.12, cae, t))

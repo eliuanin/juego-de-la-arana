@@ -11,7 +11,7 @@ const DE_LA_COLA := ["cola", "soga_cola", "farol", "papel"]
 const DE_ENCIMA := ["armadura", "casco"]
 ## A oscuras la piel toma el color de la pared, y los ojos brillan más.
 const PIEL_OSCURA := Color(0.46, 0.50, 0.68)
-const OJOS_OSCUROS := Color(2.2, 1.7, 0.75)
+const OJOS_OSCUROS := Color(3.2, 2.35, 0.85)
 const OJOS := Color(1.15, 1.0, 0.82)
 ## Cuánto avanza en una vuelta de la animación de andar, y desde qué velocidad camina.
 const VUELTA := 4.0
@@ -52,6 +52,7 @@ var farol := FarolGecko.new()
 var cola_a := Vector3.INF
 var temblor := 0.0
 var lengua := LenguaGecko.new()
+var ojos := OjosGecko.new()
 ## Si dice algo, solo se ven estas mallas (la cola suelta usa el mismo modelo).
 var solo: Array = []
 ## Lo que se le suma a la pose antes de colgar el farol.
@@ -102,6 +103,9 @@ func _ready() -> void:
 		esconder(["cuerpo", "ojos"] + DE_LA_COLA.filter(func(n: String) -> bool: return n not in solo) + DE_ENCIMA)
 	add_child(farol)
 	farol.armar(_huesos, papel)
+	if not solo:
+		add_child(ojos)
+		ojos.armar(_huesos, malla("ojos"))
 	lengua.modelo = self
 	add_child(lengua)
 
@@ -177,6 +181,8 @@ func pasar(delta: float) -> void:
 		encima.call()
 	_apuntar(delta)
 	farol.pasar(delta)
+	if not solo:
+		ojos.pasar(delta)
 
 
 func _arrastrar(delta: float, gira: float) -> void:
@@ -318,6 +324,17 @@ func a_oscuras(en: float) -> void:
 	var t := create_tween().set_parallel()
 	t.tween_property(malla("cuerpo").material_override, "shader_parameter/color", PIEL_OSCURA, en)
 	t.tween_property(malla("ojos").material_override, "albedo_color", OJOS_OSCUROS, en)
+
+
+## El resplandor de los ojos: 0 es apagados, como en la fase 1.
+func encender_ojos(cuanto: float, en: float) -> void:
+	create_tween().tween_property(ojos, "fuerza", cuanto, en)
+
+
+## Se murió: los ojos se le apagan.
+func apagar_ojos(en: float) -> void:
+	encender_ojos(0.0, en)
+	create_tween().tween_property(malla("ojos").material_override, "albedo_color", OJOS * 0.45, en)
 
 
 ## Una copia suelta y dura de una malla, donde la tiene ahora ese hueso, con el origen en su medio.

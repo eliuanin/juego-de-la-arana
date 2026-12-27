@@ -89,6 +89,8 @@ const FASE2_LLAVE := 0.7
 ## Cuánto oscurece la arena sin la armadura, y cuánto cuando se apaga el farol.
 const NOCHE := 0.45
 const NOCHE_CERRADA := 0.9
+## Cuánto le brillan los ojos mientras queda el farol. Apagado, brillan enteros.
+const OJOS := 0.7
 const FASE2 := ["picotazo", "rebote", "lengua", "caida"]
 
 ## Si es falso, se queda en su lugar.
@@ -625,6 +627,7 @@ func _tirar_pedazo(que: Node3D, lado: float) -> void:
 
 ## La arena se apaga de a poco, si sabe hacerlo.
 func _oscurecer(cuanto: float) -> void:
+	modelo.encender_ojos(OJOS if cuanto < NOCHE_CERRADA else 1.0, 1.0)
 	var arena := get_tree().get_first_node_in_group("terrario")
 	if arena and "noche" in arena:
 		create_tween().tween_property(arena, "noche", cuanto, 1.0)
@@ -853,6 +856,7 @@ func _caer() -> void:
 	if cola:
 		cola.morir()
 	modelo.farol.prendido = false
+	modelo.apagar_ojos(1.5)
 	if cara != Vector3.UP or estado == "salto":  # se despega y cae
 		var p := sobre(global_position, Vector3.UP)
 		var dura := maxf(sqrt(2.0 * (global_position.y - p.y) / GRAVEDAD), 0.12)
