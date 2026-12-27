@@ -27,7 +27,7 @@ const SU_TABLITA := Vector3(29.4, 5.2, 1.63)
 var noche := 0.0:
 	set(valor):
 		noche = clampf(valor, 0.0, 1.0)
-		_ambiente.ambient_light_energy = _dia.x * (1.0 - 0.5 * noche)
+		_ambiente.ambient_light_energy = _dia.x * (1.0 - 0.75 * noche)
 		_sol.light_energy = _dia.y * (1.0 - 0.9 * noche)
 
 @onready var _ambiente: Environment = ($Ambiente as WorldEnvironment).environment

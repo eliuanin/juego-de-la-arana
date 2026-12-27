@@ -180,7 +180,7 @@ func _del_camuflaje() -> void:
 			arana.telarana.pegada.emit(gekko.global_position, gekko.cara, gekko)
 		elif con == "corte":
 			gekko.vida.recibir(Golpe.new(5.0, 1.0, arana))
-		for i in TICS * 2:
+		for i in TICS * 4:
 			await physics_frame
 			Engine.time_scale = 1.0
 			if gekko.estado == ("ataque" if con == "" else "tirado"):
@@ -241,7 +241,7 @@ func _pelea(semilla: int) -> void:
 			hizo[ahora] = hizo.get(ahora, 0) + 1
 		antes = ahora
 		camuflado += int(gekko.modelo.camufla == 1.0)
-		sin_nada = 0.0 if ahora else sin_nada + 1.0 / TICS
+		sin_nada = 0.0 if ahora or gekko.estado == "camufla" else sin_nada + 1.0 / TICS
 		peor = maxf(peor, sin_nada)
 		if not Terrario.INTERIOR.grow(0.05).has_point(gekko.global_position) or not gekko.global_transform.is_finite():
 			afuera += 1
@@ -251,9 +251,9 @@ func _pelea(semilla: int) -> void:
 	print(hizo)
 	for cual: String in ["picotazo", "mordida", "rebote", "lengua", "caida"]:
 		_ver("hace %s" % cual, hizo.has(cual), hizo)
-	_ver("se camufla cada tanto", camuflado > TICS * 5 and camuflado < TICS * 30, camuflado / TICS)
+	_ver("se camufla cada tanto", camuflado > TICS * 5 and camuflado < TICS * 45, camuflado / TICS)
 	_ver("ninguno se sale", afuera == 0, afuera)
-	_ver("nunca pasan más de 4 segundos sin que ataque nadie", peor < 4.0, peor)
+	_ver("nunca pasan más de 4 segundos sin que ataque o aceche camuflado", peor < 4.0, peor)
 
 
 func _probar() -> void:

@@ -50,7 +50,7 @@ const TABLITA_DURA := 1.3
 const HUNDE := Vector2(0.62, 0.40)
 const PEGADO := Vector2(0.06, 0.14)
 const CABEZA := 0.34
-const NOCHE := 0.75
+const NOCHE := 1.0
 
 const LEJOS := 12.5
 const ALTO := 3.4
