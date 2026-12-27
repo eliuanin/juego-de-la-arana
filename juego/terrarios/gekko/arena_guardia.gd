@@ -105,7 +105,7 @@ func _poner_vidrio() -> void:
 	m.material_override = EstiloMundo.material("vidrio")
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.rotation.x = PI * 0.5
-	m.position = VENTANA + Vector3(0, 0, -0.45)
+	m.position = VENTANA + Vector3(0, 0, -0.12)
 	add_child(m)
 
 
