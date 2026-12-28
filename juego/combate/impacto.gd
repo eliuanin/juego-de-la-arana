@@ -29,6 +29,10 @@ static func mostrar(en: Node, golpe: Golpe) -> void:
 			i._chispas(22, Color("3a3d46"), 9.0, Vector3(0.22, 0.26, 0.20))
 			i._pausar(0.03)
 			sacudon = 0.16
+		_ when golpe.debil:  # punto débil: destello grande y claro, con una lluvia de chispas
+			i._estallar(golpe.suena, sqrt(golpe.fuerza), golpe.fuerza * 1.35, [Color("ff7a14"), Color("ffe94a"), Color.WHITE], 0.3)
+			i._chispas(30, Color("fff27a"), 8.0)
+			i._pausar(0.06 + 0.035 * golpe.fuerza)
 		_:
 			i._estallar(golpe.suena, sqrt(golpe.fuerza), golpe.fuerza, [Color("1b1218"), Color("f6b52e"), Color("fff7e0")])
 			i._pausar(0.045 + 0.035 * golpe.fuerza)

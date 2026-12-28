@@ -20,6 +20,10 @@ var de_lejos := false     ## algo que tiró (el veneno): desviarlo no le gasta l
 var remata := false
 ## Pegó en algo duro (el costado de piedra del sapo): entra poco, y se ve y se oye distinto.
 var duro := false
+## Pegó en un punto débil: el número brilla y el estallido es más grande.
+var debil := false
+## Cuánto le tocó de la variación de daño (combate/vida.gd). En 0, todavía no se sorteó.
+var azar := 0.0
 ## El remate en el lomo (arana/remate.gd): no hay defensa que valga, y nunca mata.
 var clava := false
 ## Daño que sigue entrando de a poco después del golpe, en total (el aguijón cargado del escorpión).

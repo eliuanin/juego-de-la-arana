@@ -1202,6 +1202,7 @@ func _defender(golpe: Golpe) -> Golpe.Resultado:
 		return Golpe.Resultado.DESVIADO
 	if inflado and golpe.fuerza >= PINCHA_DESDE:
 		_pinchar.call_deferred()
+		golpe.debil = true
 	elif inflado:
 		golpe.suena_desviado = "sapo_rebota"
 		_rebotar.call_deferred(golpe.autor, minf(golpe.dano * REBOTE_PARTE, REBOTE_TOPE))

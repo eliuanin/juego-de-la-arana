@@ -622,6 +622,8 @@ func _defender(golpe: Golpe) -> Golpe.Resultado:
 		golpe.duro = true
 		golpe.corta = false
 		golpe.suena = "sapo_piedra"
+	elif golpe.zona:
+		golpe.debil = true
 	if fase == 1:  # con esto llega justo al cambio, nunca más abajo
 		golpe.dano = minf(golpe.dano, maxf(vida.actual - vida.maxima * FASE2_DESDE, 0.0))
 	return Golpe.Resultado.RECIBIDO

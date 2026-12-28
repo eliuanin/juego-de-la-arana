@@ -9,6 +9,7 @@ var _olas_vistas := 0
 
 
 func _initialize() -> void:
+	Vida.variar = false  # se cuenta el daño exacto
 	Progreso.archivo = ARCHIVO
 	_probar()
 

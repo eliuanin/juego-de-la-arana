@@ -14,10 +14,22 @@ const VENENO_DURA := 6.0
 const VENENO_MINIMO := 1.0
 ## La postura de los jefes sale de su vida máxima: por cada tanto de vida aguantan un desvío. El escorpión, 620: cuatro.
 const VIDA_POR_DESVIO := 155.0
+## La vida y el daño de los enemigos se MUESTRAN por este tanto, para que los números se sientan. Por dentro no cambia
+## nada: ni la pelea ni los desvíos, las fases o el remate. La araña se muestra como es.
+const ESCALA_VISTA := 10.0
+## Cada golpe de la araña sale un poco distinto: el común, de 12, se ve entre 100 y 125.
+const VARIA_DE := 100.0 / 120.0
+const VARIA_HASTA := 125.0 / 120.0
+
+## Las pruebas que cuentan el daño exacto la apagan.
+static var variar := true
 
 @export var maxima := 100.0
 ## Recibe golpes pero no pierde vida (el muñeco).
 @export var inmortal := false
+
+## Todo lo que se le pega acá es punto débil (la llaga del sapo).
+@export var punto_debil := false
 
 ## De qué está hecho: el sonido que hace cuando le entra un golpe.
 @export var suena := "golpe_carne"
@@ -55,6 +67,11 @@ func recibir(golpe: Golpe) -> void:
 	if actual <= 0.0:
 		return
 	golpe.suena = suena
+	golpe.duro = false
+	golpe.debil = punto_debil
+	if variar and golpe.azar == 0.0 and golpe.autor is Arana and not golpe.clava and not _es_la_arana():
+		golpe.azar = randf_range(VARIA_DE, VARIA_HASTA)
+		golpe.dano *= golpe.azar
 	if defensa.is_valid() and not golpe.clava:
 		golpe.resultado = defensa.call(golpe)
 	match golpe.resultado:
@@ -118,8 +135,10 @@ func _mostrar_dano(golpe: Golpe, cuanto: float) -> void:
 	if _es_la_arana() or golpe.punto == Vector3.ZERO:
 		return
 	if golpe.clava:
-		NumeroDano.mostrar(self, golpe.punto, cuanto, NumeroDano.DORADO, 1.45)
+		NumeroDano.mostrar(self, golpe.punto, cuanto, NumeroDano.DORADO, 1.45, true)
 	elif golpe.duro or golpe.resultado == Golpe.Resultado.GUARDIA:
-		NumeroDano.mostrar(self, golpe.punto, cuanto, NumeroDano.GRIS, 0.8)
+		NumeroDano.mostrar(self, golpe.punto, cuanto, NumeroDano.APAGADO, 0.7)
+	elif golpe.debil:
+		NumeroDano.mostrar(self, golpe.punto, cuanto, NumeroDano.DEBIL, 1.25, true)
 	else:
 		NumeroDano.mostrar(self, golpe.punto, cuanto)
