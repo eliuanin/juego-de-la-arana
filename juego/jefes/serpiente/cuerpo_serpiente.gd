@@ -339,7 +339,7 @@ func _asentar() -> void:
 ## Pone cada vértebra en su lugar. Va después de avanzar y de decir dónde va la cabeza.
 func acomodar(delta: float) -> void:
 	if suelta and not _llevada:  # nadie la lleva: frena resbalando
-		_va = move_toward(_va, 0.0, (FRENA + 14.0 * _va) * delta)
+		_va = move_toward(_va, 0.0, (FRENA + 14.0 * absf(_va)) * delta)  # también yendo para atrás: si no, se dispara
 		if _va > 0.0:
 			_seguir(delta, _va)
 	_llevada = false

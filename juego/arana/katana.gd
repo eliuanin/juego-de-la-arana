@@ -1009,7 +1009,7 @@ func apuntar() -> void:
 	var mejor := ALCANCE_AYUDA
 	var fijado: Node3D = arana.fijado if is_instance_valid(arana.fijado) else null
 	if fijado:
-		var f := fijado.global_position - arana.global_position
+		var f: Vector3 = arana.donde_esta_el_fijado() - arana.global_position
 		if Vector2(f.x, f.z).length() > 0.8:
 			arana.mirar_hacia(Vector2(f.x, f.z))
 	for zona: Node3D in get_tree().get_nodes_in_group("objetivos"):

@@ -314,12 +314,16 @@ func _parada_en(pieza: Pieza, arana: Node3D) -> bool:
 	return pies.y > techo - TOLERANCIA and pieza.techo.grow(Arana.RADIO).has_point(Vector3(pies.x, techo, pies.z))
 
 
+func _donde_fijado() -> Vector3:
+	return fijado.donde_esta() if fijado.has_method("donde_esta") else fijado.global_position
+
+
 func _molesta(pieza: Pieza, camara: Vector3, arana: Node3D, sin_pared: bool) -> bool:
 	if not arana:
 		return sin_pared
 	var mira_al_jefe := pieza.tapa_al_jefe and is_instance_valid(fijado)
 	if not sin_pared and not pieza.cerca(camara, arana.global_position + Vector3.UP) \
-			and not (mira_al_jefe and pieza.cerca(camara, fijado.global_position + Vector3.UP)):
+			and not (mira_al_jefe and pieza.cerca(camara, _donde_fijado() + Vector3.UP)):
 		return false
 	var pies := pieza.nodo.to_local(arana.global_position)
 	var arriba := pies.y > pieza.techo.end.y - TOLERANCIA
@@ -340,7 +344,7 @@ func _molesta(pieza: Pieza, camara: Vector3, arana: Node3D, sin_pared: bool) -> 
 	if tapa:
 		return true
 	return not parada and mira_al_jefe \
-		and pieza.caja.intersects_segment(desde, pieza.nodo.to_local(fijado.global_position + Vector3.UP)) != null
+		and pieza.caja.intersects_segment(desde, pieza.nodo.to_local(_donde_fijado() + Vector3.UP)) != null
 
 
 func _tapa_a(pieza: Pieza, desde: Vector3, cuerpo: Vector3) -> bool:

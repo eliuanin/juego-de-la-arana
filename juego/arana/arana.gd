@@ -362,7 +362,7 @@ func _physics_process(delta: float) -> void:
 	if (not katana.atacando() or katana.cargando) and _mirando <= 0.0:
 		_mira = Vector2.ZERO
 		if is_instance_valid(fijado) and vida.actual > 0.0 and not (_corriendo and d.length() > 0.05):
-			var f := fijado.global_position - global_position
+			var f := donde_esta_el_fijado() - global_position
 			if Vector2(f.x, f.z).length() > 0.8:
 				_mira = Vector2(f.x, f.z).normalized()
 	if _mira != Vector2.ZERO:
@@ -1774,11 +1774,16 @@ func _lado_del_dash(e: Vector2, cam: Camera3D) -> Vector3:
 	return Vector3(hacia.x, 0, hacia.y)
 
 
+## Dónde está parado el fijado. Uno que se pasea sin mover su nodo (Kiyohime suelta) lo dice con donde_esta().
+func donde_esta_el_fijado() -> Vector3:
+	return fijado.donde_esta() if fijado.has_method("donde_esta") else fijado.global_position
+
+
 ## Para qué lado es "adelante" al mover: el de la cámara. Con un enemigo fijado, hacia él,
 ## así caminando de costado da la vuelta sin irse alejando.
 func _frente(cam: Camera3D) -> float:
 	if is_instance_valid(fijado):
-		var f := fijado.global_position - global_position
+		var f := donde_esta_el_fijado() - global_position
 		if Vector2(f.x, f.z).length() > 2.0:
 			return atan2(-f.x, -f.z)
 	return cam.global_rotation.y

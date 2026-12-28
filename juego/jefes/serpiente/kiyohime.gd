@@ -722,6 +722,14 @@ func para_anillo(p: Vector2) -> Vector2:
 	return adentro(p, AtaquesKiyohime.ANILLO + 1.4)
 
 
+## Dónde anda, para que la araña fijada camine y mire hacia ella. En la fase 1 está en su campana; suelta, el nodo no se mueve
+## con ella: es donde mira la cámara, al ras del piso.
+func donde_esta() -> Vector3:
+	if fase == 1:
+		return global_position
+	return Vector3(pecho.global_position.x, global_position.y, pecho.global_position.z)
+
+
 ## La punta de la boca, en el mundo.
 func boca() -> Vector3:
 	var c := modelo.cuerpo.cabeza

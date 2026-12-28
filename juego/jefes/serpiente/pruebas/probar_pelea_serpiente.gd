@@ -1,7 +1,7 @@
 extends SceneTree
 ## Cada combo de Kiyohime, con la araña quieta y contestando: que toque, que se desvíe, y qué le pasa a ella.
 ## godot --headless --path juego --fixed-fps 60 --script res://jefes/serpiente/pruebas/probar_pelea_serpiente.gd [-- parte]
-## Partes: piso, combos, techo, abrazo, turnos, larga, cambio, furia, furia_techo, campana, furia_larga. Sin parte, todas.
+## Partes: piso, combos, techo, abrazo, turnos, larga, cambio, furia, furia_techo, campana, furia_larga, choques, saltos, fijada. Sin parte, todas.
 
 var fallas := 0
 var e: Node3D
@@ -455,10 +455,53 @@ func _choques() -> void:
 		_ver("  y ella no se mete en sí misma", junto > 0.7, [junto, donde])
 
 
+## Suelta, frenando después de ir para atrás, no puede dispararse: antes aparecía de golpe en la otra punta.
+func _saltos() -> void:
+	await _armar(Vector3(0, 0, 24))
+	await _enfurecer(Vector3(0, 0, 24))
+	for i in 120 * 6:  # que tenga huella para desandar
+		await physics_frame
+	ella.se_mueve = false
+	var c := ella.modelo.cuerpo
+	var peor := 0.0
+	for i in 120 * 6:
+		var antes := c.guia
+		if i % 240 < 40:
+			c.acelera = FuriaKiyohime.ACELERA
+			c.retroceder(1.0 / 120.0, 9.0)
+		await physics_frame
+		peor = maxf(peor, c.guia.distance_to(antes))
+	_ver("suelta no salta de un lado al otro", peor < 1.0, peor)
+
+
+## Con la cámara fija en la fase 2, apretar para adelante va hacia donde está ella, no hacia la campana.
+func _fijada() -> void:
+	await _armar(Vector3(0, 0, 24))
+	await _enfurecer(Vector3(0, 0, 24))
+	for i in 120 * 3:
+		await physics_frame
+	var d := ella.donde_esta() - ella.global_position
+	arana.colocar(ella.donde_esta() + Vector3(d.z, 0, -d.x).normalized() * 12.0 if d.length() > 1.0 else ella.donde_esta() + Vector3(12, 0, 0))
+	for i in 10:
+		await physics_frame
+	arana.fijado = ella
+	arana.controlada = true
+	var desde := arana.global_position
+	var hacia := (ella.donde_esta() - desde) * Vector3(1, 0, 1)
+	Input.action_press("mover_adelante")
+	for i in 60:
+		await physics_frame
+	Input.action_release("mover_adelante")
+	var fue := (arana.global_position - desde) * Vector3(1, 0, 1)
+	_ver("fijada camina hacia la serpiente", fue.length() > 1.0 and fue.angle_to(hacia) < deg_to_rad(25), [fue, hacia])
+	arana.fijado = null
+	arana.controlada = false
+
+
 func _probar() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["piso", "combos", "techo", "abrazo", "turnos", "larga", "cambio", "furia", "furia_techo", "campana", "furia_larga", "choques"]
+		partes = ["piso", "combos", "techo", "abrazo", "turnos", "larga", "cambio", "furia", "furia_techo", "campana", "furia_larga", "choques", "saltos", "fijada"]
 	for p in partes:
 		await call("_" + p)
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
