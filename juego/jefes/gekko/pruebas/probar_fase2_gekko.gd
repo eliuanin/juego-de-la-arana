@@ -1,7 +1,7 @@
 extends SceneTree
 ## La fase 2 de Yamori: el cambio, la cola tirada con el farol prendido, cada ataque de él con su respuesta, y una pelea entera
 ## (que no se salga, que use todo y que no se quede sin atacar).
-## godot --headless --path juego --fixed-fps 60 --script res://jefes/gekko/pruebas/probar_fase2_gekko.gd -- cambio|el|cola|camuflaje|pelea [semilla]
+## godot --headless --path juego --fixed-fps 60 --script res://jefes/gekko/pruebas/probar_fase2_gekko.gd -- cambio|el|tandas|cola|camuflaje|pelea [semilla]
 
 var TICS := Engine.physics_ticks_per_second
 var fallas := 0
@@ -109,7 +109,7 @@ func _hacer(cual: String, con: String) -> Dictionary:
 
 func _cambio() -> void:
 	await _armar()
-	_ver("a media vida pasa a la fase 2, sin morirse", gekko.fase == 2 and gekko.vida.actual >= 1.0, [gekko.fase, gekko.vida.actual, gekko.estado])
+	_ver("gastada la primera parte pasa a la fase 2, sin morirse", gekko.fase == 2 and gekko.vida.actual >= 1.0, [gekko.fase, gekko.vida.actual, gekko.estado])
 	_ver("la cola quedó aparte", gekko.cola != null)
 	_ver("se le fueron la armadura y la cola", ["armadura", "casco", "cola", "farol", "papel", "soga_cola"].all(func(n: String) -> bool: return not gekko.modelo.malla(n).visible))
 	_ver("y la cola tiene solo lo suyo", gekko.cola.modelo.malla("farol").visible and not gekko.cola.modelo.malla("cuerpo").visible)
@@ -136,10 +136,51 @@ func _contesta(casos: Array) -> void:
 		c = await _hacer(caso[0], "")
 		_ver("%s le pega entero a la que se queda quieta" % caso[0], is_equal_approx(c.dano, caso[1]), c)
 		c = await _hacer(caso[0], "F")
-		var hasta: int = 1 if caso[0] == "lengua" else caso[2]  # desviado, ahí se corta
-		_ver("%s se desvía" % caso[0], c.F == hasta and c.dano == 0.0, c)
-		if caso[0] in ["picotazo", "rebote", "lengua"]:
-			_ver("  y queda abierto", gekko.estado in ["abierto", "tirado"], gekko.estado)
+		_ver("%s se desvía" % caso[0], c.F == caso[2] and c.dano == 0.0, c)
+		if caso[0] in ["rebote", "lengua"]:
+			_ver("  y con el último queda abierto", gekko.estado in ["abierto", "tirado"], gekko.estado)
+		elif caso[0] == "picotazo":
+			_ver("  y no lo tira", gekko.estado not in ["abierto", "tirado"], gekko.estado)
+
+
+## Qué le sigue a cada ataque, y cuánto queda abierto.
+func _de_las_tandas() -> void:
+	for caso: Array in [["rebote", ["lengua"]], ["lengua", ["picotazo", "mordida"]], ["picotazo", ["mordida"]]]:
+		await _armar()
+		arana.colocar(Vector3(0, 0, 2))
+		gekko.ataca = true
+		gekko.se_mueve = true
+		gekko._sin_camuflar = 99
+		if caso[0] == "picotazo":
+			gekko._poner(gekko.sobre(Vector3(0, 8, -19), Vector3.BACK), Vector3.BACK, Vector3.DOWN)
+			gekko._van = 1
+		else:
+			gekko._poner(gekko.sobre(Vector3(0, 8, -19), Vector3.BACK), Vector3.BACK, Vector3.DOWN)
+		gekko.atacar(caso[0])
+		var salen := []
+		var antes: String = caso[0]
+		var descanso := 0.0
+		var quieto := 0.0
+		for i in TICS * 12:
+			await physics_frame
+			Engine.time_scale = 1.0
+			var ahora := gekko.combate.nombre if gekko.estado == "ataque" else ""
+			quieto = quieto + 1.0 / TICS if gekko.estado == "descanso" else 0.0
+			descanso = maxf(descanso, quieto)
+			if ahora and ahora != antes:
+				salen.append(ahora)
+				if salen.size() == caso[1].size():
+					break
+			antes = ahora
+		_ver("después de %s sigue %s sin descansar" % [caso[0], caso[1]], salen == caso[1] and descanso < 0.4, [salen, descanso])
+	await _armar()
+	gekko.derribar(Gekko.ABRE)
+	var abierto := 0
+	for i in TICS * 3:
+		await physics_frame
+		Engine.time_scale = 1.0
+		abierto += int(gekko.estado == "abierto")
+	_ver("abierto dura 1,1 s", absf(float(abierto) / TICS - 1.1) < 0.1, float(abierto) / TICS)
 
 
 func _de_el() -> void:
@@ -263,6 +304,8 @@ func _probar() -> void:
 		await _cambio()
 	if que in ["", "el"]:
 		await _de_el()
+	if que in ["", "tandas"]:
+		await _de_las_tandas()
 	if que in ["", "cola"]:
 		await _de_la_cola()
 	if que in ["", "camuflaje"]:

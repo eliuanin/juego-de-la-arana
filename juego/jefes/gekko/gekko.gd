@@ -8,7 +8,7 @@ extends CharacterBody3D
 ## dos cortes lo despegan, y si le desvían la pesca o el salto se cae.
 ## Desviarle golpes lo deja al borde (tiembla), pero la postura se la termina de romper solo la llave: duro en la pared
 ## chasquea tres veces, y si una telaraña lo agarra antes del tercero, se cae y queda abierto.
-## A media vida se le caen la armadura y el casco, y suelta la cola, que queda tirada con el farol prendido (cola_gekko.gd). Él
+## Gastados 270 de vida se le caen la armadura y el casco, y suelta la cola, que queda tirada con el farol prendido (cola_gekko.gd). Él
 ## queda a oscuras: chasquea, salta de la pared, muerde y se va. Se turnan, nunca atacan los dos a la vez. Ahí la llave es
 ## la caída desde el techo: con un dash a último momento queda panza arriba.
 ## Los ataques los llevan combate_gekko.gd y oscuras_gekko.gd.
@@ -74,6 +74,8 @@ const REPITE := 3
 const LLAVE := 0.8
 ## Cuánto queda abierto: si le desvían la pesca o el salto o lo despegan, si la llave lo agarra con postura, y sin postura.
 const ABRE := 1.7
+## A oscuras se repone antes: entran tres o cuatro cortes, no el combo entero.
+const ABRE_FASE2 := 1.1
 const POSTURA_ROTA := 3.2
 const TIEMBLA := 0.05
 ## Dónde le entra la katana del remate, y cuánto más lejos le llega la araña.
@@ -82,15 +84,18 @@ const ANCHO_REMATE := 2.2
 ## La presentación: chasquea tres veces desde la pared, y baja.
 const CHASQUIDOS := [0.7, 1.15, 1.6]
 const SALUDO := 2.5
-## La fase 2: desde qué parte de la vida; cuánto dura el cambio, cuándo se le cae la armadura y cuándo suelta la cola.
-const FASE2_DESDE := 0.5
+## La fase 2: desde qué parte de la vida (270 son de la primera y 400 de la segunda); cuánto dura el cambio, cuándo se le cae la armadura y cuándo suelta la cola.
+const FASE2_DESDE := 400.0 / 670.0
 const MUDA := 2.5
 const MUDA_ARMADURA := 0.45
 const MUDA_COLA := 1.15
 ## Cuánto descansa en el piso después de morder y irse, cuánto acecha antes de volver, y cada cuánto muerde de nuevo.
 const FASE2_DESCANSO := 1.15
 const ACECHA := Vector2(0.25, 0.55)
-const SIGUE_MORDIENDO := 0.75
+## A oscuras no descansa después de cualquier ataque: a estos les sigue otro enseguida. Del rebote pasa a la lengua y ahí
+## termina; de la lengua sola, al picotazo, y del picotazo a las mordidas.
+const ENCADENA := {"rebote": "lengua", "lengua": "picotazo"}
+const ENCADENA_PAUSA := 0.25
 ## Cada tantos ataques, en vez de tirarse se camufla con la pared y se corre a otro lado. Cuánto dura, en cuánto se borra y
 ## en cuánto vuelve, a cuánto camina y cuánto se corre. Una telaraña o un corte ahí lo tiran.
 const CAMUFLA_CADA := Vector2i(2, 4)
@@ -131,6 +136,7 @@ var _paso := 0.0            # la velocidad que lleva
 var _corre := 0.0           # cuánto le queda de esta corrida; negativo, cuánto lleva quieto
 var _quieto := 0.2
 var _sigue := ""            # el ataque que hace cuando la alcance
+var _encadenado := false    # la lengua que viene pegada al rebote: después de esa no sigue otro
 var _ultimo := ""
 var _cuantos := 0  # cuántos ataques lleva
 var _cuando := {}  # en cuál hizo cada uno por última vez, para que no se olvide de ninguno
@@ -181,7 +187,7 @@ func _physics_process(delta: float) -> void:
 	velocity = Vector3.ZERO
 	_reloj += delta
 	if vida.actual > 0.0 and arana:
-		if fase == 1 and vida.actual <= vida.maxima * FASE2_DESDE and estado not in ["entrada", "encoge", "salto", "tirado", "rota", "muda"]:
+		if fase == 1 and vida.actual <= vida.maxima * FASE2_DESDE + 0.01 and estado not in ["entrada", "encoge", "salto", "tirado", "rota", "muda"]:
 			_mudar()
 		if not arana.telarana.pegada.is_connected(_le_pego_la_tela):
 			arana.telarana.pegada.connect(_le_pego_la_tela)
@@ -489,15 +495,34 @@ func _termino_ataque() -> void:
 		_con = combate.contesto
 	var arriba := cara != Vector3.UP
 	combate.cortar()
+	if fase == 2 and _encadenar(arriba):
+		return
 	if fase == 2 and not arriba:
-		_pasar("descanso", 0.12 if _ultimo == "picotazo" and _van > 0 and azar.randf() < SIGUE_MORDIENDO * _ganas("mordida") else FASE2_DESCANSO)
-		_van = 1 if _dura < 0.5 else 0
+		var muerde := _ultimo == "picotazo" and _van > 0
+		_pasar("descanso", 0.12 if muerde else FASE2_DESCANSO)
+		_van = 1 if muerde else 0
 	else:
 		_pasar("descanso", DESCANSO.y if arriba else DESCANSO.x)
 	if arriba:
 		modelo.descansar(0.2)
 	else:
 		modelo.hacer("lame", 0.12)
+
+
+## Arranca el que le sigue a este, si le sigue alguno. El picotazo no pasa por acá: sus mordidas salen desde el piso.
+func _encadenar(arriba: bool) -> bool:
+	var venia := _encadenado
+	_encadenado = false
+	if not se_mueve or not ataca or not ENCADENA.has(_ultimo) or venia:
+		return false
+	_sigue = ENCADENA[_ultimo]
+	_encadenado = _ultimo == "rebote"
+	if arriba:
+		_pasar("descanso", ENCADENA_PAUSA)
+		modelo.descansar(0.2)
+	else:  # terminó en el piso: la lengua la tira desde la pared
+		_trepar()
+	return true
 
 
 ## A cuál de las seis caras de la caja mira. En un rincón ella queda en diagonal, y él necesita una sola.
@@ -519,7 +544,7 @@ func _buscarla(ella: Vector3, pared: Vector3) -> void:
 
 # ---- que lo tiren
 
-## Desviado. Lo deja al borde como mucho; en el salto y la pesca, además lo tira.
+## Desviado. Lo deja al borde como mucho; en algunos golpes, además lo tira.
 func al_ser_desviado(golpe: Golpe) -> void:
 	if golpe.de_lejos or estado != "ataque":
 		return
@@ -527,7 +552,8 @@ func al_ser_desviado(golpe: Golpe) -> void:
 	if not g:
 		return
 	gastar(g[4])
-	if combate.nombre in ["pesca", "salto", "picotazo", "lengua"] or combate.nombre == "rebote" and g[4] == AtaquesGekko.FUERTE:
+	# del rebote lo baja solo la última mordida, y de la lengua solo el segundo lengüetazo; el picotazo no lo baja
+	if combate.nombre in ["pesca", "salto"] or combate.nombre == "rebote" and g[4] == AtaquesGekko.FUERTE or combate.nombre == "lengua" and g[0] == AtaquesGekko.LENGUA[-1]:
 		derribar.call_deferred(ABRE)
 
 
@@ -583,6 +609,8 @@ func derribar(abre: float) -> void:
 	combate.cortar()
 	_abre = abre
 	_van = 0
+	_sigue = ""
+	_encadenado = false
 	if cara == Vector3.UP and global_position.y < 0.5:
 		_quedar_abierto()
 		return
@@ -610,7 +638,7 @@ func _caer_de_la_pared() -> void:
 
 
 func _quedar_abierto() -> void:
-	if fase == 1 and vida.actual <= vida.maxima * FASE2_DESDE:
+	if fase == 1 and vida.actual <= vida.maxima * FASE2_DESDE + 0.01:
 		_mudar()
 		return
 	var rota := _con_llave and al_borde()
@@ -621,7 +649,7 @@ func _quedar_abierto() -> void:
 		postura.reponer()
 		Sonidos.tocar(self, "golpe_caparazon", 4.0, 0.7)
 	modelo.hacer("aire" if _con_panza else "mareado", 0.08)
-	_pasar("rota" if rota else "abierto", POSTURA_ROTA if rota else _abre)
+	_pasar("rota" if rota else "abierto", POSTURA_ROTA if rota else (minf(_abre, ABRE_FASE2) if fase == 2 else _abre))
 
 
 # ---- el cambio de fase
@@ -889,7 +917,7 @@ func _bajar(ella: Vector3) -> void:
 
 # ---- que le peguen
 
-## De la fase 1 no se lo mata, ni de un golpe muy fuerte: la segunda arranca siempre con media vida.
+## De la fase 1 no se lo mata, ni de un golpe muy fuerte: la segunda arranca siempre con la misma vida.
 func _defender(golpe: Golpe) -> Golpe.Resultado:
 	if estado in ["entrada", "muda"]:
 		return Golpe.Resultado.IGNORADO

@@ -16,6 +16,8 @@ const VENENO_MINIMO := 1.0
 const VIDA_POR_DESVIO := 155.0
 
 @export var maxima := 100.0
+## Cuántos desvíos aguanta, si no van de acuerdo a la vida. 0: salen de ella.
+@export var desvios := 0
 ## Recibe golpes pero no pierde vida (el muñeco).
 @export var inmortal := false
 
@@ -38,7 +40,7 @@ var _veneno_punto := Vector3.ZERO
 
 ## Cuántos golpes hay que desviarle para que pierda la postura.
 func postura() -> int:
-	return maxi(roundi(maxima / VIDA_POR_DESVIO), 1)
+	return desvios if desvios > 0 else maxi(roundi(maxima / VIDA_POR_DESVIO), 1)
 
 
 ## Recupera vida, sin pasarse del máximo. A quien ya murió no lo revive.
