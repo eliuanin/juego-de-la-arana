@@ -75,7 +75,7 @@ func recibir(golpe: Golpe) -> void:
 		golpe.azar = randf_range(VARIA_DE, VARIA_HASTA)
 		golpe.dano *= golpe.azar
 	if golpe.marca:
-		MarcasObi.sumar(self, golpe)
+		MarcasObi.sumar(golpe)
 	if defensa.is_valid() and not golpe.clava:
 		golpe.resultado = defensa.call(golpe)
 	match golpe.resultado:
