@@ -1,7 +1,7 @@
 extends SceneTree
 ## Cada combo de Kiyohime, con la araña quieta y contestando: que toque, que se desvíe, y qué le pasa a ella.
 ## godot --headless --path juego --fixed-fps 60 --script res://jefes/serpiente/pruebas/probar_pelea_serpiente.gd [-- parte]
-## Partes: piso, combos, techo, abrazo, turnos, larga, cambio, furia, furia_techo, campana, furia_larga, choques, saltos, fijada. Sin parte, todas.
+## Partes: piso, combos, techo, abrazo, turnos, larga, cambio, furia, furia_techo, campana, furia_larga, choques, saltos, fijada, paredes. Sin parte, todas.
 
 var fallas := 0
 var e: Node3D
@@ -498,10 +498,31 @@ func _fijada() -> void:
 	arana.controlada = false
 
 
+## La araña contra cada pared: ella igual le llega, sin meterse en el vidrio.
+func _paredes() -> void:
+	for donde: Vector3 in [Vector3(-41, 0, 0), Vector3(41, 0, 0), Vector3(0, 0, 29)]:
+		await _armar(Vector3(0, 0, 24))
+		await _enfurecer(Vector3(0, 0, 24))
+		var zona := Terrario.INTERIOR  # el de esta pecera, ya armada
+		arana.colocar(donde)
+		ella.ataca = true
+		var golpes := [0]
+		arana.vida.golpeada.connect(func(_g: Golpe) -> void: golpes[0] += 1)
+		var fuera := 0.0
+		var c := ella.modelo.cuerpo
+		for i in 120 * 14:
+			await physics_frame
+			for x in c.vertebras:
+				var p := ella.to_global(x.origin)
+				fuera = maxf(fuera, maxf(absf(p.x) - zona.end.x, absf(p.z) - zona.end.z))
+		_ver("contra la pared %s le llega" % donde, golpes[0] > 0, golpes[0])
+		_ver("  sin salirse del vidrio", fuera <= 0.0, fuera)
+
+
 func _probar() -> void:
 	var partes := OS.get_cmdline_user_args()
 	if partes.is_empty():
-		partes = ["piso", "combos", "techo", "abrazo", "turnos", "larga", "cambio", "furia", "furia_techo", "campana", "furia_larga", "choques", "saltos", "fijada"]
+		partes = ["piso", "combos", "techo", "abrazo", "turnos", "larga", "cambio", "furia", "furia_techo", "campana", "furia_larga", "choques", "saltos", "fijada", "paredes"]
 	for p in partes:
 		await call("_" + p)
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)

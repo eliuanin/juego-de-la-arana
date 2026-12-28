@@ -95,3 +95,7 @@ Los tiempos están arriba de cada archivo, y las tomas de la cámara abajo de to
 - Frenando yendo para atrás, la velocidad del cuerpo se disparaba y saltaba media pecera (`acomodar`, `absf(_va)`).
 - Suelta, el nodo de Kiyohime sigue en la campana. Para caminar, mirar, apuntar y correr obstáculos se usa `donde_esta()`; la araña lo pide con `donde_esta_el_fijado()`. Los jefes que no la tienen usan su nodo.
 - Pruebas: `probar_pelea_serpiente.gd -- saltos fijada`.
+
+## v2.20: cerca de las paredes
+- Suelta entra hasta x ±36 en el medio de los costados, donde no hay columnas (`ArenaSerpiente.encajar`). Contra el borde resbala en vez de empujar.
+- Ni el cuello ni el coletazo atraviesan el vidrio (`CuerpoSerpiente.vidrio`). Prueba: `probar_pelea_serpiente.gd -- paredes`.

@@ -392,7 +392,9 @@ func _soltarse() -> void:
 	c.soltar()
 	modelo._enroscada = false
 	c.tesoro = Vector2.INF
-	c.limite = Rect2(adentro(Vector2(-999, -999)), adentro(Vector2(999, 999)) - adentro(Vector2(-999, -999)))
+	c.encaja = func(q: Vector2) -> Vector2: return adentro(q)
+	var zona := Terrario.INTERIOR.grow(-1.8)  # el cuello y la cabeza tampoco se meten en el vidrio
+	c.vidrio = Rect2(zona.position.x - position.x, zona.position.z - position.z, zona.size.x, zona.size.z)
 
 
 func _tirar_mascara() -> void:
@@ -716,7 +718,8 @@ func adentro(p: Vector2, borde := 2.4) -> Vector2:
 	var zona := Terrario.INTERIOR
 	var cabe := Rect2(zona.position.x, zona.position.z, zona.size.x, zona.size.z).grow(-borde)
 	if fase == 2 and get_tree().get_first_node_in_group("terrario") is ArenaSerpiente:  # suelta, tampoco pasa por las columnas
-		cabe = cabe.intersection(ArenaSerpiente.CUERPO)
+		var aca := Vector2(position.x, position.z)
+		return ArenaSerpiente.encajar((p + aca).clamp(cabe.position, cabe.end)) - aca
 	return p.clamp(cabe.position - Vector2(position.x, position.z), cabe.end - Vector2(position.x, position.z))
 
 
