@@ -90,3 +90,8 @@ Los tiempos están arriba de cada archivo, y las tomas de la cámara abajo de to
 - `furia`, para la fase 2: el baile rápido (kyū-no-mai) con el tambor de palillos, la flauta que chilla y cae en el sol, el fuego que ruge abajo y la campana que se derrite. Va con `pulso_hasta = 2` en el nodo Musica: el ranbyōshi se va.
 - Para no confundir con sus avisos: ningún golpe de campana, nada de siseos largos, nada grave y seco como la mordida, y ningún crujido como el de las escamas.
 - En `terrarios/pelea_serpiente.tscn` el nodo `Musica` lleva `tema = "serpiente"` y `pulso_hasta = 2`.
+
+## v2.17: teletransporte y cámara fija en la fase 2
+- Frenando yendo para atrás, la velocidad del cuerpo se disparaba y saltaba media pecera (`acomodar`, `absf(_va)`).
+- Suelta, el nodo de Kiyohime sigue en la campana. Para caminar, mirar, apuntar y correr obstáculos se usa `donde_esta()`; la araña lo pide con `donde_esta_el_fijado()`. Los jefes que no la tienen usan su nodo.
+- Pruebas: `probar_pelea_serpiente.gd -- saltos fijada`.
