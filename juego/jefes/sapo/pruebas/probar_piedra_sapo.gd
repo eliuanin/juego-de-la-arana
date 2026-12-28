@@ -7,6 +7,7 @@ var fallas := 0
 
 
 func _initialize() -> void:
+	Vida.variar = false  # se cuenta el daño exacto
 	_probar()
 
 

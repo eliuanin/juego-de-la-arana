@@ -38,6 +38,10 @@ func _ready() -> void:
 	_oscura = Trazo.Tira.new(Vector2.ZERO, LARGO, _sombra, paso)
 
 
+func numeros() -> String:
+	return "%d  ·  %d" % [ceili(vida.actual * Vida.ESCALA_VISTA), roundi(vida.maxima * Vida.ESCALA_VISTA)]
+
+
 func late() -> bool:
 	return vida.veneno > 0.0
 

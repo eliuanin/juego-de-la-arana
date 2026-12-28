@@ -13,6 +13,7 @@ var por_golpe := {}
 
 
 func _initialize() -> void:
+	Vida.variar = false  # se cuenta el daño exacto
 	_probar()
 
 
