@@ -8,8 +8,8 @@ extends Node3D
 
 const TOPE := 5
 ## Cuánto más pega cada golpe por marca, y cuánto daño suma cada una al descargarlas.
-const SUMA := 0.04
-const DESCARGA := 13.0
+const SUMA := 0.02
+const DESCARGA := 10.0
 ## Cuando la racha está por cortarse titilan, desde esto antes.
 const TITILA := 2.5
 ## Cuánto tarda la tela en enroscarse y cerrarse, y con cuánta fuerza sacude.
