@@ -326,8 +326,21 @@ func _jefes() -> void:
 			arana.katana._acerto = false
 			MarcasObi.pegar(arana, zona, g)  # como si ya hubiera entrado de lleno
 			await _esperar(5)
+		var m: MarcasObi = get_nodes_in_group("marcas_obi").filter(func(q: MarcasObi) -> bool: return q._envuelve != null)[0]
+		_ver("%s: la tela le va a medida" % jefe[1], _a_medida(m._envuelve, j), [m._envuelve.grande, m._envuelve.medios.size()])
 		var tenia: float = j.vida.actual
-		await _esperar(60)
+		await _esperar(roundi((MarcasObi.APRIETA + 0.3) * 120.0))
 		_ver("%s: la descarga le entra y corta" % jefe[1], _descargas().size() == 1 and golpes[-1].corta and j.vida.actual < tenia, [golpes, tenia, j.vida.actual])
 		e.queue_free()
 		await process_frame
+
+
+## Tiene su medida, y el tubo va por adentro de donde se le pega: a lo largo de sus zonas, no en otro lado.
+func _a_medida(e: EnvolturaObi, jefe: Node3D) -> bool:
+	if e._medida == EnvolturaObi.UNO_CUALQUIERA:
+		return false
+	for i in e.medios.size():
+		var ancho := maxf(e.costados[i].length(), e.altos[i].length())
+		if not e.medios[i].is_finite() or ancho < 0.3 or ancho > 5.6 or e.medios[i].distance_to(jefe.global_position) > 16.0:
+			return false
+	return true

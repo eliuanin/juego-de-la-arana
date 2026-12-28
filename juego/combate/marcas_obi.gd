@@ -13,7 +13,7 @@ const DESCARGA := 13.0
 ## Cuando la racha está por cortarse titilan, desde esto antes.
 const TITILA := 2.5
 ## Cuánto tarda la tela en enroscarse y cerrarse, y con cuánta fuerza sacude.
-const APRIETA := 0.42
+const APRIETA := 0.60
 const FUERZA := 2.4
 const JADE := Color("1a9e8c")
 const JADE_HONDO := Color("0f5b56")
@@ -31,16 +31,16 @@ const LADO_GRANDE := 3.75
 ## Cada golpe: cuánto tarda la escama en clavarse, y cuánto dura el destello y el lazo que le da la tela.
 const CLAVA := 0.15
 const DESTELLO := 0.42
-## La tela que se enrosca: cuántas vueltas, de qué radio a cuál, medio alto, medio ancho y en cuántos tramos.
-const VUELTAS := 3.5
-const RADIO := Vector2(2.3, 0.6)
-const ALTO := 1.35
+## La tela que se enrosca (por dónde, lo dice EnvolturaObi): cuánto más afuera empieza, cuánto queda contra el cuerpo, y en
+## cuántos tramos va cada vuelta. ANCHO: la mitad del ancho del lazo que da con cada golpe.
+const SUELTA := 1.55
+const PEGADA := 1.05
+const TRAMOS := 22
 const ANCHO := 0.19
-const TRAMOS := 84
 ## Al reventar: cuánto dura, cuántas esquirlas y cuántas lenguas de fuego.
-const REVIENTA := 0.52
+const REVIENTA := 0.60
 const ESQUIRLAS := 30
-const LENGUAS := 11
+const LENGUAS := 12
 ## Sin descargar, las escamas se sueltan y se caen en esto.
 const SE_VA := 0.45
 
@@ -55,6 +55,7 @@ var _apretando := -1.0         # hace cuánto; negativo, todavía no
 var _yendo := -1.0
 var _descarga := 0
 var _esquirlas: Array[Vector3] = []
+var _envuelve: EnvolturaObi
 var _luz := OmniLight3D.new()
 var _dibujo := ImmediateMesh.new()
 var _tela := ImmediateMesh.new()
@@ -104,7 +105,7 @@ func _ready() -> void:
 		var malla := MeshInstance3D.new()
 		malla.mesh = capa[0]
 		malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		malla.custom_aabb = AABB(Vector3(-7, -7, -7), Vector3(14, 14, 14))
+		malla.custom_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 40, 40))
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -139,6 +140,8 @@ func _marcar(van: int) -> void:
 func _apretar() -> void:
 	_apretando = 0.0
 	_descarga = cuantas
+	_envuelve = EnvolturaObi.new(vida.get_parent())
+	_luz.omni_range = 9.0 * _envuelve.grande
 	_nacen.append(0.0)
 	for i in ESQUIRLAS:
 		_esquirlas.append(Vector3(randf_range(-1, 1), randf_range(-0.35, 1), randf_range(-1, 1)).normalized() * randf_range(4.0, 10.0))
@@ -183,7 +186,7 @@ func _process(delta: float) -> void:
 		_nacen[i] += delta
 	if _yendo >= 0.0:
 		_yendo += delta
-	if _yendo > (REVIENTA if _apretando >= 0.0 else SE_VA) or not is_instance_valid(_zona):
+	if _yendo > (REVIENTA if _apretando >= 0.0 else SE_VA) or not is_instance_valid(_zona) or _envuelve and not _envuelve.sirve():
 		queue_free()
 		return
 	if vida.actual <= 0.0:
@@ -192,6 +195,9 @@ func _process(delta: float) -> void:
 	_dibujo.clear_surfaces()
 	_tela.clear_surfaces()
 	_luz.light_energy = _cuanta_luz()
+	if _envuelve:
+		_envuelve.poner()
+		_luz.position = _envuelve.medio() - global_position
 	var cam := get_viewport().get_camera_3d()
 	if not cam:
 		return
@@ -274,75 +280,103 @@ func _dibujar_golpe(centro: Vector3, a: Vector3, b: Vector3) -> void:
 
 # ---- la descarga
 
-## La tela sube enroscándosele como una serpiente, y de golpe se cierra. Las escamas giran, se abren para tomar envión y se juntan.
+## La tela le recorre el cuerpo enroscándosele como una serpiente, se cierra de golpe, y le corre una luz por encima hasta que
+## revienta. Las escamas giran, se abren para tomar envión y se juntan.
 func _dibujar_enrosque(centro: Vector3, a: Vector3, b: Vector3) -> void:
 	var s := clampf(_apretando / APRIETA, 0.0, 1.0)
-	var cierra := pow(clampf((s - 0.55) / 0.45, 0.0, 1.0), 2.0)
-	_cinta(_espiral.bind(lerpf(RADIO.x, RADIO.y, cierra), lerpf(1.0, 0.55, cierra), s * 3.0), 0.0, smoothstep(0.0, 0.62, s), TRAMOS, ANCHO, 1.0, 0.0)
-	var junta := 1.0 + 0.45 * sin(clampf(s / 0.6, 0.0, 1.0) * PI * 0.5) - 1.05 * cierra
+	var cierra := pow(clampf((s - 0.52) / 0.26, 0.0, 1.0), 2.0)
+	var tiembla := 0.02 * sin(_t * 90.0) * smoothstep(0.78, 1.0, s)
+	_enroscar(lerpf(SUELTA, PEGADA, cierra) + tiembla, smoothstep(0.0, 0.58, s), s * 2.0, 1.0, 0.0, smoothstep(0.6, 1.0, s))
+	var grande := _tamano()
+	var junta := (1.0 + 0.45 * sin(clampf(s / 0.6, 0.0, 1.0) * PI * 0.5) - 1.05 * cierra) * grande
 	var eje := a.cross(b)
 	var gira := -TAU * s * s
 	var ga := a.rotated(eje, gira)
 	var gb := b.rotated(eje, gira)
 	var medio := centro + _en_filas(CENTRO, a, b)
-	_rayos(medio, a, b, 16, lerpf(3.4, 0.9, s), lerpf(4.4, 1.6, s), 0.05, s, Color(CLARO, 0.8 * s))  # todo va para el medio
+	_rayos(medio, a, b, 16, lerpf(3.4, 0.9, s) * grande, lerpf(4.4, 1.6, s) * grande, 0.05 * grande, s, Color(CLARO, 0.8 * s))  # todo va para el medio
 	_marco(medio, ga, gb, LADO * LADO_GRANDE * junta + 0.10, 0.18, Color(TINTA, 1.0))
 	_marco(medio, ga, gb, LADO * LADO_GRANDE * junta, 0.10, Color(COBRE.lerp(CLARO, s), 1.0))
 	for i in LUGARES.size():
 		if i < _descarga or i == LUGARES.size() - 1:
-			_escama_entera(medio + _en_filas(LUGARES[i] - CENTRO, ga, gb) * junta, ga, gb, 1.0, 0.3 + 0.7 * s, 1.0)
+			_escama_entera(medio + _en_filas(LUGARES[i] - CENTRO, ga, gb) * junta, ga, gb, lerpf(1.0, grande, s), 0.3 + 0.7 * s, 1.0)
 
 
-## Reventó: la tela salta en pedazos, vuelan esquirlas, dos triángulos se abren y un fuego de jade le sale del piso.
+## Las escamas son un dibujo: crecen con el enemigo, pero menos que él.
+func _tamano() -> float:
+	return pow(_envuelve.grande, 0.6)
+
+
+## Reventó: la tela salta del cuerpo en pedazos, vuelan esquirlas de todo su largo, dos triángulos se abren y un fuego de jade le
+## sale del piso.
 func _dibujar_estallido(centro: Vector3, a: Vector3, b: Vector3) -> void:
 	var s := clampf(_yendo / REVIENTA, 0.0, 1.0)
 	var abre := 1.0 - pow(1.0 - s, 3.0)
 	var fuerza := lerpf(0.7, 1.0, float(_descarga) / TOPE)
-	var piso := _piso()
+	var grande := _envuelve.grande * fuerza
+	var piso := _envuelve.piso() - global_position.y
 	for i in LENGUAS:
-		_lengua(i, piso, s, fuerza)
-	_aro(piso + Vector3.UP * 0.06, lerpf(0.8, 4.6, abre) * fuerza, 0.55 * (1.0 - s), Color(JADE.lightened(0.2), 1.0 - s))
-	_aro(piso + Vector3.UP * 0.07, lerpf(0.5, 3.6, abre) * fuerza, 0.22 * (1.0 - s), Color(CLARO, 1.0 - s))
-	_cinta(_espiral.bind(lerpf(RADIO.y, RADIO.x * 1.7, abre), lerpf(0.55, 1.5, abre), 3.0 + abre * 1.5), 0.0, 1.0, TRAMOS, ANCHO, pow(1.0 - s, 1.5), s)
+		_lengua(i, piso, s, grande)
+	var pie := _envuelve.medio() - global_position
+	pie.y = piso + 0.06
+	_aro(pie, lerpf(1.0, 4.4, abre) * grande, 0.5 * (1.0 - s) * grande, Color(JADE.lightened(0.2), 1.0 - s))
+	_aro(pie + Vector3.UP * 0.01, lerpf(0.7, 3.4, abre) * grande, 0.2 * (1.0 - s) * grande, Color(CLARO, 1.0 - s))
+	_enroscar(lerpf(PEGADA, 2.1, abre), 1.0, 2.0 + abre * 0.7, pow(1.0 - s, 1.5), s, 1.0 - s)
 	var medio := centro + _en_filas(CENTRO, a, b)
-	_rayos(medio, a, b, 14, 0.5 + abre * 2.2, (1.6 + abre * 3.4) * fuerza, 0.16 * (1.0 - s), 0.3, Color(CLARO, 1.0 - s))
+	var dibujo := _tamano() * fuerza
+	_rayos(medio, a, b, 14, (0.5 + abre * 2.2) * dibujo, (1.6 + abre * 3.4) * dibujo, 0.16 * (1.0 - s) * dibujo, 0.3, Color(CLARO, 1.0 - s))
 	for n in 2:
 		var q := clampf(s * 1.4 - n * 0.2, 0.0, 1.0)
 		if q > 0.0:
 			var gira := (1.0 - pow(1.0 - q, 3.0)) * (0.5 if n % 2 == 0 else -0.5)
-			_marco(medio, a.rotated(a.cross(b), gira), b.rotated(a.cross(b), gira), lerpf(0.8, 6.2 - n * 1.1, 1.0 - pow(1.0 - q, 3.0)) * fuerza,
-					0.26 * (1.0 - q), Color([CLARO, COBRE][n], 1.0 - q * q))
+			_marco(medio, a.rotated(a.cross(b), gira), b.rotated(a.cross(b), gira), lerpf(0.8, 6.2 - n * 1.1, 1.0 - pow(1.0 - q, 3.0)) * dibujo,
+					0.26 * (1.0 - q) * dibujo, Color([CLARO, COBRE][n], 1.0 - q * q))
 	for i in roundi(ESQUIRLAS * fuerza):
 		var va := _esquirlas[i]
-		var p := va * abre * 0.36 + Vector3.DOWN * 3.5 * s * s
+		var p := _envuelve.punto(float(i) / ESQUIRLAS, i * 2.4) - global_position + va * abre * 0.24 * grande + Vector3.DOWN * 3.5 * s * s
 		var g := s * (6.0 + i % 5) + i
-		var lado := (0.20 + 0.05 * (i % 4)) * (1.0 - s * s)
+		var lado := (0.20 + 0.05 * (i % 4)) * (1.0 - s * s) * dibujo
 		var ga := a.rotated(a.cross(b), g)
 		var gb := b.rotated(a.cross(b), g) * maxf(absf(cos(g * 1.3)), 0.25)
 		_escama(p, ga, gb, lado * 1.5, Color(TINTA, 1.0 - s * s))
 		_escama(p, ga, gb, lado, Color(COBRE.lerp(CLARO, 1.0 - s) if i % 3 == 0 else JADE.lightened(0.3 * (1.0 - s)), 1.0 - s * s))
 
 
-## El piso debajo del marcado, desde acá. Si el golpe fue muy arriba, no baja hasta allá.
-func _piso() -> Vector3:
-	return Vector3.UP * clampf(_arana.global_position.y - global_position.y if is_instance_valid(_arana) else -1.5, -2.2, -0.4)
+## La tela alrededor del cuerpo, hasta esa parte del largo.
+func _enroscar(suelta: float, hasta: float, giro: float, alfa: float, rota: float, prende: float) -> void:
+	var e := _envuelve
+	_cinta(func(q: float) -> Vector3: return e.punto(q, q * TAU * e.vueltas + giro, suelta) - global_position,
+			0.0, hasta, ceili(TRAMOS * e.vueltas * maxf(hasta, 0.2)), e.ancho, alfa, rota, prende,
+			func(q: float) -> Vector3: return (e.punto(q + 0.02, q * TAU * e.vueltas + giro, suelta) - e.punto(q - 0.02, q * TAU * e.vueltas + giro, suelta)).normalized())
 
 
-## Una llama, parada en ronda alrededor: sube de golpe, se dobla y se consume.
-func _lengua(i: int, piso: Vector3, s: float, fuerza: float) -> void:
+## Una llama: sale del piso contra el cuerpo, sube de golpe, se dobla y se consume. Rodean al que está parado; al que está
+## echado le salen a lo largo, de los dos lados.
+func _lengua(i: int, piso: float, s: float, fuerza: float) -> void:
 	var q := clampf(s * 1.25 - 0.06 * (i % 3), 0.0, 1.0)
-	var giro := TAU * i / LENGUAS + s * 1.1
-	var afuera := Vector3(sin(giro), 0, cos(giro))
+	var pie: Vector3
+	var desde: Vector3
+	if _envuelve.parado:
+		pie = _envuelve.punto(0.1, TAU * i / LENGUAS + s * 0.8, lerpf(1.1, 1.7, q))
+		desde = _envuelve.punto(0.1, 0.0, 0.0)
+	else:
+		var largo := (i / 2 + 0.5) / (LENGUAS / 2)
+		pie = _envuelve.punto(largo, PI * (0.5 if i % 2 == 0 else 1.5), lerpf(1.1, 2.0, q))
+		desde = _envuelve.punto(largo, 0.0, 0.0)
+	var afuera := ((pie - desde) * Vector3(1, 0, 1)).normalized()
 	var costado := Vector3(afuera.z, 0, -afuera.x)
-	var pie := piso + afuera * lerpf(0.8, 1.9, q) * fuerza
-	var alto := (2.3 + 0.8 * (i % 3)) * sin(pow(q, 0.45) * PI) * fuerza
-	var ancho := 0.42 * (1.0 - q * 0.7) * fuerza
+	pie -= global_position
+	pie.y = piso
+	if not _envuelve.parado:  # el echado es bajo: si no, lo tapan
+		fuerza *= 0.6
+	var alto := (2.0 + 0.7 * (i % 3)) * sin(pow(q, 0.45) * PI) * fuerza
+	var ancho := 0.40 * (1.0 - q * 0.7) * fuerza
 	for capa: Array in [[1.22, 1.08, TINTA, 0.0], [1.0, 1.0, JADE, 0.012], [0.62, 0.70, JADE.lightened(0.45), 0.024], [0.30, 0.42, CLARO, 0.036]]:
 		var w: Vector3 = costado * ancho * capa[0]
 		var h: float = alto * capa[1]
 		var sale: Vector3 = pie + afuera * capa[3]
-		var panza := sale + Vector3.UP * h * 0.32 + costado * 0.10 * sin(_t * 22.0 + i)
-		var punta := sale + Vector3.UP * h + costado * 0.35 * sin(_t * 15.0 + i * 1.7) + afuera * 0.25
+		var panza := sale + Vector3.UP * h * 0.32 + costado * 0.10 * fuerza * sin(_t * 22.0 + i)
+		var punta := sale + Vector3.UP * h + costado * 0.35 * fuerza * sin(_t * 15.0 + i * 1.7) + afuera * 0.25
 		var color := Color(capa[2] as Color, 1.0 - q * q)
 		_triangulo(_tela, sale - w * 0.5, sale + w * 0.5, panza + w, color)
 		_triangulo(_tela, sale - w * 0.5, panza + w, panza - w, color)
@@ -400,44 +434,41 @@ func _aro(centro: Vector3, radio: float, grosor: float, color: Color) -> void:
 		_triangulo(_tela, centro + v * radio, centro + v * (radio - grosor), centro + u * (radio - grosor), color)
 
 
-## Por dónde va la tela enroscada: q de 0 (la cola, abajo) a 1 (la cabeza, arriba).
-func _espiral(q: float, radio: float, alto: float, giro: float) -> Vector3:
-	var g := q * TAU * VUELTAS + giro
-	return Vector3(sin(g) * radio, lerpf(-ALTO, ALTO, q) * alto, cos(g) * radio) * Vector3(1.0 - 0.15 * q, 1, 1.0 - 0.15 * q)
-
-
 ## La tela del obi por ese camino, entre desde y hasta (de 0 a 1): borde, jade y el dibujo de cobre. La cola termina en punta; la
-## cabeza se ensancha y también. "Rota" es cuánto se separaron los pedazos.
-func _cinta(camino: Callable, desde: float, hasta: float, tramos: int, ancho: float, alfa: float, rota: float) -> void:
+## cabeza se ensancha y también. "Rota" es cuánto se separaron los pedazos, "prende" la luz que la recorre, y "a_lo_ancho" para
+## dónde va su ancho en cada punto (sin eso, parada).
+func _cinta(camino: Callable, desde: float, hasta: float, tramos: int, ancho: float, alfa: float, rota: float, prende := 0.0, a_lo_ancho := Callable()) -> void:
 	if hasta - desde < 0.01:
 		return
 	var antes: Vector3 = camino.call(desde)
-	var medio_antes := 0.0
+	var medio_antes := Vector3.ZERO
 	for i in range(1, tramos + 1):
 		var q := float(i) / tramos
-		var p: Vector3 = camino.call(lerpf(desde, hasta, q))
-		var medio := ancho * minf(q * 5.0, 1.0) * (1.0 + 0.75 * smoothstep(0.80, 0.92, q)) * minf((1.0 - q) * 14.0, 1.0)
+		var en := lerpf(desde, hasta, q)
+		var p: Vector3 = camino.call(en)
+		var medio: Vector3 = (a_lo_ancho.call(en) if a_lo_ancho.is_valid() else Vector3.UP) * ancho * minf(q * 5.0, 1.0) * (1.0 + 0.75 * smoothstep(0.80, 0.92, q)) * minf((1.0 - q) * 14.0, 1.0)
 		var u := antes
 		var v := p
+		var w0 := medio_antes
+		var w1 := medio
+		antes = p
+		medio_antes = medio
 		if rota > 0.0:  # de a tres tramos, cada pedazo se achica sobre su medio
 			if i % 3 == 0:
-				antes = p
-				medio_antes = medio
 				continue
-			var suelto := Vector3.UP * 0.5 * rota * sin(i / 3 * 2.4)
+			var suelto := w1.normalized() * 2.5 * ancho * rota * sin(i / 3 * 2.4)
 			u += suelto
 			v += suelto
-		var w0 := Vector3.UP * medio_antes * (1.0 - rota * 0.6)
-		var w1 := Vector3.UP * medio * (1.0 - rota * 0.6)
-		_faja(u, v, w0, -w0, w1, -w1, JADE if i % 2 == 0 else JADE_HONDO.lerp(JADE, 0.7), alfa)
+			w0 *= 1.0 - rota * 0.6
+			w1 *= 1.0 - rota * 0.6
+		var luz := prende * pow(maxf(sin(q * 14.0 - _t * 26.0), 0.0), 2.0)
+		_faja(u, v, w0, -w0, w1, -w1, (JADE if i % 2 == 0 else JADE_HONDO.lerp(JADE, 0.7)).lerp(CLARO, luz * 0.7), alfa)
 		_faja(u, v, w0 * 1.28, w0, w1 * 1.28, w1, TINTA, alfa)
 		_faja(u, v, -w0, -w0 * 1.28, -w1, -w1 * 1.28, TINTA, alfa)
 		# la escama de cobre, apenas afuera de cada cara
-		var cara := (v - u).cross(Vector3.UP).normalized() * 0.012
+		var cara := (v - u).cross(w0 + w1).normalized() * 0.012
 		for lado: float in [-1.0, 1.0]:
-			_triangulo(_tela, u - w0 * 0.6 + cara * lado, (u + v) * 0.5 + (w0 + w1) * 0.3 + cara * lado, v - w1 * 0.6 + cara * lado, Color(COBRE, alfa))
-		antes = p
-		medio_antes = medio
+			_triangulo(_tela, u - w0 * 0.6 + cara * lado, (u + v) * 0.5 + (w0 + w1) * 0.3 + cara * lado, v - w1 * 0.6 + cara * lado, Color(COBRE.lerp(CLARO, luz), alfa))
 
 
 func _faja(u: Vector3, v: Vector3, u_arriba: Vector3, u_abajo: Vector3, v_arriba: Vector3, v_abajo: Vector3, color: Color, alfa: float) -> void:
