@@ -19,6 +19,9 @@ const VIOLETA_HONDO := Color(0.20, 0.05, 0.42)
 ## Con el farol del gekko: el fuego de su llama.
 const FUEGO := Color(1.0, 0.42, 0.10)
 const FUEGO_CLARO := Color(1.0, 0.86, 0.50)
+## Con el obi de Kiyohime: el jade de su tela.
+const JADE := Color(0.12, 0.70, 0.60)
+const JADE_CLARO := Color(0.80, 1.0, 0.92)
 ## Cuánto se ve a través de las medialunas de las hoces: son de fantasma.
 const TRANSLUCIDA := 0.62
 const TIERRA := Color(0.80, 0.42, 0.24)
@@ -89,6 +92,8 @@ func _ready() -> void:
 	katana.carga_retumba.connect(_al_envenenar)
 	katana.carga_fantasma.connect(_al_envenenar)
 	katana.carga_farol.connect(_al_envenenar)
+	katana.carga_obi.connect(_al_envenenar)
+	katana.obi_atado.connect(_al_envenenar)
 	var capa := CanvasLayer.new()
 	_borde.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_borde.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -107,7 +112,7 @@ func _al_llenar() -> void:
 
 
 func _al_envenenar() -> void:
-	_al_llenar()  # el mismo estallido, ya verde (color agua con el tambor, violeta con las garras, fuego con el farol)
+	_al_llenar()  # el mismo estallido, ya verde (color agua con el tambor, violeta con las garras, fuego con el farol, jade con el obi)
 	_verde = 1.0
 
 
@@ -395,11 +400,11 @@ func _pua(desde: Vector3, hacia: Vector3, abajo: Vector3, ojo: Vector3, ancho: f
 
 
 func _oro() -> Color:
-	return DORADO.lerp(AGUA if katana.con_tambor else (VIOLETA if katana.con_garras else (FUEGO if katana.con_farol else VERDE)), _verde)
+	return DORADO.lerp(AGUA if katana.con_tambor else (VIOLETA if katana.con_garras else (FUEGO if katana.con_farol else (JADE if katana.con_obi else VERDE))), _verde)
 
 
 func _blanco() -> Color:
-	return BLANCO.lerp(AGUA_CLARA if katana.con_tambor else (VIOLETA_CLARO if katana.con_garras else (FUEGO_CLARO if katana.con_farol else VERDE_CLARO)), _verde)
+	return BLANCO.lerp(AGUA_CLARA if katana.con_tambor else (VIOLETA_CLARO if katana.con_garras else (FUEGO_CLARO if katana.con_farol else (JADE_CLARO if katana.con_obi else VERDE_CLARO))), _verde)
 
 
 # ---- se llenó

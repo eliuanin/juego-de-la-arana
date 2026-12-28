@@ -45,6 +45,7 @@ func _apretar(pasos: int) -> void:
 
 
 func _probar() -> void:
+	Vida.variar = false
 	var casa: Node3D = load("res://terrarios/casa.tscn").instantiate()
 	root.add_child(casa)
 	await process_frame

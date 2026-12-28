@@ -24,6 +24,13 @@
 [ext_resource type="Script" path="res://trofeos/armadura_colgada.gd" id="armadura"]
 [ext_resource type="PackedScene" path="res://trofeos/percha_gekko.glb" id="percha_gekko"]
 
+[ext_resource type="Script" path="res://trofeos/percha_obi.gd" id="percha_obi"]
+[ext_resource type="Script" path="res://trofeos/campana_colgada.gd" id="campana"]
+[ext_resource type="PackedScene" path="res://trofeos/percha_serpiente.glb" id="percha_serpiente"]
+
+[sub_resource type="BoxShape3D" id="choque_obi"]
+size = Vector3(3.0, 2.4, 0.9)
+
 [sub_resource type="BoxShape3D" id="choque_poste"]
 size = Vector3(1.24, 3, 1.24)
 
@@ -146,6 +153,25 @@ modelo = ExtResource("percha_gekko")
 [node name="ArmaduraGekko" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.2, 6.7, -14.9)
 script = ExtResource("armadura")
+
+[node name="PerchaObi" type="StaticBody3D" parent="."]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 20.4, 0, 2)
+script = ExtResource("percha_obi")
+
+[node name="Choque" type="CollisionShape3D" parent="PerchaObi"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+shape = SubResource("choque_obi")
+
+[node name="PerchaSerpiente" type="StaticBody3D" parent="."]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 23.7, 0, 2)
+script = ExtResource("percha")
+jefe = "serpiente"
+modelo = ExtResource("percha_serpiente")
+medio = 2.7
+
+[node name="CampanaKiyohime" type="Node3D" parent="."]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 23.7, 6.6, 2)
+script = ExtResource("campana")
 
 [node name="Ambiente" type="Node" parent="."]
 script = ExtResource("ambiente")
