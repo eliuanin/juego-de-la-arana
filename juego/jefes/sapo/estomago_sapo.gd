@@ -409,6 +409,7 @@ func _armar_llaga() -> void:
 	_llaga.position = Vector3(0, 0, RADIO - 1.4)
 	_vida.name = "Vida"
 	_vida.maxima = LLAGA_VIDA
+	_vida.punto_debil = true
 	_llaga.add_child(_vida)
 	_pus = ShaderMaterial.new()
 	_pus.shader = preload("res://jefes/sapo/llaga.gdshader")

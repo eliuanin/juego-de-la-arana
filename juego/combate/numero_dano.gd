@@ -11,14 +11,17 @@ const AL_LADO := 55.0
 const DESPARRAMO := Vector2(26, 18)
 
 const BLANCO := Color(1.0, 0.97, 0.90)
-const GRIS := Color(0.68, 0.70, 0.76)     ## pegó en duro: entró poco
+const APAGADO := Color(0.46, 0.48, 0.54, 0.8)  ## pegó en algo protegido: entró poco
+const DEBIL := Color(1.0, 0.96, 0.45)     ## pegó en un punto débil
+const HALO := Color(1.0, 0.45, 0.05)      ## el resplandor de los que brillan
 const DORADO := Color(1.0, 0.80, 0.25)    ## el remate en el lomo
 const VERDE := Color(0.55, 0.92, 0.20)    ## el veneno que sigue entrando
 
 static var _van := 0
 
 
-static func mostrar(de: Node, punto: Vector3, cuanto: float, color := BLANCO, tamano := 1.0) -> void:
+static func mostrar(de: Node, punto: Vector3, cuanto: float, color := BLANCO, tamano := 1.0, brilla := false) -> void:
+	cuanto *= Vida.ESCALA_VISTA
 	if roundi(cuanto) <= 0 or not de.is_inside_tree():
 		return
 	var n := NumeroDano.new()
@@ -39,6 +42,33 @@ static func mostrar(de: Node, punto: Vector3, cuanto: float, color := BLANCO, ta
 	var arbol := de.get_tree()
 	(arbol.current_scene if arbol.current_scene else arbol.root).add_child(n)
 	n.global_position = punto
+	if brilla:
+		n._brillar()
+
+
+## Un resplandor detrás del número que late, y el número entra grande y se asienta.
+func _brillar() -> void:
+	var halo := Label3D.new()
+	for dato: String in ["text", "font", "font_size", "billboard", "fixed_size", "pixel_size", "no_depth_test", "offset"]:
+		halo.set(dato, get(dato))
+	halo.outline_size = outline_size * 3
+	halo.modulate = Color(HALO, 0.0)
+	halo.outline_modulate = Color(HALO, 0.55)
+	halo.render_priority = 28
+	halo.outline_render_priority = 27
+	add_child(halo)
+	var sigue := create_tween().set_parallel()  # sube y se va con el número
+	sigue.tween_property(halo, "offset:y", offset.y + SUBE, DURA).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	var late := halo.create_tween().set_loops(3)
+	late.tween_property(halo, "outline_modulate:a", 0.15, 0.12)
+	late.tween_property(halo, "outline_modulate:a", 0.6, 0.12)
+	late.finished.connect(func() -> void: halo.create_tween().tween_property(halo, "outline_modulate:a", 0.0, DURA - 0.75))
+	var grande := pixel_size
+	pixel_size = grande * 1.7
+	halo.pixel_size = pixel_size
+	var entra := create_tween().set_parallel()
+	entra.tween_property(self, "pixel_size", grande, 0.18)
+	entra.tween_property(halo, "pixel_size", grande, 0.18)
 
 
 func _ready() -> void:

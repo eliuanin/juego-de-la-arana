@@ -22,6 +22,7 @@ var _pies := {}
 
 
 func _initialize() -> void:
+	Vida.variar = false  # se cuenta el daño exacto
 	_probar()
 
 

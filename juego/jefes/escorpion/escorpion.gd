@@ -1266,8 +1266,11 @@ func _defender(golpe: Golpe) -> Golpe.Resultado:
 		golpe.suena_desviado = "guardia"
 		return Golpe.Resultado.DESVIADO
 	if estado != Estado.CUBIERTO or not golpe.autor is Arana:
+		if golpe.zona and fase <= PARTE_ZONAS.size() and String(golpe.zona.name) in PARTE_ZONAS[fase - 1]:
+			golpe.debil = true  # la que se le puede cortar en esta fase
 		if _es_la_tierna(golpe):
 			golpe.dano *= Ataques.TIERNA_DUELE
+			golpe.debil = true
 		return Golpe.Resultado.RECIBIDO
 	var d := (golpe.autor as Node3D).global_position - global_position
 	if absf(angle_difference(rotation.y, atan2(d.x, d.z))) > deg_to_rad(Ataques.CUBRE_FRENTE):
