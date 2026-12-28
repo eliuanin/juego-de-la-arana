@@ -74,6 +74,8 @@ func recibir(golpe: Golpe) -> void:
 	if variar and golpe.azar == 0.0 and golpe.autor is Arana and not golpe.clava and not _es_la_arana():
 		golpe.azar = randf_range(VARIA_DE, VARIA_HASTA)
 		golpe.dano *= golpe.azar
+	if golpe.marca:
+		MarcasObi.sumar(self, golpe)
 	if defensa.is_valid() and not golpe.clava:
 		golpe.resultado = defensa.call(golpe)
 	match golpe.resultado:
@@ -138,6 +140,8 @@ func _mostrar_dano(golpe: Golpe, cuanto: float) -> void:
 		return
 	if golpe.clava:
 		NumeroDano.mostrar(self, golpe.punto, cuanto, NumeroDano.DORADO, 1.45, true)
+	elif golpe.aprieta:
+		NumeroDano.mostrar(self, golpe.punto, cuanto, NumeroDano.JADE, 1.8, true)
 	elif golpe.duro or golpe.resultado == Golpe.Resultado.GUARDIA:
 		NumeroDano.mostrar(self, golpe.punto, cuanto, NumeroDano.APAGADO, 0.7)
 	elif golpe.debil:

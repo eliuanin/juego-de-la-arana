@@ -17,6 +17,8 @@ const HALO := Color(1.0, 0.45, 0.05)      ## el resplandor de los que brillan
 const DORADO := Color(1.0, 0.80, 0.25)    ## el remate en el lomo
 const VERDE := Color(0.55, 0.92, 0.20)    ## el veneno que sigue entrando
 
+const JADE := Color(0.45, 1.0, 0.82)      ## el obi descargando las marcas
+
 static var _van := 0
 
 

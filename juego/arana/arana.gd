@@ -47,6 +47,8 @@ var tambor: TamborArana
 var garras: GarrasArana
 ## El farol del gekko, si lo lleva a la rastra, encadenado al lomo. Va solo, como las otras tres.
 var farol: FarolArana
+## El obi de Kiyohime, si lo lleva enrollado en el abdomen.
+var obi: ObiArana
 
 ## Frenar y doblar cortan más rápido que arrancar: así al soltar la tecla se queda donde uno quiere.
 const FRENADO := 70.0
@@ -259,6 +261,7 @@ func _ready() -> void:
 		llevar_tambor(Progreso.tambor_puesto())
 		llevar_garras(Progreso.garras_puestas())
 		llevar_farol(Progreso.farol_puesto())
+		llevar_obi(Progreso.obi_puesto())
 	vida.suena = "golpe_arana"
 	vida.golpeada.connect(_al_golpear)
 	vida.agotada.connect(func() -> void: Sonidos.tocar(self, "muerte_arana"))
@@ -323,6 +326,8 @@ func _physics_process(delta: float) -> void:
 			patas.perfilar(0.0, -0.22 * katana.cola(), 0.06)
 		elif katana.golpe == KatanaArana.FAROLAZO:  # acompaña el coletazo con todo el cuerpo, agachada
 			patas.perfilar(0.28 * katana.coletazo(), 0.10, 0.16)
+		elif katana.golpe == KatanaArana.DESATA:  # se agacha, y se estira para arriba mientras la tela la rodea
+			patas.perfilar(0.0, 0.16 - 0.34 * katana.alzada(), 0.22 - 0.34 * katana.alzada())
 		elif katana.cargando:  # se agazapa a medida que junta fuerza
 			patas.perfilar(0.0, 0.20 * katana.carga(), 0.05 + 0.20 * katana.carga())
 		else:
@@ -703,19 +708,32 @@ func llevar_farol(si: bool) -> void:
 		katana.con_farol = true
 
 
+## Se enrolla o se saca el obi de Kiyohime. Con él, mantener el ataque cargado se lo ata a la katana.
+func llevar_obi(si: bool) -> void:
+	if si == (obi != null):
+		return
+	_dejar_prenda()
+	if si:
+		obi = ObiArana.poner(patas.esqueleto)
+		obi.arana = self
+		katana.con_obi = true
+
+
 ## Se saca lo que lleve puesto: va una sola prenda por vez.
 func _dejar_prenda() -> void:
-	for prenda: Node in [sombrero, tambor, garras, farol]:
+	for prenda: Node in [sombrero, tambor, garras, farol, obi]:
 		if prenda:
 			prenda.queue_free()
 	sombrero = null
 	tambor = null
 	garras = null
 	farol = null
+	obi = null
 	katana.venenosa = false
 	katana.con_tambor = false
 	katana.con_garras = false
 	katana.con_farol = false
+	katana.con_obi = false
 
 
 ## Dónde queda en el mundo cada prenda puesta, la tenga o no.
@@ -733,6 +751,10 @@ func lugar_garras() -> Transform3D:
 
 func lugar_farol() -> Transform3D:
 	return _lugar_puesto("abdomen", FarolArana.lugar())
+
+
+func lugar_obi() -> Transform3D:
+	return _lugar_puesto("abdomen", ObiArana.lugar())
 
 
 ## Lleva un lugar del modelo en descanso a donde está ahora ese hueso.

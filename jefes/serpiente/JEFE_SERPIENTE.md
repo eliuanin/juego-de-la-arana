@@ -1,6 +1,6 @@
 # Jefe: Kiyohime, la serpiente
 
-Quinto jefe. Una pitón blanca enorme, orgullosa, enroscada en la campana de cobre de un templo, que en realidad es la pantalla caída de su lámpara. Se entra a su pelea por su portal. Pelea en su terrario (`juego/terrarios/arena_serpiente.tscn`); para mirarla quieta está `ver_kiyohime.tscn`, en la pecera vacía. Su estatua (v1.96) está en la cueva de los portales: enroscada en la campana, con el obi en piedra más oscura; la campana brilla como los ojos. La rota perdió medio moño y un pedazo de la rosca. Ganarle se guarda como `serpiente`, todavía sin premio.
+Quinto jefe. Una pitón blanca enorme, orgullosa, enroscada en la campana de cobre de un templo, que en realidad es la pantalla caída de su lámpara. Se entra a su pelea por su portal. Pelea en su terrario (`juego/terrarios/arena_serpiente.tscn`); para mirarla quieta está `ver_kiyohime.tscn`, en la pecera vacía. Su estatua (v1.96) está en la cueva de los portales: enroscada en la campana, con el obi en piedra más oscura; la campana brilla como los ojos. La rota perdió medio moño y un pedazo de la rosca. Ganarle se guarda como `serpiente`; deja su obi, que la araña usa de arma (`juego/trofeos/obi.gd`), y su campana colgada en el terrario.
 
 Pedido por DrSaper: el obi y la campana; cara de serpiente y no de mujer, con la máscara enganchada al costado; la serpiente blanca, con la paleta jade y cobre.
 
