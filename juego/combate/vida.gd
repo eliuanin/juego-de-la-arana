@@ -29,6 +29,11 @@ var defensa: Callable
 ## Cuánto veneno le queda por entrar.
 var veneno := 0.0
 var _veneno_ritmo := 0.0
+## Lo que el veneno ya sacó y todavía no se mostró, cada cuánto se muestra y dónde.
+const VENENO_AVISA := 1.0
+var _veneno_suma := 0.0
+var _veneno_t := 0.0
+var _veneno_punto := Vector3.ZERO
 
 
 ## Cuántos golpes hay que desviarle para que pierda la postura.
@@ -62,12 +67,16 @@ func recibir(golpe: Golpe) -> void:
 			return
 		Golpe.Resultado.GUARDIA:
 			golpe.dano *= DANO_EN_GUARDIA
+	var antes := actual
 	if not inmortal:
 		actual = maxf(actual - golpe.dano, minf(actual, 1.0) if golpe.clava else 0.0)
+	_mostrar_dano(golpe, golpe.dano if inmortal else antes - actual)
 	if golpe.veneno > 0.0 and actual > 0.0:
 		var entra := golpe.veneno * (DANO_EN_GUARDIA if golpe.resultado == Golpe.Resultado.GUARDIA else 1.0)
 		veneno = maxf(veneno, entra)
 		_veneno_ritmo = veneno / VENENO_DURA
+		_veneno_punto = golpe.punto - _duenio_en()
+		_veneno_t = 0.0
 	golpeada.emit(golpe)
 	if actual <= 0.0:
 		agotada.emit()
@@ -81,6 +90,36 @@ func _physics_process(delta: float) -> void:
 		return
 	var entra := minf(veneno, _veneno_ritmo * delta)
 	veneno -= entra
-	if inmortal:  # se le ve el veneno, pero no le baja nada
+	var antes := actual
+	if not inmortal:  # se le ve el veneno, pero no le baja nada
+		actual = maxf(actual - entra, minf(actual, VENENO_MINIMO))
+	if _es_la_arana():
 		return
-	actual = maxf(actual - entra, minf(actual, VENENO_MINIMO))
+	_veneno_suma += entra if inmortal else antes - actual
+	_veneno_t += delta
+	if _veneno_t >= VENENO_AVISA or veneno <= 0.0:
+		NumeroDano.mostrar(self, _duenio_en() + _veneno_punto, _veneno_suma, NumeroDano.VERDE, 0.8)
+		_veneno_suma = 0.0
+		_veneno_t = 0.0
+
+
+## Los números son para lo que se le pega a un enemigo: la araña no los lleva.
+func _es_la_arana() -> bool:
+	return get_parent() != null and get_parent().is_in_group("aranas")
+
+
+func _duenio_en() -> Vector3:
+	var duenio := get_parent() as Node3D
+	return duenio.global_position if duenio and duenio.is_inside_tree() else Vector3.ZERO
+
+
+## Sin lugar donde pegó (los que mata el guion de una escena) no hay número.
+func _mostrar_dano(golpe: Golpe, cuanto: float) -> void:
+	if _es_la_arana() or golpe.punto == Vector3.ZERO:
+		return
+	if golpe.clava:
+		NumeroDano.mostrar(self, golpe.punto, cuanto, NumeroDano.DORADO, 1.45)
+	elif golpe.duro or golpe.resultado == Golpe.Resultado.GUARDIA:
+		NumeroDano.mostrar(self, golpe.punto, cuanto, NumeroDano.GRIS, 0.8)
+	else:
+		NumeroDano.mostrar(self, golpe.punto, cuanto)
