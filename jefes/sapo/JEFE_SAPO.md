@@ -63,7 +63,7 @@ Cada golpe avisa medio pulso antes, con un sonido y un color que son siempre los
 Otras reglas:
 - Nunca repite la misma frase tres veces. Inflarse queda aparte: contra quien le pega mucho de cerca.
 - Inflado, los cortes comunes rebotan. Un golpe de fuerza 2 o más (el cargado, el aguijón, el coletazo, la ráfaga o una caída de alto) lo pincha: sale para atrás y queda 2,6 s abierto, sin remate en el lomo (`PINCHA_DESDE` y `PINCHADO`).
-- Tiene 920 de vida y 6 de postura. Sin postura queda 3,6 s descubierto, y la araña le puede clavar la katana en el lomo desde atrás, de costado o llegando con una telaraña (con lluvia no hay telarañas) (`juego/arana/remate.gd`): saca el 20% de la vida (184) y no mata.
+- Tiene 920 de vida y 6 de postura. Sin postura queda 3,6 s descubierto, y la araña le puede clavar la katana en el lomo desde atrás, de costado o llegando con una telaraña (con lluvia no hay telarañas) (`juego/arana/remate.gd`): saca el 5% de la vida (46) y no mata.
 - La frase se corta si pierde la postura, si se la traga o cuando ruge al enojarse.
 - El manotazo hace 14 y se desvía (gasta postura); pega a los 0,70 s, a menos de 11 del centro, del lado de la mano. Por atrás no llega.
 - Enojado hace todo un 25% más rápido, también el salto y la lengua. Con la lluvia, del salto se sale con un dash: corriendo mojada no alcanza.
