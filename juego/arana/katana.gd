@@ -15,6 +15,9 @@ signal carga_retumba
 signal carga_fantasma
 ## Con el farol del gekko: lo mismo, y el corte se volvió barrida con el farol.
 signal carga_farol
+## Con el obi de Kiyohime: siguió cargando después de llena y se lo desata del cuerpo; y ya quedó atado a la katana.
+signal carga_obi
+signal obi_atado
 
 ## Cada pose: dónde está la mano, hacia dónde apunta la hoja y hacia dónde mira el filo.
 ## Ejes de la araña: +Z adelante, +X su izquierda.
@@ -136,6 +139,12 @@ const GOLPES := [
 			[Vector3(-0.04, 1.06, 1.00), Vector3(0.20, 0.04, 1.0), Vector3(1, 0, 0)],
 			[Vector3(0.0, 0.95, 1.22), Vector3(-0.05, -0.05, 1.0), Vector3(1, 0, 0)]],
 	},
+	{ # se desata el obi: baja la katana al costado, la pasa por adelante llevándose la tela, y la levanta con el obi ya atado. No pega
+		"dano": 0.0, "fuerza": 1.0, "prep": 0.24, "corte": 0.62, "vuelta": 0.34, "impulso": 0.0, "torso": [-0.75, 0.55],
+		"poses": [[Vector3(-0.26, 0.74, 0.86), Vector3(-0.90, -0.20, 0.20), Vector3(0, 0, 1)],
+			[Vector3(0.10, 0.92, 1.14), Vector3(0.55, 0.25, 0.80), Vector3(1, 0, -0.4)],
+			[Vector3(0.0, 1.42, 0.92), Vector3(0.06, 1.0, 0.16), Vector3(0, 0.1, -1)]],
+	},
 ]
 ## Los combos del piso. Cada vez que se empieza uno toca el siguiente de la lista, así dos seguidos nunca son iguales.
 ## En cada uno, un golpe termina del lado del que sale el otro. En el aire sale EN_CAIDA o CLAVADA.
@@ -166,6 +175,7 @@ const AGUIJON := 6
 const RETUMBO := 7
 const RAFAGA := [8, 9, 10, 11]
 const FAROLAZO := 12
+const DESATA := 19
 const MANO := Vector3(0.14, 0.66, 1.06)
 ## Cuánto más grande que en el modelo se ve la katana, agrandada desde la empuñadura. Lo que corta crece igual.
 const ESCALA := 1.15
@@ -226,6 +236,13 @@ const FAROL_TARDA := 0.10
 const FAROL_RAS := 0.50
 const FAROL_SUBE := 2.4
 const FAROL_ALTO := 6.0
+## Con el obi de Kiyohime: el mismo rato de más, pero no es un golpe. Se lo desata del cuerpo y lo ata a la katana (golpe DESATA),
+## y por OBI_DURA segundos los golpes del combo llegan esto más lejos, dejan marcas en el enemigo, y el que cierra las
+## descarga (ver combate/marcas_obi.gd). Lo dibuja trofeos/obi.gd.
+const OBI_DURA := 10.0
+const OBI_ALCANCE := 1.0
+const OBI_ESTELA := Color(0.42, 0.95, 0.80)
+const OBI_ESTELA_LLENA := Color(1.0, 0.62, 0.32)
 ## Un toque hecho un poco antes de tiempo igual cuenta.
 const MEMORIA := 0.35
 const ALCANCE_AYUDA := 4.6
@@ -263,6 +280,13 @@ var con_tambor := false
 var con_garras := false
 ## Lleva el farol del gekko: el cargado puede terminar en farolazo. Lo pone arana.gd.
 var con_farol := false
+## Lleva el obi de Kiyohime: seguir cargando se lo ata a la katana. Lo pone arana.gd.
+var con_obi := false:
+	set(si):
+		con_obi = si
+		_guardar_obi()
+## Cuántos segundos le quedan atado a la katana.
+var obi_queda := 0.0
 ## Dónde va el medio del farol mientras carga y barre, en el mundo.
 var farol_lugar := Vector3.ZERO
 var _farol_abre := FAROL_SUELTO   # hasta dónde abre la hoz, y a qué altura
@@ -339,7 +363,7 @@ func atacando() -> bool:
 
 ## La hoja ya salió y todavía no terminó de cortar.
 func en_corte() -> bool:
-	return golpe >= 0 and golpe not in [RETUMBO, FAROLAZO] and not cargando and _t >= GOLPES[golpe].prep and _t < GOLPES[golpe].prep + GOLPES[golpe].corte
+	return golpe >= 0 and golpe not in [RETUMBO, FAROLAZO, DESATA] and not cargando and _t >= GOLPES[golpe].prep and _t < GOLPES[golpe].prep + GOLPES[golpe].corte
 
 
 ## De 0 a 1: cuánto lleva cargado.
@@ -353,7 +377,7 @@ func carga_de_veneno() -> float:
 
 
 func _es_cargado() -> bool:
-	return golpe in [CARGADO, AGUIJON, RETUMBO, FAROLAZO] or golpe in RAFAGA
+	return golpe in [CARGADO, AGUIJON, RETUMBO, FAROLAZO, DESATA] or golpe in RAFAGA
 
 
 ## Segundos desde que arrancó el corte en curso.
@@ -368,6 +392,8 @@ func en_rafaga() -> bool:
 
 func _al_pegar(zona: ZonaGolpeable, g: Golpe) -> void:
 	Impacto.mostrar(arana.get_parent(), g)
+	if g.marca:
+		MarcasObi.pegar(arana, zona, g)
 	if zona.vida.veneno > 0.0 and g.veneno > 0.0:
 		Sonidos.tocar(arana, "veneno_salpica")
 		Envenenado.mostrar(zona)
@@ -411,7 +437,27 @@ func _sale_la_lanza() -> bool:
 	return golpe == AGUIJON and not cargando and _t < GOLPES[AGUIJON].prep + GOLPES[AGUIJON].corte * 0.6
 
 
+## Tiene el obi atado a la katana.
+func obi_activo() -> bool:
+	return obi_queda > 0.0
+
+
+## Lo suelta de la katana, y vuelve a enrollarse en el cuerpo. Las marcas que no descargó se pierden.
+func _guardar_obi() -> void:
+	obi_queda = 0.0
+	if filo:
+		filo.tono = Filo.COMUN
+		filo.lleno = Filo.DORADO
+	if is_inside_tree():
+		get_tree().call_group("marcas_obi", "irse")
+
+
 func actualizar(delta: float) -> void:
+	if obi_activo():
+		obi_queda -= delta
+		if obi_queda <= 0.0:
+			_guardar_obi()
+			Sonidos.tocar(arana, "tela_tira", -4.0, 0.8)
 	# un toque que sigue apretado espera a que termine el corte en curso, así se puede cargar en medio del combo
 	if golpe < 0 or not apretado:
 		_pedido -= delta
@@ -531,7 +577,7 @@ func _cargar(delta: float) -> void:
 	if antes < CARGA_LLENA and _carga >= CARGA_LLENA:
 		Sonidos.tocar(arana, "cargada")
 		carga_llena.emit()
-	elif apretado and antes >= CARGA_LLENA and golpe == CARGADO and (venenosa or con_tambor or con_garras or con_farol):
+	elif apretado and antes >= CARGA_LLENA and golpe == CARGADO and (venenosa or con_tambor or con_garras or con_farol or con_obi and not obi_activo()):
 		_veneno += delta
 		if _veneno >= CARGA_VENENO:
 			if con_tambor:
@@ -540,6 +586,9 @@ func _cargar(delta: float) -> void:
 				_volverse_rafaga()
 			elif con_farol:
 				_volverse_farolazo()
+			elif con_obi:
+				_desatar_obi()
+				return
 			else:
 				_volverse_aguijon()
 	if apretado:
@@ -591,6 +640,33 @@ func _volverse_farolazo() -> void:
 	carga_farol.emit()
 
 
+## No espera a que suelte: ya mantuvo apretado lo que hacía falta, y no hay nada que apuntar.
+func _desatar_obi() -> void:
+	golpe = DESATA
+	_t = 0.0
+	_soltar_carga()
+	_partir_de_aca()
+	Sonidos.tocar(arana, "cargada", 0.0, 1.15)
+	Sonidos.tocar(arana, "serpiente_escamas", 2.0, 1.3)
+	carga_obi.emit()
+
+
+## De 0 a 1: cuánto se estiró para arriba mientras se desata el obi.
+func alzada() -> float:
+	var g: Dictionary = GOLPES[DESATA]
+	return smoothstep(0.0, 1.0, (_t - g.prep) / g.corte) * (1.0 - smoothstep(0.2, 1.0, (_t - g.prep - g.corte) / g.vuelta))
+
+
+func _atar_obi() -> void:
+	obi_queda = OBI_DURA
+	filo.tono = OBI_ESTELA
+	filo.lleno = OBI_ESTELA_LLENA
+	Sonidos.tocar(arana, "tela_pega", 2.0, 0.8)
+	Sonidos.tocar(arana, "serpiente_campana", -6.0, 1.5)
+	get_tree().call_group("camara_accion", "sacudir", 0.22)
+	obi_atado.emit()
+
+
 ## Por dónde va el farol: s de 0 a 1 es la vuelta entera, de atrás a atrás, pasando primero por la derecha. Al que está trepado lo
 ## busca arriba solo cuando pasa por adelante.
 func farol_en(s: float) -> Vector3:
@@ -611,6 +687,9 @@ func _barrer_farol(u: float) -> void:
 
 ## Cuánto tira la cola al costado en este momento (ver COLETAZO).
 func coletazo() -> float:
+	if golpe == DESATA:  # menea la cola para que la tela se afloje
+		var s := _t / (GOLPES[DESATA].prep + GOLPES[DESATA].corte)
+		return 0.34 * sin(s * TAU * 1.5) * (1.0 - s) if s < 1.0 else 0.0
 	if golpe != FAROLAZO:
 		return 0.0
 	var g: Dictionary = GOLPES[FAROLAZO]
@@ -640,6 +719,8 @@ func cola() -> float:
 		return COLA_JUNTA * carga_de_veneno()
 	if golpe == FAROLAZO:  # al tirarla la despega un poco
 		return COLETAZO_ALZA * absf(coletazo())
+	if golpe == DESATA:
+		return 0.26 * sin(clampf(_t / (GOLPES[DESATA].prep + GOLPES[DESATA].corte), 0.0, 1.0) * PI)
 	if golpe != RETUMBO:
 		return 0.0
 	var g: Dictionary = GOLPES[RETUMBO]
@@ -717,6 +798,8 @@ func torso() -> float:
 func _lanza() -> float:
 	if golpe in RAFAGA and _cortando:
 		return HOCES
+	if obi_activo() and _cortando and golpe not in [AGUIJON, DESATA]:
+		return OBI_ALCANCE
 	if golpe != AGUIJON or not _cortando:
 		return 0.0
 	var g: Dictionary = GOLPES[AGUIJON]
@@ -789,9 +872,13 @@ func _animar() -> void:
 				nuevo.veneno = VENENO
 				filo.veneno = true
 			filo.fantasma = golpe in RAFAGA
-			if golpe not in [RETUMBO, FAROLAZO]:
+			nuevo.marca = obi_activo() and not _es_cargado()
+			nuevo.cierra = nuevo.marca and _cierra()
+			if golpe not in [RETUMBO, FAROLAZO, DESATA]:
 				filo.empezar(nuevo)
-			if _es_cargado():
+			if golpe == DESATA:
+				pass
+			elif _es_cargado():
 				get_tree().call_group("camara_accion", "sacudir", (0.12 if golpe in RAFAGA and golpe != RAFAGA[-1] else 0.22) * extra)
 				carga_soltada.emit(filo.carga)
 			elif _cierra():
@@ -817,6 +904,9 @@ func _animar() -> void:
 			_cortando = false
 			_barrer_farol(1.0)
 			_farolazo = null
+		elif golpe == DESATA and _cortando:
+			_cortando = false
+			_atar_obi()
 		filo.terminar()
 		var s: float = (_t - g.prep - g.corte) / g.vuelta
 		s = smoothstep(0.55 if _es_cargado() else 0.25, 1.0, s)  # el cargado se queda un momento en la pose
@@ -829,6 +919,12 @@ func _sonar_corte(extra: float) -> void:
 	if golpe == RETUMBO:
 		Sonidos.tocar(arana, "dash", 0.0, 0.7)
 		return
+	if golpe == DESATA:
+		Sonidos.tocar(arana, "tela_tira", 2.0, 0.7)
+		Sonidos.tocar(arana, "dash", 0.0, 0.8)
+		return
+	if obi_activo():  # la tela chasquea atrás de la hoja
+		Sonidos.tocar(arana, "tela_tira", -5.0, 1.2 + 0.08 * _paso)
 	if golpe == FAROLAZO:
 		Sonidos.tocar(arana, "dash", 2.0, 0.6)
 	if golpe == AGUIJON:

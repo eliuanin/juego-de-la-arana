@@ -32,6 +32,14 @@ var veneno := 0.0
 ## corta, y queda sin hacer nada este rato. No alcanza para el remate en el lomo. Cada jefe lo hace en su _cortar_ataque().
 var corta := false
 const CORTA_DURA := 1.1
+## Un golpe del combo con el obi de Kiyohime en la katana (combate/marcas_obi.gd): deja una marca y pega más por las que ya hay.
+var marca := false
+## Además es el que cierra el combo: en vez de dejar una, las descarga todas.
+var cierra := false
+## La descarga: la tela aprieta. Su número sale grande.
+var aprieta := false
+## Lo que pegaba antes de sumarle las marcas; negativo, todavía no se le sumaron. Un mismo corte puede entrarle a varios.
+var sin_marcas := -1.0
 var resultado := Resultado.RECIBIDO
 ## Qué sonido hace si entra, y si lo desvían (ver sonido/sonidos.gd). El primero lo pone la vida que lo recibe.
 var suena := "golpe_carne"

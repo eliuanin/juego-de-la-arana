@@ -23,6 +23,12 @@ static func mostrar(en: Node, golpe: Golpe) -> void:
 			i._estallar("guardia", 1.0, 0.45, [Color("1b1218"), Color("8d8794"), Color("cfc9d2")])
 			i._chispas(7, Color("b9b2bf"), 3.0)
 			sacudon = 0.05
+		_ when golpe.aprieta:  # el obi apretó: jade y cobre, con hilachas que saltan
+			i._estallar(golpe.suena, 1.3, 3.0, [Color("0f5b56"), Color("f08a48"), Color("d8fff2")], 0.34)
+			i._chispas(26, Color("1fb8a2"), 9.0, Vector3(0.10, 0.30, 0.02))
+			i._chispas(16, Color("f08a48"), 7.0, Vector3(0.10, 0.22, 0.02))
+			i._pausar(0.14)
+			sacudon = 0.34
 		_ when golpe.duro:  # la hoja pica: gris, con esquirlas que saltan, y casi sin pausa
 			i._estallar(golpe.suena, 1.0, 1.7, [Color("1b1218"), Color("5b606c"), Color("d5dae0")], 0.24)
 			i._chispas(16, Color("ffe45c"), 10.0, Vector3(0.05, 0.42, 0.05))

@@ -61,6 +61,7 @@ func _apretar(pasos: int) -> void:
 
 
 func _probar() -> void:
+	Vida.variar = false
 	Progreso.archivo = ARCHIVO
 	DirAccess.remove_absolute(ARCHIVO)
 	Progreso.olvidar()
