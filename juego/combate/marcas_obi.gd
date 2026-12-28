@@ -1,7 +1,8 @@
 class_name MarcasObi
 extends Node3D
 ## Las marcas que deja el obi de Kiyohime en un enemigo. Cada golpe del combo pone una escama, el triángulo del dibujo de la tela,
-## hasta cinco: con el lugar de la sexta forman un triángulo grande. Por cada una, el golpe que sigue pega más. El que cierra
+## hasta cinco: con el lugar de la sexta forman un triángulo grande. Siempre son los golpes seguidos que lleva (katana.gd, seguidos):
+## si le pegan a la araña se rompen y se empieza de cero. Por cada una, el golpe que sigue pega más. El que cierra
 ## el combo pone la última: la tela se le enrosca al enemigo como una serpiente, aprieta, y las descarga juntas en un solo número.
 ## Cuelga de la Vida del marcado. Cuándo está atado el obi lo decide arana/katana.gd.
 
@@ -9,8 +10,7 @@ const TOPE := 5
 ## Cuánto más pega cada golpe por marca, y cuánto daño suma cada una al descargarlas.
 const SUMA := 0.04
 const DESCARGA := 13.0
-## Con el obi ya desatado, cuánto esperan a que lo ate de nuevo, y desde cuánto antes de irse titilan.
-const ESPERA := 8.0
+## Cuando la racha está por cortarse titilan, desde esto antes.
 const TITILA := 2.5
 ## Cuánto tarda la tela en enroscarse y cerrarse, y con cuánta fuerza sacude.
 const APRIETA := 0.42
@@ -41,8 +41,8 @@ const TRAMOS := 84
 const REVIENTA := 0.52
 const ESQUIRLAS := 30
 const LENGUAS := 11
-## Sin descargar se deshace en esto.
-const SE_VA := 0.3
+## Sin descargar, las escamas se sueltan y se caen en esto.
+const SE_VA := 0.45
 
 var vida: Vida
 var cuantas := 0
@@ -54,7 +54,6 @@ var _t := 0.0
 var _apretando := -1.0         # hace cuánto; negativo, todavía no
 var _yendo := -1.0
 var _descarga := 0
-var _espera := 0.0             # hace cuánto que el obi no está atado
 var _esquirlas: Array[Vector3] = []
 var _luz := OmniLight3D.new()
 var _dibujo := ImmediateMesh.new()
@@ -63,38 +62,39 @@ var _tela := ImmediateMesh.new()
 
 static func de(quien: Vida) -> MarcasObi:
 	for n in quien.get_children():
-		if n is MarcasObi and not n.is_queued_for_deletion() and n._yendo < 0.0:
+		if n is MarcasObi and not n.is_queued_for_deletion() and n._yendo < 0.0 and n._apretando < 0.0:
 			return n
 	return null
 
 
-## Al golpe le agrega lo que valen las marcas que ya tiene. Lo llama la vida que lo recibe, antes de defenderse.
-static func sumar(quien: Vida, golpe: Golpe) -> void:
+## Al golpe le agrega lo que valen las marcas que ya lleva puestas. Lo llama la vida que lo recibe, antes de defenderse.
+static func sumar(golpe: Golpe) -> void:
 	if golpe.sin_marcas < 0.0:
 		golpe.sin_marcas = golpe.dano
-	var m := de(quien)
-	golpe.dano = golpe.sin_marcas * (1.0 + SUMA * (m.cuantas if m else 0))
+	golpe.dano = golpe.sin_marcas * (1.0 + SUMA * mini(golpe.autor.katana.seguidos, TOPE))
 
 
 ## El corte ya entró: deja la marca, o las descarga si cierra. Lo que se frena o rebota no marca.
 static func pegar(arana: Node3D, zona: ZonaGolpeable, golpe: Golpe) -> void:
 	if golpe.resultado != Golpe.Resultado.RECIBIDO or golpe.duro or zona.vida.actual <= 0.0:
 		return
+	var van: int = arana.katana.acertar()
 	var m := de(zona.vida)
-	if m and m._apretando >= 0.0:
-		return
-	if golpe.cierra:
-		if m:
-			m._mover_a(zona, golpe.punto)
-			m._apretar()
-		return
-	if not m:
+	if not m:  # si le venía pegando a otro, la racha se pasa a este
 		m = MarcasObi.new()
 		m.vida = zona.vida
 		m._arana = arana
 		zona.vida.add_child(m)
 	m._mover_a(zona, golpe.punto)
-	m._marcar()
+	if golpe.cierra:
+		m._marcar(TOPE)
+		m._apretar()
+		arana.katana.cortar_seguidos()
+	else:
+		m._marcar(van)
+		for otra: MarcasObi in arana.get_tree().get_nodes_in_group("marcas_obi"):
+			if otra.cuantas < van:
+				otra.irse()
 
 
 func _ready() -> void:
@@ -125,12 +125,12 @@ func _mover_a(zona: ZonaGolpeable, punto: Vector3) -> void:
 	_punto = zona.to_local(punto)
 
 
-func _marcar() -> void:
-	if cuantas >= TOPE:
+func _marcar(van: int) -> void:
+	if cuantas >= mini(van, TOPE):
 		return
-	cuantas += 1
-	_nacen.append(0.0)
-	_espera = 0.0
+	cuantas = mini(van, TOPE)
+	while _nacen.size() < cuantas:
+		_nacen.append(0.0)
 	Sonidos.tocar(_arana, "tela_pega", -2.0, 0.9 + 0.12 * cuantas)
 	if cuantas == TOPE:  # listas para descargar
 		Sonidos.tocar(_arana, "serpiente_campana", -8.0, 1.8)
@@ -146,16 +146,15 @@ func _apretar() -> void:
 	Sonidos.tocar(_arana, "serpiente_escamas", 3.0, 1.2)
 
 
-## Se deshace sin descargar.
+## Se rompe sin descargar.
 func irse() -> void:
 	if _apretando < 0.0 and _yendo < 0.0:
 		_yendo = 0.0
+		if is_instance_valid(_arana):
+			Sonidos.tocar(_arana, "tela_tira", -4.0, 0.55)
 
 
 func _physics_process(delta: float) -> void:
-	_espera = 0.0 if is_instance_valid(_arana) and _arana.katana.obi_activo() else _espera + delta
-	if _espera > ESPERA:
-		irse()
 	if _apretando >= 0.0 and _yendo < 0.0:
 		_apretando += delta
 		if _apretando >= APRIETA:
@@ -225,18 +224,25 @@ func _cuanta_luz() -> float:
 ## Las que tiene y el hueco de las que faltan. Con las cinco, el triángulo grande se prende y late: falta cerrar.
 func _dibujar_marcas(centro: Vector3, a: Vector3, b: Vector3) -> void:
 	var queda := 1.0 - clampf(_yendo / SE_VA, 0.0, 1.0) if _yendo >= 0.0 else 1.0
-	if _espera > ESPERA - TITILA:
+	if _yendo < 0.0 and is_instance_valid(_arana) and _arana.katana.seguidos_queda < TITILA:
 		queda *= 0.6 + 0.4 * sin(_t * 16.0)
 	var lleno := cuantas >= TOPE
 	var late := 0.5 + 0.5 * sin(_t * (11.0 if lleno else 7.0))
 	var medio := _en_filas(CENTRO, a, b)
-	if lleno:
+	if lleno and _yendo < 0.0:
 		var nace := clampf(_nacen[-1] / 0.2, 0.0, 1.0)
 		var lado := LADO * LADO_GRANDE * (lerpf(1.7, 1.0, nace) + 0.05 * late)
 		_marco(centro + medio, a, b, lado + 0.10, 0.17, Color(TINTA, queda * nace))
 		_marco(centro + medio, a, b, lado, 0.09, Color(COBRE.lerp(CLARO, late), queda * nace))
 	for i in LUGARES.size():
 		var lugar := centro + _en_filas(LUGARES[i], a, b)
+		if _yendo >= 0.0:  # se sueltan y se caen, cada una para su lado
+			if i < cuantas:
+				var cae := _yendo / SE_VA
+				var gira := cae * (3.0 + i) * (1.0 if i % 2 == 0 else -1.0)
+				_escama_entera(lugar + a * LUGARES[i].x * 0.9 * cae + b * (0.5 * cae - 2.4 * cae * cae), a.rotated(a.cross(b), gira), b.rotated(a.cross(b), gira),
+						1.0 - 0.4 * cae, 0.0, queda)
+			continue
 		if i >= cuantas:  # el hueco que falta llenar
 			_escama(lugar, a, b, LADO * 0.80, Color(COBRE, 0.75 * late * queda) if lleno else Color(JADE_HONDO, 0.30 * queda))
 			continue

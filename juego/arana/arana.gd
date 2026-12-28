@@ -795,6 +795,7 @@ func _al_golpear(golpe: Golpe) -> void:
 	if vida.actual > 0.0:
 		Sonidos.tocar(self, "herida")
 	katana.cancelar()
+	katana.cortar_seguidos()
 	moscas.cortar()
 	desvio.perder(golpe)
 	salto.cortar()

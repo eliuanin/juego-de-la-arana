@@ -241,6 +241,9 @@ const FAROL_ALTO := 6.0
 ## descarga (ver combate/marcas_obi.gd). No se acaba en medio de un golpe. Lo dibuja trofeos/obi.gd.
 const OBI_DURA := 16.0
 const OBI_ALCANCE := 1.0
+## Las marcas son los golpes seguidos que acertó, y el combo va siempre por ahí: errar, saltar o esquivar no lo reinicia. Se cortan
+## si le pegan, o si pasa esto sin acertar otro.
+const SEGUIDOS_ESPERAN := 8.0
 const OBI_ESTELA := Color(0.42, 0.95, 0.80)
 const OBI_ESTELA_LLENA := Color(1.0, 0.62, 0.32)
 ## Un toque hecho un poco antes de tiempo igual cuenta.
@@ -287,6 +290,10 @@ var con_obi := false:
 		_guardar_obi()
 ## Cuántos segundos le quedan atado a la katana.
 var obi_queda := 0.0
+## Los golpes que lleva acertados al hilo con el obi atado, y cuánto falta para que se corten.
+var seguidos := 0
+var seguidos_queda := 0.0
+var _acerto := false       # el corte en curso ya sumó, aunque toque a varios
 ## Dónde va el medio del farol mientras carga y barre, en el mundo.
 var farol_lugar := Vector3.ZERO
 var _farol_abre := FAROL_SUELTO   # hasta dónde abre la hoz, y a qué altura
@@ -442,14 +449,30 @@ func obi_activo() -> bool:
 	return obi_queda > 0.0
 
 
-## Lo suelta de la katana, y vuelve a enrollarse en el cuerpo. Si solo se acabó el tiempo, las marcas esperan un rato a que lo ate
-## de nuevo (MarcasObi.ESPERA); si no, se pierden.
+## Lo suelta de la katana, y vuelve a enrollarse en el cuerpo. Si solo se acabó el tiempo, las marcas esperan a que lo ate de
+## nuevo (SEGUIDOS_ESPERAN); si no, se pierden.
 func _guardar_obi(esperan := false) -> void:
 	obi_queda = 0.0
 	if filo:
 		filo.tono = Filo.COMUN
 		filo.lleno = Filo.DORADO
-	if is_inside_tree() and not esperan:
+	if not esperan:
+		cortar_seguidos()
+
+
+## Un golpe con el obi entró. Dice cuántos van.
+func acertar() -> int:
+	if not _acerto:
+		_acerto = true
+		seguidos += 1
+	seguidos_queda = SEGUIDOS_ESPERAN
+	return seguidos
+
+
+## Le pegaron, tardó demasiado o ya las descargó: vuelve a empezar de cero.
+func cortar_seguidos() -> void:
+	seguidos = 0
+	if is_inside_tree():
 		get_tree().call_group("marcas_obi", "irse")
 
 
@@ -459,6 +482,10 @@ func actualizar(delta: float) -> void:
 		if obi_queda <= 0.0:
 			_guardar_obi(true)
 			Sonidos.tocar(arana, "tela_tira", -4.0, 0.8)
+	if seguidos > 0:
+		seguidos_queda -= delta
+		if seguidos_queda <= 0.0:
+			cortar_seguidos()
 	# un toque que sigue apretado espera a que termine el corte en curso, así se puede cargar en medio del combo
 	if golpe < 0 or not apretado:
 		_pedido -= delta
@@ -479,6 +506,7 @@ func actualizar(delta: float) -> void:
 	elif _pedido > 0.0 and not bloqueada:
 		if _gracia <= 0.0 or _paso >= _combo().size():
 			_otro_combo()
+			_paso = _paso_que_toca(0)
 		if _pagar(_paso):
 			_empezar(_combo()[_paso])
 	if golpe >= 0:
@@ -508,7 +536,7 @@ func _avanzar(delta: float) -> void:
 		_seguir_rafaga()
 		return
 	var cierre: bool = _cayendo or _es_cargado() or _paso >= _combo().size() - 1
-	if _pedido > 0.0 and _t >= g.prep + g.corte + (ENLACE_CIERRE if cierre else ENLACE) and _pagar(0 if cierre else _paso + 1):
+	if _pedido > 0.0 and _t >= g.prep + g.corte + (ENLACE_CIERRE if cierre else ENLACE) and _pagar(_paso_que_toca(0 if cierre else _paso + 1)):
 		_pasar(cierre)
 		_empezar(_combo()[_paso])
 	elif _t >= g.prep + g.corte + g.vuelta:
@@ -532,6 +560,12 @@ func _pasar(cierre: bool) -> void:
 		_otro_combo()
 	else:
 		_paso += 1
+	_paso = _paso_que_toca(_paso)
+
+
+## Con el obi atado, el combo va por los golpes que acertó.
+func _paso_que_toca(paso: int) -> int:
+	return mini(seguidos, PASOS.size() - 1) if obi_activo() and not colgada else paso
 
 
 func _otro_combo() -> void:
@@ -874,7 +908,8 @@ func _animar() -> void:
 				filo.veneno = true
 			filo.fantasma = golpe in RAFAGA
 			nuevo.marca = obi_activo() and not _es_cargado()
-			nuevo.cierra = nuevo.marca and _cierra()
+			nuevo.cierra = nuevo.marca and seguidos >= MarcasObi.TOPE  # también en el aire o colgada
+			_acerto = false
 			if golpe not in [RETUMBO, FAROLAZO, DESATA]:
 				filo.empezar(nuevo)
 			if golpe == DESATA:

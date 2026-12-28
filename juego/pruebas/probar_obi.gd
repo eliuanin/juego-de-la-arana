@@ -58,10 +58,10 @@ func _activar() -> void:
 	arana.katana.apretado = false
 
 
-## Tantos golpes seguidos del combo.
-func _pegar(cuantos: int) -> void:
+## Golpes seguidos del combo, hasta llevar esa cantidad.
+func _pegar(cuantos: int, desde := 0) -> void:
 	var k := arana.katana
-	for i in cuantos:
+	for i in range(desde, cuantos):
 		k.atacar()
 		while k.golpe < 0 or k._paso != i or not k.en_corte():
 			if k._pedido < 0.1:
@@ -70,6 +70,16 @@ func _pegar(cuantos: int) -> void:
 		k._pedido = 0.0
 		while k.en_corte():
 			await _esperar(1)
+
+
+## Un golpe solo, con el combo ya cortado de antes.
+func _suelto(blanco: Node3D) -> void:
+	arana.velocity = Vector3.ZERO
+	arana.global_position = blanco.global_position + Vector3(2.8, 0, 0)
+	arana.rotation.y = -PI / 2.0
+	arana.patas.apoyar()
+	arana.katana.atacar()
+	await _esperar(130)
 
 
 func _probar() -> void:
@@ -193,21 +203,22 @@ func _combo() -> void:
 	await _pegar(2)
 	await _esperar(20)
 	_ver("dejado por la mitad, las marcas quedan", MarcasObi.de(muneco.vida) != null and MarcasObi.de(muneco.vida).cuantas == 2 and _descargas().is_empty())
-	await _esperar(ceili((k.obi_queda + 0.8) * 120.0))
+	k.obi_queda = 2.0
+	await _esperar(roundi(2.8 * 120.0))
 	_ver("se acaba el tiempo: el obi vuelve al cuerpo y las marcas esperan", not k.obi_activo() and MarcasObi.de(muneco.vida) != null and arana.obi.pasa == 0.0, arana.obi.pasa)
 	await _ubicar(muneco, Vector3(4.6, 0, 0))
 	await _activar()
 	await _ubicar(muneco, Vector3(2.8, 0, 0))
-	await _pegar(6)
+	await _pegar(6, 2)
 	await _esperar(80)
-	_ver("atándolo de nuevo se suman a las que ya tenía y se descargan", _descargas() == [65.0] and MarcasObi.de(muneco.vida) == null, _danos())
+	_ver("atándolo de nuevo sigue desde las que ya tenía y se descargan", golpes.size() == 5 and _descargas() == [65.0] and MarcasObi.de(muneco.vida) == null, _danos())
 	arana.estamina.llenar()
 	await _pegar(1)
 	await _esperar(60)
 	k.obi_queda = 0.05
-	await _esperar(roundi((MarcasObi.ESPERA - 1.0) * 120.0))
+	await _esperar(roundi((KatanaArana.SEGUIDOS_ESPERAN - 1.5) * 120.0))
 	var espera := MarcasObi.de(muneco.vida) != null
-	await _esperar(roundi(1.6 * 120.0))
+	await _esperar(roundi(2.2 * 120.0))
 	_ver("si no lo ata, al rato se pierden", espera and MarcasObi.de(muneco.vida) == null, espera)
 
 	await _ubicar(muneco, Vector3(4.6, 0, 0))
@@ -216,6 +227,37 @@ func _combo() -> void:
 	_ver("se puede volver a activar", k.obi_activo())
 	await _esperar(20)
 	golpes.clear()
+
+	# golpes separados: las marcas y el combo van a la par
+	k._guardar_obi()
+	await _ubicar(muneco, Vector3(2.8, 0, 0))
+	await _activar()
+	arana.estamina.llenar()
+	var a_la_par := true
+	for i in 6:
+		await _suelto(muneco)
+		var van := MarcasObi.de(muneco.vida)
+		a_la_par = a_la_par and (van != null and van.cuantas == i + 1 if i < 5 else van == null)
+	_ver("seis golpes separados también descargan, y las marcas nunca mienten", a_la_par and _descargas() == [65.0], _danos())
+	golpes.clear()
+	for i in 3:
+		await _suelto(muneco)
+	arana.salto.pedir(Vector3.RIGHT)
+	await _esperar(90)
+	_ver("esquivar no las borra", MarcasObi.de(muneco.vida) != null and MarcasObi.de(muneco.vida).cuantas == 3 and k.seguidos == 3)
+	await _suelto(muneco)
+	_ver("y sigue por donde iba", golpes[-1].dano == snappedf(KatanaArana.PASOS[3].dano * (1.0 + 3 * MarcasObi.SUMA), 0.01), _danos())
+	var errado := Vector3(9, 0, 0)
+	await _ubicar(muneco, errado)
+	k.atacar()
+	await _esperar(90)
+	_ver("errar no suma", k.seguidos == 4)
+	arana.vida.recibir(Golpe.new(1.0))
+	await _esperar(5)
+	_ver("si le pegan se borran todas", k.seguidos == 0 and MarcasObi.de(muneco.vida) == null)
+	await _esperar(90)
+	await _suelto(muneco)
+	_ver("y vuelve a empezar de una", MarcasObi.de(muneco.vida) != null and MarcasObi.de(muneco.vida).cuantas == 1 and golpes[-1].dano == 12.0, _danos())
 
 	# el muñeco pegando, y ella al lado
 	k._guardar_obi()
@@ -280,7 +322,8 @@ func _jefes() -> void:
 			g.marca = true
 			g.cierra = i == 5
 			g.punto = zona.global_position
-			MarcasObi.sumar(j.vida, g)
+			MarcasObi.sumar(g)
+			arana.katana._acerto = false
 			MarcasObi.pegar(arana, zona, g)  # como si ya hubiera entrado de lleno
 			await _esperar(5)
 		var tenia: float = j.vida.actual
