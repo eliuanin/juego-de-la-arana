@@ -238,8 +238,8 @@ const FAROL_SUBE := 2.4
 const FAROL_ALTO := 6.0
 ## Con el obi de Kiyohime: el mismo rato de más, pero no es un golpe. Se lo desata del cuerpo y lo ata a la katana (golpe DESATA),
 ## y por OBI_DURA segundos los golpes del combo llegan esto más lejos, dejan marcas en el enemigo, y el que cierra las
-## descarga (ver combate/marcas_obi.gd). Lo dibuja trofeos/obi.gd.
-const OBI_DURA := 10.0
+## descarga (ver combate/marcas_obi.gd). No se acaba en medio de un golpe. Lo dibuja trofeos/obi.gd.
+const OBI_DURA := 16.0
 const OBI_ALCANCE := 1.0
 const OBI_ESTELA := Color(0.42, 0.95, 0.80)
 const OBI_ESTELA_LLENA := Color(1.0, 0.62, 0.32)
@@ -442,21 +442,22 @@ func obi_activo() -> bool:
 	return obi_queda > 0.0
 
 
-## Lo suelta de la katana, y vuelve a enrollarse en el cuerpo. Las marcas que no descargó se pierden.
-func _guardar_obi() -> void:
+## Lo suelta de la katana, y vuelve a enrollarse en el cuerpo. Si solo se acabó el tiempo, las marcas esperan un rato a que lo ate
+## de nuevo (MarcasObi.ESPERA); si no, se pierden.
+func _guardar_obi(esperan := false) -> void:
 	obi_queda = 0.0
 	if filo:
 		filo.tono = Filo.COMUN
 		filo.lleno = Filo.DORADO
-	if is_inside_tree():
+	if is_inside_tree() and not esperan:
 		get_tree().call_group("marcas_obi", "irse")
 
 
 func actualizar(delta: float) -> void:
 	if obi_activo():
-		obi_queda -= delta
+		obi_queda = maxf(obi_queda - delta, 0.01 if golpe >= 0 else 0.0)
 		if obi_queda <= 0.0:
-			_guardar_obi()
+			_guardar_obi(true)
 			Sonidos.tocar(arana, "tela_tira", -4.0, 0.8)
 	# un toque que sigue apretado espera a que termine el corte en curso, así se puede cargar en medio del combo
 	if golpe < 0 or not apretado:

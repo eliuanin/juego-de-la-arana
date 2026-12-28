@@ -97,8 +97,12 @@ func _capturar() -> void:
 				k.atacar()
 			await _cuadros(1)
 		await _foto("%s_%d" % [parte, i])
+		if i in [1, 4]:
+			for j in 3:
+				await _cuadros(4)
+				await _foto("%s_%d%s" % [parte, i, "abc"[j]])
 	k._pedido = 0.0
-	for i in 5:
+	for i in 14:
 		await _cuadros(3)
 		await _foto("%s_cierre_%d" % [parte, i])
 	quit()

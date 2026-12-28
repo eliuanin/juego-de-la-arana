@@ -194,7 +194,21 @@ func _combo() -> void:
 	await _esperar(20)
 	_ver("dejado por la mitad, las marcas quedan", MarcasObi.de(muneco.vida) != null and MarcasObi.de(muneco.vida).cuantas == 2 and _descargas().is_empty())
 	await _esperar(ceili((k.obi_queda + 0.8) * 120.0))
-	_ver("se acaba el tiempo: se pierden y el obi vuelve al cuerpo", not k.obi_activo() and MarcasObi.de(muneco.vida) == null and arana.obi.pasa == 0.0, arana.obi.pasa)
+	_ver("se acaba el tiempo: el obi vuelve al cuerpo y las marcas esperan", not k.obi_activo() and MarcasObi.de(muneco.vida) != null and arana.obi.pasa == 0.0, arana.obi.pasa)
+	await _ubicar(muneco, Vector3(4.6, 0, 0))
+	await _activar()
+	await _ubicar(muneco, Vector3(2.8, 0, 0))
+	await _pegar(6)
+	await _esperar(80)
+	_ver("atándolo de nuevo se suman a las que ya tenía y se descargan", _descargas() == [65.0] and MarcasObi.de(muneco.vida) == null, _danos())
+	arana.estamina.llenar()
+	await _pegar(1)
+	await _esperar(60)
+	k.obi_queda = 0.05
+	await _esperar(roundi((MarcasObi.ESPERA - 1.0) * 120.0))
+	var espera := MarcasObi.de(muneco.vida) != null
+	await _esperar(roundi(1.6 * 120.0))
+	_ver("si no lo ata, al rato se pierden", espera and MarcasObi.de(muneco.vida) == null, espera)
 
 	await _ubicar(muneco, Vector3(4.6, 0, 0))
 	arana.fijado = null
@@ -202,6 +216,16 @@ func _combo() -> void:
 	_ver("se puede volver a activar", k.obi_activo())
 	await _esperar(20)
 	golpes.clear()
+
+	# el muñeco pegando, y ella al lado
+	k._guardar_obi()
+	muneco.palo.activo = true
+	await _ubicar(muneco, Vector3(2.8, 0, 0))
+	await _activar()
+	_ver("al lado del muñeco, con el palo andando, se activa igual", k.obi_activo())
+	await _pegar(3)
+	_ver("y lo marca", MarcasObi.de(muneco.vida) != null and MarcasObi.de(muneco.vida).cuantas >= 1)
+	muneco.palo.activo = false
 
 	# un dash mientras se lo desata lo corta
 	k._guardar_obi()

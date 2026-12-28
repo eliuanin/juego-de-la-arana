@@ -1,7 +1,8 @@
 class_name PaloMuneco
 extends Node3D
 ## El ataque del muñeco: gira sobre sí mismo y pega con una caña. Casi siempre de a uno, para aprender el desvío;
-## cada tanto encadena de 2 a 4 golpes, para practicar desviarlos al hilo.
+## cada tanto encadena de 2 a 4 golpes, para practicar desviarlos al hilo. Mientras ella carga un ataque la espera con la caña
+## baja: un golpe le cortaría la carga, y acá se viene a probarlos.
 ## Avisa echándose para atrás y con un destello en la punta, justo antes de largar el golpe.
 
 ## Segundos de cada parte. El ciclo de un golpe suelto dura 2 s.
@@ -112,10 +113,16 @@ func actualizar(delta: float) -> void:
 	if arana and parte != Parte.GIRO:  # una vez que largó el golpe, ya no corrige
 		var d := muneco.to_local(arana.global_position)
 		_hacia = lerp_angle(_hacia, atan2(d.x, d.z), 1.0 - exp(-7.0 * delta))
+	var espera := arana != null and _esta_cargando(arana.katana)
+	if espera and parte in [Parte.AVISO, Parte.GIRO]:
+		_filo.terminar()
+		_desde = angulo
+		_despedida = false
+		_pasar(Parte.VUELTA)
 	match parte:
 		Parte.PAUSA:
 			angulo = EN_DESCANSO
-			if _t >= PAUSA and arana and activo:
+			if _t >= PAUSA and arana and activo and not espera:
 				_elegir()
 				_pasar(Parte.AVISO)
 		Parte.AVISO:
@@ -153,6 +160,11 @@ func despues_de_mover(cuerpo: Transform3D) -> void:
 func _pasar(a: Parte) -> void:
 	parte = a
 	_t = 0.0
+
+
+## Un clic común también empieza cargando, así que recién cuenta cuando ya es un cargado.
+func _esta_cargando(katana: KatanaArana) -> bool:
+	return katana.cargando and katana.carga() >= KatanaArana.CARGA_MINIMA or katana.golpe == KatanaArana.DESATA
 
 
 func _arana_cerca() -> Arana:
