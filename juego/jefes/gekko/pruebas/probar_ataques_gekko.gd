@@ -65,11 +65,15 @@ func _hacer(cual: String, con: String, lejos := 6.0, variante := "") -> Dictiona
 	var van := 0
 	var antes: float = {"F": 0.09, "salta": 0.20, "costado": 0.10, "dash": 0.12}.get(con, 0.0)
 	var tela := false
+	var hechos := {}
 	for i in 60 * 7:
 		await physics_frame
 		cuenta.estados[gekko.estado] = true
 		cuenta.manchas = maxi(cuenta.manchas, get_nodes_in_group("fuego_piso").filter(func(f: FuegoPiso) -> bool: return f._t < FuegoPiso.DURA - FuegoPiso.SE_APAGA).size())
-		if gekko.estado == "ataque":
+		if gekko.estado == "ataque" and AtaquesGekko.TANDAS.has(cual):
+			if con == "tanda":
+				_contestar_tanda(hechos)
+		elif gekko.estado == "ataque":
 			var golpes := _cuando(cual)
 			if con == "tela" and gekko.combate.t > 1.0 and not tela:
 				tela = true
@@ -91,8 +95,38 @@ func _hacer(cual: String, con: String, lejos := 6.0, variante := "") -> Dictiona
 	return cuenta
 
 
+## Un combo largo: quieta, o contestando cada golpe como pide (F, y la embestida con un dash de costado).
+func _tanda(cual: String, contesta: bool) -> Dictionary:
+	var c := await _hacer(cual, "no", 6.0)
+	if not contesta:
+		return c
+	c = await _hacer(cual, "tanda", 6.0)
+	return c
+
+
+## Contesta el golpe que está por llegar del pedazo que va haciendo. Cada golpe, una vez.
+func _contestar_tanda(hechos: Dictionary) -> void:
+	var cual := gekko.combate.nombre
+	var golpes: Array = AtaquesGekko.PISO[cual].golpes
+	for i in golpes.size():
+		var clave := "%s %d %d" % [cual, i, gekko.combate._faltan.size()]
+		var falta: float = (golpes[i][0] - gekko.combate.t + gekko.combate.frena(golpes[i][0])) / Gekko.RAPIDEZ
+		if hechos.has(clave) or falta < 0.0 or falta > (0.25 if cual == "embestida" else 0.09) or golpes[i][0] > gekko.combate._corta:
+			continue
+		hechos[clave] = true
+		if cual == "embestida":
+			arana.salto.pedir(gekko.global_basis.x)
+		else:
+			arana.desvio.pedir()
+
+
 func _probar() -> void:
 	var c: Dictionary
+	for caso: Array in [["vaiven", 40.0, 3, 0], ["caceria", 40.0, 2, 1]]:
+		c = await _tanda(caso[0], false)
+		_ver("el combo %s le pega a la que se queda quieta" % caso[0], c.dano >= caso[1], c)
+		c = await _tanda(caso[0], true)
+		_ver("el combo %s se contesta entero" % caso[0], c.dano == 0.0 and c.F == caso[2] and c.bien == caso[3], c)
 	c = await _hacer("ronda", "")
 	_ver("la ronda le pega tres veces a la que se queda quieta", c.dano >= 38.0, c)
 	_ver("  y el farol deja fuego", c.manchas == 1, c)

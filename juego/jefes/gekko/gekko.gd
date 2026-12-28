@@ -96,6 +96,8 @@ const ACECHA := Vector2(0.25, 0.55)
 ## termina; de la lengua sola, al picotazo, y del picotazo a las mordidas.
 const ENCADENA := {"rebote": "lengua", "lengua": "picotazo"}
 const ENCADENA_PAUSA := 0.25
+## A oscuras, si ella lleva este rato trepada, va a arrancarla de ahí antes que cualquier otra cosa.
+const CAZA_TARDA := 0.5
 ## Cada tantos ataques, en vez de tirarse se camufla con la pared y se corre a otro lado. Cuánto dura, en cuánto se borra y
 ## en cuánto vuelve, a cuánto camina y cuánto se corre. Una telaraña o un corte ahí lo tiran.
 const CAMUFLA_CADA := Vector2i(2, 4)
@@ -318,7 +320,12 @@ func _decidir(arana: Arana) -> void:
 			_al_techo()
 		return
 	if fase == 2:
-		_decidir_a_oscuras()
+		if arana.pegada and _colgada > CAZA_TARDA and se_mueve:
+			_sigue = ""
+			_van = 1
+			atacar("cazada")
+		else:
+			_decidir_a_oscuras()
 		return
 	if arana.pegada and _colgada > LA_BUSCA and se_mueve:
 		var pared := _pared_de(arana.lugar_colgada().basis.y)
@@ -446,8 +453,6 @@ func _a_otro_lado() -> void:
 
 
 func _elegir_a_oscuras() -> String:
-	if _colgada > 0.0:  # trepada: con esto le llega igual
-		return "lengua" if _ultimo == "rebote" else "rebote"
 	if al_borde() and azar.randf() < FASE2_LLAVE:
 		return "caida"
 	var suma := 0.0
