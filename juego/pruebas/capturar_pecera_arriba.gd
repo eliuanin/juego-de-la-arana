@@ -7,6 +7,7 @@ var _destino: String
 
 
 func _initialize() -> void:
+	BajadaArana.apagada = true  # la prueba arranca con el jefe
 	_capturar()
 
 

@@ -92,6 +92,20 @@ var _pared_previa := Transform3D.IDENTITY
 var _falta_lugar := Vector3.ZERO
 var _falta_giro := Quaternion.IDENTITY
 var _apuro := 0.0               # cuánto le queda de girar rápido
+## Colgando de un hilo, cabeza abajo (arana/bajada.gd): "pared" es dónde va este nodo, el cuerpo no se mueve de donde está.
+var colgando := false
+## Cuánto abre las patas (0: van para atrás con la caída; 1: abiertas), y cuánto hilo soltó: con las de atrás lo va pasando.
+var abre := 1.0
+var hilo := 0.0
+## De 0 a 1: suelta el hilo y busca el piso con todas.
+var cae := 0.0
+## La punta del abdomen, de donde sale el hilo, y en cuánto de hilo da una pasada cada pata de atrás.
+const PUNTA_COLA := Vector3(0, 0.82, -1.62)
+const PASADA := 1.1
+## Dónde van las patas colgando, del lado derecho: abiertas, y cayendo. Las de adelante y las del medio.
+const COLGADA_ABIERTA: Array[Vector3] = [Vector3(1.10, 0.62, 1.55), Vector3(1.72, 0.50, 0.25)]
+const COLGADA_CAYENDO: Array[Vector3] = [Vector3(1.20, 1.35, -0.45), Vector3(1.15, 1.10, -1.15)]
+var _puntas_colgada: Array[Vector3] = []
 ## Se inclina hacia donde arranca o dobla, y se echa atrás al frenar. Radianes por unidad de aceleración.
 const INERCIA := 0.005
 const INERCIA_MAX := 0.13
@@ -167,8 +181,13 @@ func actualizar(delta: float, velocidad: Vector3, katana := Transform3D.IDENTITY
 	_meta_perfil = Vector3.ZERO
 	_rapidez_perfil = RAPIDEZ_ENDEREZAR
 	_pegado = move_toward(_pegado, 1.0 if pegada else 0.0, RAPIDEZ_PEGARSE * delta)
+	if not colgando:
+		_puntas_colgada.clear()
 	var parada := Transform3D(Basis(Vector3.UP, _perfil.x), _base.origin)
-	if _pegado > 0.0:
+	if colgando:
+		global_transform = pared
+		_pared_previa = Transform3D()
+	elif _pegado > 0.0:
 		var arriba := (get_parent() as Node3D).global_transform * parada
 		_seguir_pared(delta)
 		var agarrada := Transform3D(Basis(_falta_giro) * pared.basis * Basis(Vector3.UP, _perfil.x), pared.origin + _falta_lugar)
@@ -180,7 +199,9 @@ func actualizar(delta: float, velocidad: Vector3, katana := Transform3D.IDENTITY
 	var rapidez := velocidad.length()
 	_marcha = lerpf(_marcha, clampf(rapidez / 3.0, 0.0, 1.0), 1.0 - exp(-8.0 * delta))
 	_vuelo = lerpf(_vuelo, clampf(velocidad.y * 0.045, -0.45, 0.6) if en_aire else 0.0, 1.0 - exp(-9.0 * delta))
-	if pegada:
+	if colgando:
+		_descolgarse(delta)
+	elif pegada:
 		_agarrarse(delta)
 	elif _voltea:
 		_hacerse_bolita(delta)
@@ -308,6 +329,40 @@ func _hacerse_bolita(delta: float) -> void:
 	for p in patas:
 		var ideal := esqueleto.global_transform * Vector3(p.punta.x * 0.62, 0.42, p.punta.z * 0.62)
 		p.pos = ideal + (p.pos - ideal) * exp(-30.0 * delta)
+		p.t = 1.0
+
+
+## De dónde sale el hilo ahora, en el mundo.
+func punta_cola() -> Vector3:
+	return esqueleto.global_transform * esqueleto.get_bone_global_pose(_abdomen) * esqueleto.get_bone_global_rest(_abdomen).affine_inverse() * PUNTA_COLA
+
+
+## Cabeza abajo en el hilo: las de adelante y las del medio, abiertas en el aire; las dos de atrás lo van pasando, una y una.
+func _descolgarse(delta: float) -> void:
+	var recien := _puntas_colgada.is_empty()
+	for i in patas.size():
+		var p := patas[i]
+		var lado := signf(p.punta.x)
+		var de_atras := p.punta.z < -1.0
+		var meta: Vector3
+		if de_atras:
+			var u := fposmod(hilo / PASADA + (0.5 if lado > 0.0 else 0.0), 1.0)
+			# agarrada, el hilo se la lleva para arriba; después vuelve por afuera a buscar más abajo
+			var sube := u / 0.6 if u < 0.6 else 1.0 - smoothstep(0.6, 1.0, u)
+			var afuera := 0.0 if u < 0.6 else sin(PI * (u - 0.6) / 0.4)
+			var pasa := Vector3(lado * (0.05 + 0.40 * afuera), PUNTA_COLA.y + 0.22 * afuera, lerpf(-1.80, -2.30, sube))
+			meta = pasa.lerp(Vector3(lado * 0.10, PUNTA_COLA.y, -2.35), 1.0 - abre)
+		else:
+			var cual := 0 if p.punta.z > 0.0 else 1
+			meta = COLGADA_CAYENDO[cual].lerp(COLGADA_ABIERTA[cual], abre)
+			meta.x *= lado
+			meta += Vector3(0.05 * sin(_tiempo * 1.7 + i * 1.9), 0.07 * sin(_tiempo * 2.3 + i * 2.4), 0.05 * cos(_tiempo * 2.0 + i)) * abre
+		meta = meta.lerp(p.punta * Vector3(0.95, 1.0, 0.95), smoothstep(0.0, 1.0, cae))
+		if recien:
+			_puntas_colgada.append(meta)
+		else:
+			_puntas_colgada[i] = _puntas_colgada[i].lerp(meta, 1.0 - exp(-(24.0 if de_atras else 13.0) * delta))
+		p.pos = esqueleto.global_transform * _puntas_colgada[i]
 		p.t = 1.0
 
 
@@ -446,7 +501,7 @@ func _acomodar_cuerpo(delta: float, torso: float) -> void:
 	var n := largo.cross(ancho).normalized()
 	if n.y < 0.5:
 		n = Vector3.UP
-	if _pegado > 0.0 or _voltea:  # pegada o dándose vuelta: el "arriba" es el del cuerpo, no el del piso
+	if _pegado > 0.0 or _voltea or colgando:  # pegada o dándose vuelta: el "arriba" es el del cuerpo, no el del piso
 		_normal = esqueleto.global_transform.basis.y.normalized()
 	else:
 		_normal = _normal.lerp(n, 1.0 - exp(-8.0 * delta)).normalized()
@@ -460,7 +515,7 @@ func _acomodar_cuerpo(delta: float, torso: float) -> void:
 	esqueleto.set_bone_pose(_cuerpo, Transform3D(inclinar * _cuerpo_quieto.basis, _cuerpo_quieto.origin + Vector3.UP * (rebote - _aplaste - _perfil.z)))
 
 	# el abdomen se queda un poco atrás al girar
-	var giro := 0.0 if _pegado > 0.0 or _voltea else angle_difference(_giro_previo, global_rotation.y) / delta
+	var giro := 0.0 if _pegado > 0.0 or _voltea or colgando else angle_difference(_giro_previo, global_rotation.y) / delta
 	_giro_previo = global_rotation.y
 	_cola = lerpf(_cola, clampf(-giro * 0.06, -0.25, 0.25), 1.0 - exp(-7.0 * delta))
 	_alza = lerpf(_alza, cola_alta, 1.0 - exp(-RAPIDEZ_COLA * delta))

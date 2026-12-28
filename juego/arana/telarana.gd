@@ -38,6 +38,7 @@ class Hilo:
 var telas: Array[Node3D] = []
 var _hilos: Array[Hilo] = []
 var _espera := 0.0
+var por_la_cola := false   # el hilo le sale de la cola: está bajando del techo
 var _enganche: Hilo        # el hilo del que está tirando la araña
 var _dibujo := MeshInstance3D.new()
 
@@ -105,9 +106,25 @@ func tirando() -> bool:
 	return _hilos.any(func(h: Hilo) -> bool: return not h.pegado)
 
 
+## Baja colgando de un hilo que ya está pegado ahí arriba (arana/bajada.gd). Le sale de la cola, no de la boca. No la engancha.
+func colgar(punto: Vector3, normal: Vector3, contra: Node3D, dura: float) -> void:
+	por_la_cola = true
+	var h := Hilo.new()
+	h.fin = punto
+	h.normal = normal
+	h.contra = contra
+	h.origen = _boca()
+	h.avance = INF
+	h.pegado = true
+	_hilos.append(h)
+	_enganche = h
+	_dejar_tela(h, dura)
+
+
 ## Suelta el hilo: se afloja y desaparece. La tela se borra sola a su tiempo.
 func soltar() -> void:
 	_enganche = null
+	por_la_cola = false
 
 
 ## Corta todos los hilos ya, incluso los que van volando.
@@ -117,7 +134,7 @@ func cortar() -> void:
 
 
 func _boca() -> Vector3:
-	return arana.global_transform * BOCA
+	return arana.patas.punta_cola() if por_la_cola else arana.global_transform * BOCA
 
 
 func _physics_process(delta: float) -> void:
@@ -159,7 +176,8 @@ func _despejar_vista() -> void:
 
 # ---- la tela que queda pegada
 
-func _dejar_tela(h: Hilo) -> void:
+## "dura": cuánto queda; 0, lo de siempre. Con otro tiempo es la del techo, y no avisa que se pegó.
+func _dejar_tela(h: Hilo, dura := 0.0) -> void:
 	var punto := h.fin + h.normal * 0.03
 	if h.contra is StaticBody3D and Terrario.es_vidrio(h.contra):
 		punto = h.fin - h.normal * Terrario.HUECO_VIDRIO  # el vidrio está un poco detrás del choque
@@ -182,12 +200,13 @@ func _dejar_tela(h: Hilo) -> void:
 	var t := tela.create_tween()
 	t.tween_property(tela, "scale", Vector3.ONE * 1.15, 0.08)
 	t.tween_property(tela, "scale", Vector3.ONE, 0.10)
-	t.tween_interval((DURA_ENEMIGO if enemigo else DURA) - 0.18 - SE_BORRA)
+	t.tween_interval((dura if dura > 0.0 else DURA_ENEMIGO if enemigo else DURA) - 0.18 - SE_BORRA)
 	t.tween_property(tela, "scale", Vector3.ONE * 0.01, SE_BORRA)
 	t.tween_callback(tela.queue_free)
 	telas.append(tela)
 	Sonidos.tocar(tela, "tela_pega")
-	pegada.emit(punto, h.normal, h.contra)
+	if dura <= 0.0:
+		pegada.emit(punto, h.normal, h.contra)
 
 
 ## Un jefe o el muñeco: lo que se puede golpear.
@@ -364,14 +383,16 @@ func _dibujar_hilos() -> void:
 	if not cam:
 		return
 	for h in _hilos:
+		if h == _enganche and por_la_cola:  # la mueve la escena, después que a este nodo
+			h.origen = _boca()
 		var largo := h.origen.distance_to(h.fin)
-		var punta := h.origen.lerp(h.fin, clampf(h.avance / maxf(largo, 0.01), 0.0, 1.0))
+		var punta := h.origen.lerp(h.fin, 1.0 if h.pegado else clampf(h.avance / maxf(largo, 0.01), 0.0, 1.0))
 		var puntos := PackedVector3Array()
 		var s := h.suelto
 		for i in 17:
 			var u := i / 16.0
 			var p := h.origen.lerp(punta, u)
-			var onda := sin(u * 22.0 - h.avance * 1.5) * 0.10 * sin(u * PI) * float(not h.pegado)
+			var onda := 0.0 if h.pegado else sin(u * 22.0 - h.avance * 1.5) * 0.10 * sin(u * PI)
 			puntos.append(p + Vector3.UP * (onda - sin(u * PI) * s * largo * 0.22))
 		for c: Array in [[_tinta, 1.9], [_blanco, 1.0]]:
 			im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, c[0])

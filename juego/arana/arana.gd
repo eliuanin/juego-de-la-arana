@@ -847,6 +847,20 @@ func caminar_a(delta: float, lugar: Vector3, rumbo: float, ladeo := 0.0, agache 
 	moscas.despues_de_mover(patas.mano_en_mundo)
 
 
+## Una escena la baja del techo (bajada.gd, con su _physics_process apagado): solo el dibujo, según patas.pared.
+func descolgar(delta: float) -> void:
+	velocity = Vector3.ZERO
+	katana.bloqueada = true
+	katana.actualizar(delta)
+	patas.en_aire = false
+	patas.pegada = false
+	patas.cola_alta = katana.cola()
+	patas.cola_al_costado = katana.coletazo()
+	patas.actualizar(delta, Vector3.ZERO, katana.pose(), katana.torso())
+	katana.despues_de_mover(patas.katana_en_mundo)
+	moscas.despues_de_mover(patas.mano_en_mundo)
+
+
 ## Termina cualquier salto, telaraña o dash del aire, y le devuelve el dash.
 func _reiniciar_vuelo() -> void:
 	_enganchada = false
