@@ -1,7 +1,7 @@
 extends SceneTree
 ## La fase 2 de Yamori: el cambio, la cola tirada con el farol prendido, cada ataque de él con su respuesta, y una pelea entera
 ## (que no se salga, que use todo y que no se quede sin atacar).
-## godot --headless --path juego --fixed-fps 60 --script res://jefes/gekko/pruebas/probar_fase2_gekko.gd -- cambio|el|tandas|cola|camuflaje|pelea [semilla]
+## godot --headless --path juego --fixed-fps 60 --script res://jefes/gekko/pruebas/probar_fase2_gekko.gd -- cambio|el|techo|tandas|cola|camuflaje|pelea [semilla]
 
 var TICS := Engine.physics_ticks_per_second
 var fallas := 0
@@ -183,6 +183,61 @@ func _de_las_tandas() -> void:
 	_ver("abierto dura 1,1 s", absf(float(abierto) / TICS - 1.1) < 0.1, float(abierto) / TICS)
 
 
+## Trepada contra la pared de la derecha: camina un rato para arriba (con mucho rato llega al techo).
+func _trepar(rato: float, donde_z: float) -> void:
+	await _armar()
+	arana.vida.maxima = 1000.0
+	arana.vida.actual = 1000.0
+	arana.colocar(Vector3(Terrario.INTERIOR.end.x - 3.0, 0, donde_z))
+	arana.rotation.y = PI / 2
+	arana.direccion = Vector2(1, 0)
+	for i in TICS * 8:
+		await physics_frame
+		Engine.time_scale = 1.0
+		if arana.pegada:
+			break
+	for i in int(TICS * rato):
+		await physics_frame
+		Engine.time_scale = 1.0
+	arana.direccion = Vector2.ZERO
+
+
+func _del_techo() -> void:
+	for caso: Array in [["abajo en la pared", 0.2, 0.0], ["arriba en la pared", 1.6, 0.0], ["en el techo", 4.0, 0.0], ["en un rincón del techo", 4.0, Terrario.INTERIOR.position.z + 2.0], ["en un rincón de la pared", 0.8, Terrario.INTERIOR.position.z + 2.0]]:
+		for con: String in ["", "F"]:
+			await _trepar(caso[1], caso[2])
+			var donde := arana.global_position
+			var trepada := arana.pegada
+			gekko._poner(gekko.sobre(Vector3(0, 0, -4), Vector3.UP), Vector3.UP, Vector3.BACK)
+			gekko.ataca = true
+			gekko.se_mueve = true
+			gekko._pasar("ronda", 0.3)
+			var dano := [0.0]
+			var paradas := [0]
+			arana.vida.golpeada.connect(func(g: Golpe) -> void: dano[0] += 0.0 if g.de_lejos else g.dano)
+			arana.desvio.desvio.connect(func(_g: Golpe) -> void: paradas[0] += 1)
+			var hizo := ""
+			var apretado := false
+			for i in TICS * 6:
+				await physics_frame
+				Engine.time_scale = 1.0
+				if gekko.estado == "ataque":
+					hizo = gekko.combate.nombre
+					var c := gekko.combate as OscurasGekko
+					if con == "F" and not apretado and c._vuela > 0.0 and (AtaquesGekko.CAZADA_PREPARA + c._vuela - c.t) / Gekko.RAPIDEZ <= 0.09:
+						apretado = true
+						arana.desvio.pedir()
+				elif hizo:
+					break
+			for i in TICS / 2:
+				await physics_frame
+			var dato := [trepada, donde, hizo, dano[0], paradas[0], arana.pegada, gekko.global_position]
+			if con == "":
+				_ver("%s: salta, le pega y la baja" % caso[0], trepada and hizo == "cazada" and dano[0] >= 24.0 and not arana.pegada, dato)
+			else:
+				_ver("  y desviada no le entra ni se cae", trepada and hizo == "cazada" and dano[0] == 0.0 and paradas[0] == 1 and arana.pegada, dato)
+
+
 func _de_el() -> void:
 	await _contesta([["picotazo", 16.0, 1], ["mordida", 22.0, 2], ["rebote", 46.0, 3], ["lengua", 28.0, 2]])
 	var c := await _hacer("lengua", "costado")
@@ -304,6 +359,8 @@ func _probar() -> void:
 		await _cambio()
 	if que in ["", "el"]:
 		await _de_el()
+	if que in ["", "techo"]:
+		await _del_techo()
 	if que in ["", "tandas"]:
 		await _de_las_tandas()
 	if que in ["", "cola"]:

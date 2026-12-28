@@ -59,7 +59,11 @@ const REGUERO_LUZ := 6
 
 var gekko: Gekko
 var nombre := ""
+## El combo largo que está haciendo, o nada: nombre dice por cuál de sus pedazos va.
+var tanda := ""
 var t := 0.0
+var _faltan := []
+var _corta := 0.0             # en qué segundo se corta este pedazo
 ## Con qué contestó la araña este ataque: "F", "otra" o nada.
 var contesto := ""
 ## Para las pruebas: "" elige sola; "media" o "ras" fija la vuelta de la barrida; "tarde" aguanta el farolazo.
@@ -84,6 +88,7 @@ var _brillo := Destello.new()
 var _sale: Transform3D
 var _llega: Transform3D
 var _vuela := 0.0
+var _superficie := Vector3.UP    # en cuál cae el que se le tira encima
 
 
 func _init(de: Gekko) -> void:
@@ -95,23 +100,41 @@ func _ready() -> void:
 
 
 func empezar(cual: String) -> void:
-	nombre = cual
-	t = 0.0
 	contesto = ""
+	tanda = cual if AtaquesGekko.TANDAS.has(cual) else ""
+	_faltan = AtaquesGekko.TANDAS[cual].duplicate() if tanda else []
+	if tanda:
+		_seguir(0.08)
+	else:
+		_arrancar(cual, 0.0, 0.08)
+
+
+## El pedazo que sigue del combo.
+func _seguir(mezcla: float) -> void:
+	var p: Array = _faltan.pop_front()
+	_arrancar(p[0], p[1], mezcla)
+	_corta = p[2]
+
+
+func _arrancar(cual: String, desde: float, mezcla: float) -> void:
+	nombre = cual
+	t = desde
 	_hecho.clear()
 	_antes.clear()
 	_pega = []
 	_desviado = false
 	_reguero.clear()
 	_vuela = 0.0
+	_superficie = Vector3.UP
 	_espera = 0.0
 	_datos = AtaquesGekko.PISO.get(cual, {})
+	_corta = _datos.get("dura", 0.0)
 	_puesto = gekko.to_local(gekko.modelo.farol.centro())
 	_media = cual == "barrida" and (fuerza_variante == "media" or fuerza_variante != "ras" and gekko.azar.randf() < CAMBIA)
 	if cual == "ronda" and (fuerza_variante == "tarde" or fuerza_variante == "" and gekko.apura_esquive()):
 		_espera = TARDA
 	if _datos:
-		gekko.modelo.hacer(cual, 0.08)
+		gekko.modelo.hacer(cual, mezcla, desde)
 	elif cual in ["pendulo", "pesca"]:
 		gekko.modelo.hacer("cuelga", 0.2)
 	else:
@@ -120,6 +143,8 @@ func empezar(cual: String) -> void:
 
 func cortar() -> void:
 	nombre = ""
+	tanda = ""
+	_faltan = []
 	_datos = {}
 	_pega = []
 	gekko.collision_layer = Gekko.CAPA
@@ -192,7 +217,10 @@ func _en_el_piso(delta: float, arana: Arana) -> bool:
 			_golpear("golpe %d" % i, g, arana)
 		elif _una_vez("fin %d" % i, t >= g[0] + abre.y):
 			_antes.clear()
-	return t < _datos.dura if _datos else false
+	if _datos and t >= _corta and _faltan:
+		_seguir(0.15)
+		return true
+	return t < _corta if _datos else false
 
 
 ## Cuánto le falta quedarse con el farol en alto antes de ese momento.
@@ -472,24 +500,25 @@ func _tirarse(arana: Arana, sale: float, rapidez: float, g: Array, vez := "") ->
 	if _una_vez("vuela" + vez):
 		_sale = gekko.global_transform
 		var ella := arana.global_position
-		var va := (ella - _sale.origin) * Vector3(1, 0, 1)
-		va = va.normalized() if va.length() > 0.5 else gekko.cara
-		_llega = gekko.parado(gekko.sobre(Vector3(ella.x, 0, ella.z) - va * 4.3, Vector3.UP), Vector3.UP, va)
+		if nombre == "cazada" and arana.pegada:
+			_superficie = gekko._pared_de(arana.lugar_colgada().basis.y)
+		_llega = _donde_cae(ella)
 		_vuela = maxf(_sale.origin.distance_to(_llega.origin) / rapidez, 0.22)
 		gekko.collision_layer = 0
 		gekko.modelo.hacer("vuela", 0.04, 0.0, _vuela)
 		Sonidos.tocar(gekko, "dash", 6.0, 0.55 if g[3] else 0.75)
 	var s := clampf((t - sale) / _vuela, 0.0, 1.0)
 	if s < 1.0:
-		gekko.global_position = _sale.origin.lerp(_llega.origin, s) + Vector3.UP * 0.8 * sin(s * PI)
+		gekko.global_position = _sale.origin.lerp(_llega.origin, s) + _superficie * 0.8 * sin(s * PI)
 		gekko.global_basis = Basis(_sale.basis.get_rotation_quaternion().slerp(_llega.basis.get_rotation_quaternion(), smoothstep(0.0, 0.75, s)))
 	elif _una_vez("llega" + vez):
 		gekko.global_transform = _llega
-		gekko.cara = Vector3.UP
+		gekko.cara = _superficie
 		gekko.collision_layer = Gekko.CAPA
 		gekko.modelo.hacer("cae_mordiendo", 0.03)
 		Sonidos.tocar(gekko, "sapo_seco", 2.0, 1.1)
-		PisoRoto.golpear(gekko.get_parent(), _llega.origin + _llega.basis.z * 3.6, 2.6 if g[3] else 1.8)
+		if _superficie == Vector3.UP:
+			PisoRoto.golpear(gekko.get_parent(), _llega.origin + _llega.basis.z * 3.6, 2.6 if g[3] else 1.8)
 		get_tree().call_group("camara_accion", "sacudir", 0.16)
 	if s > 0.8 and t < sale + _vuela + 0.10:
 		if g[3] and not _hecho.has("tirado"):
@@ -500,9 +529,28 @@ func _tirarse(arana: Arana, sale: float, rapidez: float, g: Array, vez := "") ->
 				gekko.contestada(arana, g[4])
 		if not _hecho.has("tirado" + vez):
 			_golpear("tirado" + vez, g, arana, 0.35)
-	if _una_vez("afuera" + vez, t >= sale + _vuela + 0.10):
-		arana.salir_de_adentro(gekko)
+	if _una_vez("afuera" + vez, t >= sale + _vuela + 0.10) and not (nombre == "cazada" and arana.pegada):
+		arana.salir_de_adentro(gekko)  # trepada no: sigue agarrada donde estaba
 	return t < sale + _vuela + 0.75
+
+
+## Parado en la superficie que toca, con la boca donde está ella. Contra un borde no entra entero: entonces llega de otro lado.
+func _donde_cae(ella: Vector3) -> Transform3D:
+	var normal := _superficie
+	var va := (ella - _sale.origin).slide(normal)
+	va = va.normalized() if va.length() > 0.5 else (_sale.basis.z.slide(normal)).normalized()
+	if normal == Vector3.UP:
+		return gekko.parado(gekko.sobre(Vector3(ella.x, 0, ella.z) - va * 4.3, normal), normal, va)
+	var mejor := va
+	var menos := INF
+	for giro: float in [0.0, PI * 0.5, -PI * 0.5, PI]:
+		var d := va.rotated(normal, giro)
+		var p := ella - d * 3.8
+		var falta := (gekko.sobre(p, normal) - p).slide(normal).length()
+		if falta < menos - 0.3:
+			menos = falta
+			mejor = d
+	return gekko.parado(gekko.sobre(ella - mejor * 3.8, normal), normal, mejor)
 
 
 # ---- pegar

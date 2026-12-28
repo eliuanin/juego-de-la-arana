@@ -34,11 +34,21 @@ const PISO := {
 	},
 }
 
+## Los dos combos largos: pedazos de los de arriba pegados uno atrás del otro, cada uno [cuál, desde qué segundo, hasta cuál].
+const TANDAS := {
+	# Una vuelta con el farol, una mordida, y se para a revolearlo por arriba: todo se desvía.
+	"vaiven": [["barrida", 0.0, 1.15], ["ronda", 0.0, 0.70], ["ronda", 1.22, 2.7]],
+	# Mordida, mordida y de ahí mismo la embestida: dos se desvían y la última es roja.
+	"caceria": [["ronda", 0.0, 1.20], ["embestida", 0.20, 2.1]],
+}
+
 ## Cuáles hace en el piso: qué tan seguido, y desde qué distancia hasta cuál.
 const ELIGE := {
 	"ronda": {"peso": 4.0, "desde": 0.0, "hasta": 7.5},
 	"barrida": {"peso": 3.0, "desde": 0.0, "hasta": 9.0},
 	"embestida": {"peso": 3.0, "desde": 6.5, "hasta": 17.0},
+	"vaiven": {"peso": 3.0, "desde": 0.0, "hasta": 7.5},
+	"caceria": {"peso": 2.5, "desde": 0.0, "hasta": 7.5},
 }
 
 ## Hasta dónde llega el farol desde el techo, medido en el piso desde abajo de él: en la pesca, y el medio del péndulo. Más
@@ -84,6 +94,9 @@ const MORDIDA := {
 const PICOTAZO_PREPARA := 0.70
 const PICOTAZO_VUELA := 44.0
 const PICOTAZO_DANO := 16.0
+## La cazada: ella está trepada, y él salta hasta ahí mismo a arrancarla de una mordida. Se desvía; si entra, se cae.
+const CAZADA_PREPARA := 0.70
+const CAZADA_DANO := 24.0
 ## El rebote: cuántas veces salta de la pared, cae al piso mordiendo y vuelve a saltar desde ahí a la pared de enfrente; cuánto
 ## para en la pared, cuánto queda en el piso y a qué altura llega. A la última muerde y se queda. Todo se desvía.
 const REBOTES := 2

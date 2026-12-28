@@ -3,7 +3,7 @@ extends SceneTree
 ## atacar, que nunca se salga ni se trabe, y que si ella se queda colgada la vaya a buscar.
 ## godot --headless --path juego --fixed-fps 60 --script res://jefes/gekko/pruebas/probar_pelea_gekko.gd -- semilla
 
-const TODOS := ["ronda", "barrida", "embestida", "pendulo", "pesca", "salto", "chasquidos"]
+const TODOS := ["ronda", "barrida", "embestida", "pendulo", "pesca", "salto", "chasquidos", "vaiven", "caceria"]
 var TICS := Engine.physics_ticks_per_second
 var fallas := 0
 
@@ -49,7 +49,7 @@ func _probar() -> void:
 		await physics_frame
 		Engine.time_scale = 1.0  # sin las pausas de los golpes, que acá no pasa el tiempo
 		tiempo[gekko.estado] = tiempo.get(gekko.estado, 0) + 1
-		var ahora := gekko.combate.nombre if gekko.estado == "ataque" else ""
+		var ahora := (gekko.combate.tanda if gekko.combate.tanda else gekko.combate.nombre) if gekko.estado == "ataque" else ""
 		if ahora and ahora != antes:
 			hizo[ahora] = hizo.get(ahora, 0) + 1
 		antes = ahora

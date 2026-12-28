@@ -42,6 +42,7 @@ func empezar(cual: String) -> void:
 	match cual:
 		"mordida":
 			_datos = AtaquesGekko.MORDIDA
+			_corta = _datos.dura
 			gekko.modelo.hacer("ronda", 0.08)
 		"caida":
 			gekko.modelo.hacer("acecho", 0.2)
@@ -65,6 +66,8 @@ func pasar(delta: float, arana: Arana) -> bool:
 	t += delta
 	var sigue := false
 	match nombre:
+		"cazada":
+			sigue = _tirarse(arana, AtaquesGekko.CAZADA_PREPARA, AtaquesGekko.PICOTAZO_VUELA, [0.0, "boca", AtaquesGekko.CAZADA_DANO, false, AtaquesGekko.CHICO])
 		"picotazo":
 			sigue = _tirarse(arana, AtaquesGekko.PICOTAZO_PREPARA, AtaquesGekko.PICOTAZO_VUELA, [0.0, "boca", AtaquesGekko.PICOTAZO_DANO, false, AtaquesGekko.CHICO])
 		"rebote":
