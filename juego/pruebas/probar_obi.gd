@@ -197,6 +197,10 @@ func _combo() -> void:
 	_ver("el que cierra las descarga juntas, en un número más grande que el suyo", _descargas() == [65.0] and golpes[-1].corta and golpes[-1].dano > golpes[-2].dano, _danos())
 	_ver("el combo suma lo que tiene que sumar", absf(_suma() - _lo_que_suma()) < 0.1, _suma())
 	_ver("y no queda ninguna marca", MarcasObi.de(muneco.vida) == null)
+	_ver("al descargar, el obi vuelve solo al moño", not k.obi_activo() and arana.obi.pasa == 0.0, arana.obi.pasa)
+	await _ubicar(muneco, Vector3(4.6, 0, 0))
+	await _activar()
+	await _ubicar(muneco, Vector3(2.8, 0, 0))
 
 	arana.estamina.llenar()
 	golpes.clear()
@@ -212,7 +216,9 @@ func _combo() -> void:
 	await _pegar(6, 2)
 	await _esperar(80)
 	_ver("atándolo de nuevo sigue desde las que ya tenía y se descargan", golpes.size() == 5 and _descargas() == [65.0] and MarcasObi.de(muneco.vida) == null, _danos())
-	arana.estamina.llenar()
+	await _ubicar(muneco, Vector3(4.6, 0, 0))
+	await _activar()
+	await _ubicar(muneco, Vector3(2.8, 0, 0))
 	await _pegar(1)
 	await _esperar(60)
 	k.obi_queda = 0.05
@@ -239,6 +245,8 @@ func _combo() -> void:
 		var van := MarcasObi.de(muneco.vida)
 		a_la_par = a_la_par and (van != null and van.cuantas == i + 1 if i < 5 else van == null)
 	_ver("seis golpes separados también descargan, y las marcas nunca mienten", a_la_par and _descargas() == [65.0], _danos())
+	await _ubicar(muneco, Vector3(4.6, 0, 0))
+	await _activar()
 	golpes.clear()
 	for i in 3:
 		await _suelto(muneco)

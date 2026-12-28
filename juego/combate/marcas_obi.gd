@@ -90,7 +90,7 @@ static func pegar(arana: Node3D, zona: ZonaGolpeable, golpe: Golpe) -> void:
 	if golpe.cierra:
 		m._marcar(TOPE)
 		m._apretar()
-		arana.katana.cortar_seguidos()
+		arana.katana.descargar()
 	else:
 		m._marcar(van)
 		for otra: MarcasObi in arana.get_tree().get_nodes_in_group("marcas_obi"):
