@@ -11,6 +11,9 @@ const CAMPANA := Vector3(0, 0, -20)
 const LIBRE := Rect2(-30, -13, 60, 39)
 ## Por dónde le entra el cuerpo cuando suelta la campana, sin atravesar columnas: x, z, ancho y fondo.
 const CUERPO := Rect2(-29, -26, 58, 53)
+## En el medio de los costados no hay columnas: ahí entra más, y llega hasta la araña contra la pared. A cuánto de x, y entre qué z.
+const COSTADO := 36.0
+const COSTADO_Z := Vector2(-14, 17)
 ## El foco de la lámpara, y el charco de luz que deja en el piso: el centro y el radio.
 const FOCO := Vector3(0, 15.9, -20)
 const CHARCO := Vector3(0, 0, -15)
@@ -53,6 +56,14 @@ func _ready() -> void:
 		malla.layers = CAPA_AFUERA
 	_prender()
 	lampara = 1.0
+
+
+## Lo más cerca de p (x, z) por donde le entra el cuerpo. De las columnas de las esquinas al costado libre va en diagonal.
+static func encajar(p: Vector2) -> Vector2:
+	var z := clampf(p.y, CUERPO.position.y, CUERPO.end.y)
+	var libre := smoothstep(COSTADO_Z.x - 4.0, COSTADO_Z.x, z) * smoothstep(COSTADO_Z.y + 4.0, COSTADO_Z.y, z)
+	var ancho := lerpf(CUERPO.end.x, COSTADO, libre)
+	return Vector2(clampf(p.x, -ancho, ancho), z)
 
 
 func suelo_en(_punto: Vector3) -> StringName:

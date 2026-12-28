@@ -107,6 +107,10 @@ var suelta := false
 var acelera := 20.0
 ## Hasta dónde puede ir la guía: el vidrio.
 var limite := Rect2(-1000, -1000, 2000, 2000)
+## Si el lugar no es un rectángulo, el punto más cercano por donde entra.
+var encaja := Callable()
+## Hasta dónde pueden ir el cuello y la cabeza.
+var vidrio := Rect2(-1000, -1000, 2000, 2000)
 
 var _huella := PackedVector2Array()
 var _alto := PackedFloat32Array()
@@ -302,8 +306,18 @@ func _ir(delta: float, destino: Vector2, rapidez: float, cerrado: float) -> void
 
 
 func _seguir(delta: float, rapidez: float) -> void:
-	guia = (guia + rumbo * rapidez * delta).clamp(limite.position, limite.end)
-	recorrido += rapidez * delta
+	var era := guia
+	var quiere := guia + rumbo * rapidez * delta
+	guia = quiere.clamp(limite.position, limite.end)
+	if encaja.is_valid():
+		guia = encaja.call(guia)
+	if guia.is_equal_approx(quiere):
+		recorrido += rapidez * delta
+	else:  # contra el borde: resbala a lo largo, y no cuenta como andado lo que no anduvo
+		var paso := guia - era
+		recorrido += minf(paso.length(), absf(rapidez * delta)) * signf(rapidez)
+		if paso.length() > 0.1 * rapidez * delta:
+			rumbo = rumbo.slerp(paso.normalized(), minf(8.0 * delta, 1.0))
 	var va := guia + _onda()
 	var ultimo := _huella[-1]
 	while ultimo.distance_to(va) >= HUELLA:
@@ -352,6 +366,9 @@ func acomodar(delta: float) -> void:
 			plano[i] = anillo + d * lerpf(1.0, aprieta, smoothstep(9.0, 6.0, d.length()))
 		if latigo_va != Vector2.ZERO:
 			plano[i] += latigo_va * smoothstep(10.0, 1.5, plano[i].distance_to(latigo_en))
+		if suelta:  # ni el coletazo ni la onda la meten en el vidrio
+			var sobra := Vector2.ONE * maxf(1.8 - radios[i], 0.0)
+			plano[i] = plano[i].clamp(vidrio.position - sobra, vidrio.end + sobra)
 	_apoyar(delta, plano)
 	var puntos := PackedVector3Array()
 	puntos.resize(CUANTAS)
@@ -460,6 +477,7 @@ func _levantar(delta: float) -> void:
 	_cabeza_real = _cabeza_real.move_toward(_esquivar(cabeza_en, 1.5), INF if de_golpe else rapidez_cuello * delta)
 	var h := base + (_cabeza_real - base).limit_length((CUELLO - CABEZA) * estira * 0.97)
 	h.y = maxf(h.y, _apoya(_mirando(mira, Vector3.UP)))
+	h = _sin_vidrio(h)
 
 	# para dónde se arquea lo que le sobra: para arriba, para atrás y para afuera de lo que tiene en el medio
 	var arco := Vector3.UP * 0.9 - Vector3(mira.x, 0, mira.z).normalized() * arquea
@@ -632,7 +650,11 @@ func _apartar(cerca: PackedInt32Array) -> void:
 			if lejos < junto * junto and lejos > 0.0001:
 				x += d * (junto / sqrt(lejos) - 1.0)
 		x.y = maxf(x.y, gordo)
-		_vara[i] = x
+		_vara[i] = _sin_vidrio(x)
+
+
+func _sin_vidrio(x: Vector3) -> Vector3:
+	return Vector3(clampf(x.x, vidrio.position.x, vidrio.end.x), x.y, clampf(x.z, vidrio.position.y, vidrio.end.y))
 
 
 ## Lo saca de adentro de lo que está abrazando.
