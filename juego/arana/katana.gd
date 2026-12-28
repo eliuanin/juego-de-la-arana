@@ -238,8 +238,9 @@ const FAROL_SUBE := 2.4
 const FAROL_ALTO := 6.0
 ## Con el obi de Kiyohime: el mismo rato de más, pero no es un golpe. Se lo desata del cuerpo y lo ata a la katana (golpe DESATA),
 ## y por OBI_DURA segundos los golpes del combo llegan esto más lejos, dejan marcas en el enemigo, y el que cierra las
-## descarga (ver combate/marcas_obi.gd). No se acaba en medio de un golpe. Lo dibuja trofeos/obi.gd.
-const OBI_DURA := 16.0
+## descarga (ver combate/marcas_obi.gd). No se acaba en medio de un golpe.
+## Al descargarlas ya cumplió: vuelve solo al moño, y hay que atarlo de nuevo. Lo dibuja trofeos/obi.gd.
+const OBI_DURA := 10.0
 const OBI_ALCANCE := 1.0
 ## Las marcas son los golpes seguidos que acertó, y el combo va siempre por ahí: errar, saltar o esquivar no lo reinicia. Se cortan
 ## si le pegan, o si pasa esto sin acertar otro.
@@ -293,6 +294,7 @@ var obi_queda := 0.0
 ## Los golpes que lleva acertados al hilo con el obi atado, y cuánto falta para que se corten.
 var seguidos := 0
 var seguidos_queda := 0.0
+var _descargo := false     # ya descargó: cuando la hoja termina de pasar, vuelve al cuerpo
 var _acerto := false       # el corte en curso ya sumó, aunque toque a varios
 ## Dónde va el medio del farol mientras carga y barre, en el mundo.
 var farol_lugar := Vector3.ZERO
@@ -453,6 +455,7 @@ func obi_activo() -> bool:
 ## nuevo (SEGUIDOS_ESPERAN); si no, se pierden.
 func _guardar_obi(esperan := false) -> void:
 	obi_queda = 0.0
+	_descargo = false
 	if filo:
 		filo.tono = Filo.COMUN
 		filo.lleno = Filo.DORADO
@@ -469,6 +472,12 @@ func acertar() -> int:
 	return seguidos
 
 
+## El golpe que cierra entró: descarga las marcas y el obi vuelve al moño.
+func descargar() -> void:
+	_descargo = true
+	cortar_seguidos()
+
+
 ## Le pegaron, tardó demasiado o ya las descargó: vuelve a empezar de cero.
 func cortar_seguidos() -> void:
 	seguidos = 0
@@ -479,7 +488,10 @@ func cortar_seguidos() -> void:
 func actualizar(delta: float) -> void:
 	if obi_activo():
 		obi_queda = maxf(obi_queda - delta, 0.01 if golpe >= 0 else 0.0)
-		if obi_queda <= 0.0:
+		if _descargo and not en_corte():
+			_guardar_obi()
+			Sonidos.tocar(arana, "tela_tira", -4.0, 0.8)
+		elif obi_queda <= 0.0:
 			_guardar_obi(true)
 			Sonidos.tocar(arana, "tela_tira", -4.0, 0.8)
 	if seguidos > 0:
