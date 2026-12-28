@@ -9,12 +9,19 @@ extends BoneAttachment3D
 const MODELO := preload("res://trofeos/obi.glb")
 const PINTURA := preload("res://trofeos/obi_tela.png")
 ## Dónde va el moño, con los ejes de la araña. Está también en serpiente.py.
-const NUDO := Vector3(0, 1.40, -1.22)
-## Las vueltas en el abdomen (cadena_lomo.gd dice cuánto mide): cuántas, desde dónde hasta dónde, y cuánto se despega del pelo.
-const VUELTAS := 2.5
-const DESDE := -1.56
-const HASTA := -1.00
-const DESPEGA := 0.07
+const NUDO := Vector3(0, 1.30, -0.66)
+## Cuánto se echa para atrás el moño, para quedar recostado en el lomo.
+const RECUESTA := 0.75
+## Las vueltas en la cintura, por encima de la faja roja: cuántas, desde dónde hasta dónde, y cuánto monta cada una sobre la otra.
+const VUELTAS := 2.0
+const DESDE := -1.06
+const HASTA := -0.66
+const MONTA := 0.03
+## Cuánto mide ahí de costado y de alto, según z. Va ajustado: algún pelo tiene que asomar.
+const CINTURA := [[-1.25, 0.61, 0.58], [-1.10, 0.60, 0.57], [-0.95, 0.56, 0.54], [-0.80, 0.51, 0.48], [-0.64, 0.475, 0.42], [-0.50, 0.40, 0.36]]
+## El abdomen como un huevo, para que las puntas del moño se apoyen: el medio y los radios.
+const LOMO := Vector3(0, 0.77, -1.12)
+const LOMO_RADIOS := Vector3(0.62, 0.58, 0.74)
 const TINTA := Color(0.106, 0.071, 0.094)
 const BORDE := 0.022
 ## La tela: cuántos tramos, la mitad de su ancho en el cuerpo, en el aire, en la hoja y en la punta suelta, y el largo de un dibujo.
@@ -30,12 +37,19 @@ const EN_LA_HOJA := 0.52
 const VUELTAS_HOJA := 7.0
 const HOJA := Vector2(0.16, 2.02)
 const GRUESO_HOJA := 0.075
-## La punta suelta: cuánto mide entera y cuando ya se acaba, cuánto pesa, cuánto la frena el aire, y qué tan rápido sale en un corte.
-const PUNTA := 2.5
-const PUNTA_CORTA := 0.9
-const PESO := 16.0
-const FRENO := 2.6
+## La punta suelta: cuánto mide entera y cuando ya se acaba, y qué tan rápido sale en un corte.
+const PUNTA := 1.9
+const PUNTA_CORTA := 0.8
 const LATIGO := 34.0
+## La tela suelta, la de la katana y la del moño: cuánto pesa, cuánto la tira para atrás el aire al andar, cuánto se frena sola (si no,
+## queda hamacándose), lo más que se mueve por paso, y cuánto la hamaca la brisa.
+const PESO := 46.0
+const AIRE := 1.6
+const FRENO := 10.0
+const TOPE := 0.10
+const BRISA := 3.0
+## No se pliega del todo: lo más cerca que quedan dos puntos salteados, en tramos.
+const DURA := 1.75
 ## La vuelta que le da por el aire: de qué radio, a qué altura, y cuántas veces gira.
 const RUEDA := 2.05
 const RUEDA_ALTO := Vector2(0.45, 1.9)
@@ -47,6 +61,10 @@ const ATRASO := 0.40
 const CINTA := 8
 const CINTA_TRAMO := 0.13
 const CINTA_ANCHO := 0.10
+## Descansan sobre el lomo, abiertas hacia atrás: cuánto se separan al final, y cuánto tiran a volver ahí (por segundo). Sin esto
+## resbalan y quedan abajo de la panza.
+const CINTA_ABRE := 0.34
+const CINTA_VUELVE := 5.0
 
 var arana: Arana
 ## De 0, en el cuerpo, a 1, en la katana.
@@ -66,7 +84,7 @@ var _tinta := PackedVector3Array()
 
 
 static func lugar() -> Transform3D:
-	return Transform3D(Basis.IDENTITY, NUDO)
+	return Transform3D(Basis(Vector3.RIGHT, -RECUESTA), NUDO)
 
 
 static func pintura() -> ShaderMaterial:
@@ -102,6 +120,12 @@ func _ready() -> void:
 	tela.custom_aabb = AABB(Vector3(-80, -50, -80), Vector3(160, 100, 160))
 	add_child(tela)
 	tela.global_transform = Transform3D.IDENTITY
+	_mono_rojo(false)
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(arana) and not arana.obi:  # al revivir se la saca y se la pone en el mismo cuadro
+		_mono_rojo(true)
 
 
 func _process(delta: float) -> void:
@@ -162,9 +186,10 @@ func _armar_tela(cuerpo: Transform3D) -> void:
 		if u < 1.0:
 			var giro := s * VUELTAS * TAU
 			var z := lerpf(DESDE, HASTA, s)
-			var mide := _abdomen(z)
-			p = cuerpo * Vector3(sin(giro) * mide.x, CadenaLomo.MEDIO + cos(giro) * mide.y, z)
-			a = cuerpo.basis.z.normalized() * ANCHO_CUERPO
+			var adelante := _en_la_cintura(giro, z + ANCHO_CUERPO, s)  # el ancho sigue la forma del cuerpo
+			var atras := _en_la_cintura(giro, z - ANCHO_CUERPO, s)
+			p = cuerpo * ((adelante + atras) * 0.5)
+			a = cuerpo.basis * (adelante - atras) * 0.5
 		if u > 0.0:
 			var final := Vector3.ZERO
 			var final_ancho := Vector3.ZERO
@@ -179,7 +204,7 @@ func _armar_tela(cuerpo: Transform3D) -> void:
 				final = _punta[j].lerp(_punta[j + 1], q - j)
 				var va := (_punta[j + 1] - _punta[j]).normalized()
 				var costado := (x + y * 0.5).slide(va).normalized()
-				final_ancho = costado.rotated(va, 0.5 * sin(_t * 5.0 + q * 0.35)) * lerpf(ANCHO_HOJA, ANCHO_PUNTA, minf(q / 6.0, 1.0))
+				final_ancho = costado.rotated(va, 0.18 * sin(_t * 2.4 + q * 0.3)) * lerpf(ANCHO_HOJA, ANCHO_PUNTA, minf(q / 6.0, 1.0))
 			if u >= 1.0:
 				p = final
 				a = final_ancho
@@ -201,14 +226,23 @@ func _armar_tela(cuerpo: Transform3D) -> void:
 	_tira(puntos, anchos)
 
 
-## Medio ancho y medio alto de las vueltas a esa altura del abdomen.
-func _abdomen(z: float) -> Vector2:
-	var m := CadenaLomo.ABDOMEN
-	for i in m.size() - 1:
-		if z <= m[i + 1][0]:
-			var s: float = inverse_lerp(m[i][0], m[i + 1][0], z)
-			return Vector2(lerpf(m[i][1], m[i + 1][1], s), lerpf(m[i][2], m[i + 1][2], s)) + Vector2.ONE * DESPEGA
-	return Vector2(m[-1][1], m[-1][2]) + Vector2.ONE * DESPEGA
+## Un punto de la cintura, con los ejes de la araña: a ese giro (0 es arriba) y a esa altura del cuerpo.
+func _en_la_cintura(giro: float, z: float, s: float) -> Vector3:
+	var mide := Vector2(CINTURA[-1][1], CINTURA[-1][2])
+	for i in CINTURA.size() - 1:
+		if z <= CINTURA[i + 1][0]:
+			var q: float = clampf(inverse_lerp(CINTURA[i][0], CINTURA[i + 1][0], z), 0.0, 1.0)
+			mide = Vector2(lerpf(CINTURA[i][1], CINTURA[i + 1][1], q), lerpf(CINTURA[i][2], CINTURA[i + 1][2], q))
+			break
+	mide += Vector2.ONE * MONTA * s
+	return Vector3(sin(giro) * mide.x, LOMO.y + cos(giro) * mide.y, z)
+
+
+## Un paso de un punto suelto. Se frena contra ella y no contra el aire quieto: andando, la tela la acompaña.
+func _caer(p: Vector3, antes: Vector3, dt: float) -> Vector3:
+	var lleva := arana.get_real_velocity() * dt
+	var va := lleva + (p - antes - lleva).limit_length(TOPE) * exp(-FRENO * dt)
+	return p + va * exp(-AIRE * dt) + Vector3.DOWN * PESO * dt * dt
 
 
 ## Lo que cuelga de la punta de la hoja. En un corte sale derecho para adelante, y la punta llega tarde.
@@ -233,10 +267,9 @@ func _mover_punta(delta: float) -> void:
 		_punta[0] = nace
 		for i in range(1, CUANTOS + 1):
 			var p := _punta[i]
-			var va := (p - _punta_antes[i]).limit_length(0.5) * exp(-FRENO * dt)
+			var va := _caer(p, _punta_antes[i], dt)
 			_punta_antes[i] = p
-			p += va + Vector3.DOWN * PESO * dt * dt
-			p += Vector3(sin(_t * 4.0 + i * 0.6), 0, cos(_t * 3.3 + i * 0.5)) * 0.25 * dt * float(i) / CUANTOS
+			p = va + Vector3(sin(_t * 1.9 + i * 0.25), 0, cos(_t * 1.5 + i * 0.2)) * BRISA * dt * dt * float(i) / CUANTOS
 			var derecha := nace + eje * tramo * i
 			_punta[i] = p.lerp(derecha, _latiga * (1.0 - exp(-LATIGO * dt * lerpf(2.0, 0.7, float(i) / CUANTOS))))
 		for vuelta in 4:
@@ -248,7 +281,19 @@ func _mover_punta(delta: float) -> void:
 				else:
 					_punta[i] -= sobra * 0.5
 					_punta[i - 1] += sobra * 0.5
+					d = _punta[i] - _punta[i - 2]
+					if d.length() < tramo * DURA:
+						_punta[i] += d.normalized() * (tramo * DURA - d.length()) * 0.5
 				_punta[i].y = maxf(_punta[i].y, piso)
+
+
+## Dónde descansa ese punto de una punta del moño, en los ejes del huevo del lomo: sale del nudo y cae para atrás y al costado.
+func _descansa(i: int, lado: float) -> Vector3:
+	var s := float(i) / CINTA
+	var p := Vector3(lado * lerpf(0.05, CINTA_ABRE, s), 0.0, NUDO.z - s * CINTA * CINTA_TRAMO * 0.85)
+	var x := p.x / LOMO_RADIOS.x
+	var z := (p.z - LOMO.z) / LOMO_RADIOS.z
+	return Vector3(x, sqrt(maxf(1.0 - x * x - z * z, 0.0)), z).normalized() * 1.02
 
 
 ## Las dos puntas que cuelgan del moño, una para cada lado.
@@ -258,38 +303,36 @@ func _mover_cinta(k: int, delta: float, cuerpo: Transform3D) -> void:
 		_cintas[k] = PackedVector3Array()
 		return
 	var lado := 1.0 - 2.0 * k
-	var nace := cuerpo * (NUDO + Vector3(0.05 * lado, 0.0, -0.06))
+	var nace := cuerpo * (NUDO + Vector3(0.05 * lado, 0.0, -0.05))
 	var p: PackedVector3Array = _cintas[k]
 	var antes: PackedVector3Array = _cintas_antes[k]
 	if p.is_empty() or p[0].distance_to(nace) > 4.0:
 		p = PackedVector3Array()
 		for i in CINTA + 1:
-			p.append(nace + cuerpo.basis * Vector3(lado * 0.7, 0.1, -0.7).normalized() * CINTA_TRAMO * i)
+			p.append(nace + cuerpo.basis * Vector3(lado * 0.4, 0.0, -0.9).normalized() * CINTA_TRAMO * i)
 		antes = p.duplicate()
-	var medio := cuerpo * Vector3(0, CadenaLomo.MEDIO, -1.25)
+	var huevo := cuerpo * Transform3D(Basis.from_scale(LOMO_RADIOS), LOMO)
+	var al_huevo := huevo.affine_inverse()
 	var pasos := maxi(ceili(delta * 120.0), 1)
 	var dt := delta / pasos
 	for vez in pasos:
 		for i in range(1, CINTA + 1):
-			var va := (p[i] - antes[i]).limit_length(0.3) * exp(-4.0 * dt)
+			var va := _caer(p[i], antes[i], dt)
 			antes[i] = p[i]
-			p[i] += va + Vector3.DOWN * PESO * dt * dt
+			p[i] = va.lerp(huevo * _descansa(i, lado), 1.0 - exp(-CINTA_VUELVE * dt))
 		for vuelta in 3:
 			p[0] = nace
 			for i in range(1, CINTA + 1):
 				p[i] = p[i - 1] + (p[i] - p[i - 1]).normalized() * CINTA_TRAMO
-				var d := p[i] - medio  # apoyadas en el abdomen, no adentro
-				if d.length() < 0.74:
-					p[i] = medio + d.normalized() * 0.74
-				# cada una para su lado
-				var x := cuerpo.basis.x.normalized() * lado
-				p[i] += x * maxf(0.10 * minf(i, 3) - (p[i] - medio).dot(x), 0.0) * 0.5
+				var d := al_huevo * p[i]  # apoyadas en el lomo, no adentro
+				if d.length() < 1.0:
+					p[i] = huevo * d.normalized()
 	_cintas[k] = p
 	_cintas_antes[k] = antes
 	var anchos := PackedVector3Array()
 	for i in p.size():
 		var va := (p[mini(i + 1, CINTA)] - p[maxi(i - 1, 0)]).normalized()
-		var afuera := (p[i] - medio).slide(va).normalized()
+		var afuera := (p[i] - huevo.origin).slide(va).normalized()
 		anchos.append(va.cross(afuera) * CINTA_ANCHO * achica * lerpf(0.5, 1.0, minf(i / 3.0, 1.0)))
 	_tira(p, anchos)
 
@@ -356,3 +399,44 @@ static func _tela_material() -> Material:
 static func _tinta_material() -> Material:
 	_tela_material()
 	return _materiales[1]
+
+
+# ---- el moño rojo de la araña
+
+## La tela roja entera, y sin el moño: el del obi va en su lugar. La faja roja queda, abajo.
+static var _roja: Mesh
+static var _roja_sin_mono: ArrayMesh
+## Lo que se saca: lo que va atado al abdomen, de esta altura para arriba y hasta este x (más allá es la atadura de la vaina).
+const ROJO_ALTO := 1.14
+const ROJO_LADO := 0.29
+
+
+func _mono_rojo(si: bool) -> void:
+	var tela: MeshInstance3D = get_parent().get_node("tela")
+	if not _roja:
+		_roja = tela.mesh
+		_roja_sin_mono = _sin_mono(tela)
+	for malla: String in ["tela", "tela_tinta"]:
+		(get_parent().get_node(malla) as MeshInstance3D).mesh = _roja if si else _roja_sin_mono
+
+
+func _sin_mono(tela: MeshInstance3D) -> ArrayMesh:
+	var datos := tela.mesh.surface_get_arrays(0)
+	var puntos: PackedVector3Array = datos[Mesh.ARRAY_VERTEX]
+	var huesos: PackedInt32Array = datos[Mesh.ARRAY_BONES]
+	var por_punto := huesos.size() / puntos.size()
+	var quedan := PackedInt32Array()
+	var indices: PackedInt32Array = datos[Mesh.ARRAY_INDEX]
+	for t in range(0, indices.size(), 3):
+		var saca := true
+		for k in 3:
+			var i := indices[t + k]
+			var p := puntos[i]
+			saca = saca and tela.skin.get_bind_name(huesos[i * por_punto]) == &"abdomen" and p.y > ROJO_ALTO and p.x < ROJO_LADO
+		if not saca:
+			quedan.append_array([indices[t], indices[t + 1], indices[t + 2]])
+	datos[Mesh.ARRAY_INDEX] = quedan
+	var nueva := ArrayMesh.new()
+	nueva.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, datos)
+	nueva.surface_set_material(0, tela.mesh.surface_get_material(0))
+	return nueva
