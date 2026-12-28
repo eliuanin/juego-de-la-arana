@@ -6,7 +6,7 @@ El de Windows se actualiza solo con cada cambio en la rama principal (`main`). E
 
 Hecho en Godot 4.8. Para jugar: en Godot, **Import**, elegir `project.godot` de esta carpeta y apretar **F5**.
 
-Al abrir el juego se ve la historia del comienzo en hojas sueltas que caen una sobre otra (`intro/`): clic o Espacio pasan de hoja y Esc la saltea.
+La historia del comienzo (`intro/`) está **desactivada** para probar más rápido. Para volver a verla al abrir el juego, poner `run/main_scene="res://intro/intro.tscn"` en `project.godot`.
 
 | Acción | Teclado y mouse | Joystick (Xbox) |
 |---|---|---|
