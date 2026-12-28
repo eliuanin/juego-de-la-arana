@@ -30,12 +30,12 @@ const FASE1 := {
 		{"a": 1.45, "con": "piedra", "dano": 16.0},
 		{"a": 2.55, "con": "piedra", "dano": 16.0},
 		{"a": 4.00, "con": "boca", "dano": 24.0, "lejos": 34.0, "fuerte": true, "ras": true}]},
-	# después de que le pegaron mucho
+	# después de que le pegaron mucho: las cuatro llegan hasta donde esté
 	"paciencia": {"descansa": 2.2, "golpes": [
-		{"a": 1.10, "con": "boca", "dano": 14.0, "lejos": 11.0, "postura": 1.2},
-		{"a": 1.62, "con": "boca", "dano": 14.0, "lejos": 13.0, "postura": 1.2},
-		{"a": 2.14, "con": "boca", "dano": 14.0, "lejos": 15.0, "postura": 1.2},
-		{"a": 3.40, "con": "boca", "dano": 26.0, "lejos": 22.0, "postura": 1.4, "fuerte": true}]},
+		{"a": 1.10, "con": "boca", "dano": 14.0, "lejos": 99.0, "postura": 1.2},
+		{"a": 1.62, "con": "boca", "dano": 14.0, "lejos": 99.0, "postura": 1.2},
+		{"a": 2.14, "con": "boca", "dano": 14.0, "lejos": 99.0, "postura": 1.2},
+		{"a": 3.40, "con": "boca", "dano": 26.0, "lejos": 99.0, "postura": 1.4, "fuerte": true}]},
 }
 
 ## La fase 2, suelta. "cinta": una punta del obi. "embestida": la cabeza a ras, con todo el cuerpo atrás. "cuerpo": el tramo que

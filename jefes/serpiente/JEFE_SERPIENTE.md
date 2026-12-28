@@ -53,7 +53,7 @@ No deja la campana. 1000 de vida; aguanta seis desvíos. Los combos son fijos y 
 | tesoro | pegada a la campana | campanazo, campanazo, mordida corta |
 | leyenda | media distancia, desde el 88 % de la vida | mordida, coletazo, abrazo rojo |
 | fuera | lejos, o colgada | piedra, piedra, mordida larguísima |
-| paciencia | le sacaron 130, desde el 80 % | tres mordidas cortas, pausa, mordida larga |
+| paciencia | le sacaron 130, desde el 80 % | tres mordidas rápidas, pausa, mordida fuerte; las cuatro llegan hasta donde esté (pedido de DrSaper) |
 
 Bajo el 65 % a veces encadena dos. Al terminar, la cabeza queda en el piso solo si le desviaron algún golpe del combo o le contestaron el abrazo con un dash (más tiempo en la leyenda, y ahí no encadena). Si no, vuelve enseguida a la campana (pedido de DrSaper). Las piedras devueltas no cuentan.
 
