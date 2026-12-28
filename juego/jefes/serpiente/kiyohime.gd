@@ -143,6 +143,11 @@ func _ready() -> void:
 	_dura = ESPERA.x
 
 
+## Dónde la espera la araña en la entrada larga: ahí tiene que bajar del techo.
+func donde_baja() -> Vector3:
+	return to_global(Vector3(EntradaKiyohime.ARANA.x, 0, EntradaKiyohime.ARANA.y))
+
+
 func entrar(otra_vez: bool) -> void:
 	var arana := get_tree().get_first_node_in_group("aranas") as Arana
 	if not otra_vez and arana:

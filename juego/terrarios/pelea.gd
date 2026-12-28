@@ -35,6 +35,7 @@ var con_despedida := false:
 		if "con_despedida" in jefe:
 			jefe.con_despedida = con_despedida
 var despedida: Despedida
+var bajada: BajadaArana
 var _otra_lista := false
 var _barra: BarraJefe
 ## Se empezó de nuevo: la entrada del jefe ya se vio, va la corta.
@@ -73,7 +74,31 @@ func _ready() -> void:
 	if jefe.has_method("entrar") and get_tree().current_scene == self:
 		_barra.modulate.a = 0.0
 		jefe.se_presento.connect(_presentar.bind(otra_vez))
-		jefe.entrar.call_deferred(otra_vez)
+		_bajar_arana.call_deferred(otra_vez)
+
+
+## La araña baja del techo por su hilo. La primera vez se la ve sola: el jefe espera escondido, y entra cuando ella ya está en
+## el piso. Al empezar de nuevo cae mientras él hace su entrada corta, para no hacer esperar.
+func _bajar_arana(otra_vez: bool) -> void:
+	if BajadaArana.apagada:
+		jefe.entrar(otra_vez)
+		return
+	bajada = BajadaArana.new()
+	bajada.arana = arana
+	bajada.corta = otra_vez
+	if otra_vez:
+		add_child(bajada)
+		jefe.entrar(true)
+		return
+	if jefe.has_method("donde_baja"):
+		arana.colocar(jefe.donde_baja())
+	jefe.hide()
+	jefe.process_mode = Node.PROCESS_MODE_DISABLED
+	bajada.llego.connect(func() -> void:
+		jefe.process_mode = Node.PROCESS_MODE_INHERIT
+		jefe.show()
+		jefe.entrar(false))
+	add_child(bajada)
 
 
 ## Antes de volver a cargar la pelea.
