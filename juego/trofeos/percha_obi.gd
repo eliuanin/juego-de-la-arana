@@ -5,7 +5,7 @@ extends SoporteTrofeo
 const MODELO := preload("res://trofeos/percha_obi.glb")
 ## Dónde queda el nudo, adelante de la vara de arriba. Está también en serpiente.py.
 const VARA := Vector3(0, 2.05, 0.16)
-const TAMANO := 1.35
+const TAMANO := 1.6
 
 
 func _jefe() -> String:

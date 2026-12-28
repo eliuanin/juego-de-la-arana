@@ -85,7 +85,7 @@ def pieza(p, escala):
 
 # ---- el mono: los dos lazos y el nudo, como los de ella. El origen es el nudo; en la arana va parado sobre el abdomen
 
-LAZO = .235
+LAZO = .20
 def mono():
     X, Y, Z = np.eye(3); P = []; f = K.campana
     for s in (1, -1):
@@ -99,7 +99,7 @@ def mono():
 # ---- el resto del obi, para la percha: en ella el mono va acostado, mirando al frente, asi que aca "abajo" es +Y de Blender...
 # Se arma en los ejes de la percha y se pasa a los del nudo. VARA y TAMANO estan tambien en percha_obi.gd
 
-VARA, TAMANO, ALTO_VARA = np.array((0, -.16, 2.05)), 1.35, 2.18
+VARA, TAMANO, ALTO_VARA = np.array((0, -.16, 2.05)), 1.6, 2.18
 def pano():
     """dos caidas de tela dobladas sobre la vara, una mas larga que la otra"""
     P = []
