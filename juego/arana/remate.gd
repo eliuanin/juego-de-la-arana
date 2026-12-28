@@ -15,7 +15,7 @@ signal clavada(jefe: Node3D)
 const Destello := preload("res://jefes/escorpion/destello.gd")
 
 ## Qué parte de la vida máxima del jefe saca, y cuánto sacude.
-const PARTE := 0.20
+const PARTE := 0.05
 const FUERZA := 2.8
 ## Los tiempos, en segundos: el salto, la hoja que baja, lo que queda clavada, lo que tarda en arrancarla y la voltereta.
 const SALTA := 0.40
