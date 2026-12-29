@@ -16,12 +16,17 @@ const CERCA := 5.0
 const PASO := Vector2(0.34, 0.04)
 ## Cuánto gira por segundo, y desde cuánto antes del golpe ya no corrige.
 const GIRO := 5.5
+const GIRO_ARRANCA := 34.0
+const GIRO_FRENA := 70.0
 const FIJA := 0.12
 ## Los golpes de adentro de un combo la aturden menos, así llega a desviar el que sigue.
 const ATURDE := 0.25
 ## La embestida: a qué velocidad va, y desde cuánto antes de salir ya no corrige.
 const CORRE := 21.0
 const CORRE_FIJA := 0.10
+## En cuánto llega a esa velocidad, y con cuánta sigue de largo al frenar.
+const CORRE_SALE := 0.12
+const CORRE_SIGUE := 5.0
 ## La salida falsa: a qué ángulo de ella termina el paso al costado.
 const ESQUINA := 0.95
 ## El levante: dónde la tiene en alto, cuándo la suelta, a qué velocidad la tira y cuánto le saca al tirarla.
@@ -69,7 +74,7 @@ func empezar(con: String, desde := 0.0) -> void:
 	_choco = false
 	_dio = false
 	_datos = AtaquesKuroyama.COMBOS.get(con, {"golpes": []})
-	jefe.modelo.hacer(con, 0.12, desde)
+	jefe.modelo.hacer(con, 0.18, desde)
 	if con in ["salida", "salida_falsa"]:
 		Sonidos.tocar(jefe, "sapo_grave", 0.0, 0.7)
 	elif con == "onda":
@@ -192,11 +197,13 @@ func _girar(delta: float, arana: Arana) -> void:
 	var golpes: Array = _datos.golpes
 	for g: Array in golpes:
 		if t > g[0] - FIJA and t < g[0] + 0.12:
+			jefe.girar(0.0, GIRO, delta, GIRO_FRENA)
 			return
 	if _datos.has("corre") and t > _datos.corre[0] - CORRE_FIJA or golpes and t > golpes[-1][0]:
+		jefe.girar(0.0, GIRO, delta, GIRO_FRENA)
 		return
 	var d := jefe.to_local(arana.global_position)
-	jefe.rotate_y(clampf(atan2(d.x, d.z), -GIRO * delta, GIRO * delta))
+	jefe.girar(atan2(d.x, d.z), GIRO, delta, GIRO_ARRANCA)
 
 
 ## El paso que da con cada golpe, para que llegue.
@@ -306,6 +313,8 @@ func _alzar(arana: Arana) -> void:
 # ---- la embestida
 
 func _embestir(delta: float, arana: Arana) -> void:
+	if t > _datos.corre[1] and not _choco and _toca("frena"):
+		jefe.envion(jefe.global_basis.z * CORRE_SIGUE)
 	if t < _datos.corre[0] or t > _datos.corre[1] or _choco:
 		jefe.collision_layer = Kuroyama.CAPA
 		return
@@ -316,9 +325,9 @@ func _embestir(delta: float, arana: Arana) -> void:
 	jefe.collision_layer = 0 if Vector2(d.x, d.z).length() < 7.0 else Kuroyama.CAPA  # si no, la llevaría por delante sin pegarle
 	if fmod(t, 0.16) < delta:
 		jefe.pisar()
-	if not jefe.correrse(jefe.global_basis.z * CORRE * delta):  # llegó a la paja: frena ahí
+	if not jefe.correrse(jefe.global_basis.z * CORRE * clampf((t - _datos.corre[0]) / CORRE_SALE, 0.2, 1.0) * delta):  # llegó a la paja: frena ahí
 		_choco = true
-		jefe.modelo.hacer("salida", 0.1, _datos.corre[1])
+		jefe.modelo.hacer("frena", 0.12)
 		t = _datos.corre[1]
 	if _alcanza(arana, "choca"):
 		_choco = true
@@ -327,7 +336,7 @@ func _embestir(delta: float, arana: Arana) -> void:
 		_golpe.remata = true
 		_pegar(arana, "choca")
 		if not _datos.is_empty():  # le pegó, o se la frenaron: se clava ahí
-			jefe.modelo.hacer("salida", 0.08, _datos.corre[1])
+			jefe.modelo.hacer("frena", 0.10)
 			t = _datos.corre[1]
 			cual = -1
 

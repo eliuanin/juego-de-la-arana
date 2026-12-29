@@ -19,6 +19,9 @@ const CAPA := 8
 const ALTURA := 5.0
 const GIRO := 3.6
 const CAMINA := 3.0
+## Qué tan rápido arranca y frena, caminando y girando: es pesado, nada le sale de golpe.
+const ARRANCA := 9.0
+const ARRANCA_GIRO := 16.0
 ## Entre combo y combo vuelve para el centro a esta velocidad, y se queda quieto descansando este rato.
 const VUELVE := 1.3
 const DESCANSO := 1.0
@@ -85,6 +88,9 @@ var _hilos := 0
 var _ultimo_hilo := INF
 var _enganchada := false
 var _marca := 0.0
+var _anda := Vector3.ZERO        # a qué velocidad viene caminando, y a cuál quiere ir
+var _quiere := Vector3.ZERO
+var _girando := 0.0
 
 @onready var vida: Vida = $Vida
 @onready var modelo: ModeloKuroyama = $Modelo
@@ -123,11 +129,13 @@ func _physics_process(delta: float) -> void:
 	_t += delta
 	_mirar_que_hace(delta, arana)
 	_deslizar(delta, arana)
+	_quiere = Vector3.ZERO
 	if estado == "ataque":
 		if not combate.pasar(delta, arana) and estado == "ataque":
 			_termino(arana)
 	else:
 		_comportarse(delta, arana)
+	_andar(delta)
 	velocity = (global_position - antes) / delta
 	modelo.velocidad = velocity if _desliza == Vector3.ZERO else Vector3.ZERO
 
@@ -149,7 +157,9 @@ func _comportarse(delta: float, arana: Arana) -> void:
 	var ella := arana.global_position
 	var d := (ella - global_position) * Vector3(1, 0, 1)
 	var lejos := d.length()
-	if not _ocupado():
+	if _ocupado():
+		_girando = 0.0
+	else:
 		_mirarla(delta, ella)
 	match estado:
 		"saludo":
@@ -195,22 +205,41 @@ func _comportarse(delta: float, arana: Arana) -> void:
 				var rumbo := d.normalized().cross(Vector3.UP) * lado * 0.8 + al_centro.limit_length(6.0) / 6.0
 				if lejos < 5.6:
 					rumbo -= d.normalized() * 0.8
-				correrse(rumbo.limit_length() * CAMINA * 0.8 * delta)
+				_quiere = rumbo.limit_length() * CAMINA * 0.8
 			if _t >= _dura and ataca and arana.vida.actual > 0.0 and not _esta_arriba(arana):
 				_atacar(_elegir(lejos, absf(rad_to_deg(atan2(to_local(ella).x, to_local(ella).z)))))
 
 
 func _mirarla(delta: float, ella: Vector3) -> void:
 	var d := to_local(ella)
-	var falta := atan2(d.x, d.z)
-	if absf(falta) > 0.05:
-		rotate_y(clampf(falta, -GIRO * delta, GIRO * delta))
+	girar(atan2(d.x, d.z), GIRO, delta)
+
+
+## Gira hacia ahí: arranca de a poco y afloja antes de llegar.
+func girar(falta: float, rapidez: float, delta: float, arranca := ARRANCA_GIRO) -> void:
+	var meta := 0.0 if absf(falta) < 0.03 else clampf(falta * 7.0, -rapidez, rapidez)
+	_girando = move_toward(_girando, meta, arranca * delta)
+	rotate_y(_girando * delta)
 
 
 func _volver(rapidez: float, delta: float) -> void:
 	var al_centro := -global_position * Vector3(1, 0, 1)
 	if se_mueve and al_centro.length() > 0.5:
-		correrse(al_centro.normalized() * rapidez * delta)
+		_quiere = al_centro.normalized() * minf(rapidez, al_centro.length())
+
+
+## Lleva la velocidad hacia la que quiere. Si le pegan o se cae, se le corta.
+func _andar(delta: float) -> void:
+	if _ocupado() or not se_mueve:
+		_anda = Vector3.ZERO
+	_anda = _anda.move_toward(_quiere, ARRANCA * delta)
+	if _anda != Vector3.ZERO and not correrse(_anda * delta):
+		_anda = _anda.slide(global_position.normalized())
+
+
+## Sale con ese envión, y lo va perdiendo.
+func envion(hacia: Vector3) -> void:
+	_anda = hacia
 
 
 ## Se mueve sin salirse de la arcilla. Devuelve si pudo hacer todo el paso.
