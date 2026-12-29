@@ -11,6 +11,7 @@ const DE_SIEMPRE := {
 	"sensibilidad_mouse": 1.0, "sensibilidad_mando": 1.0,
 	"vista_camara": 0.0,  # 0: la normal; 1: la misma que queda al fijar a un enemigo
 	"inmortal": 0.0,  # para probar el juego: con 1 los golpes se sienten, pero no sacan vida
+	"laminas": 1.0,  # las láminas de la historia: la intro y la leyenda de cada jefe
 }
 
 ## Las acciones que se pueden cambiar en Controles, en el orden en que se muestran. Las de moverse

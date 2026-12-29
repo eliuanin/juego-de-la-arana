@@ -35,6 +35,7 @@ var _primer_deslizador: HSlider
 var _pagina_camara := VBoxContainer.new()
 var _boton_camara := Button.new()
 var _boton_inmortal := Button.new()
+var _boton_laminas := Button.new()
 var _desliza_vista: HSlider
 var _centro := CenterContainer.new()
 var _vineta := EstiloMenu.vineta()
@@ -116,6 +117,7 @@ func _armar_opciones() -> void:
 		if _primer_deslizador == null:
 			_primer_deslizador = desliza
 	_armar_inmortal(grilla)
+	_armar_laminas(grilla)
 	_espacio(_opciones, 16)
 	var abajo := HBoxContainer.new()
 	abajo.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -130,26 +132,38 @@ func _armar_opciones() -> void:
 
 ## Para probar el juego: la araña siente los golpes, pero no pierde vida.
 func _armar_inmortal(grilla: GridContainer) -> void:
+	_armar_si_no(grilla, _boton_inmortal, "inmortal", "Inmortal (desarrollador)", func(_si: bool) -> void:
+		get_tree().call_group("aranas", "actualizar_inmortal"))
+
+
+## Las láminas de la intro y de cada jefe. Volver a prenderlas hace que se vean de nuevo.
+func _armar_laminas(grilla: GridContainer) -> void:
+	_armar_si_no(grilla, _boton_laminas, "laminas", "Láminas de la historia", func(si: bool) -> void:
+		if si:
+			Laminas.vistas.clear())
+
+
+func _armar_si_no(grilla: GridContainer, boton: Button, clave: String, titulo: String, al_cambiar: Callable) -> void:
 	var nombre := Label.new()
-	nombre.text = "Inmortal (desarrollador)"
+	nombre.text = titulo
 	nombre.add_theme_font_size_override("font_size", 24)
 	grilla.add_child(nombre)
-	_boton_inmortal.theme_type_variation = &"Tecla"
-	_boton_inmortal.toggle_mode = true
-	_boton_inmortal.button_pressed = Ajustes.valor("inmortal") > 0.0
-	_boton_inmortal.custom_minimum_size = Vector2(120, 36)
-	_boton_inmortal.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_boton_inmortal.add_theme_font_size_override("font_size", 20)
-	var mostrar := func(prendido: bool) -> void: _boton_inmortal.text = "Sí" if prendido else "No"
-	mostrar.call(_boton_inmortal.button_pressed)
-	_boton_inmortal.toggled.connect(mostrar)
-	_boton_inmortal.toggled.connect(func(prendido: bool) -> void:
+	boton.theme_type_variation = &"Tecla"
+	boton.toggle_mode = true
+	boton.button_pressed = Ajustes.valor(clave) > 0.0
+	boton.custom_minimum_size = Vector2(120, 36)
+	boton.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	boton.add_theme_font_size_override("font_size", 20)
+	var mostrar := func(prendido: bool) -> void: boton.text = "Sí" if prendido else "No"
+	mostrar.call(boton.button_pressed)
+	boton.toggled.connect(mostrar)
+	boton.toggled.connect(func(prendido: bool) -> void:
 		Sonidos.tocar(self, "boton", 3.0, 0.8)
-		Ajustes.poner("inmortal", float(prendido))
-		get_tree().call_group("aranas", "actualizar_inmortal"))
-	_boton_inmortal.focus_entered.connect(func() -> void: Sonidos.tocar(self, "boton"))
-	_boton_inmortal.mouse_entered.connect(_boton_inmortal.grab_focus)
-	grilla.add_child(_boton_inmortal)
+		Ajustes.poner(clave, float(prendido))
+		al_cambiar.call(prendido))
+	boton.focus_entered.connect(func() -> void: Sonidos.tocar(self, "boton"))
+	boton.mouse_entered.connect(boton.grab_focus)
+	grilla.add_child(boton)
 	grilla.add_child(Control.new())
 
 
