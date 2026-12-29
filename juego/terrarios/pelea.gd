@@ -67,6 +67,7 @@ func _ready() -> void:
 	arana.vida.agotada.connect(_terminar.bind(("TE VENCIÓ " if nombre_propio else "TE VENCIÓ EL ") + corto))
 	var vencido := ("¡VENCISTE A %s!" if nombre_propio else "¡VENCISTE AL %s!") % corto
 	jefe.vida.agotada.connect(_terminar.bind(vencido.replace("¡VENCISTE A EL ", "¡VENCISTE AL ")))
+	Precarga.preparar(self, jefe, trofeo)
 	con_despedida = get_tree().current_scene == self
 	var otra_vez := _de_nuevo
 	_de_nuevo = false

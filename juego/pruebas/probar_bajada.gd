@@ -1,5 +1,5 @@
 extends SceneTree
-## La araña baja del techo por su hilo al empezar cada pelea: la primera vez, salteada con Enter, y la corta de cuando se empieza de nuevo.
+## La araña baja del techo por su hilo al empezar cada pelea: la primera vez, sin que Enter la saltee, y la corta de cuando se empieza de nuevo.
 ## godot --headless --path juego --fixed-fps 60 --script res://pruebas/probar_bajada.gd -- [escorpion|sapo|mantis|gekko|serpiente]
 
 var fallas := 0
@@ -84,8 +84,7 @@ func _probar() -> void:
 			await process_frame
 			await physics_frame
 		await physics_frame
-		_ver(not is_instance_valid(current_scene.bajada) and current_scene.jefe.visible, jefe + " salteada: pasa al jefe")
-		_lista(jefe + " salteada", donde)
+		_ver(is_instance_valid(current_scene.bajada) and not current_scene.jefe.visible, jefe + ": Enter no la saltea")
 
 		await _empezar(jefe, true)
 		a = current_scene.arana

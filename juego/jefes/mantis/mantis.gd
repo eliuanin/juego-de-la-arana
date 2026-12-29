@@ -852,3 +852,10 @@ func agrandar_choques() -> void:
 		forma.height *= ModeloMantis.TAMANO_FASE2
 		forma.radius *= ModeloMantis.TAMANO_FASE2
 	$Pecho.position *= ModeloMantis.TAMANO_FASE2
+
+
+## Lo que se crea recién en medio de la pelea, para prepararlo de entrada (estilo/precarga.gd). Solo se dibuja.
+func precargar(en: Node3D) -> void:
+	for baja: bool in [false, true]:
+		EfectoHoz.medialuna(en, Vector3.ZERO, Vector3.BACK, baja)
+	EfectoHoz.del_piso(en, Vector3.ZERO)._brotar()

@@ -2,11 +2,12 @@ class_name BajadaArana
 extends Node
 ## Cómo entra la araña a una pelea: se descuelga del techo cabeza abajo, con el hilo saliéndole de la cola, como una araña de
 ## verdad. Cae rápido, frena de golpe y el hilo cede; baja despacio pasándolo con las patas de atrás mientras gira hasta quedar de
-## frente al jefe; se queda quieta, suelta el hilo, da la vuelta y cae parada. Enter la saltea.
+## frente al jefe; se queda quieta, suelta el hilo, da la vuelta y cae parada.
+## No se puede saltear (pedido de DrSaper).
 ## La arranca terrarios/pelea.gd. Al empezar de nuevo va la corta: un solo tirón, sin mover la cámara.
 ## Es solo dibujo: el cuerpo de la araña está desde el principio en el piso, en su lugar, y lo que baja es "Patas".
 
-## Ya está en el piso (o la saltearon): le toca al jefe.
+## Ya está en el piso: le toca al jefe.
 signal llego
 
 ## Los momentos de la larga, en segundos: termina de caer, termina de bajar, suelta el hilo, y cuánto se la ve ya en el piso.
@@ -73,7 +74,6 @@ func _ready() -> void:
 	Sonidos.tocar(arana, "tela_tira", 2.0, 0.8)
 	if corta:
 		return
-	Despedida.aviso(self)
 	for capa: Node in [get_parent().get_node_or_null("Textos"), arana.get_node_or_null("Pantalla")]:
 		if capa is CanvasLayer and capa.visible:
 			capa.hide()
@@ -189,16 +189,6 @@ func _terminar() -> void:
 			_camara.plantar()
 	queue_free()
 	llego.emit()
-
-
-func _unhandled_input(evento: InputEvent) -> void:
-	if corta or _t < Despedida.SALTEA_DESDE or not evento.is_pressed() or evento.is_echo() or not Despedida.saltea(evento) or is_queued_for_deletion():
-		return
-	get_viewport().set_input_as_handled()
-	if _en_piso < 0.0:
-		arana.telarana.cortar()
-		_apoyar()
-	_terminar()
 
 
 # ---- la cámara: siempre del lado del jefe, así él no se ve

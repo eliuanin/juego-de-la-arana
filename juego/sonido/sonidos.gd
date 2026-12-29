@@ -37,12 +37,26 @@ static var pasos := "paso_tierra"
 static var _versiones := {}
 static var _anterior := {}
 static var _cuando := {}
+## Mientras se prepara una pelea (estilo/precarga.gd) no suena nada.
+static var mudo := false
+static var _todos_cargados := false
+
+
+## Carga todos de una: así ninguno se busca en el disco en medio de una pelea.
+static func cargar_todos() -> void:
+	if _todos_cargados:
+		return
+	_todos_cargados = true
+	for carpeta: String in CARPETAS:
+		for archivo: String in ResourceLoader.list_directory("res://sonido/" + carpeta):
+			if archivo.ends_with("_1.wav"):
+				versiones(archivo.trim_suffix("_1.wav"))
 
 
 ## Suena una vez. "en" es quién lo hace: si está lejos de la araña se oye más bajo. Sigue sonando aunque
 ## ese nodo desaparezca. No llamarla desde un _ready.
 static func tocar(en: Node, nombre: String, db := 0.0, tono := 1.0) -> AudioStreamPlayer:
-	if not en.is_inside_tree() or versiones(nombre).is_empty():
+	if mudo or not en.is_inside_tree() or versiones(nombre).is_empty():
 		return null
 	var ahora := Time.get_ticks_msec()
 	if ahora - _cuando.get(nombre, -ENTRE) < ENTRE:

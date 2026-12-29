@@ -2,9 +2,9 @@ class_name Laminas
 extends Control
 ## Láminas de la historia que pasan como hojas sueltas: la intro del juego (intro.gd) y la leyenda de cada jefe,
 ## la primera vez que se entra a su pelea (pelea.gd).
-## Pasan solas, cuando dio tiempo de leerlas; Clic, Espacio, Enter o A las adelantan. Esc (o Menú en el mando) las saltea enteras.
+## Pasan solas, cuando dio tiempo de leerlas. No se pueden adelantar ni saltear (pedido de DrSaper).
 
-## Se saltearon o se vio la última, y la pantalla ya quedó en negro.
+## Se vio la última, y la pantalla ya quedó en negro.
 signal terminaron
 ## Lo que tarda una hoja en caer sobre la anterior, en segundos.
 const PASAR := 0.9
@@ -55,12 +55,6 @@ func _ready() -> void:
 	_hojas.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hojas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hojas)
-	var ayuda := Label.new()
-	ayuda.text = "Pasan solas      Clic o Espacio: adelantar      Esc: saltear"
-	ayuda.add_theme_font_size_override("font_size", 14)
-	ayuda.add_theme_color_override("font_color", Color(1, 0.96, 0.9, 0.45))
-	ayuda.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 10)
-	add_child(ayuda)
 	_telon.color = Color(0, 0, 0, 0)
 	_telon.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_telon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -68,16 +62,10 @@ func _ready() -> void:
 	seguir()
 
 
+## Mientras pasan no hay botón: Esc o Menú tampoco abren la pausa, que dejaría el juego andando por detrás.
 func _input(evento: InputEvent) -> void:
-	if evento.is_echo() or not evento.is_pressed():
-		return
 	if evento.is_action("ui_cancel") or evento.is_action("pausa"):
-		salir()
-	elif evento.is_action("ui_accept") or (evento is InputEventMouseButton and evento.button_index == MOUSE_BUTTON_LEFT):
-		seguir()
-	else:
-		return
-	get_viewport().set_input_as_handled()
+		get_viewport().set_input_as_handled()
 
 
 ## La leyenda de un jefe ("sapo", como está en Progreso), o nada si no tiene.
