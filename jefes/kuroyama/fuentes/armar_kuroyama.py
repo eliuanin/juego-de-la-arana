@@ -79,4 +79,6 @@ l = bpy.data.lights.new('sol', 'SUN'); l.energy = 3.2; l.angle = .02; lo = bpy.d
 S.world = bpy.data.worlds.new('mundo'); S.world.use_nodes = True; S.world.node_tree.nodes['Background'].inputs[0].default_value = (.10, .13, .22, 1)
 c = bpy.data.cameras.new('camara'); c.lens = 42; co = bpy.data.objects.new('camara', c); co.location = (6, -17, 6.2); co.rotation_euler = (Vector((-.2, 0, 4.7)) - co.location).to_track_quat('-Z', 'Y').to_euler(); S.collection.objects.link(co); S.camera = co
 S.render.engine = 'BLENDER_EEVEE'; S.view_settings.view_transform = 'Standard'; S.render.resolution_x, S.render.resolution_y = 1400, 1400; solo(arm); arm.data.display_type = 'STICK'
+for a in list(bpy.data.actions):                                                # los movimientos de la pelea pesan 35 MB: van solo en el .glb
+    if a.name not in ('reposo', 'pisoton'): bpy.data.actions.remove(a)
 bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=SAL + '/kuroyama.blend', compress=True)

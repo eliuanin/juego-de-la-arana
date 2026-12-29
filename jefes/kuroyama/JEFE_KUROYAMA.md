@@ -5,7 +5,7 @@ El escarabajo, sexto en modelarse. Un escarabajo rinoceronte japonés luchador d
 Pelea en sus dos fases (la segunda, desde la v2.42): `juego/terrarios/pelea_kuroyama.tscn`, por su portal de la cueva. Para mirar solo el modelo, `ver_kuroyama.tscn` con F6 (1, el pisotón; 2, le pone o le saca el delantal). Falta: el final de los tres empujones, la muerte, el premio y conectar la estatua rota (`jefe` y `rota` en el portal).
 
 ## Archivos
-- `kuroyama.blend`: para Blender. Tiene el borde de tinta, luz y cámara. El delantal viene escondido: mostrarlo y esconder `flecos` para verlo de gala.
+- `kuroyama.blend`: para Blender, con `reposo` y `pisoton` (los movimientos de la pelea están en el `.glb`). Las alas de la fase 2 vienen escondidas. Tiene el borde de tinta, luz y cámara. El delantal viene escondido: mostrarlo y esconder `flecos` para verlo de gala.
 - `kuroyama.glb`: el mismo que `juego/jefes/kuroyama/kuroyama.glb`. 226 mil triángulos (casi el doble que los otros jefes; huesos y tela se calculan a 60 por segundo), 89 huesos, dos texturas y las animaciones: `reposo`, `pisoton` y las de la pelea.
 - `fuentes/`: `python3 armar_kuroyama.py CARPETA` rehace todo en unos 20 segundos (`pip install bpy numpy scipy scikit-image opencv-python-headless`). Las formas están en `piezas_kuroyama.py`, los colores en `pintura_kuroyama.py` y los movimientos en `movimientos_kuroyama.py`. Usa `formas.py` de la mantis. Después hay que copiar el `.glb` al juego.
 - `fuentes/capturar_kuroyama.gd`: fotos con el estilo del juego.
