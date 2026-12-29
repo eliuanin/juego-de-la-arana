@@ -13,7 +13,7 @@ def eul(x=0., y=0., z=0.): return Quaternion((0, 0, 1), z) @ Quaternion((0, 1, 0
 
 ML, MR = (4.55, -4.10, 7.30), (-5.35, -2.45, 7.95)
 GUARDIA = dict(rai=(0, 0, 0), raip=(0, 0, 0), cad=(0, 0, 0), cadp=(0, 0, 0), lom=(0, 0, 0), pec=(0, 0, 0), cab=(0, 0, 0), jaw=(0,), ali=(0,), tie=(0,),
-               ml=ML, mlr=(0, 0, 0), mr=MR, mrr=(0, 0, 0), pl=(0, 0, 0), plr=(0, 0, 0), pr=(0, 0, 0), prr=(0, 0, 0), med=(0,), nl=(4.4, -2.6, 3.6), nlr=(0, 0, 0), nr=(-4.4, -2.6, 3.6), nrr=(0, 0, 0))
+               ml=ML, mlr=(0, 0, 0), mr=MR, mrr=(0, 0, 0), pl=(0, 0, 0), plr=(0, 0, 0), pr=(0, 0, 0), prr=(0, 0, 0), med=(0,), dela=(0,), nl=(4.4, -2.6, 3.6), nlr=(0, 0, 0), nr=(-4.4, -2.6, 3.6), nrr=(0, 0, 0))
 P = lambda **k: k
 def mas(a, **k): return {**a, **k}
 
@@ -161,6 +161,15 @@ TAMBALEA = P(cad=(.40, .12, .1), lom=(.25, .05, 0), pec=(.25, .05, 0), cab=(.10,
 TAMBALEA_2 = mas(TAMBALEA, cad=(.36, -.14, -.1), pec=(.28, -.05, 0), cab=(.18, -.15, 0), cadp=(-.6, -1.1, -.9), ml=(3.0, -6.2, 2.8), mr=(-4.6, -5.4, 3.4), pr=(-.4, -1.8, 0))
 VENIA = P(cad=(.45, 0, 0), lom=(.28, 0, 0), pec=(.22, 0, 0), cab=(.25, 0, 0), cadp=(0, .9, -.4), ml=(3.0, -3.6, 3.6), mlr=(1.2, 0, -.4), mr=(-2.6, -5.0, 5.0), mrr=(.4, 0, .8))
 
+# la entrada: se planta hondo después de cada pisotón, se junta, saluda bien abajo, y se arranca el delantal con la izquierda
+def planta(l): return {**mas(pisa(l), cad=(.12, 0, 0), lom=(.12, 0, 0), pec=(.10, 0, 0), cab=(-.28, 0, 0), jaw=(.15,), cadp=(0, .1, -.85), dela=(.95,), ml=(5.6, -3.4, 5.6), mlr=(.1, 0, .3), mr=(-6.0, -2.8, 6.2), mrr=(.1, 0, -.3)), 'pl': (.7, -.2, 0), 'pr': (-.7, -.2, 0)}
+def sube(l, alto=1.): return {**alza(l, alto), ('pl' if l == 'R' else 'pr'): (.7 if l == 'R' else -.7, -.2, 0)}
+def cae_pie(l): return {**pisa(l), 'cad': (.14, 0, 0), 'cadp': (0, 0, -.95), 'dela': (1.05,), 'pl': (.7, -.2, 0), 'pr': (-.7, -.2, 0)}
+JUNTO = P(cad=(-.06, 0, 0), lom=(-.06, 0, 0), pec=(-.12, 0, 0), cab=(.06, 0, 0), cadp=(0, .1, .1), ml=(2.6, -4.6, 6.2), mlr=(.3, 0, -.5), mr=(-2.6, -4.8, 6.4), mrr=(.1, 0, .5))
+VENIA_HONDA = P(cad=(.28, 0, 0), lom=(.38, 0, 0), pec=(.36, 0, 0), cab=(.12, 0, 0), cadp=(0, 1.2, 0), dela=(.95,), ml=(3.2, -4.4, 2.9), mlr=(1.2, 0, -.4), mr=(-2.9, -5.6, 3.9), mrr=(.5, 0, .7))
+TOMA_DELANTAL = P(cad=(.12, 0, -.14), lom=(.08, 0, -.10), pec=(.12, 0, -.20), cab=(-.12, 0, .32), cadp=(0, .2, -.3), dela=(.5,), ml=(1.0, -4.9, 3.6), mlr=(1.3, 0, -.7), mr=(-5.6, -2.2, 7.2), mrr=(0, 0, -.2), pl=(.4, 0, 0), pr=(-.4, 0, 0))
+LO_ARRANCA = P(cad=(-.04, 0, .26), lom=(-.06, 0, .18), pec=(-.10, 0, .34), cab=(-.10, 0, -.60), jaw=(.6,), cadp=(.2, .1, -.7), ml=(7.0, -.4, 8.2), mlr=(-.2, 0, .8), mr=(-4.6, -4.8, 7.6), mrr=(.1, 0, .1), pl=(.4, 0, 0), pr=(-.4, 0, 0))
+
 T = 2 * math.pi
 APOYA = .60                                                                 # qué parte de la vuelta está cada pie en el piso: ahí va parejo, así no patina
 def pie(u, largo, alto):
@@ -203,7 +212,9 @@ G['se_levanta'] = [(0, panza(0)), (.22, mas(panza(0, .3), rai=(-1.75, 0, 0))), (
 G['vencido'] = [(0, panza(0))] + serie(lambda a: panza(a, 1 - .16 * a), 0, T, 0, 1.0, 12)[1:] + [(1.5, SENALA), (2.7, mas(SENALA, cab=(1.0, 0, .05))), (3.2, mas(panza(0, 0), cab=(.2, 0, .3), jaw=(.1,), mr=(-7.4, -1.6, 7.6), mrr=(.2, -1.5, 0), ml=(7.0, -1.8, 7.4), mlr=(0, 1.2, 0)), 'g')]
 G['tambalea'] = [(0, G_), (.22, TAMBALEA, 'f'), (.75, TAMBALEA_2), (1.25, TAMBALEA), (1.75, G_)]
 G['venia'] = [(0, G_), (.45, VENIA), (.80, VENIA), (1.2, G_)]
-G['presenta'] = [(0, G_), (.60, VENIA), (1.15, VENIA), (1.75, G_), (2.0, alza('R', .3)), (2.65, alza('R')), (3.05, alza('R', 1.04)), (3.20, pisa('R'), 'g'), (3.6, pisa('R')), (4.1, G_)]
+G['presenta'] = [(0, G_), (.40, sube('R', .3)), (1.00, sube('R')), (1.32, mas(sube('R', 1.06), tie=(.4,))), (1.48, cae_pie('R'), 'g'), (1.72, planta('R')), (1.98, planta('R')),
+                 (2.28, sube('L', .3)), (2.86, sube('L')), (3.26, mas(sube('L', 1.08), tie=(.6,))), (3.42, cae_pie('L'), 'g'), (3.68, planta('L')), (4.00, planta('L')),
+                 (4.60, JUNTO), (4.80, JUNTO), (5.50, VENIA_HONDA), (6.25, VENIA_HONDA), (6.85, JUNTO), (7.20, TOMA_DELANTAL), (7.40, mas(TOMA_DELANTAL, tie=(.5,))), (7.60, LO_ARRANCA, 'g'), (7.82, mas(LO_ARRANCA, ml=(7.2, .6, 7.8)), 'f'), (8.10, LO_ARRANCA), (8.6, G_)]   # los momentos, también en juego/jefes/kuroyama/entrada_kuroyama.gd
 G['camina'] = serie(paseo, 0, T, 0, 1.0, 40)                                 # las tres vueltas duran lo mismo y empiezan con el mismo pie: se pasa de una a otra sin saltar
 G['costado'] = serie(lambda a: paseo(a, 0., .85, .7), 0, T, 0, 1.0, 40)       # para su izquierda; al revés, para la derecha
 G['pivota'] = serie(lambda a: paseo(a, 0., 0., .7), 0, T, 0, 1.0, 40)
@@ -245,7 +256,11 @@ def armar(accion, telas, CAB):
             for l, d in (('L', 1), ('R', -1)):
                 q[f'bigote1_{l}'] = eul(0, vz * d * .6, -ay * .5 + ax * .25 * d); q[f'bigote2_{l}'] = eul(0, bz * d * .9 + .05 * math.sin(t * 2 * math.pi + d), -by * .7); q[f'antena_{l}'] = eul(-bx * .8 - bz, -by * .8, 0); q[f'elitro_{l}'] = eul(.03 * abs(vz), 0, (.02 + .16 * abs(vz)) * d)
                 q[f'garra1_{l}'] = eul(.12 * math.sin(t * 2 * math.pi + d))
-            telas(q, ax, ay, t * 2 * math.pi, .7); q['borla1'] = eul(mx + .1 * math.sin(t * 2 * math.pi), my); q['borla2'] = eul(nx * 1.3, ny * 1.3)
+            telas(q, ax, ay, t * 2 * math.pi, .7); de = v('dela', t)         # dela: el delantal se abre para adelante, para no hundirse al agacharse
+            if de:
+                for c in range(Z.N_COL):
+                    q[f'pano1{c + 1}'] = eul(-de) @ q[f'pano1{c + 1}']; q[f'pano2{c + 1}'] = eul(-de * .5) @ q[f'pano2{c + 1}']
+            q['borla1'] = eul(mx + .1 * math.sin(t * 2 * math.pi), my); q['borla2'] = eul(nx * 1.3, ny * 1.3)
             mu = dict(raiz=v('raip', t) * E, cadera=v('cadp', t + .045) * E, panza=Vector((0, py, pz)) * E, pecho=Vector((0, 0, pz * .35)) * E)
             pies = {l: (v('p' + l.lower(), t) * E, eul(*v(f'p{l.lower()}r', t))) for l in 'LR'}
             manos = {l: ((v('m' + l.lower(), t) + Vector((0, 0, re * 5))) * E, eul(*v(f'm{l.lower()}r', t - .015))) for l in 'LR'}; med = v('med', t)
