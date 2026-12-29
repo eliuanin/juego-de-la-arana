@@ -15,6 +15,9 @@ const MEDIO := 1.1
 const COMBA := 7.5
 const TARDA := 0.85
 
+## Cuánto más grande que lo normal, y qué pasa si le entra entero.
+var ancho := 1.0
+var al_dar := Callable()
 var _golpe: Golpe
 var _viento := false
 var _hacia := Vector3.ZERO
@@ -60,15 +63,17 @@ func _physics_process(delta: float) -> void:
 	_queda -= paso
 	if _viento:
 		rotate_object_local(Vector3.FORWARD, 5.0 * delta)
-		scale = Vector3.ONE * minf(scale.x + 2.4 * delta, 1.9)
+		scale = Vector3.ONE * minf(scale.x + 2.4 * ancho * delta, 1.9 * ancho)
 		_aire.albedo_color.a = 0.9 * clampf(_queda / SIGUE, 0.0, 1.0)
 	var arana := get_tree().get_first_node_in_group("aranas") as Arana
 	if _golpe and arana and arana.vida.actual > 0.0 and not arana.agarrada:
 		var medio := arana.global_position + arana.global_basis.y * MEDIO
-		if medio.distance_to(global_position) < TOCA["viento" if _viento else "sal"]:
+		if medio.distance_to(global_position) < TOCA["viento" if _viento else "sal"] * lerpf(1.0, ancho, 0.5):
 			_golpe.punto = medio
 			arana.vida.recibir(_golpe)
 			Impacto.mostrar(get_parent(), _golpe)
+			if _golpe.resultado == Golpe.Resultado.RECIBIDO and al_dar.is_valid():
+				al_dar.call()
 			var frenado := _golpe.resultado in [Golpe.Resultado.DESVIADO, Golpe.Resultado.GUARDIA]
 			_golpe = null
 			if frenado or not _viento:

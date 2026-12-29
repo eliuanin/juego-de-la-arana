@@ -21,16 +21,16 @@ def armar(arm):
     arm.animation_data_create()
 
     DOBLA = {}                                                               # para dónde venía doblado cada codo y cada rodilla
-    def clave(t, q, mueve, pies, manos=None, medio=None, anota=True):
+    def clave(t, q, mueve, pies, manos=None, medio=None, polo=0., anota=True):
         """q: giros de cada hueso; mueve: corrimiento de huesos; pies: a dónde va cada pie (lugar, giro). manos: a dónde va cada mano de adelante
         (lugar, giro); si no, los brazos van con q. medio: lo mismo para las del medio, y cuánto (0 a 1): si no, quedan en las rodillas.
-        Todo lo que se pone por lugar gira junto con la raíz: cuando se cae, va con él."""
+        Todo lo que se pone por lugar gira junto con la raíz: cuando se cae, va con él. polo: en seis patas, codos y rodillas van para arriba."""
         G = {None: (Quaternion(), Vector())}
         def fk(n): p = PADRE[n]; Q, T = G[p]; k = q.get(n, Quaternion()); Q2 = Q @ k; G[n] = (Q2, Q @ (CAB[n] + mueve.get(n, Vector())) + T - Q2 @ CAB[n])
         def ik(n, m, h, f, giro):
             Q, T = G[PADRE[n]]; a, e, w = CAB[n], CAB[m], CAB[h]; A = Q @ a + T; la, lb = (e - a).length, (w - e).length; d = f - A; D = min(d.length, (la + lb) * .999); u = d.normalized(); x = (la * la + D * D - lb * lb) / (2 * la * D)
             # para dónde dobla: hacia donde lo hace parado, pero nunca de un salto. Si la mano pasa justo por ahí, sigue como venía
-            quiere = Q @ e + T - A; largo = quiere.length; quiere = quiere - quiere.dot(u) * u; vale = min(quiere.length / (.45 * largo), 1); quiere.normalize(); pol = quiere
+            quiere = Q @ e + T - A; largo = quiere.length; quiere = quiere + Vector((.45 if n[-1] == 'L' else -.45, 0, 1.3)) * largo * polo; quiere = quiere - quiere.dot(u) * u; vale = min(quiere.length / (.45 * largo), 1); quiere.normalize(); pol = quiere
             if n in DOBLA:
                 pol = DOBLA[n] - DOBLA[n].dot(u) * u; pol = pol.normalized() if pol.length > 1e-4 else quiere
                 falta = math.atan2(pol.cross(quiere).dot(u), pol.dot(quiere)); pol = Quaternion(u, max(-.12, min(.12, falta * .16)) * vale) @ pol

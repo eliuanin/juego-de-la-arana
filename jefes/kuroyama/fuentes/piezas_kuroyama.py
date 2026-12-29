@@ -275,6 +275,24 @@ def abanico():
     return P
 
 
+# ---------- las alas de la fase 2: van guardadas abajo de las tapas. Se modelan desplegadas; las pliega y las bate modelo_kuroyama.gd ----------
+BISAGRA, CODO_ALA, PUNTA_ALA = (1.0, 2.35, 6.8), (4.6, 2.75, 7.0), (9.2, 2.9, 6.2)
+def _borde_ala(u): return .75 * np.sin(np.pi * u ** .7) - .9 * u ** 3, -(.35 + 3.0 * np.sin(np.pi * np.clip(u, 0, 1) ** .62) ** .75 * (1 - .15 * u)) * (1 - u ** 7) - .9 * u ** 3      # adelante y atrás
+def _en_ala(u, v):
+    a, b = _borde_ala(u); return np.stack([BISAGRA[0] + 8.2 * u, BISAGRA[1] + .55 * np.sin(np.pi * u * .6) + .22 * np.sin(np.pi * v) + .05 * np.cos(v * 34) * u ** .5, BISAGRA[2] + a + (b - a) * v], -1)
+def _huesos_ala(p, n):
+    q = suave(p.v[:, 0], 3.6, 5.6); p.w = {f'{n}1_L': 1 - q, f'{n}2_L': q}; return p
+def alas(n='ala'):
+    U, W = np.meshgrid(np.linspace(0, 1, 46), np.linspace(0, 1, 18), indexing='ij'); Q = _en_ala(U, W); L = _huesos_ala(liso(tela(Q, Q - [0, 5, 0], (0, 0, 1, 1), (0, 0), (0, 0), .02), 'oro'), n); return [L, L.espejo()]
+def venas():
+    P = []; t = np.linspace(0, 1, 30)
+    def v(u, w, g): P.append(liso(barrido(0, _en_ala(np.asarray(u), np.broadcast_to(w, np.shape(u))), puntas(np.full(len(u), g), len(u), .05, .3), puntas(np.full(len(u), g), len(u), .05, .3), (0, 1, 0), 6), 'laca'))
+    v(t, 0., .13)
+    for w0, w1, u1, g in ((.10, .16, .97, .08), (.22, .40, .93, .07), (.40, .66, .82, .06), (.62, .92, .62, .055)): u = .02 + (u1 - .02) * t; v(u, w0 + (w1 - w0) * t ** .8, g)
+    for u0, a, b in ((.30, .0, .12), (.52, .0, .15), (.42, .13, .29), (.66, .15, .35), (.34, .30, .50), (.58, .35, .60), (.74, .37, .64)): v(np.linspace(u0, u0 + .04, 10), np.linspace(a, b, 10), .04)
+    L = _huesos_ala(juntar(P), 'ala'); return [L, L.espejo()]
+
+
 def huesos():
     H = [('raiz', (0, .5, 0), (0, -.3, 0), None), ('cadera', (0, .2, 2.5), (0, .2, 3.8), 'raiz'), ('panza', (0, -.6, 4.0), (0, -2.6, 4.0), 'cadera'), ('lomo', (0, .2, 3.8), (0, .2, 5.6), 'cadera'), ('pecho', (0, .2, 5.6), (0, .1, 7.7), 'lomo'), ('cabeza', (0, -1.35, 7.85), (0, -3.0, 7.95), 'pecho'), ('mandibula', (0, -2.7, 7.2), (0, -3.5, 7.1), 'cabeza')]
     for l, s in (('L', 1), ('R', -1)):
@@ -284,6 +302,9 @@ def huesos():
         for n, (P, pie), pa in (('atras', ATRAS, 'cadera'), ('medio', MEDIO, 'lomo'), ('adelante', PALMA if l == 'L' else AGARRE, 'pecho')):
             Q = [V(*p) * ([1, 1, 1] if n == 'adelante' else [s, 1, 1]) for p in list(P) + pie]; N = nombres(n, l); fin = Q[-1] + (Q[-1] - Q[-2]) * 1.0
             H += [(N[0], tuple(Q[0]), tuple(Q[1]), pa), (N[1], tuple(Q[1]), tuple(Q[2]), N[0]), (N[2], tuple(Q[2]), tuple(Q[-1]), N[1]), (N[3], tuple(Q[-1]), tuple(fin), N[2])]
+    for l, s in (('L', 1), ('R', -1)):
+        for n in ('ala', 'estela'): a, b, c = [tuple(V(*p) * [s, 1, 1]) for p in (BISAGRA, CODO_ALA, PUNTA_ALA)]; H += [(f'{n}1_{l}', a, b, 'lomo'), (f'{n}2_{l}', b, c, f'{n}1_{l}')]
+    H.append(('zumbido', (0, 0, 0), (0, 0, 1), None))                       # no mueve nada: lleva cuánto están desplegadas las alas (x) y cuánto zumban (z)
     for i in range(N_FLECOS): x = (i - (N_FLECOS - 1) / 2) * .33; y = float(yf(x)); H.append((f'fleco{i + 1}', (x, y - .2, 2.3), (x * 1.1, y - .5, .6), 'cadera'))
     for i, x in enumerate(LUGAR_PAPEL): y = .22 - 3.62 * np.sqrt(1 - (x / 3.72) ** 2) - .52; H += [(f'papel{i + 1}a', (x, y, 3.05), (x + .1, y - .1, 2.3), 'cadera'), (f'papel{i + 1}b', (x + .1, y - .1, 2.3), (x + .15, y - .25, 1.55), f'papel{i + 1}a')]
     for c in range(N_COL):
@@ -295,4 +316,4 @@ def huesos():
 
 MALLAS = {CAPA: 'cuerpo', CUERNO: 'cuerpo', PATA: 'cuerpo', UNA: 'cuerpo', ALA: 'elitros', PANZA: 'vientre', OJO: 'ojos', PELO: 'pelos'}
 def piel(): return [panza()] + elitros() + torax() + pelusa() + cuernos() + cabeza() + [ojo(1), ojo(-1)] + bigote() + antena() + patas()
-def puesto(): return dict(faja=faja(), soga=soga(), papeles=papeles(), flecos=flecos(), delantal=delantal(), gunbai=abanico())
+def puesto(): return dict(faja=faja(), soga=soga(), papeles=papeles(), flecos=flecos(), delantal=delantal(), gunbai=abanico(), alas=alas(), venas=venas(), estela=alas('estela'))

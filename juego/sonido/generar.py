@@ -740,6 +740,22 @@ def serpiente_escamas():
     return sumar((granos(d, 150, 1400, 5200, 420)[:int(SR * d)] * e, 0, .7), (banda(ruido(d), 120, 900) * e, 0, .5))
 
 
+# ---- Kuroyama, el escarabajo
+
+@sonido('kuroyama', 1, .7, repite=True)
+def zumbido():
+    """las alas: gordo y parejo, que late con cada aleteo. Da la vuelta sin corte: todo entra justo en un segundo"""
+    t = T(1.); f = 88; o = sum(np.sin(2 * np.pi * f * k * t + k * k * .7) / k ** 1.15 for k in range(1, 15))
+    late = .72 + .28 * np.sin(2 * np.pi * 13 * t); aspero = .55 + .45 * np.sin(2 * np.pi * f / 2 * t + 1.)
+    n = np.fft.rfft(azar.standard_normal(len(t))); fr = np.arange(len(n)); n *= np.exp(-(np.log2(np.maximum(fr, 20) / 900) / .8) ** 2); n = unir(np.fft.irfft(n, len(t)))
+    return duro(o, 1.6) * late * (.7 + .3 * aspero) + .35 * n * aspero * late
+
+@sonido('kuroyama', 2, .9)
+def aletazo():
+    """las tapas de la espalda que se abren de golpe y las alas que salen"""
+    return sala(sumar((_hueso(9, .05, 1.6), 0, .6), (_mazazo(88, 16, .4), 0, .8), (aire(.7, lambda t: 300 + 900 * np.exp(-t * 6), .9, lambda t: cae(t, 6., .03)), .02, .8)), .7, .22, 3200)
+
+
 # ---- guardar
 
 def guardar(ruta, x, nivel, repite):
