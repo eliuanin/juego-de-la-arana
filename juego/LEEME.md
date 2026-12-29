@@ -6,7 +6,7 @@ El de Windows se actualiza solo con cada cambio en la rama principal (`main`). E
 
 Hecho en Godot 4.8. Para jugar: en Godot, **Import**, elegir `project.godot` de esta carpeta y apretar **F5**.
 
-Las láminas de la historia (`intro/`): la intro sale al abrir el juego y la leyenda de cada jefe (`intro/jefes/<nombre en Progreso>1..3.jpg`) la primera vez que se entra a su pelea desde que se abrió el juego. Pasan solas según lo largo de la frase (`TIEMPOS` en `intro/laminas.gd`); clic o Espacio las adelantan y Esc las saltea. En Opciones, "Láminas de la historia" las apaga; prenderla de nuevo hace que se vuelvan a ver. Las pruebas (`--script`) no las muestran. Prueba: `pruebas/probar_laminas.gd`.
+Las láminas de la historia (`intro/`) vienen **apagadas**; se prenden en Opciones, "Láminas de la historia". Prendidas, la intro sale al abrir el juego y la leyenda de cada jefe (`intro/jefes/<nombre en Progreso>1..3.jpg`) la primera vez que se entra a su pelea desde que se abrió el juego. Pasan solas según lo largo de la frase (`TIEMPOS` en `intro/laminas.gd`); clic o Espacio las adelantan y Esc las saltea. Apagar y prender la opción hace que se vuelvan a ver. Las pruebas (`--script`) no las muestran. Prueba: `pruebas/probar_laminas.gd`.
 
 | Acción | Teclado y mouse | Joystick (Xbox) |
 |---|---|---|
