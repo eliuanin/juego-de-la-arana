@@ -11,7 +11,7 @@ sys.argv[1:] = [SALIDA, SALIDA]
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'escorpion'))
 from adornos import *
 from adornos import lerp, bola, torno
-MX, MZ, PISO, TECHO = 36., 28., -4., 20.             # medio ancho, medio fondo, piso y techo de la pecera
+MX, MZ, PISO, TECHO = 36., 28., -4., 21.5           # medio ancho, medio fondo, piso y techo de la pecera
 RING, TRONCO = 15., 18.5                              # hasta el borde de paja, y hasta el filo del tronco
 def guardar(m, n, *a, **k): m.guardar(SALIDA+'/'+n, *a, **k)
 def cuadro(m, x0, x1, y0, y1, z, mat, uv=(0, 1, 0, 1)):
@@ -69,7 +69,7 @@ def palito(m, a, b, w=.45, mat='sumo_palito', g=.10, plano=(0, 1, 0)):
 
 
 # ---- el techito del ring: palitos de helado, con las cuatro borlas. Cuelga de la tapa
-TX, TZ, ALERO, CUMBRE = 11., 8.6, 14.2, 18.0
+TX, TZ, ALERO, CUMBRE = 11., 8.6, 14.2, 17.0          # de la cumbre a la tapa la araña pasa caminando: le hacen falta mas de 2,4
 def techito():
     m = Malla(); f = lambda t: ALERO+.45+(CUMBRE-ALERO-.5)*(1-t)**1.25                         # la caida: para afuera se acuesta
     for s in (-1, 1):                                                                              # las dos aguas
