@@ -114,6 +114,50 @@ const PINTADOS := {
 	"porcelana": ["", "d9d4cc", 2.0],
 	"paja_sandalia": ["", "c9ab62", 1.8],
 	"trapo_monje": ["", "c9822f", 1.6],
+	# el ring de Kuroyama
+	"sumo_corteza": ["corteza", "c79f86", 2.8],
+	"sumo_corteza_b": ["corteza", "a9907f", 2.8],
+	"sumo_corte": ["corte", "ffe9c8", 2.2],
+	"sumo_paja": ["paja", "ffffff", 2.0],
+	"sumo_paja_punta": ["", "b98a45", 1.6],
+	"sumo_soga": ["", "d8bd7c", 1.4],
+	"sumo_palito": ["tabla", "ffe6b4", 1.6],
+	"sumo_palito_b": ["tabla", "f0c98e", 1.6],
+	"sumo_palito_osc": ["tabla", "b98f6a", 1.6],
+	"sumo_cortina": ["", "4d3d78", 1.6],
+	"sumo_emblema": ["", "e9dfc6", 0.0],
+	"sumo_borla_verde": ["", "3f8a5c", 2.2],
+	"sumo_borla_blanca": ["", "f0ead9", 2.2],
+	"sumo_borla_bordo": ["", "5c2433", 2.2],
+	"sumo_borla_negra": ["", "34343f", 2.2],
+	"sumo_chapa": ["", "c3ccd0", 1.6],
+	"sumo_chapa_azul": ["", "3f69b0", 1.6],
+	"sumo_oro": ["", "dfae3f", 1.6],
+	"sumo_oro_liso": ["", "e0b04a", 1.4],
+	"sumo_sal": ["", "fbf8f0", 1.6],
+	"sumo_hongo": ["", "d99a55", 0.0],
+	"sumo_hongo_borde": ["", "dcb981", 2.2],
+	"sumo_hongo_abajo": ["", "e6c795", 0.0],
+	"sumo_gelatina_ambar": ["", "eda33a", 1.4],
+	"sumo_gelatina_uva": ["", "8a63b8", 1.4],
+	"sumo_gelatina_melon": ["", "9cc65a", 1.4],
+	"sumo_pote": ["", "f4f1e6", 1.4],
+	"sumo_marco": ["", "3b4a4c", 2.2],
+	"sumo_tierra": ["", "4a3226", 0.0],
+	"sumo_musgo": ["", "5f8a3c", 0.0],
+	"sumo_musgo_b": ["", "7fa648", 0.0],
+	"sumo_hoja": ["", "b9793a", 0.0],
+	"sumo_hoja_b": ["", "8c5a34", 0.0],
+	"sumo_hoja_c": ["", "a99a45", 0.0],
+	"sumo_ramita": ["", "6a4a38", 0.0],
+	"sumo_bellota": ["", "a8703a", 1.4],
+	"sumo_viruta": ["", "dcb67c", 0.0],
+	"sumo_bandera": ["kuroyama/banderas", "ffffff", 1.6],
+	"sumo_victorias": ["kuroyama/victorias", "ffffff", 0.0],
+	"sumo_dibujo": ["kuroyama/dibujo", "ffffff", 0.0],
+	"sumo_cinta": ["", "d8cf9a", 0.0],
+	"sumo_plastico": ["", "4f9a72", 2.0],
+	"sumo_red": ["", "e8e6da", 1.6],
 }
 ## Piedra: caras planas y pintura proyectada.
 const TALLADOS := {
@@ -154,9 +198,9 @@ const TALLADOS := {
 	"canto_lava_claro": ["", "", "5f5e68", 1.4],
 }
 ## Lo que brilla solo o no recibe luz.
-const PLANOS := {"negro": "06050a", "foco": "fff0b0", "brasa": "ff8a2b", "lumbre": "ffc65c", "pantalla": "9fc7a8", "papel": "d6d3bd"}
+const PLANOS := {"negro": "06050a", "foco": "fff0b0", "brasa": "ff8a2b", "lumbre": "ffc65c", "pantalla": "9fc7a8", "papel": "d6d3bd", "sumo_jardin": "3a7048"}
 ## Lo mismo, con dibujo.
-const PLANOS_PINTADOS := {"vidrio_puerta": "gekko/vidrio_puerta"}
+const PLANOS_PINTADOS := {"vidrio_puerta": "gekko/vidrio_puerta", "sumo_paisaje": "kuroyama/paisaje"}
 const CASCADA := preload("res://terrarios/sapo/cascada.gdshader")
 const VIDRIO := preload("res://terrarios/vidrio.gdshader")
 const AGUA := preload("res://terrarios/escorpion/agua_plato.gdshader")
@@ -294,6 +338,8 @@ static func _hacer(nombre: String) -> Material:
 	_iluminar(m)
 	if nombre.begins_with("casa_"):  # la casa del gekko: su piso está mucho más abajo que la pecera
 		m.set_shader_parameter("suelo", -38.0)
+	elif nombre.begins_with("sumo_"):  # el cero es la arcilla del ring; el piso de la pecera está más abajo
+		m.set_shader_parameter("suelo", ArenaKuroyama.PISO)
 	var grosor := 0.0
 	if PINTADOS.has(nombre):
 		var p: Array = PINTADOS[nombre]

@@ -49,6 +49,7 @@ class Pieza:
 	var del_piso := false
 	var tapa_al_jefe := false
 	var choca := false      # tiene choque propio
+	var grande := false     # ocupa media pecera: se esconde solo si de verdad la tapa, no por estar cerca
 	var escondida := false
 	var velada := false     # se están viendo sus copias translúcidas
 	var _fuerza := 0.0
@@ -199,6 +200,7 @@ func _juntar_piezas() -> void:
 
 
 ## Con el dato "fija" la pieza nunca se esconde (los juncos y piedras del estanque, que son una sola malla ancha y baja).
+## Con el dato "grande" se esconde aunque ocupe media pecera (el tronco del ring de Kuroyama, con la araña atrás).
 ## Con el dato "sin_sombra" no hace sombra (los troncos colgantes: caía partida en pedazos en el medio de la pelea).
 func _sumar_pieza(nodo: Node3D, lado: String, del_piso: bool, tapa_al_jefe: bool) -> void:
 	if nodo.has_meta("fija"):
@@ -208,6 +210,7 @@ func _sumar_pieza(nodo: Node3D, lado: String, del_piso: bool, tapa_al_jefe: bool
 	p.lado = lado
 	p.del_piso = del_piso
 	p.tapa_al_jefe = tapa_al_jefe
+	p.grande = nodo.has_meta("grande")
 	var cuerpos := nodo.find_children("*", "StaticBody3D", true, false)
 	p.choca = (nodo is CSGShape3D and (nodo as CSGShape3D).use_collision) or not cuerpos.is_empty()
 	var candidatas := nodo.find_children("*", "GeometryInstance3D", true, false)
@@ -233,7 +236,7 @@ func _sumar_pieza(nodo: Node3D, lado: String, del_piso: bool, tapa_al_jefe: bool
 			cuerpo.collision_layer |= CAPA_JEFE
 	# los detalles del piso son una sola malla del tamaño del terrario: no tapan
 	if tamano.y >= ALTO_MINIMO or not del_piso:
-		if not del_piso or tamano.x < INTERIOR.size.x * 0.5:
+		if not del_piso or tamano.x < INTERIOR.size.x * 0.5 or p.grande:
 			_piezas.append(p)
 
 
@@ -335,7 +338,7 @@ func _molesta(pieza: Pieza, camara: Vector3, arana: Node3D, sin_pared: bool) -> 
 	var desde := pieza.nodo.to_local(camara)
 	var cuerpo := pieza.nodo.to_local(arana.global_position + Vector3.UP)
 	var tapa: bool
-	if pieza.caja.has_point(cuerpo) and pieza.choca:  # al lado de una forma que no es una caja: mide de verdad
+	if pieza.choca and (pieza.grande or pieza.caja.has_point(cuerpo)):  # al lado de una forma que no es una caja: mide de verdad
 		tapa = _choca_en_el_medio(pieza, camara, arana.global_position + Vector3.UP)
 	else:
 		# trepada o parada en la pieza se tiene que ver: ahí cuenta solo si de verdad la tapa
