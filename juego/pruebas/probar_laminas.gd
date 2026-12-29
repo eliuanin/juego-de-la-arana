@@ -9,8 +9,9 @@ func _init() -> void:
 func _probar() -> void:
 	await process_frame
 	Laminas.apagadas = false
-	Ajustes.poner("laminas", 1.0)
-	var bien := true
+	var de_entrada: bool = Ajustes.DE_SIEMPRE["laminas_historia"] == 0.0
+	Ajustes.poner("laminas_historia", 1.0)
+	var bien := de_entrada
 	for cual: String in ["escorpion", "sapo", "mantis", "gekko", "serpiente"]:
 		for vez in 2:
 			change_scene_to_file("res://terrarios/pelea_%s.tscn" % cual)

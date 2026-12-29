@@ -7,6 +7,7 @@ func _init() -> void:
 
 func _probar() -> void:
 	await process_frame
+	Ajustes.poner("laminas_historia", 1.0)
 	var intro: Control = load("res://intro/intro.tscn").instantiate()
 	root.add_child(intro)
 	current_scene = intro

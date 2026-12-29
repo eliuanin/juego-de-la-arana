@@ -81,7 +81,7 @@ func _ready() -> void:
 ## La primera vez que se entra, las láminas del jefe tapan todo y el juego espera. Después empieza la pelea como siempre.
 ## Devuelve si las puso.
 func _contar_leyenda(otra_vez: bool) -> bool:
-	if Laminas.apagadas or Ajustes.valor("laminas") <= 0.0 or Laminas.vistas.has(trofeo):
+	if Laminas.apagadas or Ajustes.valor("laminas_historia") <= 0.0 or Laminas.vistas.has(trofeo):
 		return false
 	var suyas := Laminas.del_jefe(trofeo)
 	if suyas.is_empty():
