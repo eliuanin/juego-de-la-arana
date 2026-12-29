@@ -28,6 +28,13 @@
 [ext_resource type="Script" path="res://trofeos/campana_colgada.gd" id="campana"]
 [ext_resource type="PackedScene" path="res://trofeos/percha_serpiente.glb" id="percha_serpiente"]
 
+[ext_resource type="Script" path="res://trofeos/almohadon.gd" id="almohadon"]
+[ext_resource type="Script" path="res://trofeos/delantal_colgado.gd" id="delantal"]
+[ext_resource type="PackedScene" path="res://trofeos/percha_kuroyama.glb" id="percha_kuroyama"]
+
+[sub_resource type="BoxShape3D" id="choque_almohadon"]
+size = Vector3(2.7, 0.8, 2.7)
+
 [sub_resource type="BoxShape3D" id="choque_obi"]
 size = Vector3(3.0, 2.4, 0.9)
 
@@ -172,6 +179,25 @@ medio = 2.7
 [node name="CampanaKiyohime" type="Node3D" parent="."]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 23.7, 6.6, 2)
 script = ExtResource("campana")
+
+[node name="Almohadon" type="StaticBody3D" parent="."]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -20.4, 0, -1)
+script = ExtResource("almohadon")
+
+[node name="Choque" type="CollisionShape3D" parent="Almohadon"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+shape = SubResource("choque_almohadon")
+
+[node name="PerchaKuroyama" type="StaticBody3D" parent="."]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -23.7, 0, -1)
+script = ExtResource("percha")
+jefe = "kuroyama"
+modelo = ExtResource("percha_kuroyama")
+medio = 2.95
+
+[node name="DelantalKuroyama" type="Node3D" parent="."]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -23.7, 6.35, -1)
+script = ExtResource("delantal")
 
 [node name="Ambiente" type="Node" parent="."]
 script = ExtResource("ambiente")

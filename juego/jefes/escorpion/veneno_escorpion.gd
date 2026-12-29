@@ -45,7 +45,14 @@ static func lanzar(padre: Node, desde: Vector3, hacia: Vector3, tiempo: float, d
 	v.golpe = Golpe.new(dano, 1.2, autor)
 	v.golpe.de_lejos = true
 	v.objetivo = a
+	v.add_to_group("tiros")
 	return v
+
+
+## Se lo lleva el Vendaval de la araña: ya no le pega a nadie.
+func llevarselo(hacia: Vector3) -> void:
+	golpe = null
+	velocidad = hacia * 16.0 + Vector3.UP * 4.0
 
 
 func _ready() -> void:

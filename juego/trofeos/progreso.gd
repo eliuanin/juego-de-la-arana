@@ -66,10 +66,19 @@ static func poner_obi(si: bool) -> void:
 	_poner("obi", si)
 
 
+## El abanico y el cinto de Kuroyama.
+static func abanico_puesto() -> bool:
+	return vencido("kuroyama") and _leer().get_value("puesto", "abanico", false)
+
+
+static func poner_abanico(si: bool) -> void:
+	_poner("abanico", si)
+
+
 ## Se lleva una prenda por vez: ponerse una saca las otras.
 static func _poner(prenda: String, si: bool) -> void:
 	if si:
-		for otra: String in ["sombrero", "tambor", "garras", "farol", "obi"]:
+		for otra: String in ["sombrero", "tambor", "garras", "farol", "obi", "abanico"]:
 			_leer().set_value("puesto", otra, false)
 	_leer().set_value("puesto", prenda, si)
 	_leer().save(archivo)

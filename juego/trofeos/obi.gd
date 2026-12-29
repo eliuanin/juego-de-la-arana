@@ -120,12 +120,12 @@ func _ready() -> void:
 	tela.custom_aabb = AABB(Vector3(-80, -50, -80), Vector3(160, 100, 160))
 	add_child(tela)
 	tela.global_transform = Transform3D.IDENTITY
-	_mono_rojo(false)
+	mono_rojo(get_parent(), false)
 
 
 func _exit_tree() -> void:
-	if is_instance_valid(arana) and not arana.obi:  # al revivir se la saca y se la pone en el mismo cuadro
-		_mono_rojo(true)
+	if is_instance_valid(arana) and not arana.obi and not arana.abanico:  # al revivir se la saca y se la pone en el mismo cuadro
+		mono_rojo(get_parent(), true)
 
 
 func _process(delta: float) -> void:
@@ -411,16 +411,17 @@ const ROJO_ALTO := 1.14
 const ROJO_LADO := 0.29
 
 
-func _mono_rojo(si: bool) -> void:
-	var tela: MeshInstance3D = get_parent().get_node("tela")
+## Lo usa también el cinto de Kuroyama (trofeos/abanico.gd), que lleva su propio moño.
+static func mono_rojo(esqueleto: Node, si: bool) -> void:
+	var tela: MeshInstance3D = esqueleto.get_node("tela")
 	if not _roja:
 		_roja = tela.mesh
 		_roja_sin_mono = _sin_mono(tela)
 	for malla: String in ["tela", "tela_tinta"]:
-		(get_parent().get_node(malla) as MeshInstance3D).mesh = _roja if si else _roja_sin_mono
+		(esqueleto.get_node(malla) as MeshInstance3D).mesh = _roja if si else _roja_sin_mono
 
 
-func _sin_mono(tela: MeshInstance3D) -> ArrayMesh:
+static func _sin_mono(tela: MeshInstance3D) -> ArrayMesh:
 	var datos := tela.mesh.surface_get_arrays(0)
 	var puntos: PackedVector3Array = datos[Mesh.ARRAY_VERTEX]
 	var huesos: PackedInt32Array = datos[Mesh.ARRAY_BONES]

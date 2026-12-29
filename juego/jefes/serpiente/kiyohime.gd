@@ -642,6 +642,8 @@ func _al_golpear(golpe: Golpe) -> void:
 	if not golpe.duro:
 		_enojo += golpe.dano
 		_sacude = 1.0
+	if golpe.postura > 0.0 and estado != "rota":
+		postura.apurar(golpe.postura)
 	if golpe.corta and estado == "ataque":
 		_cortar_ataque.call_deferred()
 

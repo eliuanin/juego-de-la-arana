@@ -1284,8 +1284,15 @@ func _al_golpear(golpe: Golpe) -> void:
 		else:
 			_por_rugir = true
 			Sonidos.tocar(self, "sapo_croa", 3.0, 1.2)
+	if golpe.postura > 0.0 and ataque != "descubierto" and not _sin_postura and postura.apurar(golpe.postura):
+		Sonidos.tocar(self, "sapo_rebota", 0.0, 0.8)
 	if golpe.corta:
 		_cortar_ataque()
+
+
+## El Vendaval lo puede correr: en el piso, y sin tenerla en la boca.
+func se_corre() -> bool:
+	return ataque in ["", "descubierto"] and not _volando and not _despedido and vida.actual > 0.0
 
 
 ## Le entró un cargado especial en medio de un ataque: lo suelta y queda mareado un momento. Si estaba saltando, cae sin

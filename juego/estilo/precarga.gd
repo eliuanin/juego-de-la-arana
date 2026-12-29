@@ -120,6 +120,7 @@ func _comunes() -> void:
 		for parte: String in ["ola", "corona", "charco", "rastro"]:
 			_mundo.add_child(AguaTambor.pieza(parte, ambar))
 		_mundo.add_child(AguaTambor.gotas(ambar))
+	Vendaval.precargar(_mundo)
 	for chica: bool in [false, true]:
 		var llamas := Llamas.crear(1.0, chica)
 		_mundo.add_child(llamas)

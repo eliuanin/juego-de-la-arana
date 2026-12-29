@@ -32,6 +32,10 @@ var veneno := 0.0
 ## corta, y queda sin hacer nada este rato. No alcanza para el remate en el lomo. Cada jefe lo hace en su _cortar_ataque().
 var corta := false
 const CORTA_DURA := 1.1
+## El Vendaval (combate/vendaval.gd): cuánta postura le gasta a un jefe, en desvíos. Lo deja al borde, nunca se la rompe.
+var postura := 0.0
+## Y cuánto lo corre para atrás: 1 es un paso.
+var empuja := 0.0
 ## Un golpe del combo con el obi de Kiyohime en la katana (combate/marcas_obi.gd): deja una marca y pega más por las que ya hay.
 var marca := false
 ## Además es el que cierra el combo: en vez de dejar una, las descarga todas.

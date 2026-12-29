@@ -18,6 +18,8 @@ signal carga_farol
 ## Con el obi de Kiyohime: siguió cargando después de llena y se lo desata del cuerpo; y ya quedó atado a la katana.
 signal carga_obi
 signal obi_atado
+## Con el abanico de Kuroyama: lo mismo, y la katana se volvió abanico.
+signal carga_viento
 
 ## Cada pose: dónde está la mano, hacia dónde apunta la hoja y hacia dónde mira el filo.
 ## Ejes de la araña: +Z adelante, +X su izquierda.
@@ -145,6 +147,12 @@ const GOLPES := [
 			[Vector3(0.10, 0.92, 1.14), Vector3(0.55, 0.25, 0.80), Vector3(1, 0, -0.4)],
 			[Vector3(0.0, 1.42, 0.92), Vector3(0.06, 1.0, 0.16), Vector3(0, 0.1, -1)]],
 	},
+	{ # el Vendaval: con la katana vuelta abanico, lo echa atrás a la derecha y barre todo el frente. No corta: pega el viento
+		"dano": 26.0, "fuerza": 2.4, "prep": 0.26, "corte": 0.17, "vuelta": 0.62, "impulso": 0.0, "torso": [-0.90, 0.80],
+		"poses": [[Vector3(-0.26, 1.24, 0.78), Vector3(-0.66, 0.74, -0.30), Vector3(-0.2, 0.3, 0.9)],
+			[Vector3(0.0, 0.98, 1.18), Vector3(0.0, 0.22, 1.0), Vector3(1, 0.1, 0)],
+			[Vector3(0.28, 1.08, 0.90), Vector3(0.92, 0.42, 0.05), Vector3(0.1, 0, -1)]],
+	},
 ]
 ## Los combos del piso. Cada vez que se empieza uno toca el siguiente de la lista, así dos seguidos nunca son iguales.
 ## En cada uno, un golpe termina del lado del que sale el otro. En el aire sale EN_CAIDA o CLAVADA.
@@ -176,6 +184,7 @@ const RETUMBO := 7
 const RAFAGA := [8, 9, 10, 11]
 const FAROLAZO := 12
 const DESATA := 19
+const VENDAVAL := 20
 const MANO := Vector3(0.14, 0.66, 1.06)
 ## Cuánto más grande que en el modelo se ve la katana, agrandada desde la empuñadura. Lo que corta crece igual.
 const ESCALA := 1.15
@@ -247,6 +256,13 @@ const OBI_ALCANCE := 1.0
 const SEGUIDOS_ESPERAN := 8.0
 const OBI_ESTELA := Color(0.42, 0.95, 0.80)
 const OBI_ESTELA_LLENA := Color(1.0, 0.62, 0.32)
+## Con el abanico de Kuroyama: el mismo rato de más. La katana se vuelve abanico, y al soltar sale una pared de viento que saca
+## poco pero gasta mucha postura y corre al jefe (combate/vendaval.gd). Cada desvío junta viento, hasta VIENTO_TOPE, y el próximo
+## Vendaval lo gasta todo: con el tope pega y empuja el doble. Un golpe de lleno le saca uno; sin desviar nada por
+## VIENTO_ESPERA segundos se va yendo, uno cada VIENTO_SE_VA.
+const VIENTO_TOPE := 3
+const VIENTO_ESPERA := 10.0
+const VIENTO_SE_VA := 2.5
 ## Un toque hecho un poco antes de tiempo igual cuenta.
 const MEMORIA := 0.35
 const ALCANCE_AYUDA := 4.6
@@ -289,6 +305,15 @@ var con_obi := false:
 	set(si):
 		con_obi = si
 		_guardar_obi()
+## Lleva el abanico de Kuroyama: el cargado puede terminar en Vendaval. Lo pone arana.gd.
+var con_abanico := false:
+	set(si):
+		con_abanico = si
+		viento = 0
+## Cuánto viento lleva juntado, y cuánto falta para que se vaya uno.
+var viento := 0
+var _viento_queda := 0.0
+var _soplo := false        # el viento de este abanicazo ya salió
 ## Cuántos segundos le quedan atado a la katana.
 var obi_queda := 0.0
 ## Los golpes que lleva acertados al hilo con el obi atado, y cuánto falta para que se corten.
@@ -372,7 +397,7 @@ func atacando() -> bool:
 
 ## La hoja ya salió y todavía no terminó de cortar.
 func en_corte() -> bool:
-	return golpe >= 0 and golpe not in [RETUMBO, FAROLAZO, DESATA] and not cargando and _t >= GOLPES[golpe].prep and _t < GOLPES[golpe].prep + GOLPES[golpe].corte
+	return golpe >= 0 and golpe not in [RETUMBO, FAROLAZO, DESATA, VENDAVAL] and not cargando and _t >= GOLPES[golpe].prep and _t < GOLPES[golpe].prep + GOLPES[golpe].corte
 
 
 ## De 0 a 1: cuánto lleva cargado.
@@ -386,7 +411,7 @@ func carga_de_veneno() -> float:
 
 
 func _es_cargado() -> bool:
-	return golpe in [CARGADO, AGUIJON, RETUMBO, FAROLAZO, DESATA] or golpe in RAFAGA
+	return golpe in [CARGADO, AGUIJON, RETUMBO, FAROLAZO, DESATA, VENDAVAL] or golpe in RAFAGA
 
 
 ## Segundos desde que arrancó el corte en curso.
@@ -498,6 +523,11 @@ func actualizar(delta: float) -> void:
 		seguidos_queda -= delta
 		if seguidos_queda <= 0.0:
 			cortar_seguidos()
+	if viento > 0 and not cargando and golpe != VENDAVAL:
+		_viento_queda -= delta
+		if _viento_queda <= 0.0:
+			viento -= 1
+			_viento_queda = VIENTO_SE_VA
 	# un toque que sigue apretado espera a que termine el corte en curso, así se puede cargar en medio del combo
 	if golpe < 0 or not apretado:
 		_pedido -= delta
@@ -512,6 +542,8 @@ func actualizar(delta: float) -> void:
 		if not cargando:
 			apuntar()
 		farol_lugar = Farolazo.al_piso(arana, farol_en(0.0))
+	if golpe == VENDAVAL and not cargando and _t < GOLPES[VENDAVAL].prep:
+		apuntar()
 	inclinacion = lerpf(inclinacion, _inclina_meta, 1.0 - exp(-RAPIDEZ_INCLINA * delta))
 	if golpe >= 0:
 		_avanzar(delta)
@@ -624,7 +656,7 @@ func _cargar(delta: float) -> void:
 	if antes < CARGA_LLENA and _carga >= CARGA_LLENA:
 		Sonidos.tocar(arana, "cargada")
 		carga_llena.emit()
-	elif apretado and antes >= CARGA_LLENA and golpe == CARGADO and (venenosa or con_tambor or con_garras or con_farol or con_obi and not obi_activo()):
+	elif apretado and antes >= CARGA_LLENA and golpe == CARGADO and (venenosa or con_tambor or con_garras or con_farol or con_abanico or con_obi and not obi_activo()):
 		_veneno += delta
 		if _veneno >= CARGA_VENENO:
 			if con_tambor:
@@ -633,6 +665,8 @@ func _cargar(delta: float) -> void:
 				_volverse_rafaga()
 			elif con_farol:
 				_volverse_farolazo()
+			elif con_abanico:
+				_volverse_vendaval()
 			elif con_obi:
 				_desatar_obi()
 				return
@@ -685,6 +719,51 @@ func _volverse_farolazo() -> void:
 	_partir_de_aca()
 	Sonidos.tocar(arana, "cargada", 0.0, 0.85)
 	carga_farol.emit()
+
+
+## Planta las patas con un pisotón, y la katana ya es el abanico.
+func _volverse_vendaval() -> void:
+	golpe = VENDAVAL
+	_t = 0.0
+	_soplo = false
+	_partir_de_aca()
+	arana.patas.hundir(0.34)
+	PisoRoto.golpear(arana.get_parent(), arana.global_position, 1.3, false)
+	Sonidos.tocar(arana, "cargada", 0.0, 0.9)
+	Sonidos.tocar(arana, "rafaga", 6.0, 1.3)
+	Sonidos.tocar(arana, "sapo_seco", 0.0, 1.5)
+	get_tree().call_group("camara_accion", "sacudir", 0.16)
+	carga_viento.emit()
+
+
+## Desvió un golpe.
+func juntar_viento() -> void:
+	if not con_abanico:
+		return
+	_viento_queda = VIENTO_ESPERA
+	if viento < VIENTO_TOPE:
+		viento += 1
+		Sonidos.tocar(arana, "rafaga", 2.0 + 2.0 * viento, 1.7 - 0.2 * viento)
+
+
+## Le pegaron de lleno.
+func perder_viento() -> void:
+	viento = maxi(viento - 1, 0)
+
+
+## De 0 a 1: cuánto lleva barrido el abanico.
+func abanicazo() -> float:
+	return smoothstep(0.0, 1.0, (_t - GOLPES[VENDAVAL].prep) / GOLPES[VENDAVAL].corte) if golpe == VENDAVAL and not cargando else 0.0
+
+
+## Sale el viento, con todo lo juntado.
+func _soplar() -> void:
+	_soplo = true
+	var g: Dictionary = GOLPES[VENDAVAL]
+	Vendaval.soltar(arana, g.dano, g.fuerza, float(viento) / VIENTO_TOPE)
+	Sonidos.tocar(arana, "rafaga", 14.0 + 1.5 * viento, 0.85 - 0.08 * viento)
+	get_tree().call_group("camara_accion", "sacudir", 0.20 + 0.06 * viento)
+	viento = 0
 
 
 ## No espera a que suelte: ya mantuvo apretado lo que hacía falta, y no hay nada que apuntar.
@@ -827,8 +906,9 @@ func _multiplicador() -> float:
 
 
 ## Estira la malla de la katana alrededor de la mano (ver ESCALA). Las manos no se mueven.
-static func agrandada() -> Transform3D:
-	return Transform3D(Basis.from_scale(Vector3.ONE * ESCALA), MANO * (1.0 - ESCALA))
+static func agrandada(cuanto := 1.0) -> Transform3D:
+	var escala := maxf(ESCALA * cuanto, 0.001)
+	return Transform3D(Basis.from_scale(Vector3.ONE * escala), MANO * (1.0 - escala))
 
 
 ## Cómo se movió la katana respecto de su lugar de descanso.
@@ -922,7 +1002,7 @@ func _animar() -> void:
 			nuevo.marca = obi_activo() and not _es_cargado()
 			nuevo.cierra = nuevo.marca and seguidos >= MarcasObi.TOPE  # también en el aire o colgada
 			_acerto = false
-			if golpe not in [RETUMBO, FAROLAZO, DESATA]:
+			if golpe not in [RETUMBO, FAROLAZO, DESATA, VENDAVAL]:
 				filo.empezar(nuevo)
 			if golpe == DESATA:
 				pass
@@ -941,6 +1021,8 @@ func _animar() -> void:
 		if golpe == FAROLAZO:
 			_barrer_farol((_t - g.prep) / g.corte)
 		var s: float = (_t - g.prep) / g.corte * 2.0
+		if golpe == VENDAVAL and s >= 0.8 and not _soplo:
+			_soplar()
 		var i := mini(int(s), 1)
 		_mezclar(p[i][0], _orientar(p[i]), p[i + 1][0], _orientar(p[i + 1]), s - i)
 		_torso = lerpf(g.torso[0], g.torso[1], s / 2.0)
@@ -952,6 +1034,8 @@ func _animar() -> void:
 			_cortando = false
 			_barrer_farol(1.0)
 			_farolazo = null
+		elif golpe == VENDAVAL and not _soplo:
+			_soplar()
 		elif golpe == DESATA and _cortando:
 			_cortando = false
 			_atar_obi()
@@ -979,6 +1063,8 @@ func _sonar_corte(extra: float) -> void:
 		Sonidos.tocar(arana, "veneno_escupe")
 	if golpe in RAFAGA and golpe != RAFAGA[-1]:  # cada uno más agudo que el anterior; el último suena entero
 		Sonidos.tocar(arana, "corte_fuerte", 1.0, 1.15 + 0.12 * RAFAGA.find(golpe))
+	elif golpe == VENDAVAL:
+		Sonidos.tocar(arana, "corte_fuerte", 2.0, 0.65)
 	elif _es_cargado() and filo.carga > 0.4:
 		Sonidos.tocar(arana, "corte_cargado", lerpf(-6.0, 0.0, filo.carga), lerpf(1.15, 1.0, filo.carga))
 	elif _cierra():
@@ -1008,6 +1094,11 @@ func _marco(hoja: Vector3, corte: Vector3) -> Basis:
 func apuntar() -> void:
 	if colgada:
 		_apuntar_colgada()
+		return
+	if golpe == VENDAVAL:
+		var hacia := _buscar_en_el_medio(Vendaval.ALCANCE.y)
+		if hacia != Vector3.INF:
+			arana.mirar_hacia(Vector2(hacia.x, hacia.z))
 		return
 	if golpe == AGUIJON:
 		_apuntar_aguijon()

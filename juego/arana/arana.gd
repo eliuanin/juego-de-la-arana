@@ -49,6 +49,8 @@ var garras: GarrasArana
 var farol: FarolArana
 ## El obi de Kiyohime, si lo lleva enrollado en el abdomen.
 var obi: ObiArana
+## El abanico y el cinto de Kuroyama, si los lleva. La katana se vuelve abanico solo al cargar.
+var abanico: AbanicoArana
 
 ## Frenar y doblar cortan más rápido que arrancar: así al soltar la tecla se queda donde uno quiere.
 const FRENADO := 70.0
@@ -249,6 +251,7 @@ func _ready() -> void:
 	telarana.pegada.connect(_enganchar)
 	vida.defensa = _defender
 	desvio.desvio.connect(func(_g: Golpe) -> void: estamina.sumar(EstaminaArana.DESVIO))  # el parry da aire
+	desvio.desvio.connect(func(_g: Golpe) -> void: katana.juntar_viento())
 	salto.salto.connect(_saltar)
 	salto.esquive.connect(_esquivar)
 	salto.estamina = estamina
@@ -262,6 +265,7 @@ func _ready() -> void:
 		llevar_garras(Progreso.garras_puestas())
 		llevar_farol(Progreso.farol_puesto())
 		llevar_obi(Progreso.obi_puesto())
+		llevar_abanico(Progreso.abanico_puesto())
 	vida.suena = "golpe_arana"
 	vida.golpeada.connect(_al_golpear)
 	vida.agotada.connect(func() -> void: Sonidos.tocar(self, "muerte_arana"))
@@ -328,6 +332,8 @@ func _physics_process(delta: float) -> void:
 			patas.perfilar(0.28 * katana.coletazo(), 0.10, 0.16)
 		elif katana.golpe == KatanaArana.DESATA:  # se agacha, y se estira para arriba mientras la tela la rodea
 			patas.perfilar(0.0, 0.16 - 0.34 * katana.alzada(), 0.22 - 0.34 * katana.alzada())
+		elif katana.golpe == KatanaArana.VENDAVAL:  # plantada en cuclillas, como él; al soltar se estira con el abanicazo
+			patas.perfilar(0.0, 0.16 - 0.22 * katana.abanicazo(), 0.30 - 0.18 * katana.abanicazo())
 		elif katana.cargando:  # se agazapa a medida que junta fuerza
 			patas.perfilar(0.0, 0.20 * katana.carga(), 0.05 + 0.20 * katana.carga())
 		else:
@@ -719,9 +725,20 @@ func llevar_obi(si: bool) -> void:
 		katana.con_obi = true
 
 
+## Se ata o se saca el cinto de Kuroyama. Con él, seguir cargando vuelve la katana abanico, y suelta el Vendaval.
+func llevar_abanico(si: bool) -> void:
+	if si == (abanico != null):
+		return
+	_dejar_prenda()
+	if si:
+		abanico = AbanicoArana.poner(patas.esqueleto)
+		abanico.arana = self
+		katana.con_abanico = true
+
+
 ## Se saca lo que lleve puesto: va una sola prenda por vez.
 func _dejar_prenda() -> void:
-	for prenda: Node in [sombrero, tambor, garras, farol, obi]:
+	for prenda: Node in [sombrero, tambor, garras, farol, obi, abanico]:
 		if prenda:
 			prenda.queue_free()
 	sombrero = null
@@ -729,11 +746,13 @@ func _dejar_prenda() -> void:
 	garras = null
 	farol = null
 	obi = null
+	abanico = null
 	katana.venenosa = false
 	katana.con_tambor = false
 	katana.con_garras = false
 	katana.con_farol = false
 	katana.con_obi = false
+	katana.con_abanico = false
 
 
 ## Dónde queda en el mundo cada prenda puesta, la tenga o no.
@@ -755,6 +774,10 @@ func lugar_farol() -> Transform3D:
 
 func lugar_obi() -> Transform3D:
 	return _lugar_puesto("abdomen", ObiArana.lugar())
+
+
+func lugar_abanico() -> Transform3D:
+	return _lugar_puesto("abdomen", AbanicoArana.lugar())
 
 
 ## Lleva un lugar del modelo en descanso a donde está ahora ese hueso.
@@ -796,6 +819,7 @@ func _al_golpear(golpe: Golpe) -> void:
 		Sonidos.tocar(self, "herida")
 	katana.cancelar()
 	katana.cortar_seguidos()
+	katana.perder_viento()
 	moscas.cortar()
 	desvio.perder(golpe)
 	salto.cortar()

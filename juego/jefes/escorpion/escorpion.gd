@@ -1732,6 +1732,8 @@ func _al_golpear(golpe: Golpe) -> void:
 		_t_desviado = Ataques.POSTURA_ROTA - PARTE_ABRE
 		get_tree().call_group("camara_accion", "sacudir", 0.35)
 		return
+	if golpe.postura > 0.0:
+		_gastar_sin_romper(golpe.postura)
 	if golpe.corta and _cortar_ataque():
 		return
 	if estado == Estado.AIRE:
@@ -1752,6 +1754,11 @@ func _al_golpear(golpe: Golpe) -> void:
 	Sonidos.tocar(self, "escorpion_amenaza", 2.0, 1.15)
 	_t_golpe = modelo.animacion.get_animation("golpe_recibido").length
 	modelo.reproducir("golpe_recibido", 0.05, true)
+
+
+## El Vendaval lo puede correr: parado en el piso y sin estar en medio de otra cosa que lo mueva.
+func se_corre() -> bool:
+	return estado in [Estado.REPOSO, Estado.GOLPEADO, Estado.DESVIADO] and vida.actual > 0.0
 
 
 ## Le entró un cargado especial en medio de un ataque, hasta enfurecido: lo suelta y se sacude. Devuelve si tenía algo que cortar.

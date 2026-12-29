@@ -43,6 +43,8 @@ static func medialuna(en: Node, desde: Vector3, hacia: Vector3, baja := false) -
 	luna.rotation.z = 0.0 if baja else 0.22
 	if baja:
 		e._enrojecer(luna)
+	else:
+		e.add_to_group("tiros")
 	luna.scale = Vector3.ONE * 0.3
 	var t := e.create_tween()
 	t.tween_property(luna, "scale", Vector3.ONE * 1.2, 0.12)
@@ -86,6 +88,12 @@ func _physics_process(delta: float) -> void:
 		_pegar()
 		if _golpe.resultado != Golpe.Resultado.IGNORADO:
 			queue_free()
+
+
+## Se la lleva el Vendaval de la araña: ya no le pega a nadie.
+func llevarselo(hacia: Vector3) -> void:
+	_golpe = null
+	_direccion = hacia
 
 
 func _pegar() -> void:

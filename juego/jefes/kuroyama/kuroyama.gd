@@ -622,7 +622,7 @@ func _al_golpear(golpe: Golpe) -> void:
 		var peleaba := estado == "ataque"
 		if peleaba and (golpe.corta or combate.nombre == "onda" or not combate.pegando()):
 			_abrirse(Golpe.CORTA_DURA if golpe.corta else 0.7)
-		retroceder(PASO_CARGADO if golpe.corta else PASO_CAIDA, arana, false)
+		retroceder(PASO_CARGADO * maxf(golpe.empuja, 1.0) if golpe.corta else PASO_CAIDA, arana, false)
 
 
 # ---- el remate (arana/remate.gd): panza arriba se le puede ir de cualquier lado
