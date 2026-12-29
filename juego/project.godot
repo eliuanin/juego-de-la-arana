@@ -14,10 +14,15 @@ config/name="Juego de la araña"
 run/main_scene="res://intro/intro.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
+[autoload]
+
+Pantalla="*res://interfaz/pantalla.gd"
+
 [display]
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/size/mode=2
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/dpi/allow_hidpi.web=false
