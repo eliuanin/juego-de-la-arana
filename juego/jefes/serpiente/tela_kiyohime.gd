@@ -5,7 +5,7 @@ class_name TelaKiyohime
 
 const PESO := 90.0
 const FRENO := 3.5
-const TOPE := 0.35                    # lo más que se mueve por cuadro, suelta
+const TOPE := 0.35                    # lo más que se mueve en 1/120 de segundo, suelta
 const GORDA := 0.16
 ## No se pliega del todo: lo más cerca que quedan dos puntos salteados, en tramos.
 const DURA := 1.75
@@ -110,12 +110,12 @@ func mover(delta: float, tiempo: float, nace: Vector3, sale: Vector3, ancho: Vec
 	p[0] = nace
 	for i in range(1, _tramos + 1):
 		var plana := (p[i] - p[i - 1]).cross(_anchos[i]).normalized()
-		var va := _con_aire((p[i] - _antes[i]).limit_length(TOPE), plana, delta)
+		var va := _con_aire((p[i] - _antes[i]).limit_length(TOPE * delta * 120.0), plana, delta)
 		# cuando va rápido, el aire la hace flamear: una onda que corre hacia la punta
 		va += plana * va.length() * FLAMEA * delta * sin(tiempo * FLAMEA_RITMO - i * 0.75 + _lado) * minf(i / 5.0, 1.0)
 		_antes[i] = p[i]
 		p[i] += va
-	p[1] = p[1].lerp(p[0] + sale * _mide, 0.25)
+	p[1] = p[1].lerp(p[0] + sale * _mide, 1.0 - pow(0.75, delta * 120.0))
 	var cerca := []  # de cada punto, las vértebras que puede llegar a tocar
 	for i in _tramos + 1:
 		var suyas := PackedInt32Array()
@@ -153,7 +153,7 @@ func mover(delta: float, tiempo: float, nace: Vector3, sale: Vector3, ancho: Vec
 			largo += p[i].distance_to(p[i - 1])
 		_mide = maxf(largo / _tramos, _tramo)
 	for i in _tramos + 1:
-		iba[i] = (p[i] - iba[i]).limit_length(TOPE)
+		iba[i] = (p[i] - iba[i]).limit_length(TOPE * delta * 120.0)
 	_ultimo = iba
 	en = p
 	_mover_orillas(cerca, iba, ancho, delta)
@@ -197,7 +197,7 @@ func _mover_orillas(cerca: Array, iba: PackedVector3Array, ancho_nudo: Vector3, 
 			var x := p[i] + suyo * _media[i]
 			if i > 0:
 				var quiere := x
-				x = orilla[i] + _con_aire(iba[i].lerp((orilla[i] - antes[i]).limit_length(TOPE), sigue), va.cross(plano), delta)
+				x = orilla[i] + _con_aire(iba[i].lerp((orilla[i] - antes[i]).limit_length(TOPE * delta * 120.0), sigue), va.cross(plano), delta)
 				x = x.lerp(quiere, tira)
 				x = x.lerp(p[i] + (orilla[i - 1] - p[i - 1] + orilla[otro] - p[otro]) * 0.5, pareja)
 				var d := x - p[i]
