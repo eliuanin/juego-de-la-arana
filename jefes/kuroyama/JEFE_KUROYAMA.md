@@ -2,7 +2,7 @@
 
 El escarabajo, sexto en modelarse. Un escarabajo rinoceronte japonés luchador de sumo: enorme, tranquilo y noble. Pedido por DrSaper: que sea un sumo, con el abanico del árbitro y el cordón, y azul. El resto del aspecto lo propuso Claude en el boceto que le gustó.
 
-Por ahora es solo el modelo: no pelea ni tiene portal. Para mirarlo: `juego/jefes/kuroyama/ver_kuroyama.tscn` y F6 (1, el pisotón; 2, le pone o le saca el delantal).
+Por ahora es solo el modelo: no pelea. Tiene estatua y portal en la cueva, que lleva a `juego/jefes/kuroyama/ver_kuroyama.tscn`, en la pecera vacía (1, el pisotón; 2, le pone o le saca el delantal). Al programar la pelea, el portal pasa a apuntar a ella y se le suman `jefe` y `rota` (`estatua_kuroyama_rota.glb`, ya hecha).
 
 ## Archivos
 - `kuroyama.blend`: para Blender. Tiene el borde de tinta, luz y cámara. El delantal viene escondido: mostrarlo y esconder `flecos` para verlo de gala.

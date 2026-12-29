@@ -22,6 +22,7 @@ JEFES = {
     'mantis': ('tijera', .45, ()),
     'gekko': ('ronda', .55, ()),
     'serpiente': (None, 0, ('capucha', 'puntas')),     # lo de la fase 2
+    'kuroyama': ('pisoton', .3, ('delantal',)),        # el delantal es solo de la entrada
 }
 ARCHIVO = {'serpiente': 'kiyohime'}         # si el .glb no se llama como el jefe
 PEDESTAL = {'serpiente': 3.6}               # radio, si no le alcanza el que sale solo
@@ -32,7 +33,7 @@ REPARTO = {'serpiente': {'cuerpo': 7500, 'cara': 3600, 'boca': 300, 'ojos': 400,
 # lo que brilla ademas de los ojos
 BRILLA = ('ojos', 'papel', 'lumbre')
 # lo que va en una piedra mas oscura: de lejos se tiene que ver que lleva ropa
-OSCURA = {'serpiente': ('obi', 'cordon_obi', 'lazo')}
+OSCURA = {'serpiente': ('obi', 'cordon_obi', 'lazo'), 'kuroyama': ('faja', 'soga', 'flecos')}
 # la cola del gekko, levantada al costado para que el farol se vea de frente: para donde va cada hueso (ejes de Blender)
 COLA_GEKKO = [(.15, 1, .15), (.55, .7, .7), (.6, .3, 1), (.45, .05, 1), (.35, -.1, 1), (.30, -.3, 1), (.55, -.5, .7), (.8, -.5, .1)]
 MIRA_GEKKO = .32                            # cuanto baja la cabeza en cada uno de los dos huesos del cuello
