@@ -1,10 +1,7 @@
 extends SceneTree
 ## Hace cada ataque de un jefe y dice cuánto tardó el cuadro más lento y cuántos dibujos hubo que armar en el momento
 ## ("superficie" y "dibujando" tienen que dar cerca de 0 con la precarga). Necesita pantalla (no --headless).
-## godot --path juego --fixed-fps 30 --script res://pruebas/medir_precarga.gd -- [sapo|escorpion|mantis|gekko|serpiente] [sin]
-
-const NODOS := {"sapo": "Sapo", "escorpion": "Escorpion", "mantis": "Mantis", "gekko": "Gekko", "serpiente": "Kiyohime"}
-
+## godot --path juego --fixed-fps 30 --script res://pruebas/medir_precarga.gd -- [sapo|escorpion|mantis|gekko|serpiente|kuroyama] [sin]
 
 func _initialize() -> void:
 	_medir()
@@ -25,6 +22,8 @@ func _ataques(cual: String, jefe: Node) -> Array:
 			return jefe.ATAQUES[0].keys() + jefe.ATAQUES[1].keys()
 		"gekko":
 			return load("res://jefes/gekko/ataques_gekko.gd").ELIGE.keys()
+		"kuroyama":
+			return load("res://jefes/kuroyama/ataques_kuroyama.gd").COMBOS.keys()
 	return load("res://jefes/serpiente/ataques_kiyohime.gd").FASE1.keys()
 
 
@@ -45,7 +44,7 @@ func _medir() -> void:
 	if not "sin" in pide:
 		var precarga: GDScript = load("res://estilo/precarga.gd")
 		precarga.apagada = false
-		precarga.preparar(e, jefe, cual)
+		precarga.preparar(e, jefe, jefe.scene_file_path)
 	for i in 30:
 		await process_frame
 	for nombre: String in _ataques(cual, jefe):
@@ -55,6 +54,8 @@ func _medir() -> void:
 		var antes := _armados()
 		if cual == "mantis":
 			jefe._empezar_ataque(nombre)
+		elif cual == "kuroyama":
+			jefe._atacar(nombre)
 		else:
 			jefe.atacar(nombre)
 		var peor := 0
