@@ -20,8 +20,10 @@ def armar(arm):
     for pb in arm.pose.bones: pb.rotation_mode = 'QUATERNION'
     arm.animation_data_create()
 
-    def clave(t, q, mueve, pies):
-        """q: giros de cada hueso; mueve: corrimiento de huesos; pies: a dónde va cada pie (lugar, giro). Las manos del medio quedan en las rodillas."""
+    def clave(t, q, mueve, pies, manos=None, medio=None):
+        """q: giros de cada hueso; mueve: corrimiento de huesos; pies: a dónde va cada pie (lugar, giro). manos: a dónde va cada mano de adelante
+        (lugar, giro); si no, los brazos van con q. medio: lo mismo para las del medio, y cuánto (0 a 1): si no, quedan en las rodillas.
+        Todo lo que se pone por lugar gira junto con la raíz: cuando se cae, va con él."""
         G = {None: (Quaternion(), Vector())}
         def fk(n): p = PADRE[n]; Q, T = G[p]; k = q.get(n, Quaternion()); Q2 = Q @ k; G[n] = (Q2, Q @ (CAB[n] + mueve.get(n, Vector())) + T - Q2 @ CAB[n])
         def ik(n, m, h, f, giro):
@@ -29,12 +31,18 @@ def armar(arm):
             pol = Q @ e + T - A; pol = (pol - pol.dot(u) * u).normalized(); K = A + u * la * x + pol * la * math.sqrt(max(0, 1 - x * x)); f2 = A + u * D
             q1 = (Q @ (e - a)).rotation_difference(K - A) @ Q; q2 = (q1 @ (w - e)).rotation_difference(f2 - K) @ q1; q[n], q[m], q[h] = Q.inverted() @ q1, q1.inverted() @ q2, q2.inverted() @ giro
             G[n] = (q1, A - q1 @ a); G[m] = (q2, K - q2 @ e); G[h] = (giro, f2 - giro @ w)
+        manos, medio = manos or {}, medio or {}
+        def con_raiz(p, g): Q, T = G['raiz']; return Q @ p + T, Q @ g
         orden = [b.name for b in B if not b.name.startswith(('brazo2', 'antebrazo2', 'mano2', 'garra2'))] + [f'{n}_{l}' for l in 'LR' for n in ('brazo2', 'antebrazo2', 'mano2', 'garra2')]
         for n in orden:
             if n in G: continue
             l = n[-1]
-            if n in ('muslo_L', 'muslo_R'): f, g = pies.get(l, (Vector(), Quaternion())); ik(n, f'canilla_{l}', f'pie_{l}', CAB[f'pie_{l}'] + f, g)
-            elif n in ('brazo2_L', 'brazo2_R'): Q, T = G[f'muslo_{l}']; ik(n, f'antebrazo2_{l}', f'mano2_{l}', Q @ CAB[f'mano2_{l}'] + T, Q)
+            if n in ('muslo_L', 'muslo_R'): f, g = pies.get(l, (Vector(), Quaternion())); ik(n, f'canilla_{l}', f'pie_{l}', *con_raiz(CAB[f'pie_{l}'] + f, g))
+            elif n in ('brazo_L', 'brazo_R') and l in manos: ik(n, f'antebrazo_{l}', f'mano_{l}', *con_raiz(*manos[l]))
+            elif n in ('brazo2_L', 'brazo2_R'): 
+                Q, T = G[f'muslo_{l}']; f, g = Q @ CAB[f'mano2_{l}'] + T, Q
+                if medio.get(l, (0,))[0] > 0: k, p2, g2 = medio[l]; p2, g2 = con_raiz(p2, g2); f, g = f.lerp(p2, k), g.slerp(g2, k)
+                ik(n, f'antebrazo2_{l}', f'mano2_{l}', f, g)
             else: fk(n)
         for n, k in q.items(): R = B[n].matrix_local.to_quaternion(); pb = arm.pose.bones[n]; pb.rotation_quaternion = R.inverted() @ k @ R; pb.keyframe_insert('rotation_quaternion', frame=t, group=n)
         for n, m in mueve.items(): pb = arm.pose.bones[n]; pb.location = B[n].matrix_local.to_quaternion().inverted() @ m; pb.keyframe_insert('location', frame=t, group=n)
@@ -76,4 +84,5 @@ def armar(arm):
         mu = {'cadera': Vector((1.55 * L, 0, .42 * L - .42 * G)) * E, 'panza': Vector((-.1 * L, -.10 * L, -.34 * G + .22 * z)) * E, 'pecho': Vector((0, 0, -.12 * G + .08 * z)) * E}
         return q, mu, {'R': (Vector((-2.5 * A, -.3 * A, 4.3 * A)) * E, eul(-.25 * A, .95 * A))}
     accion('pisoton', 100, pisoton, 1)
+    import golpes_kuroyama; golpes_kuroyama.armar(accion, telas, CAB)
     arm.animation_data.action = rep; S.frame_start, S.frame_end = 0, N; S.frame_set(0)
