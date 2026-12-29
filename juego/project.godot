@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Juego de la araña"
-run/main_scene="res://terrarios/casa.tscn"
+run/main_scene="res://intro/intro.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
 [display]

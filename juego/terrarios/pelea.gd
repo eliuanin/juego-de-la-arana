@@ -74,7 +74,34 @@ func _ready() -> void:
 	if jefe.has_method("entrar") and get_tree().current_scene == self:
 		_barra.modulate.a = 0.0
 		jefe.se_presento.connect(_presentar.bind(otra_vez))
-		_bajar_arana.call_deferred(otra_vez)
+		if not _contar_leyenda(otra_vez):
+			_bajar_arana.call_deferred(otra_vez)
+
+
+## La primera vez que se entra, las láminas del jefe tapan todo y el juego espera. Después empieza la pelea como siempre.
+## Devuelve si las puso.
+func _contar_leyenda(otra_vez: bool) -> bool:
+	if Laminas.apagadas or Ajustes.valor("laminas") <= 0.0 or Laminas.vistas.has(trofeo):
+		return false
+	var suyas := Laminas.del_jefe(trofeo)
+	if suyas.is_empty():
+		return false
+	Laminas.vistas[trofeo] = true
+	var capa := CanvasLayer.new()
+	capa.name = "Leyenda"
+	capa.layer = 40
+	capa.process_mode = Node.PROCESS_MODE_ALWAYS
+	var laminas := Laminas.new()
+	laminas.hojas = suyas
+	laminas.cuales = trofeo
+	laminas.terminaron.connect(func() -> void:
+		get_tree().paused = false
+		capa.queue_free()
+		_bajar_arana(otra_vez))
+	capa.add_child(laminas)
+	add_child(capa)
+	get_tree().paused = true
+	return true
 
 
 ## La araña baja del techo por su hilo. La primera vez se la ve sola: el jefe espera escondido, y entra cuando ella ya está en
