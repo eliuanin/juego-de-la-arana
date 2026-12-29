@@ -648,7 +648,7 @@ common/max_physics_steps_per_frame.web=4
 
 [rendering]
 
-lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/size=8192
 lights_and_shadows/directional_shadow/size.web=2048
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=0
 textures/default_filters/anisotropic_filtering_level=3

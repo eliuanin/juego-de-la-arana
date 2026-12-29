@@ -104,3 +104,6 @@ Los tiempos están arriba de cada archivo, y las tomas de la cámara abajo de to
 - Huesos y tela (`ModeloKiyohime._dibujar`) van a 60 por segundo; el cuerpo y los golpes siguen a 120. Por paso de física bajó de unos 2,3 ms a 1,8.
 - Para todo el juego: suavizado de bordes MSAA 2x (antes 4x) y sombra del sol de 4096 (antes 8192).
 - Falta medirlo en la PC de DrSaper.
+
+## v2.38: la sombra del sol vuelve a 8192
+- DrSaper vio feas las sombras con 4096. Los huesos y la tela a 60 por segundo y el MSAA 2x quedan.
