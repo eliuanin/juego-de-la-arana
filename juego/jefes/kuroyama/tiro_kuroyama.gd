@@ -1,7 +1,8 @@
 class_name TiroKuroyama
 extends Node3D
 ## Lo que Kuroyama tira de lejos: el puñado de sal, y la onda de viento con la que baja a la araña del techo o de una pared.
-## Va derecho a donde ella estaba cuando lo tiró, así un dash la esquiva. Con F se frena.
+## Va derecho a donde ella estaba cuando lo tiró, así un dash la esquiva. Con F se frena. Si ella está abajo del tronco, va por
+## arriba, para pasar el borde.
 
 const SAL := Color(0.97, 0.97, 1.0)
 const AIRE := Color(0.80, 0.93, 1.0)
@@ -10,23 +11,34 @@ const VA := {"sal": 24.0, "viento": 27.0}
 const TOCA := {"sal": 1.9, "viento": 2.6}
 const SIGUE := 5.0
 const MEDIO := 1.1
+## Por arriba: cuánto se levanta, y en cuánto llega.
+const COMBA := 7.5
+const TARDA := 0.85
 
 var _golpe: Golpe
 var _viento := false
 var _hacia := Vector3.ZERO
 var _queda := 0.0
 var _va := 0.0
+var _comba := 0.0
+var _larga := 1.0
+var _recto := Vector3.ZERO
 var _aire: StandardMaterial3D
 static var _arco: ArrayMesh
 
 
-static func tirar(en: Node, desde: Vector3, a: Vector3, golpe: Golpe, viento := false) -> TiroKuroyama:
+static func tirar(en: Node, desde: Vector3, a: Vector3, golpe: Golpe, viento := false, comba := false) -> TiroKuroyama:
 	var t := TiroKuroyama.new()
 	t._golpe = golpe
 	t._viento = viento
 	t._hacia = (a - desde).normalized()
 	t._va = VA["viento" if viento else "sal"]
-	t._queda = desde.distance_to(a) + SIGUE
+	t._larga = desde.distance_to(a)
+	t._queda = t._larga + SIGUE
+	t._recto = desde
+	if comba:
+		t._comba = COMBA
+		t._va = maxf(t._va, t._larga / TARDA)
 	en.add_child(t)
 	t.global_position = desde
 	var arriba := Vector3.UP if absf(t._hacia.y) < 0.95 else Vector3.RIGHT
@@ -42,7 +54,9 @@ static func tirar(en: Node, desde: Vector3, a: Vector3, golpe: Golpe, viento := 
 
 func _physics_process(delta: float) -> void:
 	var paso := _va * delta
-	global_position += _hacia * paso
+	_recto += _hacia * paso
+	var s := 1.0 - (_queda - SIGUE - paso) / _larga
+	global_position = _recto + Vector3.UP * _comba * 4.0 * s * (1.0 - s)
 	_queda -= paso
 	if _viento:
 		rotate_object_local(Vector3.FORWARD, 5.0 * delta)
@@ -79,21 +93,31 @@ func _armar_sal() -> void:
 
 
 func _armar_viento() -> void:
-	_aire = _material(AIRE)
-	_aire.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_aire.albedo_color.a = 0.9
-	if not _arco:
-		_arco = _cinta()
+	_aire = aire()
 	scale = Vector3.ONE * 0.9
 	for i in 9:  # medialunas de aire, una atrás de otra
 		var m := MeshInstance3D.new()
-		m.mesh = _arco
+		m.mesh = arco()
 		m.material_override = _aire
 		m.position.z = 0.55 * (i / 3) + 0.15 * (i % 3)
 		m.rotation.z = TAU * i / 3.0 + 0.5 * (i / 3)
 		m.scale = Vector3.ONE * (1.7 - 0.35 * (i / 3))
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
+
+
+static func aire() -> StandardMaterial3D:
+	var m := _material(AIRE)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color.a = 0.9
+	return m
+
+
+## Una medialuna de aire.
+static func arco() -> ArrayMesh:
+	if not _arco:
+		_arco = _cinta()
+	return _arco
 
 
 static func _cinta() -> ArrayMesh:

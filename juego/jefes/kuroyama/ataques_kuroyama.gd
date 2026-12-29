@@ -35,6 +35,7 @@ const COMBOS := {
 	"molinete": {"golpes": [[0.76, "vuelta", 13.0], [1.94, "cuerno", 15.0, 4.0]]},
 	"sal": {"golpes": [], "tira": [0.80, 1.68], "dano": 8.0},
 	"onda": {"golpes": [], "tira": [1.40], "dano": 8.0},
+	"chupa": {"golpes": [], "chupa": 1.32, "dano": 4.0},
 	"tiron": {"golpes": [[1.08, "palma", 14.0, 2.0]]},
 }
 
