@@ -12,7 +12,7 @@ func _ready() -> void:
 		preload("res://intro/intro4.jpg"),
 	]
 	terminaron.connect(func() -> void: get_tree().change_scene_to_file(DESPUES))
-	if Ajustes.valor("laminas") <= 0.0:  # apagadas en Opciones
+	if Ajustes.valor("laminas_historia") <= 0.0:  # apagadas en Opciones
 		saliendo = true
 		terminaron.emit.call_deferred()
 		return

@@ -138,7 +138,7 @@ func _armar_inmortal(grilla: GridContainer) -> void:
 
 ## Las láminas de la intro y de cada jefe. Volver a prenderlas hace que se vean de nuevo.
 func _armar_laminas(grilla: GridContainer) -> void:
-	_armar_si_no(grilla, _boton_laminas, "laminas", "Láminas de la historia", func(si: bool) -> void:
+	_armar_si_no(grilla, _boton_laminas, "laminas_historia", "Láminas de la historia", func(si: bool) -> void:
 		if si:
 			Laminas.vistas.clear())
 
