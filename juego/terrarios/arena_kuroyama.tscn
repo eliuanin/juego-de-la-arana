@@ -1,0 +1,249 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://terrarios/kuroyama/arena_kuroyama.gd" id="arena"]
+[ext_resource type="Script" path="res://terrarios/mantis/marco_tatami.gd" id="marco"]
+[ext_resource type="Shader" path="res://terrarios/mantis/mesa_tatami.gdshader" id="mesa"]
+[ext_resource type="Texture2D" path="res://terrarios/escorpion/tabla.png" id="tabla"]
+[ext_resource type="Shader" path="res://terrarios/kuroyama/piso_tierra.gdshader" id="tierra"]
+[ext_resource type="Shader" path="res://terrarios/tejido.gdshader" id="tejido"]
+[ext_resource type="Shader" path="res://terrarios/vineta.gdshader" id="vineta"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/pared_fondo.glb" id="pared_fondo"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/pared_frente.glb" id="pared_frente"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/pared_izquierda.glb" id="pared_izquierda"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/pared_derecha.glb" id="pared_derecha"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/tapa.glb" id="tapa"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/tronco.glb" id="tronco"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/techito.glb" id="techito"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/borla_verde.glb" id="borla_verde"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/borla_blanca.glb" id="borla_blanca"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/borla_bordo.glb" id="borla_bordo"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/borla_negra.glb" id="borla_negra"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/rincon_izquierda.glb" id="rincon_izquierda"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/rincon_derecha.glb" id="rincon_derecha"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/rincon_frente.glb" id="rincon_frente"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/tronco_pared.glb" id="tronco_pared"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/rama_larga.glb" id="rama_larga"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/rama_alta.glb" id="rama_alta"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/tronquito.glb" id="tronquito"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/gelatinas.glb" id="gelatinas"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/saleros.glb" id="saleros"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/paja.glb" id="paja"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/suelo.glb" id="suelo"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/bandera_1.glb" id="bandera_1"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/bandera_2.glb" id="bandera_2"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/bandera_3.glb" id="bandera_3"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/bandera_4.glb" id="bandera_4"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/paisaje.glb" id="paisaje"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/jaulita.glb" id="jaulita"]
+[ext_resource type="PackedScene" path="res://terrarios/kuroyama/red.glb" id="red"]
+
+[sub_resource type="ShaderMaterial" id="tierra"]
+shader = ExtResource("tierra")
+
+[sub_resource type="ShaderMaterial" id="techo"]
+shader = ExtResource("tejido")
+
+[sub_resource type="PlaneMesh" id="techo_malla"]
+material = SubResource("techo")
+size = Vector2(72, 56)
+
+[sub_resource type="ShaderMaterial" id="mesa"]
+shader = ExtResource("mesa")
+shader_parameter/tabla = ExtResource("tabla")
+shader_parameter/apoyo = Vector2(37.6, 29.6)
+shader_parameter/color = Color(0.86, 0.72, 0.62, 1)
+
+[sub_resource type="BoxMesh" id="mesa_malla"]
+material = SubResource("mesa")
+size = Vector3(190, 3, 150)
+
+[sub_resource type="ShaderMaterial" id="vineta"]
+shader = ExtResource("vineta")
+
+[sub_resource type="Environment" id="tarde"]
+background_mode = 1
+background_color = Color(0.373, 0.663, 0.788, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.80, 0.86, 1, 1)
+ambient_light_energy = 0.42
+
+[node name="ArenaKuroyama" type="Node3D"]
+script = ExtResource("arena")
+altas = Array[StringName]([&"Techito", &"BorlaVerde", &"BorlaBlanca", &"BorlaBordo", &"BorlaNegra", &"RamaLarga", &"RamaAlta"])
+macizas = Array[StringName]([&"RinconIzquierda", &"RinconDerecha", &"RinconFrente", &"TroncoPared"])
+interior = AABB(-36, -4, -28, 72, 24, 56)
+
+[node name="Modelo" type="Node3D" parent="."]
+
+[node name="Piso" type="CSGBox3D" parent="Modelo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -4.5, 0)
+use_collision = true
+collision_layer = 1
+size = Vector3(74, 1, 58)
+material = SubResource("tierra")
+
+[node name="ParedFondo" type="CSGBox3D" parent="Modelo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, -28.5)
+layers = 0
+cast_shadow = 0
+use_collision = true
+collision_layer = 1
+size = Vector3(74, 24, 1)
+
+[node name="Vista" parent="Modelo/ParedFondo" instance=ExtResource("pared_fondo")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -12, 0.5)
+
+[node name="ParedFrente" type="CSGBox3D" parent="Modelo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 28.5)
+layers = 0
+cast_shadow = 0
+use_collision = true
+collision_layer = 1
+size = Vector3(74, 24, 1)
+
+[node name="Vista" parent="Modelo/ParedFrente" instance=ExtResource("pared_frente")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -12, -0.5)
+
+[node name="ParedIzquierda" type="CSGBox3D" parent="Modelo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36.5, 8, 0)
+layers = 0
+cast_shadow = 0
+use_collision = true
+collision_layer = 1
+size = Vector3(1, 24, 56)
+
+[node name="Vista" parent="Modelo/ParedIzquierda" instance=ExtResource("pared_izquierda")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.5, -12, 0)
+
+[node name="ParedDerecha" type="CSGBox3D" parent="Modelo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36.5, 8, 0)
+layers = 0
+cast_shadow = 0
+use_collision = true
+collision_layer = 1
+size = Vector3(1, 24, 56)
+
+[node name="Vista" parent="Modelo/ParedDerecha" instance=ExtResource("pared_derecha")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -0.5, -12, 0)
+
+[node name="Tapa" type="CSGBox3D" parent="Modelo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 20.25, 0)
+layers = 0
+cast_shadow = 0
+use_collision = true
+collision_layer = 1
+size = Vector3(74, 0.5, 58)
+
+[node name="Vidrio" type="MeshInstance3D" parent="Modelo/Tapa"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
+cast_shadow = 0
+mesh = SubResource("techo_malla")
+
+[node name="Vista" parent="Modelo/Tapa" instance=ExtResource("tapa")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
+
+[node name="Tronco" parent="Modelo" instance=ExtResource("tronco")]
+metadata/grande = true
+
+[node name="Techito" parent="Modelo" instance=ExtResource("techito")]
+metadata/sin_sombra = true
+
+[node name="BorlaVerde" parent="Modelo" instance=ExtResource("borla_verde")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.6, 14.2, 8.2)
+metadata/sin_sombra = true
+
+[node name="BorlaBlanca" parent="Modelo" instance=ExtResource("borla_blanca")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.6, 14.2, -8.2)
+metadata/sin_sombra = true
+
+[node name="BorlaBordo" parent="Modelo" instance=ExtResource("borla_bordo")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.6, 14.2, -8.2)
+metadata/sin_sombra = true
+
+[node name="BorlaNegra" parent="Modelo" instance=ExtResource("borla_negra")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.6, 14.2, 8.2)
+metadata/sin_sombra = true
+
+[node name="RinconIzquierda" parent="Modelo" instance=ExtResource("rincon_izquierda")]
+
+[node name="RinconDerecha" parent="Modelo" instance=ExtResource("rincon_derecha")]
+
+[node name="RinconFrente" parent="Modelo" instance=ExtResource("rincon_frente")]
+
+[node name="TroncoPared" parent="Modelo" instance=ExtResource("tronco_pared")]
+
+[node name="RamaLarga" parent="Modelo" instance=ExtResource("rama_larga")]
+transform = Transform3D(-0.07877, 0, 0.99689, 0, 1, 0, -0.99689, 0, -0.07877, -28.4, -3.1, 18.5)
+
+[node name="RamaAlta" parent="Modelo" instance=ExtResource("rama_alta")]
+transform = Transform3D(0.01481, 0, -0.99989, 0, 1, 0, 0.99989, 0, 0.01481, 34.7, 10.4, -24)
+
+[node name="Tronquito" parent="Modelo" instance=ExtResource("tronquito")]
+
+[node name="Gelatinas" parent="Modelo" instance=ExtResource("gelatinas")]
+
+[node name="Saleros" parent="Modelo" instance=ExtResource("saleros")]
+
+[node name="Decorado" type="Node3D" parent="."]
+
+[node name="Paja" parent="Decorado" instance=ExtResource("paja")]
+metadata/fija = true
+
+[node name="Suelo" parent="Decorado" instance=ExtResource("suelo")]
+metadata/fija = true
+
+[node name="Bandera1" parent="Decorado" instance=ExtResource("bandera_1")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21.5, -4, -24.6)
+
+[node name="Bandera2" parent="Decorado" instance=ExtResource("bandera_2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, -4, -26.2)
+
+[node name="Bandera3" parent="Decorado" instance=ExtResource("bandera_3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.8, -4, -26.2)
+
+[node name="Bandera4" parent="Decorado" instance=ExtResource("bandera_4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, -4, -24.6)
+
+[node name="Afuera" type="Node3D" parent="."]
+
+[node name="Marco" type="Node3D" parent="Afuera"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -4, 0)
+script = ExtResource("marco")
+medio = Vector2(36, 28)
+
+[node name="Mesa" type="MeshInstance3D" parent="Afuera"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -7.8, 0)
+cast_shadow = 0
+mesh = SubResource("mesa_malla")
+
+[node name="Paisaje" parent="Afuera" instance=ExtResource("paisaje")]
+
+[node name="Jaulita" parent="Afuera" instance=ExtResource("jaulita")]
+transform = Transform3D(0.94, 0, 0.34, 0, 1, 0, -0.34, 0, 0.94, -62, 0, -34)
+
+[node name="Red" parent="Afuera" instance=ExtResource("red")]
+transform = Transform3D(0.97, 0, -0.24, 0, 1, 0, 0.24, 0, 0.97, 30, 0, -47)
+
+[node name="Ambiente" type="WorldEnvironment" parent="."]
+environment = SubResource("tarde")
+
+[node name="Sol" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.71538, 0.55863, -0.41973, -0, 0.60069, 0.79948, 0.69874, -0.57193, 0.42972, -10, 20, 10)
+light_color = Color(1, 0.94, 0.82, 1)
+light_energy = 0.72
+shadow_enabled = true
+shadow_blur = 0.0
+directional_shadow_mode = 0
+directional_shadow_max_distance = 110.0
+
+[node name="Bordes" type="CanvasLayer" parent="."]
+layer = -1
+
+[node name="Vineta" type="ColorRect" parent="Bordes"]
+material = SubResource("vineta")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
