@@ -32,14 +32,13 @@ En las animaciones los pies quedan clavados y las manos del medio siguen a las r
 - `combate_kuroyama.gd`: cada combo por dentro. `ataques_kuroyama.gd`: momentos, daños, alcances y cuándo elige cada uno. `tiro_kuroyama.gd`: la sal y la onda de viento.
 - `fuentes/golpes_kuroyama.py`: los movimientos, como listas de poses con su segundo. Si se mueve el momento de un golpe, moverlo también en `ataques_kuroyama.gd`.
 - Los golpes no miden el arma: cada uno llega hasta una distancia y un ángulo, así nunca pasan sin tocar.
-- El techito se ladea con `ArenaKuroyama.ladear_techito()`.
 - Prueba: `res://pruebas/probar_kuroyama.gd` (`-- golpes`, `terreno`, `techo`, `levante`, `caida`, `pelea`, por separado y a la vez).
 
 ## El ring
 `juego/terrarios/arena_kuroyama.tscn`, con `juego/terrarios/kuroyama/`. Las piezas salen de `terrario/fuentes/kuroyama`: `python3 pintura.py juego/terrarios/kuroyama` y `python3 ring.py juego/terrarios/kuroyama [pieza ...]`.
 - De verdad es la pecera de un escarabajo de pelea, en una galería de verano: la armó el chico que lo cuida, con palitos de helado y tapitas de gaseosa. En la planilla del vidrio hay quince círculos blancos, sus quince victorias.
 - La arcilla está en y = 0 y el fondo de la pecera en y = -4 (`PISO`). `RING` (15) es hasta la paja, y `TRONCO` (18,5) hasta el filo. `hasta_la_paja()` y `en_el_ring()` son para la pelea. La paja no tiene choque.
-- La araña se cuelga del techito y de las cuatro borlas, y si cae del ring vuelve trepando el tronco. Para trepar: dos ramas, tres rincones de troncos y hongos repisa.
+- No hay techito sobre el ring: se sacó en la v2.36 porque molestaba. La araña se cuelga de la tapa, y si cae del ring vuelve trepando el tronco. Para trepar: dos ramas, tres rincones de troncos y hongos repisa.
 - El tronco lleva el dato `grande`: se aclara solo cuando de verdad tapa a la araña.
 - Fotos: `juego/pruebas/capturar_arena_kuroyama.gd`. Prueba: `juego/pruebas/probar_arena_kuroyama.gd`.
 

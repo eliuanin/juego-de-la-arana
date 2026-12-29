@@ -90,11 +90,6 @@ ONDA_ABAJO = P(cad=(.34, 0, -.12), lom=(.24, 0, -.08), pec=(.20, 0, -.10), cab=(
 ONDA_HONDA = mas(ONDA_ABAJO, cadp=(0, .7, -2.0), mr=(-2.8, -4.8, 1.9), ml=(-.8, -5.0, 2.6), tie=(1,))
 ONDA = P(cad=(-.18, 0, .14), lom=(-.18, 0, .10), pec=(-.26, 0, .14), cab=(-.42, 0, -.2), jaw=(.6,), cadp=(0, -.6, .55), mr=(-.8, -3.4, 11.4), mrr=(.1, 0, .1), ml=(1.4, -3.6, 11.0), mlr=(0, 0, 0), pl=(.5, 0, 0), pr=(-.5, 0, 0))
 ONDA_FIN = mas(ONDA, mr=(-.6, -.8, 11.2), mrr=(-.7, 0, .1), ml=(1.6, -1.2, 10.8), cadp=(0, -.3, .2))
-# sacudir el techito: salta, se cuelga de una borla y tira con todo su peso
-AGACHA = P(cad=(.22, 0, 0), lom=(.1, 0, 0), pec=(-.05, 0, 0), cab=(-.75, 0, 0), cadp=(0, .2, -1.9), ml=(4.4, -1.0, 4.4), mlr=(.4, 0, 0), mr=(-5.2, -.6, 5.2), mrr=(.6, 0, 0))
-CUELGA = P(raip=(0, 0, 4.7), cad=(-.05, 0, 0), pec=(-.10, 0, 0), cab=(-.55, 0, 0), jaw=(.3,), ml=(.9, -2.5, 11.5), mlr=(0, 0, -.3), mr=(-5.8, -2.0, 6.2), mrr=(.4, 0, -.5), pl=(-.4, -.6, -.2), plr=(.7, 0, 0), pr=(.4, .6, .1), prr=(.8, 0, 0))
-TIRON = mas(CUELGA, raip=(0, 0, 3.2), cad=(.20, 0, 0), lom=(.15, 0, 0), cab=(-.80, 0, 0), jaw=(.6,), pl=(.9, -.4, .8), pr=(-.9, -.4, .8), tie=(.5,))
-CAE_PARADO = P(cad=(.26, 0, 0), lom=(.12, 0, 0), pec=(.10, 0, 0), cab=(-.4, 0, 0), jaw=(.4,), cadp=(0, 0, -1.9), ml=(5.4, -3.4, 4.6), mr=(-6.0, -2.8, 5.4), pl=(.7, 0, 0), pr=(-.7, 0, 0))
 # agarra el hilo y la trae de un tirón
 AGARRA = P(cad=(.10, 0, -.15), lom=(.08, 0, -.1), pec=(.10, 0, -.2), cab=(-.15, 0, .4), cadp=(0, -.8, -.5), ml=(1.6, -7.2, 6.4), mlr=(.5, 0, -.9), mr=(-5.4, -1.6, 7.0), pl=(0, -1.4, 0))
 TRAE = P(cad=(-.12, 0, .32), lom=(-.10, 0, .22), pec=(-.10, 0, .34), cab=(.0, 0, -.78), jaw=(.3,), cadp=(.2, 1.1, -.9), ml=(4.8, 2.0, 5.6), mlr=(.3, 0, .6), mr=(-4.4, -4.6, 6.8), mrr=(.2, 0, .1))
@@ -132,7 +127,6 @@ G['salida_falsa'] = [(0, G_), (.42, PUNOS), (.66, PUNOS_2), (.92, UN_PIE), (1.14
 G['molinete'] = [(0, G_), (.36, TAJO_ATRAS), (.46, mas(TAJO_ATRAS, tie=(.4,)))] + [(.46 + .52 * i / 12, vuelta(T * (i / 12) ** 1.4), 'l') for i in range(1, 13)] + [(1.20, mas(vuelta(T), rai=(0, 0, T + .25)), 'f'), (1.62, mas(CUERNO_ATRAS, rai=(0, 0, T))), (1.78, mas(CUERNO_ATRAS, rai=(0, 0, T), tie=(.5,))), (1.94, mas(CUERNO, rai=(0, 0, T)), 'g'), (2.10, mas(CUERNO_FIN, rai=(0, 0, T)), 'f'), (2.40, mas(CUERNO_FIN, rai=(0, 0, T))), (2.8, P(rai=(0, 0, T)))]
 G['sal'] = [(0, G_), (.30, SAL_MANO), (.44, SAL_MANO), (.66, SAL_ATRAS), (.80, SAL_TIRA, 'g'), (.94, SAL_TIRA), (1.20, SAL_MANO), (1.32, SAL_MANO), (1.54, SAL_ATRAS), (1.68, SAL_TIRA, 'g'), (1.86, SAL_TIRA), (2.1, G_)]
 G['onda'] = [(0, G_), (.40, ONDA_ABAJO), (1.26, ONDA_HONDA), (1.40, ONDA, 'g'), (1.58, ONDA_FIN, 'f'), (1.85, ONDA_FIN), (2.3, G_)]
-G['sacude'] = [(0, G_), (.34, AGACHA), (.42, AGACHA), (.62, CUELGA, 'f'), (.78, TIRON, 'r'), (.98, CUELGA), (1.14, TIRON, 'r'), (1.34, CUELGA), (1.52, mas(TIRON, raip=(0, 0, 2.6)), 'g'), (1.66, mas(CUELGA, raip=(0, 0, 3.0))), (1.84, CAE_PARADO, 'g'), (2.05, CAE_PARADO), (2.5, G_)]
 G['tiron'] = [(0, G_), (.16, AGARRA, 'f'), (.28, AGARRA), (.48, TRAE, 'f'), (.72, PALMA_ATRAS), (.92, PALMA_ATRAS), (1.08, PALMA, 'g'), (1.24, mas(PALMA, ml=(.1, -9.9, 3.3)), 'f'), (1.5, PALMA), (1.9, G_)]
 G['cae'] = [(0, G_), (.20, TROPIEZA, 'f'), (.36, mas(TROPIEZA, ml=(6.0, .4, 9.0), mr=(-6.2, .6, 9.2))), (.62, panza(0), 'g'), (.74, mas(panza(0), raip=(0, -4.2, 4.0)), 'f'), (.88, panza(0), 'g')]
 G['patalea'] = serie(panza, 0, T, 0, .72, 12)

@@ -128,8 +128,8 @@ func _enganchar(desde: Vector3, a: Vector3) -> void:
 
 func _techo() -> void:
 	await _armar(8.0)
-	await _enganchar(Vector3(2, 0.1, 4), Vector3(2, 15, 3))
-	_ver("se cuelga del techito", arana.pegada and arana.global_position.y > 10.0, arana.global_position)
+	await _enganchar(Vector3(2, 0.1, 4), Vector3(2, 21.5, 3))
+	_ver("se cuelga de la tapa", arana.pegada and arana.global_position.y > 18.0, arana.global_position)
 	var t := 0
 	while arana.pegada and t < 1200:
 		await physics_frame
@@ -146,27 +146,6 @@ func _techo() -> void:
 		await physics_frame
 		t += 1
 	_ver("también la baja de la pared", arriba and not arana.pegada, "%.1f s" % (t / 120.0))
-	for lugar: Vector3 in [Vector3(1, 17.6, 4), Vector3(-8, 17, -5)]:
-		await _armar(8.0)
-		golpes = 0
-		arana.colocar(lugar)
-		arana.en_aire = true
-		await _espera(0.8)
-		_ver("está arriba del techito", arena.sobre_el_techito(arana), arana.global_position)
-		t = 0
-		while arena.sobre_el_techito(arana) and t < 1800:
-			await physics_frame
-			t += 1
-		_ver("la sacude y la tira", t < 1800, "%.1f s" % (t / 120.0))
-		var minimo := INF
-		for i in 360:
-			await physics_frame
-			minimo = minf(minimo, arana.global_position.y)
-			if not arana.en_aire and not arana.agarrada:
-				break
-		_ver("termina parada en el ring", arena.en_el_ring(arana.global_position) and not arana.en_aire and arana.global_position.y < 1.5, "%s, %d golpes" % [arana.global_position, golpes])
-		await _espera(3.0)
-		_ver("el techito vuelve a su lugar", arena._ladeo.length() < 0.03, arena._ladeo)
 
 
 func _levante() -> void:

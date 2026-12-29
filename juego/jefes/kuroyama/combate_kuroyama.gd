@@ -1,7 +1,7 @@
 class_name CombateKuroyama
 extends Node3D
 ## Lo que pasa mientras Kuroyama hace un combo: el aviso que brilla antes de cada golpe (crema se desvía, rojo no), acercarse,
-## pegar, el levante, la embestida, lo que tira y la sacudida del techito. Cuál toca lo decide kuroyama.gd; los momentos y los
+## pegar, el levante, la embestida y lo que tira. Cuál toca lo decide kuroyama.gd; los momentos y los
 ## daños están en ataques_kuroyama.gd.
 
 const Destello := preload("res://jefes/escorpion/destello.gd")
@@ -32,10 +32,6 @@ const LANZA := Vector2(17.0, 8.0)
 const DANO_LANZA := 12.0
 ## Mientras vuela afuera puede tirar un hilo para salvarse: queda aturdida solo esto.
 const ATURDE_LANZADA := 0.15
-## La sacudida: los dos tirones que avisan, y el que la tira. Cuánto le saca, y en cuánto la lleva hasta pasar el alero.
-const TIRONES := [0.78, 1.14, 1.52]
-const DANO_SACUDE := 8.0
-const LLEVA := 0.5
 ## El hilo que agarra: cuándo la empieza a traer, cuándo la suelta y a qué distancia.
 const TRAE := Vector2(0.28, 0.50)
 const TRAE_A := 5.2
@@ -55,7 +51,6 @@ var _desde := Vector3.ZERO   # de dónde la levanta, o de dónde la trae
 var _a := Vector3.ZERO
 var _falsa := Vector3.ZERO
 var _tenida: Arana           # a quién tiene agarrada
-var _cayendo := 0.0          # cuánto hace que la está sacando de arriba del techito
 
 
 func _init(de: Kuroyama) -> void:
@@ -91,7 +86,6 @@ func cortar() -> void:
 	if is_instance_valid(_tenida) and _tenida.agarrada:
 		_tenida.lanzar(Vector3.ZERO, jefe, false)
 	_tenida = null
-	jefe.arena().ladear_techito(Vector2.ZERO)
 
 
 ## Está por pegar o pegando.
@@ -142,9 +136,7 @@ func pasar(delta: float, arana: Arana) -> bool:
 	for cuando: float in _datos.get("tira", []):
 		if t >= cuando and _toca("tira %s" % cuando):
 			_tirar(arana)
-	if nombre == "sacude":
-		_sacudir(arana)
-	elif nombre == "tiron":
+	if nombre == "tiron":
 		_traer(arana)
 	return t < jefe.modelo.dura(nombre)
 
@@ -180,9 +172,6 @@ func _avisar() -> void:
 		if t < cuando and cuando - t < AVISA:
 			brilla = 1.0 - (cuando - t) / AVISA
 			con = "abanico" if nombre == "onda" else "mano_L"
-	if nombre == "sacude" and t < TIRONES[2] and TIRONES[2] - t < AVISA_ROJA:
-		brilla = 1.0 - (TIRONES[2] - t) / AVISA_ROJA
-		roja = true
 	if brilla > 0.0 and roja and _toca("aviso rojo"):
 		Sonidos.tocar(jefe, "chispazo", 10.0, 0.5)
 	var donde := Vector3.ZERO
@@ -198,7 +187,7 @@ func _avisar() -> void:
 
 
 func _girar(delta: float, arana: Arana) -> void:
-	if nombre in ["alza", "sacude"] or _datos.is_empty():
+	if nombre == "alza" or _datos.is_empty():
 		return
 	var golpes: Array = _datos.golpes
 	for g: Array in golpes:
@@ -393,48 +382,3 @@ func _traer(arana: Arana) -> void:
 	if t >= TRAE.y:
 		_tenida = null
 		arana.bajar(_a)
-
-
-# ---- sacudir el techito
-
-## Se cuelga de una borla. Dos tirones avisan; con el tercero, la que siga arriba se va por el costado y cae al ring.
-func _sacudir(arana: Arana) -> void:
-	var arena := jefe.arena()
-	for i in TIRONES.size():
-		if t >= TIRONES[i] and _toca("tiron %d" % i):
-			var h := jefe.global_basis.z
-			arena.ladear_techito(Vector2(h.x, h.z) * (0.045 if i < 2 else 0.10))
-			Sonidos.tocar(jefe, "madera_cruje", 18.0, 0.8)
-			Sonidos.tocar(jefe, "sapo_grave", -2.0, 0.9)
-			get_tree().call_group("camara_accion", "sacudir", 0.12 if i < 2 else 0.3)
-			if i == 2 and arena.sobre_el_techito(arana) and not arana.agarrada:
-				_echar(arana)
-	if t >= 1.62 and _toca("suelta"):
-		arena.ladear_techito(Vector2.ZERO)
-	if t >= 1.84 and _toca("cae"):
-		jefe.pisoton(jefe.global_position, 0.0)
-	if not _tenida:
-		return
-	_cayendo += jefe.get_physics_process_delta_time()
-	var s := clampf(_cayendo / LLEVA, 0.0, 1.0)
-	arana.llevar(_desde.lerp(_a, s) + Vector3.UP * 1.6 * sin(s * PI))
-	if s >= 1.0:
-		_tenida = null
-		arana.lanzar(Vector3(0, -7.0, 2.0 * signf(_a.z)), jefe, false)
-		arana._aturdida = ATURDE_LANZADA
-
-
-func _echar(arana: Arana) -> void:
-	var golpe := Golpe.new(DANO_SACUDE, 1.0, jefe)
-	golpe.desviable = false
-	golpe.remata = true
-	golpe.punto = arana.global_position + Vector3.UP
-	arana.vida.recibir(golpe)
-	Impacto.mostrar(jefe.get_parent(), golpe)
-	if arana.vida.actual <= 0.0:
-		return
-	arana.agarrar()
-	_tenida = arana
-	_cayendo = 0.0
-	_desde = arana.global_position
-	_a = jefe.arena().al_costado_del_techito(_desde)

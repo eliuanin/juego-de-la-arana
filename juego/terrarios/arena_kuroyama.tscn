@@ -13,11 +13,6 @@
 [ext_resource type="PackedScene" path="res://terrarios/kuroyama/pared_derecha.glb" id="pared_derecha"]
 [ext_resource type="PackedScene" path="res://terrarios/kuroyama/tapa.glb" id="tapa"]
 [ext_resource type="PackedScene" path="res://terrarios/kuroyama/tronco.glb" id="tronco"]
-[ext_resource type="PackedScene" path="res://terrarios/kuroyama/techito.glb" id="techito"]
-[ext_resource type="PackedScene" path="res://terrarios/kuroyama/borla_verde.glb" id="borla_verde"]
-[ext_resource type="PackedScene" path="res://terrarios/kuroyama/borla_blanca.glb" id="borla_blanca"]
-[ext_resource type="PackedScene" path="res://terrarios/kuroyama/borla_bordo.glb" id="borla_bordo"]
-[ext_resource type="PackedScene" path="res://terrarios/kuroyama/borla_negra.glb" id="borla_negra"]
 [ext_resource type="PackedScene" path="res://terrarios/kuroyama/rincon_izquierda.glb" id="rincon_izquierda"]
 [ext_resource type="PackedScene" path="res://terrarios/kuroyama/rincon_derecha.glb" id="rincon_derecha"]
 [ext_resource type="PackedScene" path="res://terrarios/kuroyama/rincon_frente.glb" id="rincon_frente"]
@@ -69,7 +64,7 @@ ambient_light_energy = 0.42
 
 [node name="ArenaKuroyama" type="Node3D"]
 script = ExtResource("arena")
-altas = Array[StringName]([&"Techito", &"BorlaVerde", &"BorlaBlanca", &"BorlaBordo", &"BorlaNegra", &"RamaLarga", &"RamaAlta"])
+altas = Array[StringName]([&"RamaLarga", &"RamaAlta"])
 macizas = Array[StringName]([&"RinconIzquierda", &"RinconDerecha", &"RinconFrente", &"TroncoPared"])
 interior = AABB(-36, -4, -28, 72, 25.5, 56)
 
@@ -144,25 +139,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
 
 [node name="Tronco" parent="Modelo" instance=ExtResource("tronco")]
 metadata/grande = true
-
-[node name="Techito" parent="Modelo" instance=ExtResource("techito")]
-metadata/sin_sombra = true
-
-[node name="BorlaVerde" parent="Modelo" instance=ExtResource("borla_verde")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.6, 14.2, 8.2)
-metadata/sin_sombra = true
-
-[node name="BorlaBlanca" parent="Modelo" instance=ExtResource("borla_blanca")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.6, 14.2, -8.2)
-metadata/sin_sombra = true
-
-[node name="BorlaBordo" parent="Modelo" instance=ExtResource("borla_bordo")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.6, 14.2, -8.2)
-metadata/sin_sombra = true
-
-[node name="BorlaNegra" parent="Modelo" instance=ExtResource("borla_negra")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.6, 14.2, 8.2)
-metadata/sin_sombra = true
 
 [node name="RinconIzquierda" parent="Modelo" instance=ExtResource("rincon_izquierda")]
 
