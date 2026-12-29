@@ -1,5 +1,5 @@
 extends Node3D
-## Para mirar a Kuroyama en la pecera vacía, con F6. 1: el pisotón de sumo. 2: le pone o le saca el delantal de la entrada.
+## Para mirar a Kuroyama en la pecera vacía: se entra por su portal de la cueva, o con F6. 1: el pisotón de sumo. 2: le pone o le saca el delantal de la entrada.
 ## Todavía no pelea y la araña lo atraviesa: es solo el modelo.
 
 @onready var kuroyama: ModeloKuroyama = $Kuroyama

@@ -46,6 +46,9 @@ func _las_rotas() -> void:
 			if not p.estatua:  # un jefe que todavía no la tiene: el portal anda igual
 				_ver("%s: portal sin estatua" % p.name, p.figura != null and p.circulo.is_inside_tree())
 				continue
+			if p.jefe == "":  # un jefe que todavía no pelea: la estatua entera y sin victoria que guardar
+				_ver("%s: entera, con los ojos prendidos, y su portal lleva a una escena" % p.name, ResourceLoader.exists(p.destino) and p.figura.scene_file_path == p.estatua.resource_path and _brilla(p.figura))
+				continue
 			var pelea: Node = load(p.destino).instantiate()
 			_ver("%s: su jefe es el de su pelea y tiene estatua rota" % p.name, p.jefe == pelea.trofeo and p.rota != null, p.jefe)
 			pelea.free()
