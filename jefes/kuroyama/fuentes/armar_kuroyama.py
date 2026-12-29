@@ -57,6 +57,11 @@ for o in MALLAS:
     for a in [a.name for a in o.data.attributes if a.name in ('datos', 'lugar', 'hacia', 'usado')]: o.data.attributes.remove(o.data.attributes[a])
     o.parent = arm; o.modifiers.new('esqueleto', 'ARMATURE').object = arm; solo(o); bpy.ops.object.vertex_group_limit_total(limit=4); bpy.ops.object.vertex_group_normalize_all(lock_active=False)
 
+# ---------- más liviano: cuánto queda de cada malla. En el juego se dibuja, se le pone tinta y se le hace sombra, todo junto ----------
+LIVIANO = dict(cuerpo=.52, elitros=.5, vientre=.5, soga=.38, faja=.5, pelos=.5, gunbai=.5, alas=.3, estela=.15, venas=.5)
+for o in MALLAS:
+    if o.name in LIVIANO: solo(o); m = o.modifiers.new('m', 'DECIMATE'); m.ratio = LIVIANO[o.name]; bpy.ops.object.modifier_move_to_index(modifier='m', index=0); bpy.ops.object.modifier_apply(modifier='m')
+
 movimientos.armar(arm)
 tri = 0
 for o in MALLAS: o.data.calc_loop_triangles(); tri += len(o.data.loop_triangles); print(o.name, len(o.data.loop_triangles))

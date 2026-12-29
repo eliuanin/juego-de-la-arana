@@ -14,6 +14,8 @@ const PAPELES := 5
 const PAPEL_CHICO := 0.55
 ## Huesos y tela se calculan esta cantidad de veces por segundo, no en cada paso: es el jefe con más triángulos.
 const PASO := 1.0 / 60.0
+## Cuánto antes se simplifica al alejarse (1 es lo normal): la malla y su tinta igual, para que no se despeguen.
+const LEJOS := 0.6
 ## Los que se repiten solos, y los que al terminar se quedan en la última pose.
 const EN_BUCLE := ["reposo", "camina", "costado", "pivota", "patalea", "reposo6", "camina6", "costado6", "pivota6"]
 const QUEDA := ["cae", "cae6", "vencido"]
@@ -105,6 +107,8 @@ func _ready() -> void:
 		ala.material_override = pinta
 		if n != "alas":
 			ala.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for m: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		m.lod_bias = LEJOS
 	for cual: String in EN_BUCLE:
 		animador.get_animation(cual).loop_mode = Animation.LOOP_LINEAR
 	animador.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
