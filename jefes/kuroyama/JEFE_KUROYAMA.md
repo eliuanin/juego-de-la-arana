@@ -6,7 +6,7 @@ Pelea en sus dos fases (la segunda, desde la v2.42): `juego/terrarios/pelea_kuro
 
 ## Archivos
 - `kuroyama.blend`: para Blender, con `reposo` y `pisoton` (los movimientos de la pelea están en el `.glb`). Las alas de la fase 2 vienen escondidas. Tiene el borde de tinta, luz y cámara. El delantal viene escondido: mostrarlo y esconder `flecos` para verlo de gala.
-- `kuroyama.glb`: el mismo que `juego/jefes/kuroyama/kuroyama.glb`. 226 mil triángulos (casi el doble que los otros jefes; huesos y tela se calculan a 60 por segundo), 89 huesos, dos texturas y las animaciones: `reposo`, `pisoton` y las de la pelea.
+- `kuroyama.glb`: el mismo que `juego/jefes/kuroyama/kuroyama.glb`. 112 mil triángulos (eran 226 mil hasta la v2.43 y se trababa: cuánto queda de cada malla está en `LIVIANO`, en `armar_kuroyama.py`; huesos y tela se calculan a 60 por segundo), 89 huesos, dos texturas y las animaciones: `reposo`, `pisoton` y las de la pelea.
 - `fuentes/`: `python3 armar_kuroyama.py CARPETA` rehace todo en unos 20 segundos (`pip install bpy numpy scipy scikit-image opencv-python-headless`). Las formas están en `piezas_kuroyama.py`, los colores en `pintura_kuroyama.py` y los movimientos en `movimientos_kuroyama.py`. Usa `formas.py` de la mantis. Después hay que copiar el `.glb` al juego.
 - `fuentes/capturar_kuroyama.gd`: fotos con el estilo del juego.
 

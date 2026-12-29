@@ -573,6 +573,8 @@ func precargar(en: Node3D) -> void:
 	VientoChupa.soplar(en, null, 1.0)
 	AbanicoClavado.precargar(en, modelo)
 	en.add_child(OlaPiso.new())
+	for viento: bool in [false, true]:
+		TiroKuroyama.tirar(en, Vector3.UP, Vector3(0, 1, 5), Golpe.new(0.0, 1.0, self), viento)
 	EntradaKuroyama.precargar(en, modelo)
 
 
