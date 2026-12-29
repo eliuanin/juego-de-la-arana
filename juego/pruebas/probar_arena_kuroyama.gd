@@ -1,6 +1,6 @@
 extends SceneTree
-## El ring de Kuroyama: la arcilla está libre y pareja, él entra debajo del techito, la araña cruza de punta a punta, vuelve a subir si la
-## sacan, sube por las ramas, se para en los hongos, se engancha de las borlas y el techito, y no queda encajada en ningún lado.
+## El ring de Kuroyama: la arcilla está libre y pareja, la araña cruza de punta a punta, vuelve a subir si la
+## sacan, sube por las ramas, se para en los hongos, se cuelga de la tapa, y no queda encajada en ningún lado.
 ## godot --headless --path juego --fixed-fps 120 --script res://pruebas/probar_arena_kuroyama.gd
 
 var fallas := 0
@@ -80,10 +80,9 @@ func _probar() -> void:
 	var estorba := []
 	for x in range(-15, 16):
 		for z in range(-15, 16):
-			if Vector2(x, z).length() <= ArenaKuroyama.RING and absf(_toca(Vector3(x + 0.1, 12.5, z + 0.2) if absf(x) < 9 else Vector3(x + 0.1, 9.5, z + 0.2), Vector3.DOWN).y) > 0.01:
+			if Vector2(x, z).length() <= ArenaKuroyama.RING and absf(_toca(Vector3(x + 0.1, 12.5, z + 0.2), Vector3.DOWN).y) > 0.01:
 				estorba.append(Vector2(x, z))
 	_ver("la arcilla está libre y pareja", estorba.is_empty(), estorba)
-	_ver("él, parado, no toca el techito", is_equal_approx(_toca(Vector3(0, 1, 0), Vector3.UP).y, ArenaKuroyama.ALERO), _toca(Vector3(0, 1, 0), Vector3.UP))
 
 	for cruce: Array in [[Vector3(-17, 0, 0), Vector3(17, 0, 0)], [Vector3(0, 0, 17), Vector3(0, 0, -17)], [Vector3(-23, -4, 18), Vector3(-23, -4, -14)], [Vector3(-33.5, -4, -12), Vector3(-33.5, -4, 18)], [Vector3(27, -4, 12), Vector3(26, -4, -18)], [Vector3(-20, -4, 18), Vector3(18, -4, 22)]]:
 		arana.colocar(cruce[0])
@@ -114,28 +113,8 @@ func _probar() -> void:
 		await _cae(hongo + Vector3.UP * 2.0)
 		_ver("se para en el hongo de %.1f" % hongo.y, absf(arana.position.y - hongo.y) < 0.3, arana.position)
 
-	for nombre: String in ["BorlaVerde", "BorlaBlanca", "BorlaBordo", "BorlaNegra"]:
-		var borla: Node3D = arena.get_node("Modelo/" + nombre)
-		await _engancha(Vector3(borla.position.x * 0.5, 0, borla.position.z * 0.5), borla.position + Vector3.DOWN * 2.2)
-		_ver("se cuelga de la " + nombre, arana.pegada and arana.position.y > 7.0, arana.position)
-		for i in 60:
-			await physics_frame
-		_ver("y ahí se queda", arana.pegada and arana.position.y > 7.0, arana.position)
-	await _engancha(Vector3(0, 0, 6), Vector3(2, 14.2, 2))
-	_ver("se cuelga del techito", arana.pegada and arana.position.y > 11.0, arana.position)
-	# por arriba del techito, pasando la parte más alta, camina como en el piso
-	arana.corriendo = false
-	arana.colocar(Vector3(-6, 0, 11))
-	var en_el_piso := await _camina(Vector3(6, 0, 11), 0.3)
-	for paseo: Array in [[Vector3(3, 0, 6), Vector3(3, 0, -6)], [Vector3(-3, 0, -6), Vector3(-3, 0, 6)], [Vector3(-6, 0, 4), Vector3(6, 0, -4)], [Vector3(-6, 0, 0), Vector3(6, 0, 0)]]:
-		await _cae(paseo[0] + Vector3.UP * 18.2)
-		var arriba := arana.position.y
-		var tarda := await _camina(paseo[1], 0.3)
-		var largo: float = paseo[0].distance_to(paseo[1]) / 12.0
-		_ver("camina por arriba del techito de %s a %s" % paseo, arriba > 14.0 and arana.position.y > 14.0 and tarda < en_el_piso * largo * 1.25, [en_el_piso, tarda, arriba, arana.position])
-	# tirada del ring, en el aire, vuelve con una borla
-	await _engancha(Vector3(21, -4, 0), Vector3(10.6, 12.0, 8.2))
-	_ver("desde afuera también llega a una borla", arana.pegada, arana.position)
+	await _engancha(Vector3(0, 0, 6), Vector3(2, 21.5, 2))
+	_ver("se cuelga de la tapa", arana.pegada and arana.position.y > 18.0, arana.position)
 
 	arana.corriendo = true
 	var choque: CollisionShape3D = arana.get_node("Choque")

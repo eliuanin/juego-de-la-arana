@@ -7,8 +7,7 @@ extends CharacterBody3D
 ## combo y combo va volviendo al centro. Si le pega él, la empuja a ella: afuera del ring cae del tronco, pierde un poco de vida,
 ## y él la espera arriba.
 ##
-## Colgada del techo o de una pared no está a salvo: le tira una onda de viento. Arriba del techito tampoco: se cuelga de una
-## borla y lo sacude hasta tirarla. El ataque en caída lo corre dos pasos y le corta lo que esté haciendo.
+## Colgada del techo o de una pared no está a salvo: le tira una onda de viento. El ataque en caída lo corre dos pasos y le corta lo que esté haciendo.
 ## Cada combo lo lleva combate_kuroyama.gd. El origen está en el piso y mira a +Z.
 
 ## Terminó de presentarse: ver terrarios/pelea.gd.
@@ -52,10 +51,6 @@ const ESPERA_TREPADA := [2.0, 1.0, 0.5]
 const CARGA_DESDE := [0.0, 0.45, 0.65]
 const OLVIDA := 9.0
 const TREPADA_ALTO := 3.0
-## Arriba del techito: cuánto la deja, y a qué velocidad va hasta la borla. Con la mano derecha en guardia, la borla le queda ahí.
-const ESPERA_TECHITO := 1.5
-const CORRE_A_BORLA := 9.0
-const DE_LA_BORLA := Vector2(0.63, 1.75)
 ## Un hilo de frente se lo deja pasar; el segundo, si es antes de esto, lo agarra.
 const HILOS := 2
 const HILO_OLVIDA := 9.0
@@ -89,7 +84,6 @@ var _abajo := INF
 var _hilos := 0
 var _ultimo_hilo := INF
 var _enganchada := false
-var _borla := Vector3.ZERO
 var _marca := 0.0
 
 @onready var vida: Vida = $Vida
@@ -155,7 +149,7 @@ func _comportarse(delta: float, arana: Arana) -> void:
 	var ella := arana.global_position
 	var d := (ella - global_position) * Vector3(1, 0, 1)
 	var lejos := d.length()
-	if not _ocupado() and estado != "a_la_borla":
+	if not _ocupado():
 		_mirarla(delta, ella)
 	match estado:
 		"saludo":
@@ -189,8 +183,6 @@ func _comportarse(delta: float, arana: Arana) -> void:
 			_volver(CAMINA, delta)
 			if not _afuera(arana):
 				_pasar("ronda", SUBIO)
-		"a_la_borla":
-			_ir_a_la_borla(delta, arana)
 		"descanso":
 			if lejos > 5.5:
 				_volver(VUELVE, delta)
@@ -347,40 +339,10 @@ func _mirar_que_hace(delta: float, arana: Arana) -> void:
 	_trepada += delta
 	if not ataca or _ocupado() or estado not in ["ronda", "descanso", "aguarda"]:
 		return
-	if arena().sobre_el_techito(arana):
-		if _trepada > ESPERA_TECHITO:
-			_borla = _borla_cerca()
-			_pasar("a_la_borla")
-	elif _trepada > ESPERA_TREPADA[mini(_ondas, 2)]:
+	if _trepada > ESPERA_TREPADA[mini(_ondas, 2)]:
 		_trepada = 0.0
 		_ondas += 1
 		_atacar("onda", CARGA_DESDE[mini(_ondas - 1, 2)])
-
-
-func _borla_cerca() -> Vector3:
-	var mejor := Vector3.INF
-	for b: Vector3 in arena().borlas():
-		if not mejor.is_finite() or b.distance_to(global_position) < mejor.distance_to(global_position):
-			mejor = b
-	return mejor
-
-
-## Corre hasta una borla del techito, se da vuelta para afuera y salta a colgarse.
-func _ir_a_la_borla(delta: float, arana: Arana) -> void:
-	if not arena().sobre_el_techito(arana):
-		_pasar("ronda", 0.3)
-		return
-	var frente := (_borla * Vector3(1, 0, 1)).normalized()
-	var meta := _borla * Vector3(1, 0, 1) - frente * DE_LA_BORLA.y - Vector3.UP.cross(frente) * DE_LA_BORLA.x
-	var falta := (meta - global_position) * Vector3(1, 0, 1)
-	var cerca := falta.length() < 0.15
-	var mira := frente if falta.length() < 1.5 else falta.normalized()
-	var gira := angle_difference(rotation.y, atan2(mira.x, mira.z))
-	rotate_y(clampf(gira, -8.0 * delta, 8.0 * delta))
-	if not cerca:
-		correrse(falta.limit_length(CORRE_A_BORLA * delta))
-	if cerca and absf(gira) < 0.1 or _t > 6.0:
-		_atacar("sacude")
 
 
 # ---- atacar
@@ -507,8 +469,8 @@ func _al_golpear(golpe: Golpe) -> void:
 		return
 	var cayendole := not golpe.de_lejos and arana.katana.cayendo() and not arana.pegada
 	if golpe.corta or cayendole:
-		var peleaba := estado == "ataque" or estado == "a_la_borla"
-		if peleaba and (golpe.corta or combate.nombre in ["onda", "sacude"] or not combate.pegando()):
+		var peleaba := estado == "ataque"
+		if peleaba and (golpe.corta or combate.nombre == "onda" or not combate.pegando()):
 			_abrirse(Golpe.CORTA_DURA if golpe.corta else 0.7)
 		retroceder(PASO_CARGADO if golpe.corta else PASO_CAIDA, arana, false)
 

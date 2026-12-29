@@ -1,4 +1,4 @@
-"""El terrario de Kuroyama por dentro: el ring sobre una rodaja de tronco, el techito de palitos de helado, troncos parados,
+"""El terrario de Kuroyama por dentro: el ring sobre una rodaja de tronco, troncos parados,
 ramas, hongos repisa, frutas en gelatina y lo que le puso el chico que lo cuida.
 Uso: python ring.py juego/terrarios/kuroyama [pieza ...]   (sin piezas, las hace todas)
 Mismas herramientas y ejes (Godot, Y arriba) que ../escorpion/modelos.py. Donde va cada pieza: arena_kuroyama.tscn.
@@ -68,48 +68,6 @@ def palito(m, a, b, w=.45, mat='sumo_palito', g=.10, plano=(0, 1, 0)):
     m.sumar(V, [tuple(range(n))[::-1], tuple(range(n, 2*n))]+[(j, (j+1) % n, n+(j+1) % n, n+j) for j in range(n)], mat, [(P[i][0]*.12+k, P[i][1]*.2+k) for i in range(n)][::-1]+[(P[i][0]*.12+k, P[i][1]*.2+k) for i in range(n)]+[(0, 0)]*(4*n))
 
 
-# ---- el techito del ring: palitos de helado, con las cuatro borlas. Cuelga de la tapa
-TX, TZ, ALERO, CUMBRE = 11., 8.6, 14.2, 17.0          # de la cumbre a la tapa la araña pasa caminando: le hacen falta mas de 2,4
-def techito():
-    m = Malla(); f = lambda t: ALERO+.45+(CUMBRE-ALERO-.5)*(1-t)**1.25                         # la caida: para afuera se acuesta
-    for s in (-1, 1):                                                                              # las dos aguas
-        for x in np.linspace(-TX-.2, TX+.2, 20):
-            Q = [np.array([x, f(t), s*(TZ+.9)*t]) for t in (0, .36, .70, 1.)]
-            for i in range(3): palito(m, Q[i]-(Q[i+1]-Q[i])*.06, Q[i+1]+(Q[i+1]-Q[i])*.05, .56, ('sumo_palito', 'sumo_palito_b')[int(rng.random() < .35)], .09, np.cross(Q[i+1]-Q[i], (1, 0, 0))*-s)
-        for x in np.linspace(-TX, TX, 5): m.tubo([(x, f(t)-.22, s*(TZ+.6)*t) for t in (0, .36, .7, 1.)], lambda i, a: .16, 'sumo_palito_osc', 5)
-    m.tubo([(-TX-1.0, CUMBRE+.10, 0), (0, CUMBRE-.02, 0), (TX+1.0, CUMBRE+.10, 0)], lambda i, a: .42, 'sumo_palito_osc', 8, cerrar=(True, True))
-    for x in np.linspace(-8, 8, 5): m.tubo([(x-.55, CUMBRE+.25, 0), (x+.55, CUMBRE+.25, 0)], lambda i, a: .42, 'sumo_palito', 8, cerrar=(True, True))
-    for s in (-1, 1):                                                                              # los costados: tabique y cruz de palitos
-        m.sumar([(s*(TX-.3), ALERO, -TZ), (s*(TX-.3), ALERO, TZ), (s*(TX-.3), CUMBRE-.2, 0)], [(0, 1, 2), (2, 1, 0)], 'sumo_palito_osc')
-        for l in (-1, 1): palito(m, (s*(TX+.45), CUMBRE+.75, -l*.9), (s*(TX+.45), f(1)+.05, l*(TZ+1.)), .50, 'sumo_palito', .10, (1, 0, 0))
-        cuadro_x(m, s*(TX+.0), 'sumo_emblema')
-    for s in (-1, 1):                                                                              # la viga de abajo, y la cortina violeta con el emblema
-        m.caja((-TX, ALERO, s*TZ-.28), (TX, ALERO+.62, s*TZ+.28), 'sumo_palito_osc', bis=.08); m.caja((s*TX-.28, ALERO, -TZ), (s*TX+.28, ALERO+.62, TZ), 'sumo_palito_osc', bis=.08)
-        cortina(m, (-TX+.2, TX-.2), lambda x: (x, s*(TZ+.32))); cortina(m, (-TZ+.2, TZ-.2), lambda x: (s*(TX+.32), x))
-    m.sumar([(-TX, ALERO+.3, -TZ), (TX, ALERO+.3, -TZ), (TX, ALERO+.3, TZ), (-TX, ALERO+.3, TZ)], [(0, 1, 2, 3), (3, 2, 1, 0)], 'sumo_palito_osc')
-    for x in np.linspace(-TX, TX, 7)[1:-1]: m.caja((x-.22, ALERO+.02, -TZ), (x+.22, ALERO+.34, TZ), 'sumo_palito', bis=.05)      # el armazon, visto de abajo
-    for z in (-TZ/3, TZ/3): m.caja((-TX, ALERO-.02, z-.22), (TX, ALERO+.30, z+.22), 'sumo_palito_b', bis=.05)
-    for x in (-7, 7): m.tubo([(x, CUMBRE-.2, 0), (x, TECHO+.3, 0)], lambda i, a: .15, 'sumo_soga', 6)
-    guardar(m, 'techito', [np.array([(sx*(TX+.3), y, sz*(TZ+.3)) for sx in (-1, 1) for sz in (-1, 1) for y in (ALERO, ALERO+.7)]+[(sx*(TX+.3), CUMBRE+.2, z) for sx in (-1, 1) for z in (-.5, .5)])])
-def cuadro_x(m, x, mat):
-    """el emblema en el triangulo del costado"""
-    s = 1 if x > 0 else -1; y = ALERO+1.6; V = [(x, y+1.0*sin(a), 1.0*cos(a)) for a in np.linspace(0, 2*pi, 16, endpoint=False)]; f = tuple(range(16)); m.sumar(V, [f, f[::-1]], mat)
-def cortina(m, L, donde):
-    """la tela que cuelga de la viga, recogida en gajos"""
-    n = 41; t = np.linspace(L[0], L[1], n); alto = [ALERO-.15-.75*abs(sin((q-L[0])/(L[1]-L[0])*pi*4))**.6 for q in t]; V = []
-    for q, y in zip(t, alto): x, z = donde(q); V += [(x, ALERO+.55, z), (x, y, z)]
-    F = [(2*i, 2*i+1, 2*i+3, 2*i+2) for i in range(n-1)]; m.sumar(V, F+[f[::-1] for f in F], 'sumo_cortina')
-BORLAS = {'verde': (1, 1), 'blanca': (-1, -1), 'bordo': (1, -1), 'negra': (-1, 1)}                   # los cuatro espiritus que cuidan el ring
-def borlas():
-    """cuatro borlas gordas, enganchables. El origen de cada una es el nudo de arriba"""
-    for n in BORLAS:
-        m = Malla(); mat = 'sumo_borla_'+n
-        m.tubo([(0, .5, 0), (0, -.55, 0)], lambda i, a: .13, 'sumo_soga', 6); bola(m, (0, -.75, 0), .52, mat, 10, 4)
-        torno(m, [(.60, -1.02), (.66, -1.18), (.60, -1.34)], 'sumo_soga', 12)
-        A = np.arange(20)*2*pi/20; V = []
-        for r, y in ((.50, -1.2), (.86, -1.75), (.95, -2.8), (.90, -3.75)): V += [(r*(1+(.10 if j % 2 else -.06))*cos(a), y-(.16 if j % 2 and y < -3 else 0), r*(1+(.10 if j % 2 else -.06))*sin(a)) for j, a in enumerate(A)]
-        V.append((0, -3.5, 0)); m.sumar(V, [(i*20+j, i*20+(j+1) % 20, (i+1)*20+(j+1) % 20, (i+1)*20+j) for i in range(3) for j in range(20)]+[(60+j, 60+(j+1) % 20, 80) for j in range(20)], mat)
-        guardar(m, 'borla_'+n, [prisma((0, 0), .92, -3.8, -.4, 8, pi/8)])
 
 
 # ---- para trepar
@@ -249,6 +207,6 @@ def afuera():
     A = np.arange(20)*2*pi/20; V = [(32+r*cos(q)+dx, y+h, r*sin(q)) for r, h, dx in ((10, .9, 0), (8.6, 4, 1), (5, 6, 3), (.5, 6.4, 4)) for q in A]; m.sumar(V, [(i*20+j, (i+1)*20+j, (i+1)*20+(j+1) % 20, i*20+(j+1) % 20) for i in range(3) for j in range(20)], 'sumo_red'); guardar(m, 'red')
 
 
-TODAS = [tronco, paja, saleros, techito, borlas, rincon_izquierda, rincon_derecha, rincon_frente, tronco_pared, ramas, tronquito, gelatinas, pared_fondo, pared_frente, pared_izquierda, pared_derecha, tapa, banderas, suelo, afuera]
+TODAS = [tronco, paja, saleros, rincon_izquierda, rincon_derecha, rincon_frente, tronco_pared, ramas, tronquito, gelatinas, pared_fondo, pared_frente, pared_izquierda, pared_derecha, tapa, banderas, suelo, afuera]
 for f in TODAS:
     if not PIEZAS or f.__name__ in PIEZAS: f()
