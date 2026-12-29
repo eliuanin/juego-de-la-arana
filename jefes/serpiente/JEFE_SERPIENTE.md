@@ -99,3 +99,8 @@ Los tiempos están arriba de cada archivo, y las tomas de la cámara abajo de to
 ## v2.20: cerca de las paredes
 - Suelta entra hasta x ±36 en el medio de los costados, donde no hay columnas (`ArenaSerpiente.encajar`). Contra el borde resbala en vez de empujar.
 - Ni el cuello ni el coletazo atraviesan el vidrio (`CuerpoSerpiente.vidrio`). Prueba: `probar_pelea_serpiente.gd -- paredes`.
+
+## v2.31: menos lag
+- Huesos y tela (`ModeloKiyohime._dibujar`) van a 60 por segundo; el cuerpo y los golpes siguen a 120. Por paso de física bajó de unos 2,3 ms a 1,8.
+- Para todo el juego: suavizado de bordes MSAA 2x (antes 4x) y sombra del sol de 4096 (antes 8192).
+- Falta medirlo en la PC de DrSaper.

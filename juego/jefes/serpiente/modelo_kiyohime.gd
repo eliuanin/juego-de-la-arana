@@ -304,6 +304,9 @@ func _hacia_donde() -> Vector3:
 
 
 ## Un paso entero: va después de deslizar o enroscar.
+var _sin_dibujar := 0.0
+
+
 func posar(delta: float) -> void:
 	_tiempo += delta
 	if delta > 0.0:
@@ -331,6 +334,14 @@ func posar(delta: float) -> void:
 	cuerpo.capucha = clampf(capucha, 0.0, 1.0)
 	cuerpo.mandibula = ABRE * boca
 	cuerpo.acomodar(delta)
+	# Lo que solo se ve (huesos y tela) va a 60 por segundo, la mitad que la pelea: hacerlo en cada paso trababa el juego.
+	_sin_dibujar += delta
+	if delta <= 0.0 or _sin_dibujar > 0.0165:
+		_dibujar(_sin_dibujar)
+		_sin_dibujar = 0.0
+
+
+func _dibujar(delta: float) -> void:
 	var va := cuerpo.recorrido - _recorrido
 	_recorrido = cuerpo.recorrido
 	var empuja := EMPUJA * clampf(va / maxf(delta, 0.0001) / 5.0, 0.0, 1.0)
