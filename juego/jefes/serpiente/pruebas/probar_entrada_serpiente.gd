@@ -1,5 +1,5 @@
 extends SceneTree
-## La presentación de Kiyohime: entera, salteada en cada toma, y la corta. Siempre queda lista para pelear.
+## La presentación de Kiyohime: entera, sin que Enter la saltee, y la corta. Siempre queda lista para pelear.
 ## godot --headless --path juego --fixed-fps 60 --script res://jefes/serpiente/pruebas/probar_entrada_serpiente.gd
 
 var fallas := 0
@@ -87,17 +87,10 @@ func _probar() -> void:
 	_ver(arana.vida.actual == vida, "no lastima a la araña")
 	_ver(salto < 0.6 and hondo <= 0.0, "la cabeza no pega saltos (%.2f), ni se mete en el piso" % salto)
 	await _lista("entera")
-	for cuando: float in [1.5, 3.5, 6.0, 8.6, 10.0]:
-		await _armar(false)
-		if cuando == 1.5:
-			await _esperar(0.3)
-			await _enter()
-			_ver(ella.estado == "entrada", "apretar enseguida no la saltea")
-			await _esperar(1.1)
-		else:
-			await _esperar(cuando)
-		await _enter()
-		await _lista("salteada a los %.1f" % cuando)
+	await _armar(false)
+	await _esperar(1.5)
+	await _enter()
+	_ver(ella.estado == "entrada", "Enter no la saltea")
 	await _armar(true)
 	_ver(not ella.entrada, "de nuevo: va la corta")
 	await _esperar(3.0)

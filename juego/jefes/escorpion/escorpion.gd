@@ -2504,3 +2504,12 @@ func _gesticular(delta: float) -> void:
 		"quelicero_R": Basis(Vector3.RIGHT, sin(_t_vida * TAU * 3.0 + 1.5) * 0.2),
 		"aguijon": Basis(Vector3.RIGHT, tiembla),
 	}
+
+
+## Lo que se crea recién en medio de la pelea, para prepararlo de entrada (estilo/precarga.gd). Solo se dibuja.
+func precargar(en: Node3D) -> void:
+	var veneno: Node3D = Veneno.lanzar(en, Vector3.UP, Vector3(0, 0, 2), 1.0, 0.0, self, null)
+	veneno._dejar_charco(Vector3.UP, veneno.create_tween())
+	Veneno.fogonazo(en, Vector3.UP, Vector3.FORWARD)
+	en.add_child(Cria.new())
+	en.add_child(ColasLatigo.new())

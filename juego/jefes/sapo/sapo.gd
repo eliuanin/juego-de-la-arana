@@ -1447,3 +1447,17 @@ func _vencido() -> void:
 		adios = MuerteSapo.new()
 		add_child(adios)
 		adios.empezar(self)
+
+
+## Lo que se crea recién en medio de la pelea, para prepararlo de entrada (estilo/precarga.gd). Solo se dibuja.
+func precargar(en: Node3D) -> void:
+	var redonda := OndaRedonda.new()
+	redonda.autor = self
+	en.add_child(redonda)
+	for ambar: bool in [false, true]:
+		var recta := OndaRecta.new()
+		recta.ambar = ambar
+		recta.autor = self
+		en.add_child(recta)
+		Salpicadura.corona(en, Vector3.ZERO, 2.0, 2.0, ambar)
+		Salpicadura.ola(en, Transform3D.IDENTITY, ambar)

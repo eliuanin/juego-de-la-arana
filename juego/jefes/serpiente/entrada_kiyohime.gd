@@ -3,7 +3,7 @@ extends Node
 ## La presentación de Kiyohime, como en su leyenda: la que encuentra algo, lo rodea. A oscuras, con la campana brillando sola
 ## al fondo, pasa por delante de la araña; se prende la lámpara y ya le dio la vuelta entera con el cuerpo. No es a ella a la
 ## que quiere: se va a la campana, se enrosca, y recién ahí se alza y la mira.
-## Son cuatro tomas con cortes, y en cada corte se ahorra camino. Mientras tanto la araña no se maneja. Enter la saltea.
+## Son cuatro tomas con cortes, y en cada corte se ahorra camino. Mientras tanto la araña no se maneja.
 ## Todo en los ejes de Kiyohime, con la campana en el origen. La arranca kiyohime.entrar().
 
 ## Cuánto dura cada toma.
@@ -59,7 +59,6 @@ func empezar(de: Kiyohime, arana: Arana) -> void:
 	_trazar()
 	jefe.modelo.mirar_a = Vector3.INF
 	_empezar_toma(0)
-	Despedida.aviso(self)
 	for capa: Node in [jefe.get_parent().get_node_or_null("Textos"), arana.get_node_or_null("Pantalla")]:
 		if capa is CanvasLayer and capa.visible:
 			capa.hide()
@@ -204,19 +203,6 @@ func _terminar(tarda: float) -> void:
 	_camara.altura = CamaraArana.VISTA_PRESENTADO
 	_camara.dejar_de_filmar(tarda)
 	queue_free()
-
-
-func _unhandled_input(evento: InputEvent) -> void:
-	if (_paso == 0 and _t < Despedida.SALTEA_DESDE) or not evento.is_pressed() or evento.is_echo() or not Despedida.saltea(evento) or is_queued_for_deletion():
-		return
-	get_viewport().set_input_as_handled()
-	if _paso < 3:
-		jefe.modelo.enroscada(Vector2.ZERO)
-	if _una("sisea"):
-		_presentar()
-	_terminar(Despedida.SALTEA)
-	jefe.entrada = null
-	jefe._pasar("vigila", Kiyohime.ESPERA.x)
 
 
 func _una(que: String) -> bool:

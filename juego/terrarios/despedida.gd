@@ -70,7 +70,7 @@ func _avisar() -> void:
 	_aviso = aviso(self)
 
 
-## Abajo en el rincón, chico: con qué se saltea. También lo usa la entrada de un jefe.
+## Abajo en el rincón, chico: con qué se saltea.
 static func aviso(en: Node) -> Label:
 	var capa := CanvasLayer.new()
 	var cartelito := Label.new()

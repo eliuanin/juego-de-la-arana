@@ -866,3 +866,9 @@ func _pasar(a: String, dura: float) -> void:
 	estado = a
 	_t = 0.0
 	_dura = dura
+
+
+## Lo que se crea recién en medio de la pelea, para prepararlo de entrada (estilo/precarga.gd). Solo se dibuja.
+func precargar(en: Node3D) -> void:
+	OndaCalor.largar(en, Vector3.ZERO, 3.0)
+	en.add_child(PiedraKiyohime.new())
