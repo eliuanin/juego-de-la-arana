@@ -143,6 +143,9 @@ ONDA_ABAJO = P(cad=(.34, 0, -.12), lom=(.24, 0, -.08), pec=(.20, 0, -.10), cab=(
 ONDA_HONDA = mas(ONDA_ABAJO, cadp=(0, .7, -2.0), mr=(-2.8, -4.8, 1.9), ml=(-.8, -5.0, 2.6), tie=(1,))
 ONDA = P(cad=(-.18, 0, .14), lom=(-.18, 0, .10), pec=(-.26, 0, .14), cab=(-.42, 0, -.2), jaw=(.6,), cadp=(0, -.6, .55), mr=(-.8, -3.4, 11.4), mrr=(.1, 0, .1), ml=(1.4, -3.6, 11.0), mlr=(0, 0, 0), pl=(.5, 0, 0), pr=(-.5, 0, 0))
 ONDA_FIN = mas(ONDA, mr=(-.6, -.8, 11.2), mrr=(-.7, 0, .1), ml=(1.6, -1.2, 10.8), cadp=(0, -.3, .2))
+# el viento al revés: estira el abanico hacia ella, lo revuelve juntando aire, y se lo trae de un tirón
+def chupa(a, k=1.): return P(cad=(.12, 0, -.10 + .06 * math.sin(a)), lom=(.10, 0, -.08), pec=(.14, .05 * math.cos(a), -.12 + .08 * math.sin(a)), cab=(-.28, 0, .28), cadp=(.15 * math.sin(a), -.9 - .4 * k, -.7), mr=(-1.5 + 1.2 * k * math.sin(a), -8.0, 6.6 + 1.1 * k * math.cos(a)), mrr=(.95 + .25 * k * math.cos(a), 0, .45 * k * math.sin(a)), ml=(2.2, -5.8, 5.8), mlr=(.4, 0, -.5), pr=(-.2, -1.8, 0), pl=(.4, .3, 0))
+CHUPA_TRAE = P(cad=(-.14, 0, -.32), lom=(-.10, 0, -.20), pec=(-.12, 0, -.34), cab=(-.02, 0, .78), jaw=(.5,), cadp=(-.2, 1.2, -1.1), mr=(-5.8, .4, 5.2), mrr=(1.2, 0, -1.5), ml=(1.6, -5.0, 6.4), mlr=(.3, 0, -.6), pr=(-.4, .5, 0), pl=(.4, -.6, 0))
 # agarra el hilo y la trae de un tirón
 AGARRA = P(cad=(.10, 0, -.15), lom=(.08, 0, -.1), pec=(.10, 0, -.2), cab=(-.15, 0, .4), cadp=(0, -.8, -.5), ml=(1.6, -7.2, 6.4), mlr=(.5, 0, -.9), mr=(-5.4, -1.6, 7.0), pl=(0, -1.4, 0))
 TRAE = P(cad=(-.12, 0, .32), lom=(-.10, 0, .22), pec=(-.10, 0, .34), cab=(.0, 0, -.78), jaw=(.3,), cadp=(.2, 1.1, -.9), ml=(4.8, 2.0, 5.6), mlr=(.3, 0, .6), mr=(-4.4, -4.6, 6.8), mrr=(.2, 0, .1))
@@ -192,6 +195,7 @@ G['salida_falsa'] = [(0, G_), (.42, PUNOS), (.66, PUNOS_2), (.92, UN_PIE), (1.14
 G['molinete'] = [(0, G_), (.36, TAJO_ATRAS), (.46, mas(TAJO_ATRAS, tie=(.4,)))] + [(.46 + .74 * i / 18, vuelta(T * llega((i / 18) ** .77, '')), 'l') for i in range(1, 19)] + [ (1.62, mas(CUERNO_ATRAS, rai=(0, 0, T))), (1.78, mas(CUERNO_ATRAS, rai=(0, 0, T), tie=(.5,))), (1.94, mas(CUERNO, rai=(0, 0, T)), 'g'), (2.10, mas(CUERNO_FIN, rai=(0, 0, T)), 'f'), (2.40, mas(CUERNO_FIN, rai=(0, 0, T))), (2.8, P(rai=(0, 0, T)))]
 G['sal'] = [(0, G_), (.30, SAL_MANO), (.44, SAL_MANO), (.66, SAL_ATRAS), (.80, SAL_TIRA, 'g'), (.94, SAL_TIRA), (1.20, SAL_MANO), (1.32, SAL_MANO), (1.54, SAL_ATRAS), (1.68, SAL_TIRA, 'g'), (1.86, SAL_TIRA), (2.1, G_)]
 G['onda'] = [(0, G_), (.40, ONDA_ABAJO), (1.26, ONDA_HONDA), (1.40, ONDA, 'g'), (1.58, ONDA_FIN, 'f'), (1.85, ONDA_FIN), (2.3, G_)]
+G['chupa'] = [(0, G_), (.34, chupa(-1.2, .6))] + serie(lambda a: chupa(a, .6 + .05 * a), -1.2, 2 * T - .4, .34, 1.08, 18)[1:] + [(1.16, mas(chupa(-.4), cadp=(0, -1.6, -.9), tie=(.4,))), (1.32, CHUPA_TRAE, 'g'), (1.52, mas(CHUPA_TRAE, mr=(-5.9, 1.1, 4.7), cadp=(-.3, 1.4, -1.25)), 'f'), (2.0, mas(CHUPA_TRAE, cadp=(-.1, .9, -.9), jaw=(.2,))), (2.45, G_)]
 G['tiron'] = [(0, G_), (.16, AGARRA, 'f'), (.28, AGARRA), (.48, TRAE, 'f'), (.72, PALMA_ATRAS), (.92, PALMA_ATRAS), (1.08, PALMA, 'g'), (1.24, mas(PALMA, ml=(.1, -9.9, 3.3)), 'f'), (1.5, PALMA), (1.9, G_)]
 G['cae'] = [(0, G_), (.20, TROPIEZA, 'f'), (.36, mas(TROPIEZA, ml=(6.0, .4, 9.0), mr=(-6.2, .6, 9.2))), (.62, panza(0), 'g'), (.74, mas(panza(0), raip=(0, -4.2, 4.0)), 'f'), (.88, panza(0), 'g')]
 G['patalea'] = serie(panza, 0, T, 0, .72, 12)

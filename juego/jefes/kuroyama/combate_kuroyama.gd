@@ -40,6 +40,9 @@ const ATURDE_LANZADA := 0.15
 ## El hilo que agarra: cuándo la empieza a traer, cuándo la suelta y a qué distancia.
 const TRAE := Vector2(0.28, 0.50)
 const TRAE_A := 5.2
+## El viento que la chupa de abajo del tronco: en cuánto la trae, y cuánto queda aturdida al caer.
+const CHUPA_TRAE := 0.75
+const CHUPA_ATURDE := 0.15
 
 var jefe: Kuroyama
 var nombre := ""
@@ -55,6 +58,7 @@ var _dio := false
 var _desde := Vector3.ZERO   # de dónde la levanta, o de dónde la trae
 var _a := Vector3.ZERO
 var _falsa := Vector3.ZERO
+var _aspira: VientoChupa
 var _tenida: Arana           # a quién tiene agarrada
 
 
@@ -79,6 +83,9 @@ func empezar(con: String, desde := 0.0) -> void:
 		Sonidos.tocar(jefe, "sapo_grave", 0.0, 0.7)
 	elif con == "onda":
 		Sonidos.tocar(jefe, "sapo_infla", 2.0, 0.7)
+	elif con == "chupa":
+		Sonidos.tocar(jefe, "sapo_infla", 6.0, 0.8)
+		_aspira = VientoChupa.soplar(jefe.get_parent(), jefe, _datos.chupa + CHUPA_TRAE)
 
 
 ## Lo corta por la mitad. Si tenía a la araña, la suelta.
@@ -91,6 +98,8 @@ func cortar() -> void:
 	if is_instance_valid(_tenida) and _tenida.agarrada:
 		_tenida.lanzar(Vector3.ZERO, jefe, false)
 	_tenida = null
+	if is_instance_valid(_aspira):
+		_aspira.queue_free()
 
 
 ## Está por pegar o pegando.
@@ -143,6 +152,8 @@ func pasar(delta: float, arana: Arana) -> bool:
 			_tirar(arana)
 	if nombre == "tiron":
 		_traer(arana)
+	elif nombre == "chupa":
+		_chupar(arana)
 	return t < jefe.modelo.dura(nombre)
 
 
@@ -177,6 +188,9 @@ func _avisar() -> void:
 		if t < cuando and cuando - t < AVISA:
 			brilla = 1.0 - (cuando - t) / AVISA
 			con = "abanico" if nombre == "onda" else "mano_L"
+	if _datos.has("chupa") and t < _datos.chupa and _datos.chupa - t < AVISA:
+		brilla = 1.0 - (_datos.chupa - t) / AVISA
+		con = "abanico"
 	if brilla > 0.0 and roja and _toca("aviso rojo"):
 		Sonidos.tocar(jefe, "chispazo", 10.0, 0.5)
 	var donde := Vector3.ZERO
@@ -369,7 +383,7 @@ func _tirar(arana: Arana) -> void:
 	var medio := arana.global_position + arana.global_basis.y * TiroKuroyama.MEDIO
 	var viento := nombre == "onda"
 	var desde := jefe.modelo.lugar("abanico", Vector3(0, 1.9, 0)) if viento else jefe.modelo.lugar("mano_L")
-	TiroKuroyama.tirar(jefe.get_parent(), desde, medio, golpe, viento)
+	TiroKuroyama.tirar(jefe.get_parent(), desde, medio, golpe, viento, not viento and jefe.afuera(arana))
 	Sonidos.tocar(jefe, "rafaga", 16.0 if viento else 8.0, 0.6 if viento else 1.4)
 	if viento:
 		get_tree().call_group("camara_accion", "sacudir", 0.12)
@@ -391,3 +405,36 @@ func _traer(arana: Arana) -> void:
 	if t >= TRAE.y:
 		_tenida = null
 		arana.bajar(_a)
+
+
+# ---- el viento que la chupa
+
+## Con el tirón del abanico, la que esté abajo del tronco vuela por arriba del borde y cae adelante de él. Con F se planta y no la
+## mueve; un dash justo también la salva.
+func _chupar(arana: Arana) -> void:
+	if t >= _datos.chupa and _toca("chupa"):
+		Sonidos.tocar(jefe, "rafaga", 18.0, 0.55)
+		get_tree().call_group("camara_accion", "sacudir", 0.12)
+		if not jefe.afuera(arana) or arana.agarrada or arana.vida.actual <= 0.0:
+			return
+		var golpe := Golpe.new(_datos.dano, 1.0, jefe)
+		golpe.de_lejos = true
+		golpe.punto = arana.global_position + Vector3.UP
+		golpe.direccion = (arana.global_position - jefe.global_position).normalized()
+		arana.vida.recibir(golpe)
+		Impacto.mostrar(jefe.get_parent(), golpe)
+		if golpe.resultado != Golpe.Resultado.RECIBIDO or arana.vida.actual <= 0.0:
+			return
+		arana.agarrar()
+		_tenida = arana
+		_desde = arana.global_position
+		var a := (jefe.global_position + jefe.global_basis.z * TRAE_A) * Vector3(1, 0, 1)
+		_a = a.limit_length(ArenaKuroyama.RING - 2.0) + Vector3.UP * jefe.global_position.y
+	if not _tenida:
+		return
+	var s := clampf((t - _datos.chupa) / CHUPA_TRAE, 0.0, 1.0)
+	arana.llevar(VientoChupa.camino(_desde, _a, s * s * (1.8 - 0.8 * s)))
+	if s >= 1.0:
+		_tenida = null
+		arana.bajar(_a)
+		arana._aturdida = CHUPA_ATURDE

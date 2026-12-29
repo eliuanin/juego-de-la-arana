@@ -7,7 +7,8 @@ extends CharacterBody3D
 ## combo y combo va volviendo al centro. Si le pega él, la empuja a ella: afuera del ring cae del tronco, pierde un poco de vida,
 ## y él la espera arriba.
 ##
-## Colgada del techo o de una pared no está a salvo: le tira una onda de viento. El ataque en caída lo corre dos pasos y le corta lo que esté haciendo.
+## Colgada del techo o de una pared no está a salvo: le tira una onda de viento. Abajo del
+## tronco tampoco: le tira sal, y con el viento al revés la chupa para adentro del ring. El ataque en caída lo corre dos pasos y le corta lo que esté haciendo.
 ## Cada combo lo lleva combate_kuroyama.gd. El origen está en el piso y mira a +Z.
 
 ## Terminó de presentarse: ver terrarios/pelea.gd.
@@ -54,6 +55,9 @@ const ESPERA_TREPADA := [2.0, 1.0, 0.5]
 const CARGA_DESDE := [0.0, 0.45, 0.65]
 const OLVIDA := 9.0
 const TREPADA_ALTO := 3.0
+## Afuera del ring: cuánto la deja antes de cada cosa que le tira (sal, viento, sal...), y a qué distancia del centro la espera.
+const ESPERA_ABAJO := [2.2, 0.9, 0.7]
+const ESPERA_A := 5.0
 ## Un hilo de frente se lo deja pasar; el segundo, si es antes de esto, lo agarra.
 const HILOS := 2
 const HILO_OLVIDA := 9.0
@@ -84,6 +88,9 @@ var _la_empujo := false          # si ahora cae del ring, fue él
 var _trepada := 0.0
 var _ondas := 0
 var _abajo := INF
+var _fuera := 0.0                # cuánto hace que está afuera, cuánto que volvió, y cuántas le tiró
+var _adentro := INF
+var _tiradas := 0
 var _hilos := 0
 var _ultimo_hilo := INF
 var _enganchada := false
@@ -190,8 +197,8 @@ func _comportarse(delta: float, arana: Arana) -> void:
 				modelo.en_guardia()
 				_pasar("ronda", 0.3)
 		"aguarda":  # la tiró, o se bajó sola: la espera arriba, y vuelve al centro
-			_volver(CAMINA, delta)
-			if not _afuera(arana):
+			_acercarse_al_borde(ella)
+			if not afuera(arana):
 				_pasar("ronda", SUBIO)
 		"descanso":
 			if lejos > 5.5:
@@ -206,7 +213,7 @@ func _comportarse(delta: float, arana: Arana) -> void:
 				if lejos < 5.6:
 					rumbo -= d.normalized() * 0.8
 				_quiere = rumbo.limit_length() * CAMINA * 0.8
-			if _t >= _dura and ataca and arana.vida.actual > 0.0 and not _esta_arriba(arana):
+			if _t >= _dura and ataca and arana.vida.actual > 0.0 and not _esta_arriba(arana) and not afuera(arana):
 				_atacar(_elegir(lejos, absf(rad_to_deg(atan2(to_local(ella).x, to_local(ella).z)))))
 
 
@@ -313,13 +320,39 @@ func _abrirse(cuanto: float) -> void:
 
 # ---- mirar qué hace ella
 
+## Afuera no está a salvo: primero la sal, y si no sube, el viento que la mete de nuevo. Después, cada vez más seguido.
+func _mirar_abajo(delta: float, arana: Arana) -> void:
+	if not afuera(arana) or arana.agarrada:
+		_fuera = 0.0
+		_adentro += delta
+		if _adentro > OLVIDA:
+			_tiradas = 0
+		return
+	_adentro = 0.0
+	_fuera += delta
+	if estado in ["ronda", "descanso"] and (arana.global_position.y < -1.5 or _fuera > 0.8):
+		_pasar("aguarda")
+	if estado != "aguarda" or not ataca or arana.en_aire and not arana.pegada or _fuera < ESPERA_ABAJO[mini(_tiradas, 2)]:
+		return
+	_tiradas += 1
+	_fuera = 0.0
+	_atacar("sal" if _tiradas % 2 == 1 else "chupa")
+
+
+## La espera un poco corrido para su lado.
+func _acercarse_al_borde(ella: Vector3) -> void:
+	var va := (ella * Vector3(1, 0, 1)).normalized() * ESPERA_A - global_position * Vector3(1, 0, 1)
+	if se_mueve and va.length() > 0.5:
+		_quiere = va.normalized() * minf(CAMINA, va.length() * 2.0)
+
+
 ## Está colgada de algo o parada en alto: no la alcanza con las manos.
 func _esta_arriba(arana: Arana) -> bool:
 	return arana.global_position.y > TREPADA_ALTO and (arana.pegada or not arana.en_aire)
 
 
 ## Está abajo del tronco, o trepándolo de vuelta.
-func _afuera(arana: Arana) -> bool:
+func afuera(arana: Arana) -> bool:
 	return not arena().en_el_ring(arana.global_position) and arana.global_position.y < TREPADA_ALTO
 
 
@@ -343,8 +376,7 @@ func _mirar_que_hace(delta: float, arana: Arana) -> void:
 			get_tree().call_group("camara_accion", "sacudir", 0.2)
 		elif not arana.en_aire or arana.pegada:
 			_la_empujo = false
-	if estado in ["ronda", "descanso"] and _afuera(arana) and arana.global_position.y < -1.5:
-		_pasar("aguarda")
+	_mirar_abajo(delta, arana)
 	# un hilo tirado a él, de frente
 	_ultimo_hilo += delta
 	var viene := arana._enganchada and arana._contra == self
@@ -407,7 +439,7 @@ func _atacar(cual: String, desde := 0.0) -> void:
 func _termino(arana: Arana) -> void:
 	var cual := combate.nombre
 	var lejos := ((arana.global_position - global_position) * Vector3(1, 0, 1)).length()
-	var sigue := arana.vida.actual > 0.0 and not _esta_arriba(arana) and not _afuera(arana)
+	var sigue := arana.vida.actual > 0.0 and not _esta_arriba(arana) and not afuera(arana)
 	var de_largo := combate.paso_de_largo()
 	combate.cortar()
 	if cual == "salida" and de_largo and sigue and lejos < 13.0:
@@ -456,6 +488,11 @@ func pisoton(donde: Vector3, llega: float) -> void:
 	crece.tween_property(aro, "scale", Vector3(llega, 4.0, llega), 0.16).set_ease(Tween.EASE_OUT)
 	crece.tween_property(polvo, "albedo_color:a", 0.0, 0.18).set_delay(0.14)
 	crece.chain().tween_callback(aro.queue_free)
+
+
+## Lo que se crea recién en medio de la pelea, para que no trabe la primera vez (estilo/precarga.gd).
+func precargar(en: Node3D) -> void:
+	VientoChupa.soplar(en, null, 1.0)
 
 
 func pisar() -> void:

@@ -1,6 +1,6 @@
 extends SceneTree
 ## La pelea de Kuroyama, fase 1: que los golpes lleguen, el terreno, la caída panza arriba, el levante, el techo y el remate.
-## godot --headless --path juego --fixed-fps 120 --script res://pruebas/probar_kuroyama.gd [-- golpes|terreno|techo|levante|caida|pelea]
+## godot --headless --path juego --fixed-fps 120 --script res://pruebas/probar_kuroyama.gd [-- golpes|terreno|techo|abajo|levante|caida|pelea]
 
 var fallas := 0
 var e: Node3D
@@ -65,7 +65,7 @@ func _defenderse() -> void:
 
 
 func _probar(args: PackedStringArray) -> void:
-	for cual: String in ["golpes", "terreno", "techo", "levante", "caida", "pelea"]:
+	for cual: String in ["golpes", "terreno", "techo", "abajo", "levante", "caida", "pelea"]:
 		if args.is_empty() or cual in args:
 			await call("_" + cual)
 	print("LISTO" if fallas == 0 else "FALLAS: %d" % fallas)
@@ -148,6 +148,39 @@ func _techo() -> void:
 	_ver("también la baja de la pared", arriba and not arana.pegada, "%.1f s" % (t / 120.0))
 
 
+## Se queda afuera del ring: le tira sal y después la chupa para adentro. Con F se planta.
+func _abajo() -> void:
+	for lugar: Vector3 in [Vector3(0, -3.9, 20.5), Vector3(-30, -3.9, 20), Vector3(31, 1.6, 5)]:
+		await _armar(8.0)
+		arana.colocar(lugar)
+		var hizo := []
+		var alto := INF
+		var t := 0
+		while not arena.en_el_ring(arana.global_position) or arana.agarrada:
+			await physics_frame
+			t += 1
+			if k.estado == "ataque" and (hizo.is_empty() or hizo[-1] != k.combate.nombre):
+				hizo.append(k.combate.nombre)
+			var p := arana.global_position
+			if arana.agarrada and absf(Vector2(p.x, p.z).length() - ArenaKuroyama.TRONCO) < 0.6:
+				alto = minf(alto, p.y)
+			if t > 1400:
+				break
+		_ver("de %s la mete en el ring" % lugar, t <= 1400 and hizo == ["sal", "chupa"], "%.1f s, %s, %d golpes, pasa el borde a %.1f" % [t / 120.0, hizo, golpes, alto])
+		await _espera(0.5)
+		_ver("cae parada y puede pelear", not arana.en_aire and not arana.aturdida() and absf(arana.global_position.y) < 0.2, arana.global_position)
+		await _espera(2.5)
+		_ver("y él sigue peleando", k.estado in ["ronda", "ataque"], k.estado)
+	await _armar(8.0)
+	arana.colocar(Vector3(0, -3.9, 24))
+	k._tiradas = 1
+	while not (k.estado == "ataque" and k.combate.nombre == "chupa" and k.combate.t > 1.25):
+		await physics_frame
+	arana.desvio.pedir()
+	await _espera(1.0)
+	_ver("con F no se la lleva", desvios == 1 and arana.global_position.y < -3.0, arana.global_position)
+
+
 func _levante() -> void:
 	await _armar(6.0)
 	arana.vida.inmortal = false
@@ -170,10 +203,10 @@ func _levante() -> void:
 	await _espera(2.0)
 	_ver("cae afuera y pierde vida", arana.global_position.y < -2.0, "%s, le sacó %.0f" % [arana.global_position, antes - arana.vida.actual])
 	await _espera(3.0)
-	_ver("él la espera", k.estado == "aguarda", k.estado)
+	_ver("él la espera o le tira algo", k.estado in ["aguarda", "ataque"], k.estado)
 	arana.colocar(Vector3(0, 0.1, 9))
 	await _espera(1.0)
-	_ver("sigue cuando vuelve", k.estado in ["ronda", "ataque"], k.estado)
+	_ver("sigue cuando vuelve", k.estado in ["ronda", "ataque", "descanso"], k.estado)
 	# el dash para atrás
 	await _armar(6.0)
 	k._atacar("gran_levante")
