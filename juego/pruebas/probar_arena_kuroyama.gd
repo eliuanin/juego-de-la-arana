@@ -75,7 +75,7 @@ func _probar() -> void:
 	arana.controlada = false
 	arana.corriendo = true
 	arena = e.get_node("Terrario")
-	_ver("la arena avisa su tamaño", Terrario.INTERIOR.is_equal_approx(AABB(Vector3(-36, -4, -28), Vector3(72, 24, 56))), Terrario.INTERIOR)
+	_ver("la arena avisa su tamaño", Terrario.INTERIOR.is_equal_approx(AABB(Vector3(-36, -4, -28), Vector3(72, 25.5, 56))), Terrario.INTERIOR)
 
 	var estorba := []
 	for x in range(-15, 16):
@@ -123,6 +123,16 @@ func _probar() -> void:
 		_ver("y ahí se queda", arana.pegada and arana.position.y > 7.0, arana.position)
 	await _engancha(Vector3(0, 0, 6), Vector3(2, 14.2, 2))
 	_ver("se cuelga del techito", arana.pegada and arana.position.y > 11.0, arana.position)
+	# por arriba del techito, pasando la parte más alta, camina como en el piso
+	arana.corriendo = false
+	arana.colocar(Vector3(-6, 0, 11))
+	var en_el_piso := await _camina(Vector3(6, 0, 11), 0.3)
+	for paseo: Array in [[Vector3(3, 0, 6), Vector3(3, 0, -6)], [Vector3(-3, 0, -6), Vector3(-3, 0, 6)], [Vector3(-6, 0, 4), Vector3(6, 0, -4)], [Vector3(-6, 0, 0), Vector3(6, 0, 0)]]:
+		await _cae(paseo[0] + Vector3.UP * 18.2)
+		var arriba := arana.position.y
+		var tarda := await _camina(paseo[1], 0.3)
+		var largo: float = paseo[0].distance_to(paseo[1]) / 12.0
+		_ver("camina por arriba del techito de %s a %s" % paseo, arriba > 14.0 and arana.position.y > 14.0 and tarda < en_el_piso * largo * 1.25, [en_el_piso, tarda, arriba, arana.position])
 	# tirada del ring, en el aire, vuelve con una borla
 	await _engancha(Vector3(21, -4, 0), Vector3(10.6, 12.0, 8.2))
 	_ver("desde afuera también llega a una borla", arana.pegada, arana.position)

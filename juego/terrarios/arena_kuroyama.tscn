@@ -71,7 +71,7 @@ ambient_light_energy = 0.42
 script = ExtResource("arena")
 altas = Array[StringName]([&"Techito", &"BorlaVerde", &"BorlaBlanca", &"BorlaBordo", &"BorlaNegra", &"RamaLarga", &"RamaAlta"])
 macizas = Array[StringName]([&"RinconIzquierda", &"RinconDerecha", &"RinconFrente", &"TroncoPared"])
-interior = AABB(-36, -4, -28, 72, 24, 56)
+interior = AABB(-36, -4, -28, 72, 25.5, 56)
 
 [node name="Modelo" type="Node3D" parent="."]
 
@@ -83,51 +83,51 @@ size = Vector3(74, 1, 58)
 material = SubResource("tierra")
 
 [node name="ParedFondo" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, -28.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8.75, -28.5)
 layers = 0
 cast_shadow = 0
 use_collision = true
 collision_layer = 1
-size = Vector3(74, 24, 1)
+size = Vector3(74, 25.5, 1)
 
 [node name="Vista" parent="Modelo/ParedFondo" instance=ExtResource("pared_fondo")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -12, 0.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -12.75, 0.5)
 
 [node name="ParedFrente" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 28.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8.75, 28.5)
 layers = 0
 cast_shadow = 0
 use_collision = true
 collision_layer = 1
-size = Vector3(74, 24, 1)
+size = Vector3(74, 25.5, 1)
 
 [node name="Vista" parent="Modelo/ParedFrente" instance=ExtResource("pared_frente")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -12, -0.5)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -12.75, -0.5)
 
 [node name="ParedIzquierda" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36.5, 8, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36.5, 8.75, 0)
 layers = 0
 cast_shadow = 0
 use_collision = true
 collision_layer = 1
-size = Vector3(1, 24, 56)
+size = Vector3(1, 25.5, 56)
 
 [node name="Vista" parent="Modelo/ParedIzquierda" instance=ExtResource("pared_izquierda")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.5, -12, 0)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.5, -12.75, 0)
 
 [node name="ParedDerecha" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36.5, 8, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36.5, 8.75, 0)
 layers = 0
 cast_shadow = 0
 use_collision = true
 collision_layer = 1
-size = Vector3(1, 24, 56)
+size = Vector3(1, 25.5, 56)
 
 [node name="Vista" parent="Modelo/ParedDerecha" instance=ExtResource("pared_derecha")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -0.5, -12, 0)
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -0.5, -12.75, 0)
 
 [node name="Tapa" type="CSGBox3D" parent="Modelo"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 20.25, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 21.75, 0)
 layers = 0
 cast_shadow = 0
 use_collision = true
