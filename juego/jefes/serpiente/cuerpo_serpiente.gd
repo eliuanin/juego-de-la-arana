@@ -553,6 +553,10 @@ func _levantar(delta: float) -> void:
 			vertebras[i].origin.y += cuanto
 	for i in AIRE:
 		vertebras[i].origin.y = maxf(vertebras[i].origin.y, radios[i])
+		if suelta:  # al correrse de sí misma, el cuello tampoco se pasa del vidrio
+			var sobra := maxf(1.8 - radios[i], 0.0)
+			vertebras[i].origin.x = clampf(vertebras[i].origin.x, vidrio.position.x - sobra, vidrio.end.x + sobra)
+			vertebras[i].origin.z = clampf(vertebras[i].origin.z, vidrio.position.y - sobra, vidrio.end.y + sobra)
 	for i in AIRE + 1:
 		_vara[i].y = cabeza.origin.y if i == 0 else vertebras[i - 1].origin.y
 	# lo que quedó torcido contra la cabeza se reparte antes de llegar al moño, que queda derecho. Sigue contando pasada la

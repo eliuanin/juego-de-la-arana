@@ -182,7 +182,7 @@ func _turnos() -> void:
 	_ver("  de costado sale", arana.remate.probar())
 	for i in 420:
 		await physics_frame
-	_ver("  y le saca un montón", antes - ella.vida.actual > 150.0, antes - ella.vida.actual)
+	_ver("  y le saca lo del remate", is_equal_approx(antes - ella.vida.actual, ella.vida.maxima * RemateArana.PARTE), antes - ella.vida.actual)
 	# pelea sola: que elija según el lugar
 	for caso: Array in [[Vector3(0, 0, 14), "desprecio"], [Vector3(12, 0, 2), "bicho"], [Vector3(0, 0, 7), "tesoro"], [Vector3(0, 0, 27), "fuera"]]:
 		await _armar(caso[0])
