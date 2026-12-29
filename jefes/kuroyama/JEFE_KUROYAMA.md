@@ -2,11 +2,11 @@
 
 El escarabajo, sexto en modelarse. Un escarabajo rinoceronte japonés luchador de sumo: enorme, tranquilo y noble. Pedido por DrSaper: que sea un sumo, con el abanico del árbitro y el cordón, y azul. El resto del aspecto lo propuso Claude en el boceto que le gustó.
 
-Por ahora es solo el modelo: no pelea. Tiene estatua y portal en la cueva, que lleva a `juego/jefes/kuroyama/ver_kuroyama.tscn`, en su ring (1, el pisotón; 2, le pone o le saca el delantal). Al programar la pelea, el portal pasa a apuntar a ella y se le suman `jefe` y `rota` (`estatua_kuroyama_rota.glb`, ya hecha).
+Pelea en su primera fase desde la v2.35: `juego/terrarios/pelea_kuroyama.tscn`, por su portal de la cueva. Para mirar solo el modelo, `ver_kuroyama.tscn` con F6 (1, el pisotón; 2, le pone o le saca el delantal). Falta: fase 2 con las alas, el final, la entrada con delantal, la muerte, el premio y conectar la estatua rota (`jefe` y `rota` en el portal).
 
 ## Archivos
 - `kuroyama.blend`: para Blender. Tiene el borde de tinta, luz y cámara. El delantal viene escondido: mostrarlo y esconder `flecos` para verlo de gala.
-- `kuroyama.glb`: el mismo que `juego/jefes/kuroyama/kuroyama.glb`. 207 mil triángulos (casi el doble que los otros jefes; todavía no se midió en la pelea), 80 huesos, dos texturas y las animaciones `reposo` (6 s, en bucle) y `pisoton` (3,3 s).
+- `kuroyama.glb`: el mismo que `juego/jefes/kuroyama/kuroyama.glb`. 207 mil triángulos (casi el doble que los otros jefes; huesos y tela se calculan a 60 por segundo), 80 huesos, dos texturas y las animaciones: `reposo`, `pisoton` y las de la pelea.
 - `fuentes/`: `python3 armar_kuroyama.py CARPETA` rehace todo en unos 20 segundos (`pip install bpy numpy scipy scikit-image opencv-python-headless`). Las formas están en `piezas_kuroyama.py`, los colores en `pintura_kuroyama.py` y los movimientos en `movimientos_kuroyama.py`. Usa `formas.py` de la mantis. Después hay que copiar el `.glb` al juego.
 - `fuentes/capturar_kuroyama.gd`: fotos con el estilo del juego.
 
@@ -26,11 +26,19 @@ En Blender mira hacia -Y; en Godot, hacia +Z. El origen está en el piso. Mide u
 
 En las animaciones los pies quedan clavados y las manos del medio siguen a las rodillas (`clave`, en `movimientos_kuroyama.py`).
 
+## La pelea (fase 1)
+
+- `kuroyama.gd`: qué hace y cuándo, el terreno, las caídas, qué contesta si ella está trepada. Los números están arriba de todo.
+- `combate_kuroyama.gd`: cada combo por dentro. `ataques_kuroyama.gd`: momentos, daños, alcances y cuándo elige cada uno. `tiro_kuroyama.gd`: la sal y la onda de viento.
+- `fuentes/golpes_kuroyama.py`: los movimientos, como listas de poses con su segundo. Si se mueve el momento de un golpe, moverlo también en `ataques_kuroyama.gd`.
+- Los golpes no miden el arma: cada uno llega hasta una distancia y un ángulo, así nunca pasan sin tocar.
+- Prueba: `res://pruebas/probar_kuroyama.gd` (`-- golpes`, `terreno`, `techo`, `levante`, `caida`, `pelea`, por separado y a la vez).
+
 ## El ring
 `juego/terrarios/arena_kuroyama.tscn`, con `juego/terrarios/kuroyama/`. Las piezas salen de `terrario/fuentes/kuroyama`: `python3 pintura.py juego/terrarios/kuroyama` y `python3 ring.py juego/terrarios/kuroyama [pieza ...]`.
 - De verdad es la pecera de un escarabajo de pelea, en una galería de verano: la armó el chico que lo cuida, con palitos de helado y tapitas de gaseosa. En la planilla del vidrio hay quince círculos blancos, sus quince victorias.
 - La arcilla está en y = 0 y el fondo de la pecera en y = -4 (`PISO`). `RING` (15) es hasta la paja, y `TRONCO` (18,5) hasta el filo. `hasta_la_paja()` y `en_el_ring()` son para la pelea. La paja no tiene choque.
-- La araña se cuelga del techito y de las cuatro borlas, y si cae del ring vuelve trepando el tronco. Para trepar: dos ramas, tres rincones de troncos y hongos repisa.
+- No hay techito sobre el ring: se sacó en la v2.36 porque molestaba. La araña se cuelga de la tapa, y si cae del ring vuelve trepando el tronco. Para trepar: dos ramas, tres rincones de troncos y hongos repisa.
 - El tronco lleva el dato `grande`: se aclara solo cuando de verdad tapa a la araña.
 - Fotos: `juego/pruebas/capturar_arena_kuroyama.gd`. Prueba: `juego/pruebas/probar_arena_kuroyama.gd`.
 

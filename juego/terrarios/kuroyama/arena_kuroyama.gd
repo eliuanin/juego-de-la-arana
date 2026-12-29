@@ -1,8 +1,7 @@
 class_name ArenaKuroyama
 extends Arena
-## El ring de Kuroyama: una rodaja de tronco con arcilla y borde de paja, y el techito colgado con sus cuatro borlas. De verdad
-## es la pecera de un escarabajo de pelea, armada por el chico que lo cuida: el techito es de palitos de helado, la sal va en una
-## tapita de gaseosa, y en la planilla del vidrio están sus quince peleas, todas ganadas.
+## El ring de Kuroyama: una rodaja de tronco con arcilla y borde de paja. De verdad es la pecera de un
+## escarabajo de pelea, armada por el chico que lo cuida: la sal va en una tapita de gaseosa, y en la planilla del vidrio están sus quince peleas, todas ganadas.
 ## Las piezas salen de terrario/fuentes/kuroyama. La arcilla está en y = 0, así él siempre pisa a esa altura; el fondo de la
 ## pecera, en PISO: ahí cae la araña si la sacan, y sube trepando el tronco o por los escalones de adelante.
 
@@ -10,9 +9,6 @@ const PISO := -4.0
 ## El ring es redondo, con el centro en el origen: hasta dónde llega la arcilla (ahí empieza la paja) y hasta dónde el tronco.
 const RING := 15.0
 const TRONCO := 18.5
-## Lo más bajo del techito, sin contar las borlas, y hasta dónde bajan ellas.
-const ALERO := 14.2
-const PUNTA_BORLAS := 10.4
 
 
 func _ready() -> void:

@@ -1,6 +1,6 @@
 extends Node3D
-## Para mirar a Kuroyama en su ring: se entra por su portal de la cueva, o con F6. 1: el pisotón de sumo. 2: le pone o le saca el delantal de la entrada.
-## Todavía no pelea y la araña lo atraviesa: es solo el modelo.
+## Para mirar a Kuroyama en su ring: con F6 (el portal de la cueva lleva a la pelea). 1: el pisotón de sumo. 2: le pone o le saca el delantal de la entrada.
+## No pelea y la araña lo atraviesa: es solo el modelo. La pelea es terrarios/pelea_kuroyama.tscn.
 
 @onready var kuroyama: ModeloKuroyama = $Kuroyama
 

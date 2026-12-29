@@ -1,5 +1,5 @@
 extends SceneTree
-## Fotos del ring de Kuroyama: de adelante, de costado, desde el piso, el techito, las paredes y desde afuera.
+## Fotos del ring de Kuroyama: de adelante, de costado, desde el piso, las paredes y desde afuera.
 ## godot --path juego --resolution 1920x1080 --fixed-fps 30 --script res://pruebas/capturar_arena_kuroyama.gd -- CARPETA [vista ...]
 
 ## nombre, la araña, la cámara, a dónde mira y el ángulo
@@ -8,7 +8,6 @@ const VISTAS := [
 	["2_izquierda", Vector3(-6, 0, 3), Vector3(14, 8, 14), Vector3(-22, 4, -8), 60.0],
 	["3_derecha", Vector3(6, 0, 3), Vector3(-14, 8, 14), Vector3(24, 4, -6), 60.0],
 	["4_abajo", Vector3(-24, -4, 14), Vector3(-30, 2, 25), Vector3(-6, 3, 0), 60.0],
-	["5_techito", Vector3(2, 0, 8), Vector3(8, 2, 20), Vector3(-1, 13, 0), 60.0],
 	["6_puerta", Vector3(0, 0, -8), Vector3(-6, 9, -24), Vector3(4, 0, 14), 60.0],
 	["7_desde_afuera", Vector3(0, 0, 10), Vector3(60, 36, 85), Vector3(0, 4, -6), 42.0],
 	["8_arriba", Vector3(0, 0, 10), Vector3(0, 58, 34), Vector3(0, 0, 0), 60.0],

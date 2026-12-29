@@ -106,7 +106,7 @@ rota = ExtResource("serpiente_rota")
 
 [node name="Kuroyama" type="Node3D" parent="Terrario/Portales"]
 script = ExtResource("portal")
-destino = "res://jefes/kuroyama/ver_kuroyama.tscn"
+destino = "res://terrarios/pelea_kuroyama.tscn"
 texto = "Kuroyama"
 color = Color(0.2, 0.42, 1, 1)
 estatua = ExtResource("kuroyama")
