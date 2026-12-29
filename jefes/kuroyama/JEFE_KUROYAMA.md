@@ -31,6 +31,9 @@ En las animaciones los pies quedan clavados y las manos del medio siguen a las r
 - `kuroyama.gd`: qué hace y cuándo, el terreno, las caídas, qué contesta si ella está trepada. Los números están arriba de todo.
 - `combate_kuroyama.gd`: cada combo por dentro. `ataques_kuroyama.gd`: momentos, daños, alcances y cuándo elige cada uno. `tiro_kuroyama.gd`: la sal y la onda de viento.
 - `fuentes/golpes_kuroyama.py`: los movimientos, como listas de poses con su segundo. Si se mueve el momento de un golpe, moverlo también en `ataques_kuroyama.gd`.
+- Entre pose y pose no se frena (`pista`, en `golpes_kuroyama.py`): pasa con velocidad, sigue de largo después de pegar y las manos van en arco. Lo que toca el piso sí para en seco. Todo va a 60 cuadros por segundo, también en `kuroyama.glb.import`.
+- Codos y rodillas doblan siempre para el mismo lado y nunca saltan (`ik`, en `movimientos_kuroyama.py`).
+- Camina con tres vueltas que empiezan con el mismo pie: `camina`, `costado` y `pivota` (gira en el lugar). Si cambia el largo del paso, cambiar `ANDA` en `modelo_kuroyama.gd` o los pies patinan.
 - Los golpes no miden el arma: cada uno llega hasta una distancia y un ángulo, así nunca pasan sin tocar.
 - Prueba: `res://pruebas/probar_kuroyama.gd` (`-- golpes`, `terreno`, `techo`, `levante`, `caida`, `pelea`, por separado y a la vez).
 

@@ -1,11 +1,14 @@
 """Los movimientos de pelea de Kuroyama. Cada uno es una lista de poses con su momento, en segundos: (cuándo, pose, cómo llega).
 Una pose dice solo lo que se aparta de la guardia. Las manos y los pies van por lugar, en las medidas del boceto (1 = 0,70 en el juego):
 mira a -Y, su izquierda es +X. El momento en que pega cada golpe está en juego/jefes/kuroyama/ataques_kuroyama.gd: si se mueve acá, se mueve allá.
-Cómo llega: '' suave, 'g' acelera y pega, 'f' sale rápido y frena, 'l' parejo, 'r' se pasa y vuelve."""
+Cómo llega: '' suave, 'g' acelera y pega, 'f' sale rápido y frena, 'l' parejo, 'r' se pasa y vuelve.
+Entre pose y pose no se frena: cada canal pasa por la suya con velocidad y sigue de largo (pista). Las manos van en arco alrededor del
+cuerpo, la cadera arranca antes que el pecho y la mano que no pega llega después. Solo lo que toca el piso para en seco."""
 import math
+from bisect import bisect_right
 from mathutils import Vector, Quaternion
 import piezas_kuroyama as Z
-E = Z.ESCALA; FPS = 30
+E = Z.ESCALA; FPS = 60
 def eul(x=0., y=0., z=0.): return Quaternion((0, 0, 1), z) @ Quaternion((0, 1, 0), y) @ Quaternion((1, 0, 0), x)
 
 ML, MR = (4.55, -4.10, 7.30), (-5.35, -2.45, 7.95)
@@ -22,17 +25,67 @@ def llega(k, m):
     if m == 'r': return 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2
     return k * k * (3 - 2 * k)
 
-def valor(L, c, t):
+DUROS = ('rai', 'raip', 'pl', 'pr', 'plr', 'prr', 'med')                     # pies y caídas: llegan y paran, si no se hunden en el piso
+MANOS = ('ml', 'mr', 'nl', 'nr')
+SIGUE = .19                                                                 # cuánto se pasa de largo después de un golpe, en partes de lo que recorrió
+def en_arco(p): return (math.atan2(p[0], -p[1]), math.hypot(p[0], p[1]), p[2])
+def de_arco(p): return (math.sin(p[0]) * p[1], -math.cos(p[0]) * p[1], p[2])
+def duro(L, c, t):
     a = L[0]
-    if t <= a[0]: return Vector(a[1].get(c, GUARDIA[c])) if len(GUARDIA[c]) == 3 else a[1].get(c, GUARDIA[c])[0]
+    if t <= a[0]: return a[1].get(c, GUARDIA[c])
     for a, b in zip(L, L[1:]):
         if t <= b[0]: break
     else: a = b = L[-1]
-    x, y = a[1].get(c, GUARDIA[c]), b[1].get(c, GUARDIA[c]); k = llega((t - a[0]) / max(b[0] - a[0], 1e-6), b[2] if len(b) > 2 else '')
-    r = [u + (v - u) * k for u, v in zip(x, y)]
-    if c in ('pl', 'pr') and a is not b:                                    # el pie que cambia de lugar se levanta
-        r[2] += .75 * math.sin(math.pi * min(max((t - a[0]) / (b[0] - a[0]), 0), 1)) * min(math.hypot(y[0] - x[0], y[1] - x[1]) / 2, 1)
-    return Vector(r) if len(r) == 3 else r[0]
+    x, y = a[1].get(c, GUARDIA[c]), b[1].get(c, GUARDIA[c]); u = min(max((t - a[0]) / max(b[0] - a[0], 1e-6), 0), 1); m = b[2] if len(b) > 2 else ''
+    pasa = c in ('pl', 'pr') and a is not b and max(x[2], y[2]) < .01        # el pie que cambia de lugar se levanta, y apoya un poco antes que el golpe
+    if pasa: u = min(u / .82, 1); m = '' if m in ('g', 'f') else m
+    k = llega(u, m); q = [i + (j - i) * k for i, j in zip(x, y)]
+    if pasa: q[2] += .75 * math.sin(math.pi * u) * min(math.hypot(y[0] - x[0], y[1] - x[1]) / 2, 1)
+    return tuple(q)
+
+def pista(L, c, bucle):
+    """los momentos, valores y velocidades (al llegar y al salir) de un canal"""
+    K = [[k[0], tuple(k[1].get(c, GUARDIA[c])), k[2] if len(k) > 2 else ''] for k in L]
+    if c[:2] in ('ml', 'mr'):                                                 # la mano que no pega llega un poco después
+        otra = {'l': 'r', 'r': 'l'}[c[1]]
+        for i in range(1, len(K) - 1):
+            if K[i][2] != 'g': continue
+            va = lambda m: math.dist(L[i][1].get('m' + m, GUARDIA['m' + m]), L[i - 1][1].get('m' + m, GUARDIA['m' + m]))
+            if va(c[1]) < va(otra) * .8:
+                K[i][0] += min(.06, (K[i + 1][0] - K[i][0]) * .4); K[i - 1][0] += min(.04, (K[i][0] - K[i - 1][0]) * .3) if i > 1 else 0
+    if c in MANOS: K = [[t, en_arco(x), m] for t, x, m in K]
+    n = len(K); X = [k[1] for k in K]
+    for i in range(2, n - 1):                                                 # aguantar no es congelarse: sigue un poquito para donde venía
+        if X[i] == X[i - 1] and X[i] != X[i - 2] and K[i][2] != 'l': K[i][1] = tuple(a + .08 * (a - b) for a, b in zip(X[i], X[i - 2]))
+    d = len(K[0][1]); H = [K[i + 1][0] - K[i][0] or 1e-6 for i in range(n - 1)]; D = [[(K[i + 1][1][e] - K[i][1][e]) / H[i] for e in range(d)] for i in range(n - 1)]
+    ent, sal = [[0.] * d for _ in K], [[0.] * d for _ in K]
+    for i in range(n):
+        for e in range(d):
+            if i in (0, n - 1):
+                if bucle: v = (D[0][e] * H[-1] + D[-1][e] * H[0]) / (H[0] + H[-1])
+                else: v = 1.6 * D[0][e] if i == 0 and K[1][2] == 'f' else 0.
+                ent[i][e] = sal[i][e] = v; continue
+            a, b, h, g, m = D[i - 1][e], D[i][e], H[i - 1], H[i], K[i][2]; medio = (a * g + b * h) / (h + g)
+            if m in 'gr' and m:
+                ent[i][e] = (2.2 if m == 'g' else 1.) * a; tope = SIGUE * 6.75 * abs(a) * h / g; sal[i][e] = max(-tope, min(tope, ent[i][e] * .7))
+            else:
+                if m == 'l' and K[i + 1][2] == 'l': v = medio
+                elif a * b <= 0: v = .25 * medio
+                else: v = max(-3 * min(abs(a), abs(b)), min(3 * min(abs(a), abs(b)), medio))
+                ent[i][e] = sal[i][e] = v
+    return [k[0] for k in K], [k[1] for k in K], ent, sal
+
+PISTAS = {}
+def valor(nombre, c, t):
+    L = G[nombre]; bucle = nombre in EN_BUCLE
+    if bucle: t %= L[-1][0]
+    if c in DUROS and not (c == 'rai' and nombre == 'molinete'): x = duro(L, c, t)
+    else:
+        if (nombre, c) not in PISTAS: PISTAS[nombre, c] = pista(L, c, bucle)
+        T_, X, ent, sal = PISTAS[nombre, c]; i = min(max(bisect_right(T_, t) - 1, 0), len(T_) - 2); h = T_[i + 1] - T_[i]; k = min(max((t - T_[i]) / max(h, 1e-6), 0), 1); q = k * k; w = q * k
+        x = tuple((2 * w - 3 * q + 1) * a + (w - 2 * q + k) * h * u + (3 * q - 2 * w) * b + (w - q) * h * v for a, b, u, v in zip(X[i], X[i + 1], sal[i], ent[i + 1]))
+        if c in MANOS: x = de_arco(x); x = (x[0], x[1], max(x[2], .9))
+    return Vector(x) if len(x) == 3 else x[0]
 
 
 # ---------- poses ----------
@@ -106,9 +159,21 @@ TAMBALEA_2 = mas(TAMBALEA, cad=(.36, -.14, -.1), pec=(.28, -.05, 0), cab=(.18, -
 VENIA = P(cad=(.45, 0, 0), lom=(.28, 0, 0), pec=(.22, 0, 0), cab=(.25, 0, 0), cadp=(0, .9, -.4), ml=(3.0, -3.6, 3.6), mlr=(1.2, 0, -.4), mr=(-2.6, -5.0, 5.0), mrr=(.4, 0, .8))
 
 T = 2 * math.pi
-def paseo(a):
-    z, c = math.sin(a), math.cos(a)
-    return P(cad=(.10, .13 * c, .07 * z), lom=(.03, -.05 * c, 0), pec=(.03, -.06 * c, -.09 * z), cab=(-.12, -.04 * c, .04 * z), cadp=(.55 * c, -.2, -.55 + .16 * abs(z)), ml=(4.7, -4.0 + .35 * z, 6.9 + .2 * c), mr=(-5.35, -2.6 - .35 * z, 7.7 - .2 * c), mrr=(.05 * z, .05 * c, 0), pl=(.15, -1.45 * z, max(0, -c) * .95), plr=(-.25 * max(0, -c), 0, 0), pr=(-.15, 1.45 * z, max(0, c) * .95), prr=(-.25 * max(0, c), 0, 0))
+APOYA = .60                                                                 # qué parte de la vuelta está cada pie en el piso: ahí va parejo, así no patina
+def pie(u, largo, alto):
+    """cuánto adelantado (de largo a -largo) y cuánto levantado está un pie en ese momento de la vuelta"""
+    u %= 1
+    if u < APOYA: return largo * (1 - 2 * u / APOYA), 0.
+    k = (u - APOYA) / (1 - APOYA); v = -2 * largo / APOYA * (1 - APOYA); q, w = k * k, k ** 3
+    return (2 * w - 3 * q + 1) * -largo + (w - 2 * q + k) * v + (3 * q - 2 * w) * largo + (w - q) * v, alto * math.sin(math.pi * k) ** 1.3
+def paseo(a, largo=1.25, lado=0., alto=.95):
+    """camina para adelante; con lado, para su izquierda; con largo 0, en el lugar. Se hamaca de un pie al otro con todo el peso"""
+    u = a / T; fl, zl = pie(u, max(largo, abs(lado)), alto); fr, zr = pie(u + .5, max(largo, abs(lado)), alto); w = a - (APOYA / 2) * T    # con w = 0, el izquierdo está en la mitad del apoyo
+    c, z, hondo = math.cos(w), math.sin(w), .5 - .5 * math.cos(2 * w - .5); ad = 1. if largo else 0.; f = lambda x, h: (lado and x or -.0, 0 if lado else -x * ad, h)
+    lev = lambda h: h / alto
+    return P(cad=(.10 * ad + .04, .13 * c, -.09 * z * ad), lom=(.03, -.05 * math.cos(w - .35), .03 * z * ad), pec=(.03 + .03 * hondo, -.07 * math.cos(w - .5), .12 * math.sin(w - .4) * ad), cab=(-.12 + .03 * hondo, -.05 * math.cos(w - .8), -.05 * math.sin(w - .6) * ad),
+             cadp=(.62 * c + (.25 if lado else 0), -.2 * ad, -.62 + .20 * hondo), ml=(4.7 + .2 * math.cos(w - .9), -4.0 - .45 * math.sin(w - .5) * ad, 6.9 + .28 * math.cos(2 * w - 1.6)), mr=(-5.35 + .2 * math.cos(w - .9), -2.6 + .45 * math.sin(w - .5) * ad, 7.7 + .28 * math.cos(2 * w - 1.9)), mlr=(.10 * math.cos(2 * w - 2.2), 0, 0), mrr=(.12 * math.cos(2 * w - 2.4), .08 * math.cos(w - 1.1), 0),
+             pl=(f(fl, 0)[0] + .15, f(fl, 0)[1], zl), plr=((.30 * lev(zl) * ad), -.16 * lev(zl), 0), pr=(f(fr, 0)[0] - .15, f(fr, 0)[1], zr), prr=((.30 * lev(zr) * ad), .16 * lev(zr), 0))
 def serie(f, a, b, t0, t1, n): return [(t0 + (t1 - t0) * i / n, f(a + (b - a) * i / n), 'l') for i in range(n + 1)]
 
 G = {}                                                                      # nombre: la lista de poses
@@ -117,14 +182,14 @@ G['gran_levante'] = [(0, G_), (.42, PALMA_ATRAS), (.60, PALMA, 'g'), (.74, mas(P
 G['alza'] = [(0, LEV), (.30, ARRIBA, 'r'), (.72, mas(ARRIBA, cad=(-.2, 0, 0), cadp=(0, .1, .2), tie=(.5,))), (.90, TIRA, 'g'), (1.15, mas(TIRA, ml=(1.6, -8.0, 5.6), mr=(-1.8, -8.0, 5.6)), 'f'), (1.6, G_)]
 LL = [(0, G_), (.36, PALMA_ATRAS)]
 for i in range(4):
-    a, b = (PALMA, ABAN) if i % 2 == 0 else (ABAN, PALMA); t0 = .52 + .38 * i; at = ABAN_ATRAS if i % 2 == 0 else PALMA_ATRAS; LL += [(t0, a, 'g'), (t0 + .07, a), (t0 + .24, {c: tuple(.65 * u + .35 * v for u, v in zip(at.get(c, GUARDIA[c]), a.get(c, GUARDIA[c]))) for c in {*at, *a}})]
+    a, b = (PALMA, ABAN) if i % 2 == 0 else (ABAN, PALMA); t0 = .52 + .38 * i; at = ABAN_ATRAS if i % 2 == 0 else PALMA_ATRAS; LL += [(t0, a, 'g'), (t0 + .22, {c: tuple(.65 * u + .35 * v for u, v in zip(at.get(c, GUARDIA[c]), a.get(c, GUARDIA[c]))) for c in {*at, *a}})]
 G['lluvia'] = LL[:-1] + [(2.05, ABRE), (2.20, APLAUSO, 'g'), (2.42, APLAUSO), (2.85, JUNTA), (3.02, mas(JUNTA, cadp=(0, 1.6, -1.3), tie=(.6,))), (3.18, EMPUJON, 'g'), (3.36, EMPUJON), (3.55, EMPUJON), (4.0, G_)]
 G['tiembla'] = [(0, G_), (.30, mas(alza('R', .3))), (.75, alza('R')), (.95, alza('R', 1.04)), (1.10, pisa('R'), 'g'), (1.36, pisa('R')), (1.60, alza('L', .3)), (2.05, alza('L')), (2.55, alza('L', 1.05)), (2.70, pisa('L'), 'g'), (2.92, pisa('L')), (3.15, PALMA_ATRAS), (3.32, PALMA, 'g'), (3.50, mas(PALMA, ml=(.1, -9.9, 3.3)), 'f'), (3.75, PALMA), (4.15, G_)]
 G['danza'] = [(0, G_), (.22, gira(-1.8, True))] + serie(lambda a: gira(a, True), -1.8, T - 1.8, .22, .82, 12)[1:] + [(1.02, gira(T - .9))] + serie(lambda a: gira(a, False, .25 * (a - T) / T), T - .9, 3 * T + 1.2, 1.02, 2.40, 24)[1:] + [(2.78, CAVA_ATRAS), (2.92, CAVA_ATRAS), (3.08, CAVA, 'g'), (3.26, CAVA_FIN, 'f'), (3.42, CAVA_FIN), (3.90, alza('R')), (4.12, alza('R', 1.04)), (4.26, pisa('R'), 'g'), (4.62, pisa('R')), (5.0, G_)]
 G['salida'] = [(0, G_), (.42, PUNOS), (.90, PUNOS_2), (.98, corre(.6), 'g')] + serie(corre, .6, .6 + 3 * T, .98, 1.94, 24)[1:] + [(2.10, FRENA, 'f'), (2.40, FRENA), (2.70, G_)]
 G['media_vuelta'] = [(0, FRENA), (.34, TAJO_ATRAS), (.46, TAJO_ATRAS), (.62, TAJO, 'g'), (.82, TAJO_FIN, 'f'), (1.10, TAJO_FIN), (1.5, G_)]
 G['salida_falsa'] = [(0, G_), (.42, PUNOS), (.66, PUNOS_2), (.92, UN_PIE), (1.14, SALTITO, 'f'), (1.34, PALMA_ATRAS), (1.46, PALMA_ATRAS), (1.62, PALMA, 'g'), (1.80, mas(PALMA, ml=(.1, -9.9, 3.3)), 'f'), (2.05, PALMA), (2.45, G_)]
-G['molinete'] = [(0, G_), (.36, TAJO_ATRAS), (.46, mas(TAJO_ATRAS, tie=(.4,)))] + [(.46 + .52 * i / 12, vuelta(T * (i / 12) ** 1.4), 'l') for i in range(1, 13)] + [(1.20, mas(vuelta(T), rai=(0, 0, T + .25)), 'f'), (1.62, mas(CUERNO_ATRAS, rai=(0, 0, T))), (1.78, mas(CUERNO_ATRAS, rai=(0, 0, T), tie=(.5,))), (1.94, mas(CUERNO, rai=(0, 0, T)), 'g'), (2.10, mas(CUERNO_FIN, rai=(0, 0, T)), 'f'), (2.40, mas(CUERNO_FIN, rai=(0, 0, T))), (2.8, P(rai=(0, 0, T)))]
+G['molinete'] = [(0, G_), (.36, TAJO_ATRAS), (.46, mas(TAJO_ATRAS, tie=(.4,)))] + [(.46 + .74 * i / 18, vuelta(T * llega((i / 18) ** .77, '')), 'l') for i in range(1, 19)] + [ (1.62, mas(CUERNO_ATRAS, rai=(0, 0, T))), (1.78, mas(CUERNO_ATRAS, rai=(0, 0, T), tie=(.5,))), (1.94, mas(CUERNO, rai=(0, 0, T)), 'g'), (2.10, mas(CUERNO_FIN, rai=(0, 0, T)), 'f'), (2.40, mas(CUERNO_FIN, rai=(0, 0, T))), (2.8, P(rai=(0, 0, T)))]
 G['sal'] = [(0, G_), (.30, SAL_MANO), (.44, SAL_MANO), (.66, SAL_ATRAS), (.80, SAL_TIRA, 'g'), (.94, SAL_TIRA), (1.20, SAL_MANO), (1.32, SAL_MANO), (1.54, SAL_ATRAS), (1.68, SAL_TIRA, 'g'), (1.86, SAL_TIRA), (2.1, G_)]
 G['onda'] = [(0, G_), (.40, ONDA_ABAJO), (1.26, ONDA_HONDA), (1.40, ONDA, 'g'), (1.58, ONDA_FIN, 'f'), (1.85, ONDA_FIN), (2.3, G_)]
 G['tiron'] = [(0, G_), (.16, AGARRA, 'f'), (.28, AGARRA), (.48, TRAE, 'f'), (.72, PALMA_ATRAS), (.92, PALMA_ATRAS), (1.08, PALMA, 'g'), (1.24, mas(PALMA, ml=(.1, -9.9, 3.3)), 'f'), (1.5, PALMA), (1.9, G_)]
@@ -135,28 +200,50 @@ G['vencido'] = [(0, panza(0))] + serie(lambda a: panza(a, 1 - .16 * a), 0, T, 0,
 G['tambalea'] = [(0, G_), (.22, TAMBALEA, 'f'), (.75, TAMBALEA_2), (1.25, TAMBALEA), (1.75, G_)]
 G['venia'] = [(0, G_), (.45, VENIA), (.80, VENIA), (1.2, G_)]
 G['presenta'] = [(0, G_), (.60, VENIA), (1.15, VENIA), (1.75, G_), (2.0, alza('R', .3)), (2.65, alza('R')), (3.05, alza('R', 1.04)), (3.20, pisa('R'), 'g'), (3.6, pisa('R')), (4.1, G_)]
-G['camina'] = serie(paseo, 0, T, 0, .90, 18)
-EN_BUCLE = ('camina', 'patalea')
+G['camina'] = serie(paseo, 0, T, 0, 1.0, 40)                                 # las tres vueltas duran lo mismo y empiezan con el mismo pie: se pasa de una a otra sin saltar
+G['costado'] = serie(lambda a: paseo(a, 0., .85, .7), 0, T, 0, 1.0, 40)       # para su izquierda; al revés, para la derecha
+G['pivota'] = serie(lambda a: paseo(a, 0., 0., .7), 0, T, 0, 1.0, 40)
+G['frena'] = [(0, corre(.6 + 3 * T))] + [(t - 1.94, *k) for t, *k in G['salida'] if t > 1.95]
+EN_BUCLE = ('camina', 'costado', 'pivota', 'patalea')
+
+
+def resorte(meta, n, bucle, fuerza=150., freno=8.5):
+    """lo blando: persigue la meta (una tupla por momento), se pasa y vuelve. Devuelve un valor por cuadro"""
+    x, v, sale = None, None, []; vueltas = 4 if bucle else 1; dt = 1 / FPS / 4
+    for g in range(vueltas):
+        sale = []
+        for f in range(n + 1):
+            m = meta(f / FPS)
+            if x is None: x, v = [0.] * len(m), [0.] * len(m)
+            sale.append(tuple(x))
+            if f < n:
+                for _ in range(4):
+                    for e in range(len(m)): v[e] += ((m[e] - x[e]) * fuerza - v[e] * freno) * dt; x[e] += v[e] * dt
+    return sale
 
 
 def armar(accion, telas, CAB):
+    lim = lambda x, m: m * math.tanh(x / m)
     for nombre, L in G.items():
-        fin = L[-1][0]; bucle = nombre in EN_BUCLE; n = round(fin * FPS); V_ = lambda c, t: valor(L, c, t % fin if bucle else t)
-        def como(f, L=L, V_=V_):
-            t = f / FPS; ade = .035                                          # la cadera arranca antes y la cabeza llega después
-            v = lambda c, d=0.: V_(c, t + d)
-            tie = v('tie') * .035; tm = Vector((math.sin(t * 71), math.sin(t * 83 + 1), math.sin(t * 77 + 2))) * tie
-            q = dict(raiz=eul(*v('rai')), cadera=eul(*(v('cad', ade) + tm * .6)), lomo=eul(*v('lom', ade * .6)), pecho=eul(*(v('pec') + tm)), cabeza=eul(*(v('cab', -.02) - tm)), mandibula=eul(v('jaw')))
-            # lo blando va atrás: cuánto se movió el cuerpo en el último instante
-            def cuerpo(d): p = v('cadp', d) + (v('pec', d) + v('lom', d) + v('cad', d)).yxz * Vector((1, -1, 0)) * 3 + v('raip', d); return p
-            ve = (cuerpo(0) - cuerpo(-.10)) / .10; gz = (v('pec') + v('cad') - v('pec', -.1) - v('cad', -.1)).z / .1
-            lim = lambda x, m: max(-m, min(m, x)); ax, ay, vz = lim(ve.y * .035, .55), lim(-ve.x * .035 + gz * .05, .5), lim(ve.z * .05, .5)
-            mf = v('mr') - v('mr', -.08)
+        fin = L[-1][0]; bucle = nombre in EN_BUCLE; n = round(fin * FPS); v = lambda c, t, N=nombre: valor(N, c, t)
+        def cuerpo(t): return v('cadp', t) + (v('pec', t) + v('lom', t) + v('cad', t)).yxz * Vector((1, -1, 0)) * 3 + v('raip', t)
+        def tira(t):                                                         # para dónde tira lo que cuelga: contra lo que se mueve el cuerpo, y la mano del abanico
+            d = .035; ve = (cuerpo(t + d) - cuerpo(t - d)) / (2 * d); gz = (v('pec', t + d) + v('cad', t + d) - v('pec', t - d) - v('cad', t - d)).z / (2 * d); mf = (v('mr', t + d) - v('mr', t - d)) / (2 * d)
+            return lim(ve.y * .035, .55), lim(-ve.x * .035 + gz * .05, .5), lim(ve.z * .05, .5), lim(mf.y * .013, .9), lim(-mf.x * .013, .9), lim(-ve.y * .02, .3), lim(-ve.z * .04, .35)
+        suelto = resorte(tira, n, bucle); tardio = resorte(tira, n, bucle, 80., 6.)
+        def como(f, v=v, suelto=suelto, tardio=tardio, fin=fin, bucle=bucle):
+            t = f / FPS; vive = 1. if bucle else min(1, t / .3, max(0, fin - t) / .3)
+            tie = v('tie', t) * .035; tm = Vector((math.sin(t * 71), math.sin(t * 83 + 1), math.sin(t * 77 + 2))) * tie
+            re = 0. if bucle else .018 * vive * math.sin(t * 4.2)             # respira también en medio de los golpes
+            # la cadera arranca, después el lomo y el pecho, y la cabeza y las muñecas llegan al final
+            q = dict(raiz=eul(*v('rai', t)), cadera=eul(*(v('cad', t + .055) + tm * .6)), lomo=eul(*v('lom', t + .035)), pecho=eul(*(v('pec', t + .015) + tm + Vector((-re, 0, 0)))), cabeza=eul(*(v('cab', t - .03) - tm + Vector((re, 0, 0)))), mandibula=eul(v('jaw', t)))
+            ax, ay, vz, mx, my, py, pz = suelto[f]; bx, by, bz, nx, ny, _, _ = tardio[f]
             for l, d in (('L', 1), ('R', -1)):
-                q[f'bigote1_{l}'] = eul(0, vz * d * .6, -ay * .5 + ax * .25 * d); q[f'bigote2_{l}'] = eul(0, vz * d * .9 + .05 * math.sin(t * 5 + d), -ay * .7); q[f'antena_{l}'] = eul(-ax * .8 - vz, -ay * .8, 0); q[f'elitro_{l}'] = eul(.03 * abs(vz), 0, (.02 + .16 * abs(vz)) * d)
-                q[f'garra1_{l}'] = eul(.12 * math.sin(t * 6 + d))
-            telas(q, ax, ay, t * 7, .7); q['borla1'] = eul(lim(mf.y * .16, .9) + .1 * math.sin(t * 7), lim(-mf.x * .16, .9)); q['borla2'] = eul(lim(mf.y * .22, 1.1), lim(-mf.x * .22, 1.1))
-            mu = dict(raiz=v('raip') * E, cadera=v('cadp', ade) * E, panza=Vector((0, lim(-ve.y * .02, .3), lim(-ve.z * .04, .35))) * E, pecho=Vector((0, 0, lim(-ve.z * .015, .12))) * E)
-            pies = {l: (v('p' + l.lower()) * E, eul(*v(f'p{l.lower()}r'))) for l in 'LR'}; manos = {l: (v('m' + l.lower()) * E, eul(*v(f'm{l.lower()}r'))) for l in 'LR'}; med = v('med')
-            return q, mu, pies, manos, {l: (med, v('n' + l.lower()) * E, eul(*v(f'n{l.lower()}r'))) for l in 'LR'}
-        accion(nombre, n, como, 1)
+                q[f'bigote1_{l}'] = eul(0, vz * d * .6, -ay * .5 + ax * .25 * d); q[f'bigote2_{l}'] = eul(0, bz * d * .9 + .05 * math.sin(t * 2 * math.pi + d), -by * .7); q[f'antena_{l}'] = eul(-bx * .8 - bz, -by * .8, 0); q[f'elitro_{l}'] = eul(.03 * abs(vz), 0, (.02 + .16 * abs(vz)) * d)
+                q[f'garra1_{l}'] = eul(.12 * math.sin(t * 2 * math.pi + d))
+            telas(q, ax, ay, t * 2 * math.pi, .7); q['borla1'] = eul(mx + .1 * math.sin(t * 2 * math.pi), my); q['borla2'] = eul(nx * 1.3, ny * 1.3)
+            mu = dict(raiz=v('raip', t) * E, cadera=v('cadp', t + .045) * E, panza=Vector((0, py, pz)) * E, pecho=Vector((0, 0, pz * .35)) * E)
+            pies = {l: (v('p' + l.lower(), t) * E, eul(*v(f'p{l.lower()}r', t))) for l in 'LR'}
+            manos = {l: ((v('m' + l.lower(), t) + Vector((0, 0, re * 5))) * E, eul(*v(f'm{l.lower()}r', t - .015))) for l in 'LR'}; med = v('med', t)
+            return q, mu, pies, manos, {l: (med, v('n' + l.lower(), t - .04) * E, eul(*v(f'n{l.lower()}r', t - .05))) for l in 'LR'}
+        accion(nombre, n, como, 1, 1, bucle)
