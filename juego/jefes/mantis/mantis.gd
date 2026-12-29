@@ -806,8 +806,15 @@ func _defender_en_cruce(golpe: Golpe) -> Golpe.Resultado:
 
 func _al_golpear(golpe: Golpe) -> void:
 	modelo.encajar(golpe.fuerza)
+	if golpe.postura > 0.0:
+		_gastar_sin_romper(golpe.postura)
 	if golpe.corta:
 		_cortar_ataque()
+
+
+## El Vendaval la puede correr: con las patas en el piso, y no en medio de un ataque o una esquivada.
+func se_corre() -> bool:
+	return estado in ["ronda", "acecho", "lanzada", "encima", "descanso", "vuelve", "rota"] and vida.actual > 0.0
 
 
 ## Le entró un cargado especial en medio de un ataque, o ya lanzada a hacerlo: lo suelta y queda abierta un momento.

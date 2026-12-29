@@ -22,6 +22,9 @@ const FUEGO_CLARO := Color(1.0, 0.86, 0.50)
 ## Con el obi de Kiyohime: el jade de su tela.
 const JADE := Color(0.12, 0.70, 0.60)
 const JADE_CLARO := Color(0.80, 1.0, 0.92)
+## Con el abanico de Kuroyama: el celeste de su viento.
+const AIRE := Color(0.36, 0.68, 0.96)
+const AIRE_CLARO := Color(0.90, 0.98, 1.0)
 ## Cuánto se ve a través de las medialunas de las hoces: son de fantasma.
 const TRANSLUCIDA := 0.62
 const TIERRA := Color(0.80, 0.42, 0.24)
@@ -94,6 +97,7 @@ func _ready() -> void:
 	katana.carga_farol.connect(_al_envenenar)
 	katana.carga_obi.connect(_al_envenenar)
 	katana.obi_atado.connect(_al_envenenar)
+	katana.carga_viento.connect(_al_envenenar)
 	var capa := CanvasLayer.new()
 	_borde.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_borde.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -112,7 +116,7 @@ func _al_llenar() -> void:
 
 
 func _al_envenenar() -> void:
-	_al_llenar()  # el mismo estallido, ya verde (color agua con el tambor, violeta con las garras, fuego con el farol, jade con el obi)
+	_al_llenar()  # el mismo estallido, ya verde (color agua con el tambor, violeta con las garras, fuego con el farol, jade con el obi, celeste con el abanico)
 	_verde = 1.0
 
 
@@ -169,8 +173,10 @@ func _process(delta: float) -> void:
 		if encendida():
 			_dibujar_piedras(ojo)
 			_dibujar_hilos(ojo)
-		_dibujar_fuego(ojo)
-		if encendida() and carga >= 1.0:
+		var abanico := katana.golpe == KatanaArana.VENDAVAL  # el abanico no se prende fuego: lo rodea el viento (trofeos/abanico.gd)
+		if not abanico:
+			_dibujar_fuego(ojo)
+		if encendida() and carga >= 1.0 and not abanico:
 			_dibujar_rayos(ojo)
 	if _clavo and _desde_corte < COLA_DURA:
 		_dibujar_cola(ojo, 1.0, clampf(_desde_corte / CLAVA, 0.0, 1.0), 1.0 - smoothstep(0.45, 1.0, _desde_corte / COLA_DURA))
@@ -400,11 +406,11 @@ func _pua(desde: Vector3, hacia: Vector3, abajo: Vector3, ojo: Vector3, ancho: f
 
 
 func _oro() -> Color:
-	return DORADO.lerp(AGUA if katana.con_tambor else (VIOLETA if katana.con_garras else (FUEGO if katana.con_farol else (JADE if katana.con_obi else VERDE))), _verde)
+	return DORADO.lerp(AGUA if katana.con_tambor else (VIOLETA if katana.con_garras else (FUEGO if katana.con_farol else (JADE if katana.con_obi else (AIRE if katana.con_abanico else VERDE)))), _verde)
 
 
 func _blanco() -> Color:
-	return BLANCO.lerp(AGUA_CLARA if katana.con_tambor else (VIOLETA_CLARO if katana.con_garras else (FUEGO_CLARO if katana.con_farol else (JADE_CLARO if katana.con_obi else VERDE_CLARO))), _verde)
+	return BLANCO.lerp(AGUA_CLARA if katana.con_tambor else (VIOLETA_CLARO if katana.con_garras else (FUEGO_CLARO if katana.con_farol else (JADE_CLARO if katana.con_obi else (AIRE_CLARO if katana.con_abanico else VERDE_CLARO)))), _verde)
 
 
 # ---- se llenó

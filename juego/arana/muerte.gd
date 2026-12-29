@@ -130,13 +130,14 @@ func revivir() -> void:
 	if is_instance_valid(_prenda):
 		_prenda.queue_free()
 	_prenda = null
-	var tenia := [arana.sombrero != null, arana.tambor != null, arana.garras != null, arana.farol != null, arana.obi != null]
+	var tenia := [arana.sombrero != null, arana.tambor != null, arana.garras != null, arana.farol != null, arana.obi != null, arana.abanico != null]
 	arana._dejar_prenda()
 	arana.llevar_sombrero(tenia[0])
 	arana.llevar_tambor(tenia[1])
 	arana.llevar_garras(tenia[2])
 	arana.llevar_farol(tenia[3])
 	arana.llevar_obi(tenia[4])
+	arana.llevar_abanico(tenia[5])
 	_patas.apoyar()
 
 
@@ -340,7 +341,7 @@ func _cayendo(desde: Transform3D, hasta: Transform3D, x: float, sube: float) -> 
 	return va
 
 
-## El sombrero y el tambor se le caen; las garras, que son fantasmas, se apagan; el farol cae y se apaga; el obi le queda enrollado.
+## El sombrero y el tambor se le caen; las garras, que son fantasmas, se apagan; el farol cae y se apaga; el obi y el cinto le quedan puestos.
 func _aflojar_prenda() -> void:
 	_prenda = null
 	if arana.garras:

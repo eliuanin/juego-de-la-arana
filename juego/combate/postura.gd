@@ -25,6 +25,15 @@ func gastar(cuanto := 1.0) -> bool:
 	return true
 
 
+## Le gasta la postura hasta dejarlo al borde, y ahí se queda. Devuelve si recién ahora llegó.
+func apurar(cuanto: float) -> bool:
+	var tope := _vida.postura() - 1.0
+	var antes := gastada
+	gastada = maxf(minf(gastada + cuanto, tope), gastada)
+	_t = 0.0
+	return antes < tope and gastada >= tope
+
+
 func actualizar(delta: float) -> void:
 	if gastada == 0.0:
 		return

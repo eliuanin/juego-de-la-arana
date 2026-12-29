@@ -43,6 +43,7 @@ static func tirar(en: Node, desde: Vector3, a: Vector3, golpe: Golpe, viento := 
 		t._comba = COMBA
 		t._va = maxf(t._va, t._larga / TARDA)
 	en.add_child(t)
+	t.add_to_group("tiros")
 	t.global_position = desde
 	var arriba := Vector3.UP if absf(t._hacia.y) < 0.95 else Vector3.RIGHT
 	t.look_at(desde + t._hacia, arriba)
@@ -81,6 +82,15 @@ func _physics_process(delta: float) -> void:
 				return
 	if _queda <= 0.0:
 		queue_free()
+
+
+## Se lo lleva el Vendaval de la araña: ya no le pega a nadie.
+func llevarselo(hacia: Vector3) -> void:
+	_golpe = null
+	_hacia = hacia
+	_comba = 0.0
+	_recto = global_position
+	_queda = SIGUE
 
 
 func _armar_sal() -> void:

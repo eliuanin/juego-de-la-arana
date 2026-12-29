@@ -85,9 +85,9 @@ func _al_golpear(golpe: Golpe) -> void:
 		return
 	var d := global_position - (golpe.autor as Node3D).global_position
 	d.y = 0.0
-	_empuje = (d.normalized() if d.length() > 0.05 else -global_basis.z) * REBOTA
-	_mordida = maxf(_mordida, ATONTADA + 0.3)
-	_espera = maxf(_espera, ATONTADA)
+	_empuje = (d.normalized() if d.length() > 0.05 else -global_basis.z) * REBOTA * (1.0 + 1.4 * golpe.empuja)  # el Vendaval las barre lejos
+	_mordida = maxf(_mordida, ATONTADA * (1.0 + golpe.empuja) + 0.3)
+	_espera = maxf(_espera, ATONTADA * (1.0 + golpe.empuja))
 	if _modelo:
 		var t := create_tween()
 		t.tween_property(_modelo, "scale", Vector3(1.35, 0.5, 1.35) * TAMANO, 0.06)

@@ -932,6 +932,8 @@ func _defender(golpe: Golpe) -> Golpe.Resultado:
 
 
 func _al_golpear(golpe: Golpe) -> void:
+	if golpe.postura > 0.0 and vida.actual > 0.0:
+		gastar(golpe.postura)
 	if golpe.corta and vida.actual > 0.0 and estado in ["ataque", "acerca"]:
 		_cortar_ataque.call_deferred()
 		return

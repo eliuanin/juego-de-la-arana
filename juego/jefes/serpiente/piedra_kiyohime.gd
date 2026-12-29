@@ -24,6 +24,7 @@ static func tirar(quien: Kiyohime, de: Vector3, a: Vector3, dura: float, dano: f
 	p._dura = dura
 	quien.get_parent().add_child(p)
 	p.global_position = de
+	p.add_to_group("tiros")
 	return p
 
 
@@ -71,6 +72,12 @@ func _physics_process(delta: float) -> void:
 			_arco = 1.0
 			return
 	_romper()
+
+
+## La baja el Vendaval de la araña.
+func llevarselo(_hacia: Vector3) -> void:
+	if not _vuelve:
+		_romper()
 
 
 func _romper() -> void:
