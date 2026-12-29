@@ -2,7 +2,7 @@
 
 El escarabajo, sexto en modelarse. Un escarabajo rinoceronte japonés luchador de sumo: enorme, tranquilo y noble. Pedido por DrSaper: que sea un sumo, con el abanico del árbitro y el cordón, y azul. El resto del aspecto lo propuso Claude en el boceto que le gustó.
 
-Pelea en su primera fase desde la v2.35: `juego/terrarios/pelea_kuroyama.tscn`, por su portal de la cueva. Para mirar solo el modelo, `ver_kuroyama.tscn` con F6 (1, el pisotón; 2, le pone o le saca el delantal). Falta: fase 2 con las alas, el final, la entrada con delantal, la muerte, el premio y conectar la estatua rota (`jefe` y `rota` en el portal).
+Pelea en su primera fase desde la v2.35: `juego/terrarios/pelea_kuroyama.tscn`, por su portal de la cueva. Para mirar solo el modelo, `ver_kuroyama.tscn` con F6 (1, el pisotón; 2, le pone o le saca el delantal). Falta: fase 2 con las alas, el final, la muerte, el premio y conectar la estatua rota (`jefe` y `rota` en el portal).
 
 ## Archivos
 - `kuroyama.blend`: para Blender. Tiene el borde de tinta, luz y cámara. El delantal viene escondido: mostrarlo y esconder `flecos` para verlo de gala.
@@ -36,6 +36,7 @@ En las animaciones los pies quedan clavados y las manos del medio siguen a las r
 - Camina con tres vueltas que empiezan con el mismo pie: `camina`, `costado` y `pivota` (gira en el lugar). Si cambia el largo del paso, cambiar `ANDA` en `modelo_kuroyama.gd` o los pies patinan.
 - Afuera del ring tampoco está a salvo (`_mirar_abajo`, `ESPERA_ABAJO`): primero la sal, que va por arriba del borde, y después `chupa`, el viento al revés que la mete adelante de él (`viento_chupa.gd`). Con F o un dash no se la lleva.
 - Los golpes no miden el arma: cada uno llega hasta una distancia y un ángulo, así nunca pasan sin tocar.
+- La entrada larga (v2.41, unos 10 s) está en `entrada_kuroyama.gd`: entra caminando de gala, da los dos pisotones, saluda hondo y se arranca el delantal, con cuatro tomas de cámara. El movimiento es `presenta`; si se mueve un momento, mover también `PISA`, `ARRANCA` y `CORTES`. El canal `dela` abre el delantal para adelante, para que no se hunda al agacharse. Al empezar de nuevo va solo la reverencia (`venia`). Prueba: `pruebas/probar_entrada_kuroyama.gd`.
 - Prueba: `res://pruebas/probar_kuroyama.gd` (`-- golpes`, `terreno`, `techo`, `abajo`, `levante`, `caida`, `pelea`, por separado y a la vez).
 
 ## El ring

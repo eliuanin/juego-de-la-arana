@@ -76,6 +76,7 @@ var azar := RandomNumberGenerator.new()
 ## Para qué lado camina en ronda y se corre en la salida falsa.
 var lado := 1.0
 var combate: CombateKuroyama
+var entrada: EntradaKuroyama       # mientras se presenta
 var _t := 0.0
 var _dura := 0.6
 var _ultimo := ""
@@ -116,11 +117,16 @@ func arena() -> ArenaKuroyama:
 	return get_tree().get_first_node_in_group("terrario") as ArenaKuroyama
 
 
-## La pelea arranca con la reverencia y el pisotón; al empezar de nuevo, solo la reverencia.
+## La pelea arranca con su entrada larga (entrada_kuroyama.gd); al empezar de nuevo, solo una reverencia.
 func entrar(otra_vez: bool) -> void:
-	var cual := "venia" if otra_vez else "presenta"
-	modelo.hacer(cual)
-	_pasar("saludo", modelo.dura(cual))
+	if otra_vez:
+		modelo.hacer("venia")
+		_pasar("saludo", modelo.dura("venia"))
+		return
+	_pasar("saludo")
+	entrada = EntradaKuroyama.new()
+	add_child(entrada)
+	entrada.empezar(self, get_tree().get_first_node_in_group("aranas") as Arana)
 
 
 func _physics_process(delta: float) -> void:
@@ -170,9 +176,11 @@ func _comportarse(delta: float, arana: Arana) -> void:
 		_mirarla(delta, ella)
 	match estado:
 		"saludo":
-			if _t >= 3.2 and _t - delta < 3.2 and _dura > 3.5:
-				pisoton(modelo.lugar("pie_R") * Vector3(1, 0, 1) + Vector3.UP * global_position.y, 0.0)
-			if _t >= _dura:
+			if entrada:
+				if not entrada.pasar(delta):
+					entrada = null
+					_pasar("ronda", EntradaKuroyama.ESPERA)
+			elif _t >= _dura:
 				se_presento.emit()
 				_pasar("ronda", 0.4)
 		"cae":
@@ -493,6 +501,7 @@ func pisoton(donde: Vector3, llega: float) -> void:
 ## Lo que se crea recién en medio de la pelea, para que no trabe la primera vez (estilo/precarga.gd).
 func precargar(en: Node3D) -> void:
 	VientoChupa.soplar(en, null, 1.0)
+	EntradaKuroyama.precargar(en, modelo)
 
 
 func pisar() -> void:
