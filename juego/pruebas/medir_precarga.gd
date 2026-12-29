@@ -1,7 +1,7 @@
 extends SceneTree
 ## Hace cada ataque de un jefe y dice cuánto tardó el cuadro más lento y cuántos dibujos hubo que armar en el momento
 ## ("superficie" y "dibujando" tienen que dar cerca de 0 con la precarga). Necesita pantalla (no --headless).
-## godot --path juego --fixed-fps 30 --script res://pruebas/medir_precarga.gd -- [sapo|escorpion|mantis|gekko|serpiente|kuroyama] [sin]
+## godot --path juego --fixed-fps 30 --script res://pruebas/medir_precarga.gd -- [sapo|escorpion|mantis|gekko|serpiente|kuroyama] [sin] [ataque ...]
 
 func _initialize() -> void:
 	_medir()
@@ -47,7 +47,12 @@ func _medir() -> void:
 		precarga.preparar(e, jefe, jefe.scene_file_path)
 	for i in 30:
 		await process_frame
+	var solo := Array(pide.slice(1)).filter(func(p: String) -> bool: return p != "sin")
 	for nombre: String in _ataques(cual, jefe):
+		if cual == "kuroyama" and nombre == "arado":  # desde acá, los de la fase 2
+			jefe.a_la_fase_2()
+		if solo and not nombre in solo:
+			continue
 		arana.colocar(jefe.global_position + jefe.global_basis.z * 8.0)
 		for i in 30:
 			await process_frame

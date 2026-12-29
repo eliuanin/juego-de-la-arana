@@ -2,8 +2,8 @@ extends SceneTree
 ## El modelo entra entero al juego: mallas, huesos, animaciones, el cambio de ropa, y que no se hunda en el piso.
 ## godot --headless --path juego --script res://jefes/kuroyama/pruebas/probar_modelo_kuroyama.gd
 
-const MALLAS := ["cuerpo", "elitros", "vientre", "ojos", "pelos", "faja", "soga", "papeles", "flecos", "delantal", "gunbai"]
-const HUESOS := ["cadera", "panza", "pecho", "cabeza", "elitro_L", "muslo_R", "mano_R", "abanico", "borla2", "pano33", "papel5b"]
+const MALLAS := ["cuerpo", "elitros", "vientre", "ojos", "pelos", "faja", "soga", "papeles", "flecos", "delantal", "gunbai", "alas", "venas", "estela"]
+const HUESOS := ["cadera", "panza", "pecho", "cabeza", "elitro_L", "muslo_R", "mano_R", "abanico", "borla2", "pano33", "papel5b", "ala2_L", "estela1_R", "zumbido"]
 const PISO := -0.12
 
 var fallas := 0
@@ -41,6 +41,15 @@ func _todo() -> void:
 		_ver("%s no se hunde (%.2f)" % [a, bajo], bajo > PISO)
 		if a == "pisoton":
 			_ver("levanta la pierna (%.2f)" % pie, pie > 2.0)
+	for a: String in ["arado", "volteada", "tren1", "ventarron", "peso_muerto", "caza", "revuelo", "todo", "cambio"]:
+		jefe.animador.play(a, 0.0)
+		var bajo := INF
+		var largo := jefe.animador.get_animation(a).length
+		for i in 60:
+			jefe.animador.seek(largo * i / 60.0, true)
+			for n: String in ["pie_L", "pie_R", "garra1_L", "garra1_R", "mano2_L", "mano2_R", "cabeza"]:
+				bajo = minf(bajo, jefe.esqueleto.get_bone_global_pose(jefe.esqueleto.find_bone(n)).origin.y)
+		_ver("%s no se hunde (%.2f)" % [a, bajo], bajo > PISO)
 	print("FALLAS: ", fallas)
 	quit(fallas)
 

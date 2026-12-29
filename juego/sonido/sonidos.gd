@@ -4,7 +4,7 @@ class_name Sonidos
 ## veces seguidas, y le cambia apenas el tono y el volumen. Así un golpe repetido no suena a máquina.
 ## Los .wav los hace generar.py. Para sumar una versión alcanza con dejar el archivo con el número que sigue.
 
-const CARPETAS := ["arana", "combate", "escorpion", "sapo", "juego", "ambiente", "gekko", "serpiente"]
+const CARPETAS := ["arana", "combate", "escorpion", "sapo", "juego", "ambiente", "gekko", "serpiente", "kuroyama"]
 ## La mezcla, en decibeles: cuánto se sube o se baja cada uno. Lo que no está, va en DE_SIEMPRE.
 const DE_SIEMPRE := -5.0
 const NIVEL := {
@@ -20,6 +20,7 @@ const NIVEL := {
 	"sapo_seco": -1.0, "sapo_grave": 0.0, "sapo_piedra": -2.0,
 	"gekko_lengua": -1.0, "gekko_camufla": -7.0,
 	"serpiente_sisea": -6.0, "serpiente_muerde": -2.0, "serpiente_campana": -1.0, "serpiente_escamas": -9.0,
+	"zumbido": -10.0, "aletazo": -2.0,
 	"sapo_rebota": -4.0, "estomago": -6.0, "boton": -8.0, "portal": -7.0, "victoria": -5.0, "derrota": -5.0,
 	"desierto": -11.0, "estanque": -8.0, "casa": -9.0, "rafaga": -13.0, "gota": -13.0, "bambu": -13.0, "madera_cruje": -16.0,
 }

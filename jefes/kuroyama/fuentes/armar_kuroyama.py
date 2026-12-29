@@ -63,6 +63,8 @@ for o in MALLAS: o.data.calc_loop_triangles(); tri += len(o.data.loop_triangles)
 print('TRIÁNGULOS', tri, 'HUESOS', len(ad.bones)); S.frame_set(0)
 bpy.ops.export_scene.gltf(filepath=SAL + '/kuroyama.glb', export_format='GLB', export_animation_mode='ACTIONS', export_image_format='JPEG', export_jpeg_quality=92, export_yup=True)
 
+if os.environ.get('SOLO'): sys.exit()
+
 # ---------- el .blend para mirarlo: tinta, luz, cámara y piso ----------
 tin = bpy.data.materials.new('tinta'); tin.use_nodes = True; tin.use_backface_culling = True; t = tin.node_tree; t.nodes.clear(); e, g, tr, mx, ou = [t.nodes.new('ShaderNode' + x) for x in ('Emission', 'NewGeometry', 'BsdfTransparent', 'MixShader', 'OutputMaterial')]; e.inputs[0].default_value = (.004, .004, .010, 1)
 lp, no, ma = [t.nodes.new('ShaderNode' + x) for x in ('LightPath', 'Math', 'Math')]; no.operation, ma.operation = 'SUBTRACT', 'MAXIMUM'; no.inputs[0].default_value = 1; tin.use_transparent_shadow = True       # la tinta no hace sombra
@@ -70,10 +72,13 @@ t.links.new(lp.outputs['Is Camera Ray'], no.inputs[1]); t.links.new(no.outputs[0
 for o in MALLAS:
     if o.name == 'ojos': continue
     o.data.materials.append(tin); s = o.modifiers.new('tinta', 'SOLIDIFY'); s.thickness = .028; s.offset = 1; s.use_flip_normals = True; s.use_rim = False; s.material_offset = 1
+for n in ('alas', 'venas', 'estela'): bpy.data.objects[n].hide_viewport = bpy.data.objects[n].hide_render = True          # las alas de la fase 2
 bpy.data.objects['delantal'].hide_viewport = bpy.data.objects['delantal'].hide_render = True          # en la entrada: mostrar este y esconder los flecos
 pi = bpy.data.meshes.new('piso'); pi.from_pydata([(-30, -30, 0), (30, -30, 0), (30, 30, 0), (-30, 30, 0)], [], [(0, 1, 2, 3)]); pm = bpy.data.materials.new('piso'); pm.use_nodes = True; pm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.42, .26, .11, 1); pi.materials.append(pm); S.collection.objects.link(bpy.data.objects.new('piso', pi))
 l = bpy.data.lights.new('sol', 'SUN'); l.energy = 3.2; l.angle = .02; lo = bpy.data.objects.new('sol', l); lo.rotation_euler = (.8, 0, -.55); S.collection.objects.link(lo)
 S.world = bpy.data.worlds.new('mundo'); S.world.use_nodes = True; S.world.node_tree.nodes['Background'].inputs[0].default_value = (.10, .13, .22, 1)
 c = bpy.data.cameras.new('camara'); c.lens = 42; co = bpy.data.objects.new('camara', c); co.location = (6, -17, 6.2); co.rotation_euler = (Vector((-.2, 0, 4.7)) - co.location).to_track_quat('-Z', 'Y').to_euler(); S.collection.objects.link(co); S.camera = co
 S.render.engine = 'BLENDER_EEVEE'; S.view_settings.view_transform = 'Standard'; S.render.resolution_x, S.render.resolution_y = 1400, 1400; solo(arm); arm.data.display_type = 'STICK'
+for a in list(bpy.data.actions):                                                # los movimientos de la pelea pesan 35 MB: van solo en el .glb
+    if a.name not in ('reposo', 'pisoton'): bpy.data.actions.remove(a)
 bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=SAL + '/kuroyama.blend', compress=True)
