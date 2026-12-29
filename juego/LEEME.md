@@ -32,6 +32,7 @@ Las láminas de la historia (`intro/`) vienen **apagadas**; se prenden en Opcion
 | Ver el terrario de lejos | C | Select |
 | Empezar de nuevo | Ctrl + Shift + R; con la pelea terminada, Enter | con la pelea terminada, A si te venció y Vista si ganaste |
 | Pausa y ajustes | Esc | Start |
+| Pantalla completa (ponerla o sacarla). El juego abre maximizado; en completa dibuja a la resolución del monitor | F11 | |
 
 El obi de Kiyohime: cuánto dura y cuánto alarga la hoja está en `arana/katana.gd` (`OBI_*`); las marcas, cuánto suman y la descarga, en `combate/marcas_obi.gd`; el dibujo de la tela, en `trofeos/obi.gd`. El moño, la percha y el campanario salen de `../terrario/fuentes/trofeos/serpiente.py`. Prueba: `pruebas/probar_obi.gd`; fotos: `pruebas/capturar_obi.gd`.
 

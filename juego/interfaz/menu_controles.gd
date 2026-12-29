@@ -142,7 +142,7 @@ func _input(evento: InputEvent) -> void:
 			_aviso.text = "No se cambió nada."
 			get_viewport().set_input_as_handled()
 			return
-		if not _de_mando:
+		if not _de_mando and evento.physical_keycode != KEY_F11:  # F11 es de la pantalla completa
 			nuevo = InputEventKey.new()
 			nuevo.physical_keycode = evento.physical_keycode
 	elif evento is InputEventMouseButton and evento.pressed and not _de_mando \
