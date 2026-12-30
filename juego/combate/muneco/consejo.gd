@@ -2,10 +2,13 @@ class_name ConsejoMuneco
 extends CanvasLayer
 ## Lo que dice el muñeco cuando la araña se le acerca: con qué se hace el parry y qué no se puede desviar.
 ## Es un globo sobre su cabeza, del mismo tamaño se mire de cerca o de lejos.
+## Lo dice una sola vez por visita: al volver a entrar al terrario la escena es nueva y lo repite.
 
 ## Desde qué distancia habla, y a cuál se calla (más lejos, para que no parpadee en el borde).
 const HABLA := 6.0
 const CALLA := 7.0
+## Cuántos segundos queda el globo antes de irse solo.
+const DURA := 5.0
 ## De dónde sale el globo: apenas arriba de los mechones de la cabeza.
 const BOCA := Vector3(0, 2.75, 0)
 const APARECE := 0.18
@@ -18,6 +21,8 @@ const ROJO := "ff6a5c"
 const DORADO := "ffe45c"
 
 var hablando := false
+var _dicho := false
+var _queda := 0.0
 var _globo := PanelContainer.new()
 var _texto := RichTextLabel.new()
 var _tecla := ""
@@ -58,7 +63,12 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var arana := get_tree().get_first_node_in_group("aranas") as Arana
 	var lejos := arana.global_position.distance_to(muneco.global_position) if arana else INF
-	hablando = lejos < (CALLA if hablando else HABLA)
+	if not _dicho and lejos < HABLA:
+		_dicho = true
+		_queda = DURA
+	# si se aleja antes de tiempo, también se termina
+	_queda = maxf(_queda - delta, 0.0) if lejos < CALLA else 0.0
+	hablando = _queda > 0.0
 	_globo.modulate.a = move_toward(_globo.modulate.a, 1.0 if hablando else 0.0, delta / APARECE)
 	var camara := get_viewport().get_camera_3d()
 	var boca := muneco.to_global(BOCA)

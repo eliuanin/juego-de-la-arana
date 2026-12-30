@@ -1,5 +1,6 @@
 extends SceneTree
-## El muñeco explica el parry y los ataques rojos cuando la araña se acerca, con la tecla que esté puesta.
+## El muñeco explica el parry y los ataques rojos la primera vez que la araña se acerca, con la tecla que esté
+## puesta, y se calla solo.
 ## godot --headless --path juego --fixed-fps 60 --script res://pruebas/probar_consejo.gd
 
 var fallas := 0
@@ -48,6 +49,28 @@ func _probar() -> void:
 	await _cuadros(2)
 	_comprobar(consejo._texto.get_parsed_text().contains("Con H "), "si se cambia la tecla, dice la nueva")
 	InputMap.load_from_project_settings()
+
+	await _cuadros(int(ConsejoMuneco.DURA * 60))
+	_comprobar(not consejo._globo.visible, "se va solo aunque la araña siga cerca")
+
+	arana.colocar(muneco.global_position + Vector3(9, 0, 0))
+	await _cuadros(60)
+	arana.colocar(muneco.global_position + Vector3(3, 0, 0))
+	await _cuadros(60)
+	_comprobar(not consejo._globo.visible, "al volver a acercarse no repite")
+
+	casa.free()
+	casa = load("res://terrarios/casa.tscn").instantiate()
+	root.add_child(casa)
+	await process_frame
+	arana = casa.get_node("Arana")
+	muneco = casa.get_node("Muneco")
+	consejo = muneco.get_node("Consejo")
+	arana.controlada = false
+	muneco.palo.activo = false
+	arana.colocar(muneco.global_position + Vector3(3, 0, 0))
+	await _cuadros(60)
+	_comprobar(consejo._globo.visible, "al entrar de nuevo al terrario vuelve a hablar")
 
 	arana.colocar(muneco.global_position + Vector3(9, 0, 0))
 	await _cuadros(60)
