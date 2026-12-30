@@ -2,7 +2,7 @@ class_name MenuPausa
 extends CanvasLayer
 ## Pausa: Esc o el botón Menú del mando congelan el juego y muestran Continuar, Opciones, Reiniciar y
 ## Salir, en una hoja de laca con el sello de la araña (el aspecto está en EstiloMenu). Opciones tiene los volúmenes y el modo inmortal, y de ahí
-## se va a Cámara y a Controles (ver Ajustes). En Cámara la hoja se corre a un costado y no oscurece, así se ve el cambio en el momento.
+## se va a Gráficos (ver Graficos), a Cámara y a Controles (ver Ajustes). En Gráficos y en Cámara la hoja se corre a un costado y no oscurece, así se ve el cambio en el momento.
 ## Con el mando se elige con la cruceta o la palanca y A, y los deslizadores se mueven a los costados;
 ## B vuelve atrás y Menú sigue jugando.
 
@@ -39,6 +39,8 @@ var _boton_laminas := Button.new()
 var _desliza_vista: HSlider
 var _centro := CenterContainer.new()
 var _vineta := EstiloMenu.vineta()
+var _graficos := MenuGraficos.new()
+var _boton_graficos := Button.new()
 var _controles := MenuControles.new()
 var _boton_controles := Button.new()
 var _hoja := EstiloMenu.Hoja.new()
@@ -68,6 +70,9 @@ func _ready() -> void:
 	_opciones.hide()
 	_armar_camara()
 	_pagina_camara.hide()
+	_graficos.volver.connect(_ver_graficos.bind(false))
+	pagina.add_child(_graficos)
+	_graficos.hide()
 	_controles.volver.connect(_ver_controles.bind(false))
 	pagina.add_child(_controles)
 	_controles.hide()
@@ -126,13 +131,14 @@ func _armar_opciones() -> void:
 	_espacio(_opciones, 16)
 	var abajo := HBoxContainer.new()
 	abajo.alignment = BoxContainer.ALIGNMENT_CENTER
-	abajo.add_theme_constant_override("separation", 40)
+	abajo.add_theme_constant_override("separation", 30)
 	_opciones.add_child(abajo)
+	_boton(abajo, _boton_graficos, "Gráficos", _ver_graficos.bind(true))
 	_boton(abajo, _boton_camara, "Cámara", _ver_camara.bind(true))
 	_boton(abajo, _boton_controles, "Controles", _ver_controles.bind(true))
 	_boton(abajo, Button.new(), "Volver", _ver_opciones.bind(false))
 	for b: Button in abajo.get_children():
-		b.custom_minimum_size.x = 220
+		b.custom_minimum_size.x = 180
 
 
 ## Para probar el juego: la araña siente los golpes, pero no pierde vida.
@@ -239,16 +245,32 @@ func _armar_camara() -> void:
 func _ver_camara(ver: bool) -> void:
 	_opciones.visible = not ver
 	_pagina_camara.visible = ver
-	_vineta.visible = not ver
-	_fondo.color.a = 0.0 if ver else OSCURO
-	_centro.anchor_left = 1.0 if ver else 0.0
-	_centro.offset_left = -(ANCHO_CAMARA + 150.0) if ver else 0.0
-	_ayuda.autowrap_mode = TextServer.AUTOWRAP_WORD if ver else TextServer.AUTOWRAP_OFF
-	_ayuda.text = AYUDA_CORTA if ver else AYUDA
+	_correr_hoja(ver, ANCHO_CAMARA + 150.0)
 	if ver:
 		_desliza_vista.grab_focus()
 	else:
 		_boton_camara.grab_focus()
+
+
+## Igual que Cámara: a un costado, para ver cómo queda cada cambio.
+func _ver_graficos(ver: bool) -> void:
+	_opciones.visible = not ver
+	_graficos.visible = ver
+	_correr_hoja(ver, 640.0)
+	if ver:
+		_graficos.entrar()
+	else:
+		Graficos.guardar()
+		_boton_graficos.grab_focus()
+
+
+func _correr_hoja(costado: bool, ancho: float) -> void:
+	_vineta.visible = not costado
+	_fondo.color.a = 0.0 if costado else OSCURO
+	_centro.anchor_left = 1.0 if costado else 0.0
+	_centro.offset_left = -ancho if costado else 0.0
+	_ayuda.autowrap_mode = TextServer.AUTOWRAP_WORD if costado else TextServer.AUTOWRAP_OFF
+	_ayuda.text = AYUDA_CORTA if costado else AYUDA
 
 
 func _ver_controles(ver: bool) -> void:
@@ -312,6 +334,8 @@ func _unhandled_input(evento: InputEvent) -> void:
 		if _controles.visible:
 			if not _controles.esperando():
 				_ver_controles(false)
+		elif _graficos.visible:
+			_ver_graficos(false)
 		elif _pagina_camara.visible:
 			_ver_camara(false)
 		elif _opciones.visible:
@@ -336,6 +360,8 @@ func abrir() -> void:
 func cerrar() -> void:
 	if _controles.visible:
 		_ver_controles(false)
+	if _graficos.visible:
+		_ver_graficos(false)
 	if _pagina_camara.visible:
 		_ver_camara(false)
 	if _opciones.visible:

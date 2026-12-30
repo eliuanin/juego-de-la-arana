@@ -24,6 +24,11 @@ var _mundo := Node3D.new()
 var _cuadros := 0
 
 
+## Para que se vuelva a preparar (cambiaron los ajustes gráficos).
+static func olvidar() -> void:
+	_hechas.clear()
+
+
 static func preparar(en: Node, el_jefe: Node3D, nombre: String) -> void:
 	if apagada or _hechas.has(nombre):
 		return
