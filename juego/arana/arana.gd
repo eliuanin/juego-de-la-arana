@@ -8,7 +8,7 @@ extends CharacterBody3D
 ## Bajo la lluvia del sapo (jefes/sapo/lluvia_sapo.gd): camina, corre y trepa a esta parte de su velocidad, y no
 ## puede tirar telarañas (la seda mojada no pega).
 var mojada := false
-const MOJADA := 0.7
+const MOJADA := 0.85
 @export var aceleracion := 40.0
 @export var giro := 11.0
 ## Si es falso, no lee el teclado: la mueve otro código escribiendo en "direccion".

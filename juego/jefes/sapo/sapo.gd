@@ -167,6 +167,11 @@ const ESCUPE_LADOS := [[0.0, 15.0, -15.0, 30.0, -30.0, 45.0, -45.0], [70.0, -70.
 const ESCUPE_SALE := Vector2(11.0, 2.5)
 const ESCUPE_VUELA := 1.0
 const ESCUPE_ESPERA := 0.6
+## En la segunda fase da más respiro antes de saltarle encima, y a veces le erra: cae a esta distancia de ella, más
+## allá de lo que aplasta (pedido de DrSaper).
+const ESCUPE_ESPERA_FURIA := 1.8
+const ERRA_CHANCE := 0.5
+const ERRA_LEJOS := Vector2(9.0, 13.0)
 const PANZA := Vector3(0, -36, 0)   # dónde está el estómago, debajo del terrario
 
 ## Inflarse: tarda en llenarse (ahí todavía se le puede pegar), aguanta y se desinfla.
@@ -213,6 +218,7 @@ var _saludo: Tween
 var ataque := ""           ## vacío = descansando
 var ataque_anterior := ""
 var azar := RandomNumberGenerator.new()
+var erra := ERRA_CHANCE  # cada cuánto le erra el salto en la segunda fase (las pruebas lo fijan)
 var _t := 0.0
 var _descanso := ARRANQUE
 var _hecho := false        # ya largó las ondas, saltó o tiró la lengua
@@ -735,16 +741,36 @@ func _despegar() -> void:
 	_hecho = true
 	_volando = true
 	_desde = global_position
-	var paso := _plano(_meta - _desde).limit_length(SALTO_LEJOS)
-	_meta = _desde + Vector3(paso.x, 0, paso.y)
-	_meta.x = clampf(_meta.x, ZONA_SALTO.position.x, ZONA_SALTO.end.x)
-	_meta.z = clampf(_meta.z, ZONA_SALTO.position.y, ZONA_SALTO.end.y)
+	if enojado and azar.randf() < erra:
+		_meta = _errarle(_meta)
+	_meta = _al_alcance(_meta)
 	_planear_salto()
 	_chocar(false)
 	_sombra.global_position = _cae_en + Vector3.UP * 0.07
 	_sombra.show()
 	modelo.hacer("salto_vuelo", "", 0.05, _ritmo)
 	Sonidos.tocar(self, "sapo_salta")
+
+
+## Hasta donde llega de un salto, sin salirse de la zona donde puede caer.
+func _al_alcance(lugar: Vector3) -> Vector3:
+	var paso := _plano(lugar - _desde).limit_length(SALTO_LEJOS)
+	var cae := _desde + Vector3(paso.x, 0, paso.y)
+	cae.x = clampf(cae.x, ZONA_SALTO.position.x, ZONA_SALTO.end.x)
+	cae.z = clampf(cae.z, ZONA_SALTO.position.y, ZONA_SALTO.end.y)
+	return cae
+
+
+## Un lugar al lado de ella donde, cayendo de verdad, no la aplasta. Si no encuentra ninguno, va derecho.
+func _errarle(ella: Vector3) -> Vector3:
+	var desde_angulo := azar.randf() * TAU
+	var lejos := azar.randf_range(ERRA_LEJOS.x, ERRA_LEJOS.y)
+	for i in 8:
+		var lugar := ella + Vector3.RIGHT.rotated(Vector3.UP, desde_angulo + TAU * i / 8.0) * lejos
+		var cae := _mas_cerca_donde_entra(_al_alcance(lugar))
+		if _plano(cae - ella).length() > SALTO_APLASTA + 1.5:
+			return lugar
+	return ella
 
 
 ## Decide el salto entero antes de despegar, así la sombra marca desde el principio dónde cae de verdad.
@@ -1115,7 +1141,7 @@ func _escupir() -> void:
 	Sonidos.tocar(self, "sapo_escupe")
 	get_tree().call_group("camara_accion", "sacudir", 0.35)
 	modelo.hacer("escupe", modelo.REPOSO, 0.05)
-	_terminar(ESCUPE_ESPERA)
+	_terminar(ESCUPE_ESPERA_FURIA if enojado else ESCUPE_ESPERA)
 	_combo.assign(["salto"])
 	var golpe := Golpe.new(TRAGA_DUELE, 2.0)
 	golpe.punto = to_global(Vector3(0, 3.9, 3.6))

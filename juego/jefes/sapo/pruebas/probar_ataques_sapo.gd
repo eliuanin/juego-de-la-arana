@@ -549,6 +549,24 @@ func _parte_combos() -> void:
 	sapo.vida.actual = 461.0
 	sapo.vida.recibir(Golpe.new(5.0, 1.0, null))
 	await _esperar(3.0)
+	sapo.ataca = false
+	# enojado le erra a veces: donde marca la sombra no la aplasta
+	var encima := 0
+	var errados := 0
+	for i in 40:
+		sapo.global_position = CENTRO
+		arana.colocar(CENTRO + Vector3(0, 0, -12))
+		sapo._meta = arana.global_position
+		sapo._despegar()
+		var a := Vector2(sapo._cae_en.x - arana.global_position.x, sapo._cae_en.z - arana.global_position.z).length()
+		encima += int(a < 1.0)
+		errados += int(a > Sapo.SALTO_APLASTA)
+		sapo._volando = false
+		sapo._chocar(true)
+		sapo._sombra.hide()
+	_ver("enojado, unas veces le salta encima y otras le erra", encima > 10 and errados > 10 and encima + errados == 40, [encima, errados])
+	sapo.global_position = CENTRO
+	sapo.erra = 0.0  # de acá en más, derecho: lo que se prueba es esquivarlo
 	# enojado, el salto y la lengua salen un cuarto más rápido, y se siguen pudiendo esquivar
 	sapo.ataca = false
 	sapo.atacar("salto")
