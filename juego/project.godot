@@ -13,6 +13,8 @@ config_version=5
 config/name="Juego de la araña"
 run/main_scene="res://intro/intro.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
+config/icon="res://interfaz/icono.png"
+config/windows_native_icon="res://interfaz/icono.ico"
 
 [autoload]
 
