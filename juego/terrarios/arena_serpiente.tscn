@@ -1,5 +1,9 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://terrarios/salidas/fondo_luz.gd" id="fondo_luz"]
+[ext_resource type="Script" path="res://terrarios/serpiente/columnas_salida.gd" id="columnas_gd"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/columnas_salida.glb" id="columnas"]
+[ext_resource type="PackedScene" path="res://terrarios/serpiente/tunel_salida.glb" id="tunel"]
 [ext_resource type="Script" path="res://terrarios/serpiente/arena_serpiente.gd" id="arena"]
 [ext_resource type="Script" path="res://terrarios/mantis/marco_tatami.gd" id="marco"]
 [ext_resource type="Shader" path="res://terrarios/mantis/mesa_tatami.gdshader" id="mesa"]
@@ -96,6 +100,24 @@ size = Vector3(86, 18, 1)
 [node name="Vista" parent="Modelo/ParedFondo" instance=ExtResource("pared_fondo")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -9, 0.5)
 
+[node name="Puerta" type="Node3D" parent="Modelo/ParedFondo/Vista" node_paths=PackedStringArray("columnas")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22.517, 0, 0)
+script = ExtResource("columnas_gd")
+columnas = NodePath("../../../ColumnasSalida")
+medio = 3.46
+alto = 6.4
+largo = 7.0
+
+[node name="Tunel" parent="Modelo/ParedFondo/Vista/Puerta" instance=ExtResource("tunel")]
+
+[node name="Fondo" type="MeshInstance3D" parent="Modelo/ParedFondo/Vista/Puerta"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4, -6.95)
+script = ExtResource("fondo_luz")
+medida = Vector2(7.4, 6.4)
+claro = Color(1, 0.604, 0.235, 1)
+oscuro = Color(0.227, 0.0471, 0.0392, 1)
+centro = Vector2(0.5, 0.75)
+
 [node name="ParedFrente" type="CSGBox3D" parent="Modelo"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9, 30.5)
 layers = 0
@@ -167,6 +189,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 
 [node name="Derecha" parent="Modelo/SalientesFondo" instance=ExtResource("fondo_derecha")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+
+[node name="ColumnasSalida" parent="Modelo" instance=ExtResource("columnas")]
 
 [node name="SalientesDerecha" type="Node3D" parent="Modelo"]
 

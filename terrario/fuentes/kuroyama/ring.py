@@ -33,8 +33,39 @@ def tronco():
     r = lambda a, y: TRONCO*(1+.007*sin(a*9)+.010*g(cos(a)*TRONCO, y*.4, sin(a)*TRONCO)+.004*sin(a*23+1))
     ys = [(PISO-.1, 1.02), (PISO+.8, 1.006), (-2.2, 1.), (-.7, 1.), (-.12, .998), (0, .990)]
     m.tubo([(0, y, 0) for y, _ in ys], lambda i, a: r(a, ys[i][0])*ys[i][1], 'sumo_corteza', n, None, (1/9, 9))
+    sacar(m, n, lambda i, j: abs(j+.5-n/4) < HUECO and i < 3)
     B = [(r(a, 0)*.990*cos(a), 0, r(a, 0)*.990*sin(a)) for a in A]; m.sumar(B+[(0, 0, 0)], [(j, n, (j+1) % n) for j in range(n)], 'sumo_ring')
     guardar(m, 'tronco', [prisma((0, 0), TRONCO, PISO-.3, 0, 24)])
+    salida(r)
+HUECO = 3                                             # la salida (corteza_salida.gd): cuantas caras del tronco para cada lado
+def sacar(m, n, cual):
+    """le saca al ultimo tubo las caras (fila i, vuelta j) que diga"""
+    F, UV, M, u = [], [], [], 0
+    for k, (f, q) in enumerate(zip(m.F, m.M)):
+        if not cual(k//n, k % n): F.append(f); UV += m.UV[u:u+len(f)]; M.append(q)
+        u += len(f)
+    m.F, m.UV, m.M = F, UV, M
+def salida(r):
+    """la corteza que se cae al vencerlo, con el origen al pie, y el tunel que hizo adentro un escarabajo. El medio del ring en el origen, la salida para +Z"""
+    n = 96; J = np.arange(-HUECO, HUECO+1); A = pi/2-J*2*pi/n; ys = [(PISO-.02, 1.02), (PISO+.8, 1.006), (-2.2, 1.), (-.7, 1.)]; k = np.random.default_rng(8); g = ruidos(1.1, 4)
+    m = Malla(); w = len(J); P = lambda a, y, f, d: ((r(a, y)*f+d)*cos(a), y, (r(a, y)*f+d)*sin(a)); V = [P(a, y, f, d) for d in (.03, -.42) for y, f in ys for a in A]; q = w*len(ys)
+    fila = [(i*w+j, i*w+j+1, (i+1)*w+j+1, (i+1)*w+j) for i in range(len(ys)-1) for j in range(w-1)]; uv = lambda f: [((V[v][1]-PISO)/9+.1, (v % w)/n*9) for v in f]
+    m.sumar(V, fila, 'sumo_corteza', [t for f in fila for t in uv(f)]); m.sumar(V, [tuple(v+q for v in f)[::-1] for f in fila], 'carne_madera')
+    borde = [*range(w)]+[i*w+w-1 for i in range(1, len(ys))]+[(len(ys)-1)*w+j for j in range(w-2, -1, -1)]+[i*w for i in range(len(ys)-2, 0, -1)]
+    m.sumar(V, [(a, a+q, b+q, b) for a, b in zip(borde, borde[1:]+borde[:1])], 'carne_madera')
+    m.V = [np.asarray(v)-np.array([0, PISO, TRONCO]) for v in m.V]; guardar(m, 'corteza_salida')
+    m = Malla(); W = TRONCO*sin(HUECO*2*pi/n); H = -.7-PISO; zs = np.linspace(TRONCO-.35, TRONCO-6.2, 9); T = np.linspace(0, pi, 15)             # el tunel, mordido
+    c = lambda t, e: np.sign(cos(t))*abs(cos(t))**e; V = []
+    for i, z in enumerate(zs):
+        f = 1.0 if i == 0 else .97-.012*i
+        for t in T: d = 0 if i == 0 else .16*g(cos(t)*3, z*.8, sin(t)*3); V.append((W*f*c(t, .45)*(1-d), PISO+H*f*abs(sin(t))**.45*(1-d), z))
+    F = [(i*15+j, i*15+j+1, (i+1)*15+j+1, (i+1)*15+j) for i in range(8) for j in range(14)]; m.sumar(V, F, 'sumo_palito', [((v//15)*.09, (v % 15)*.13) for f in F for v in f])
+    V = [p for t in T for p in ((W*c(t, .45), PISO+H*abs(sin(t))**.45, TRONCO-.35), ((W+1.2)*c(t, .2), PISO+(H+.6)*abs(sin(t))**.2, (TRONCO**2-((W+1.2)*c(t, .2))**2)**.5-.6))]; m.sumar(V, [(2*j, 2*j+1, 2*j+3, 2*j+2) for j in range(14)], 'carne_madera')      # de la boca redonda al hueco cuadrado
+    for s in (-1, 1):                                                                      # astillas en el borde
+        for y in np.linspace(PISO+.3, -1.0, 6): x = s*W; L = k.uniform(.35, .9); m.sumar([(x+s*.05, y-.2, TRONCO-.15), (x+s*.05, y+.2, TRONCO-.15), (x-s*L, y+k.uniform(-.1, .1), TRONCO-.3)], [(0, 1, 2)], 'carne_madera')
+    for x in np.linspace(-W+.4, W-.4, 9): L = k.uniform(.15, .5); m.sumar([(x-.24, -.66, TRONCO-.12), (x+.24, -.66, TRONCO-.12), (x+k.uniform(-.1, .1), -.7-L, TRONCO-.25)], [(0, 1, 2)], 'carne_madera')
+    for _ in range(46): x, z = k.uniform(-W+.5, W-.5), k.uniform(TRONCO-6, TRONCO+1.5); U = giro_y([(-.28, .05, -.09), (.28, .10, -.09), (.28, .10, .09), (-.28, .05, .09)], k.uniform(0, 6.28))*k.uniform(.7, 1.3)+[x, PISO, z]; m.sumar(U, [(3, 2, 1, 0)], 'sumo_viruta')
+    guardar(m, 'tunel_salida')
 def paja():
     """el borde: veinte fardos medio enterrados, y los cuatro del medio corridos para afuera. Sin choque: se pisa"""
     m = Malla(); n = 20

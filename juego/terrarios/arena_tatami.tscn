@@ -1,5 +1,8 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://terrarios/salidas/fondo_luz.gd" id="fondo_luz"]
+[ext_resource type="Script" path="res://terrarios/salidas/pasillo.gd" id="pasillo"]
+[ext_resource type="Script" path="res://terrarios/mantis/puerta_dojo.gd" id="puerta_dojo"]
 [ext_resource type="Script" path="res://terrarios/mantis/arena_tatami.gd" id="arena"]
 [ext_resource type="Script" path="res://terrarios/mantis/pared_bambu.gd" id="bambu"]
 [ext_resource type="Script" path="res://terrarios/mantis/marco_tatami.gd" id="marco"]
@@ -68,6 +71,21 @@ script = ExtResource("bambu")
 largo = 48.0
 puerta = 14.0
 semilla = 1
+se_abre = true
+
+[node name="Puerta" type="Node3D" parent="Modelo/ParedFondo/Vista"]
+script = ExtResource("puerta_dojo")
+
+[node name="Pasillo" type="Node3D" parent="Modelo/ParedFondo/Vista/Puerta"]
+script = ExtResource("pasillo")
+
+[node name="Fondo" type="MeshInstance3D" parent="Modelo/ParedFondo/Vista/Puerta"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.4, -5.45)
+script = ExtResource("fondo_luz")
+medida = Vector2(7, 8)
+claro = Color(1, 0.914, 0.69, 1)
+oscuro = Color(0.165, 0.102, 0.0863, 1)
+centro = Vector2(0.5, 0.7)
 
 [node name="ParedFrente" type="CSGBox3D" parent="Modelo"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.5, 19.5)
