@@ -7,7 +7,7 @@ extends Arena
 
 ## Como en terrario/fuentes/cueva/cueva.py.
 const RADIO := 22.0
-## A qué distancia del centro va cada círculo.
+## A qué distancia del centro va cada portal.
 const LEJOS := 12.6
 ## Ángulo entre dos portales vecinos mientras sobra lugar, y el que queda libre para la salida (grados).
 const SEPARA := 45.0

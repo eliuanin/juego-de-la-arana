@@ -44,7 +44,7 @@ func _las_rotas() -> void:
 			await physics_frame
 		for p: PortalJefe in cueva.get_node("Terrario/Portales").get_children():
 			if not p.estatua:  # un jefe que todavía no la tiene: el portal anda igual
-				_ver("%s: portal sin estatua" % p.name, p.figura != null and p.circulo.is_inside_tree())
+				_ver("%s: portal sin estatua" % p.name, p.figura != null and p.desafio.is_inside_tree())
 				continue
 			if p.jefe == "":  # un jefe que todavía no pelea: la estatua entera y sin victoria que guardar
 				_ver("%s: entera, con los ojos prendidos, y su portal lleva a una escena" % p.name, ResourceLoader.exists(p.destino) and p.figura.scene_file_path == p.estatua.resource_path and _brilla(p.figura))
@@ -74,7 +74,25 @@ func _las_rotas() -> void:
 	DirAccess.remove_absolute(Progreso.archivo)
 
 
+## El aura la tiene solo el jefe que toca, en orden; ganarle a uno de más adelante no la mueve, y al final no queda ninguna.
+func _el_aura() -> void:
+	for pasos: Array in [[[], "escorpion"], [["gekko"], "escorpion"], [["escorpion"], "sapo"], [["sapo"], "mantis"], [["mantis"], "serpiente"], [["serpiente"], "kuroyama"], [["kuroyama"], ""]]:
+		for jefe: String in pasos[0]:
+			Progreso.vencer(jefe)
+		var cueva: Node3D = load("res://terrarios/cueva.tscn").instantiate()
+		root.add_child(cueva)
+		await process_frame
+		var con := cueva.get_node("Terrario/Portales").get_children().filter(func(p: PortalJefe) -> bool: return p.aura != null).map(func(p: PortalJefe) -> String: return p.jefe)
+		_ver("el aura es de %s" % (pasos[1] if pasos[1] else "nadie"), con == ([pasos[1]] if pasos[1] else []), con)
+		cueva.free()
+	DirAccess.remove_absolute(Progreso.archivo)
+	Progreso.olvidar()
+
+
 func _probar() -> void:
+	DirAccess.remove_absolute(Progreso.archivo)
+	Progreso.olvidar()
+	await _el_aura()
 	await _las_rotas()
 	var cueva: Node3D = load("res://terrarios/cueva.tscn").instantiate()
 	var portales := cueva.get_node("Terrario/Portales")

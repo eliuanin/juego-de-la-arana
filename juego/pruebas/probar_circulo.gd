@@ -1,6 +1,6 @@
 extends SceneTree
-## Va del terrario a la cueva de los portales, de ahí a cada pelea, y vuelve: por las bocas (boca.gd) y caminando hasta
-## cada círculo.
+## Va del terrario a la cueva de los portales, de ahí a cada pelea, y vuelve: por las bocas (boca.gd), desafiando
+## a cada estatua (desafio.gd) y por el círculo de salida.
 ## godot --headless --path juego --script res://pruebas/probar_circulo.gd
 
 var fallas := 0
@@ -91,19 +91,26 @@ func _probar() -> void:
 		for j in i:
 			if portales[i].estatua and portales[j].estatua:
 				_ver("%s y %s no se tocan" % [portales[j].name, portales[i].name], (portales[i].figura as Node3D).global_position.distance_to(portales[j].figura.global_position) > 7.5)
-	var c: Vector3 = (portales[0] as Node3D).global_position
-	await _ir(c + Vector3(3.2, 0, 1.0))
-	await _ir(c + Vector3(0.5, 0, 3.2), 8.0, true)
-	await _esperar(0.4)
-	_ver("al pasar por el borde no entra", current_scene.name == "Cueva", current_scene.name)
+	_ver("en la sala no quedan círculos", current_scene.find_children("*", "Circulo", true, false).is_empty())
+	await _ir(Vector3.ZERO)
+	_ver("lejos de las estatuas la tecla no hace nada", portales.all(func(p: PortalJefe) -> bool: return not p.desafio.usar() and not p.desafio._cartel.visible))
+	await _ir((portales[0] as Node3D).global_position)
+	await _esperar(1.5)
+	_ver("parada adelante no entra sola", current_scene.name == "Cueva" and portales[0].desafio.paso == Desafio.Paso.NADA)
+	_ver("se ve la tecla, solo en la suya", portales.filter(func(p: PortalJefe) -> bool: return p.desafio._cartel.visible) == [portales[0]], portales[0].desafio._cartel.text)
+	_ver("y solo esa se puede desafiar", portales.filter(func(p: PortalJefe) -> bool: return p.desafio.puede(current_scene.get_node("Arana"))) == [portales[0]])
 
 	var tamanos := {"Gekko": Vector3(58, 13, 46), "Sapo": Vector3(96, 16, 64), "Mantis": Vector3(48, 15, 38), "Escorpion": Vector3(52, 18, 42), "Kiyohime": Vector3(84, 18, 60)}
 	for jefe: String in tamanos:
 		if current_scene.name == "Casa":
 			await _a_la_cueva()
 		await _ir((current_scene.get_node("Terrario/Portales/" + jefe) as Node3D).global_position)
-		await _esperar(1.5)
-		_ver("el portal de %s lleva a su pelea" % jefe, current_scene.name == "Pelea" + jefe, current_scene.name)
+		var tecla := InputEventAction.new()
+		tecla.action = "usar"
+		tecla.pressed = true
+		Input.parse_input_event(tecla)
+		await _esperar(5.0)
+		_ver("la estatua de %s lleva a su pelea" % jefe, current_scene.name == "Pelea" + jefe, current_scene.name)
 		if current_scene.name != "Pelea" + jefe:
 			break
 		current_scene.get_node(jefe).ataca = false  # que la deje irse

@@ -16,6 +16,7 @@
 [ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_serpiente.glb" id="serpiente"]
 [ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_serpiente_rota.glb" id="serpiente_rota"]
 [ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_kuroyama.glb" id="kuroyama"]
+[ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_kuroyama_rota.glb" id="kuroyama_rota"]
 [ext_resource type="PackedScene" path="res://arana/arana.tscn" id="arana"]
 [ext_resource type="Script" path="res://arana/camara_arana.gd" id="camara"]
 [ext_resource type="Script" path="res://terrarios/boca.gd" id="boca"]
@@ -62,7 +63,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 21.7)
 [node name="Sapo" type="Node3D" parent="Terrario/Portales"]
 script = ExtResource("portal")
 destino = "res://terrarios/pelea_sapo.tscn"
-texto = "Sapo"
+texto = "al sapo"
 color = Color(0.56, 0.8, 0.25, 1)
 estatua = ExtResource("sapo")
 jefe = "sapo"
@@ -71,7 +72,7 @@ rota = ExtResource("sapo_rota")
 [node name="Mantis" type="Node3D" parent="Terrario/Portales"]
 script = ExtResource("portal")
 destino = "res://terrarios/pelea_mantis.tscn"
-texto = "Mantis"
+texto = "a la mantis"
 color = Color(0.541, 0.247, 0.988, 1)
 estatua = ExtResource("mantis")
 jefe = "mantis"
@@ -80,7 +81,7 @@ rota = ExtResource("mantis_rota")
 [node name="Escorpion" type="Node3D" parent="Terrario/Portales"]
 script = ExtResource("portal")
 destino = "res://terrarios/pelea_escorpion.tscn"
-texto = "Escorpión"
+texto = "al escorpión"
 color = Color(1, 0.31, 0.847, 1)
 estatua = ExtResource("escorpion")
 jefe = "escorpion"
@@ -89,7 +90,7 @@ rota = ExtResource("escorpion_rota")
 [node name="Gekko" type="Node3D" parent="Terrario/Portales"]
 script = ExtResource("portal")
 destino = "res://terrarios/pelea_gekko.tscn"
-texto = "Gekko"
+texto = "al gekko"
 color = Color(1, 0.62, 0.2, 1)
 estatua = ExtResource("gekko")
 jefe = "gekko"
@@ -98,7 +99,7 @@ rota = ExtResource("gekko_rota")
 [node name="Kiyohime" type="Node3D" parent="Terrario/Portales"]
 script = ExtResource("portal")
 destino = "res://terrarios/pelea_serpiente.tscn"
-texto = "Kiyohime"
+texto = "a Kiyohime"
 color = Color(0.1, 0.78, 0.7, 1)
 estatua = ExtResource("serpiente")
 jefe = "serpiente"
@@ -107,9 +108,11 @@ rota = ExtResource("serpiente_rota")
 [node name="Kuroyama" type="Node3D" parent="Terrario/Portales"]
 script = ExtResource("portal")
 destino = "res://terrarios/pelea_kuroyama.tscn"
-texto = "Kuroyama"
+texto = "a Kuroyama"
 color = Color(0.2, 0.42, 1, 1)
 estatua = ExtResource("kuroyama")
+jefe = "kuroyama"
+rota = ExtResource("kuroyama_rota")
 
 [node name="Ambiente" type="WorldEnvironment" parent="Terrario"]
 environment = SubResource("penumbra")
