@@ -30,6 +30,8 @@ const LUZ := 4.0
 const HALO := [0.07, 0.16]
 const HALO_FUERZA := [0.45, 0.22]
 const TIEMBLA := 0.035
+## Cuánto se aviva el aura del que toca al despertar.
+const AVIVA := 1.7
 ## La cámara en el saludo, de dónde a dónde se acerca y qué mira; y mientras sube.
 const MIRA_SALUDO := [Vector3(3.9, 1.5, 5.2), Vector3(3.3, 1.2, 4.3)]
 const MIRA_A := Vector3(-0.3, 2.7, -3.6)
@@ -44,6 +46,7 @@ var a_quien := ""
 var color := Color.WHITE
 var figura: Node3D
 var luz: OmniLight3D
+var aura: AuraJefe             # si es el jefe que toca
 
 var paso := Paso.NADA
 var _t := 0.0
@@ -204,6 +207,8 @@ func _despertar(s: float) -> void:
 		_halos[i].albedo_color.a = HALO_FUERZA[i] * s * late
 		_halos[i].grow_amount = HALO[i] * s * late
 	luz.light_energy = lerpf(_luz_antes, _luz_antes + LUZ, s) * late
+	if aura:
+		aura.fuerza = lerpf(1.0, AVIVA, s)
 	for l: Light3D in _apagar:
 		l.light_energy = _apagar[l] * lerpf(1.0, PENUMBRA, s)
 	if _ambiente:
