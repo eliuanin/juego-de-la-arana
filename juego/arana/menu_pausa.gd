@@ -63,15 +63,7 @@ func _ready() -> void:
 	for caja: VBoxContainer in [_principal, _opciones, _pagina_camara]:
 		caja.add_theme_constant_override("separation", 8)
 		pagina.add_child(caja)
-	_principal.add_child(EstiloMenu.Sello.new())
-	_principal.add_child(EstiloMenu.titulo("PAUSA"))
-	_principal.add_child(EstiloMenu.Divisor.new(300))
-	_espacio(_principal, 10)
-	_boton(_principal, _continuar, "Continuar", cerrar)
-	_boton(_principal, _boton_opciones, "Opciones", _ver_opciones.bind(true))
-	_boton(_principal, Button.new(), "Reiniciar", _reiniciar)
-	if not OS.has_feature("web"):  # en el navegador no hay de dónde salir: se cierra la pestaña
-		_boton(_principal, Button.new(), "Salir", func() -> void: get_tree().quit())
+	_armar_principal()
 	_armar_opciones()
 	_opciones.hide()
 	_armar_camara()
@@ -87,6 +79,19 @@ func _ready() -> void:
 	_ayuda.text = AYUDA
 	pagina.add_child(_ayuda)
 	_fondo.hide()
+
+
+## La primera página. El menú de inicio (inicio/menu_inicio.gd) pone la suya.
+func _armar_principal() -> void:
+	_principal.add_child(EstiloMenu.Sello.new())
+	_principal.add_child(EstiloMenu.titulo("PAUSA"))
+	_principal.add_child(EstiloMenu.Divisor.new(300))
+	_espacio(_principal, 10)
+	_boton(_principal, _continuar, "Continuar", cerrar)
+	_boton(_principal, _boton_opciones, "Opciones", _ver_opciones.bind(true))
+	_boton(_principal, Button.new(), "Reiniciar", _reiniciar)
+	if not OS.has_feature("web"):  # en el navegador no hay de dónde salir: se cierra la pestaña
+		_boton(_principal, Button.new(), "Salir", func() -> void: get_tree().quit())
 
 
 func _espacio(caja: Control, alto: float) -> void:
