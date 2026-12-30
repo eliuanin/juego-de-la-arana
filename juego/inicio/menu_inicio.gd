@@ -110,14 +110,9 @@ func _ver_opciones(ver: bool) -> void:
 		_jugar.grab_focus()
 
 
-## Acá no hay cámara que mirar: la hoja se queda en el medio.
-func _ver_camara(ver: bool) -> void:
-	_opciones.visible = not ver
-	_pagina_camara.visible = ver
-	if ver:
-		_desliza_vista.grab_focus()
-	else:
-		_boton_camara.grab_focus()
+## Acá no hay nada que mirar detrás: la hoja se queda en el medio.
+func _correr_hoja(_costado: bool, _ancho: float) -> void:
+	pass
 
 
 ## El menú de inicio no se cierra ni pausa nada: Esc y B solo vuelven atrás.
@@ -127,6 +122,8 @@ func _unhandled_input(evento: InputEvent) -> void:
 	if _controles.visible:
 		if not _controles.esperando():
 			_ver_controles(false)
+	elif _graficos.visible:
+		_ver_graficos(false)
 	elif _pagina_camara.visible:
 		_ver_camara(false)
 	elif _opciones.visible:
