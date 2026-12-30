@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://terrarios/salidas/fondo_luz.gd" id="fondo_luz"]
 [ext_resource type="Script" path="res://terrarios/arena.gd" id="1"]
 [ext_resource type="Shader" path="res://terrarios/arena_desierto.gdshader" id="2"]
 [ext_resource type="Shader" path="res://terrarios/vidrio.gdshader" id="3"]
@@ -467,6 +468,15 @@ editor_description = "Viene de abajo del horizonte: aclara lo que mira al frente
 transform = Transform3D(0.928477, 0.0411248, 0.369107, 0, 0.99385, -0.110732, -0.371391, 0.102812, 0.922767, 0, 0, 0)
 light_color = Color(0.62, 0.8, 0.95, 1)
 light_energy = 0.34
+
+[node name="LuzCueva" type="MeshInstance3D" parent="Modelo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, -18.28)
+script = ExtResource("fondo_luz")
+medida = Vector2(8.6, 5.1)
+claro = Color(1, 0.616, 0.29, 1)
+oscuro = Color(0.0471, 0.0196, 0.0314, 1)
+sonido = "rafaga"
+metadata/fija = true
 
 [node name="Decorado" type="Node3D" parent="."]
 

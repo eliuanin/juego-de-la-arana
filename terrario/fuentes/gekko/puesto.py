@@ -79,25 +79,29 @@ def pared_fondo():
 
 
 def pared_frente():
-    """la puerta grande, trancada por dentro, con sus fajas de hierro; a los costados, las banderas del castillo"""
+    """el hueco de la puerta grande, y a los costados las banderas del castillo. Las hojas y la tranca van sueltas: porton()"""
     m = Malla(); L, W = 2*MX, 8.; armazon(m, L, (-MX+.42, -W, W, MX-.42), [(-W, W)])
     for l in (-W, W): m.caja((l-.42, DIN+.9, -.92), (l+.42, 11.3, -.02), 'viga_guardia', 9., .08)
     m.caja((-W-.9, 10.2, -.92), (W+.9, 11.2, -.02), 'viga_guardia', 9.); m.caja((-W+.4, DIN+.4, -.9), (W-.4, 10.3, -.4), 'tabla_guardia', 7.)
-    for s in (-1, 1):
-        for i in range(4): a, b = sorted((s*(.06+i*1.86), s*(.06+(i+1)*1.86-.05))); m.caja((a, .4, -.86), (b, 10.2, -.62-.03*(i % 2)), 'tabla_guardia', 7., .05)
-        for y in (1.4, 3.5, 7.3, 9.3):
-            m.caja((s*.2, y-.34, -.62), (s*7.5, y+.34, -.50), 'hierro_guardia', bis=.03)
-            for x in (.7, 2.0, 3.3, 4.6, 5.9, 7.1): tachas(m, s*x, y, -.50)
-        for x in (2.3, 5.7): m.caja((s*x-.34, 4.4, -.60), (s*x+.34, 6.6, -.44), 'hierro_guardia', bis=.04); m.caja((s*x-.46, 4.6, -.46), (s*x+.46, 4.9, -.03), 'hierro_guardia', bis=.04); m.caja((s*x-.46, 6.1, -.46), (s*x+.46, 6.4, -.03), 'hierro_guardia', bis=.04)
-    m.caja((-7.3, 4.9, -.44), (7.3, 6.1, -.05), 'tranca', 9., .08)                       # la tranca
-    for x, g in ((-1.2, .05), (.9, -.09)):                                               # papeles pegados para que no entre nada
-        V = [(x+u*cos(g)-v*sin(g), 8.2+u*sin(g)+v*cos(g), -.47) for u, v in ((-.42, -1.5), (.42, -1.5), (.42, 1.2), (-.42, 1.2))]; m.sumar(V, [(0, 1, 2, 3)], 'papel')
-        for v in (.8, .3, -.2, -.7, -1.1): w = .24 if v != .3 else .32; m.sumar([(x+u*cos(g)-(v+q)*sin(g), 8.2+u*sin(g)+(v+q)*cos(g), -.455) for u, q in ((-w, -.07), (w, -.10), (w, .06), (-w, .09))], [(0, 1, 2, 3)], 'faja_oscura')
     for s in (-1, 1):
         a, b = (-MX+.84, -W-.42) if s < 0 else (W+.42, MX-.84); fila(m, a, b, (1, 0, 6, 7, 4) if s < 0 else (2, 4, 3, 0, 1), 11+s)
         c = (a+b)/2; tela(m, c, 1.35, 8.15, 1.3, 60+s, -.10)
         m.tubo([(c-1.75, 8.25, -.16), (c+1.75, 8.25, -.16)], lambda i, w: .12, 'laton', 8, cerrar=(True, True))
     guardar(m, 'pared_frente')
+def porton():
+    """las dos hojas de la puerta grande, con el origen en las bisagras, y la tranca, con el origen en su medio. Las mueve porton_guardia.gd"""
+    for s, n in ((-1, 'puerta_izquierda'), (1, 'puerta_derecha')):
+        m = Malla()
+        for i in range(4): a, b = sorted((s*(.06+i*1.86), s*(.06+(i+1)*1.86-.05))); m.caja((a, .42, -.86), (b, 8.98, -.62-.03*(i % 2)), 'tabla_guardia', 7., .05)
+        for y in (1.4, 3.5, 7.3):
+            m.caja((s*.2, y-.34, -.62), (s*7.5, y+.34, -.50), 'hierro_guardia', bis=.03)
+            for x in (.7, 2.0, 3.3, 4.6, 5.9, 7.1): tachas(m, s*x, y, -.50)
+        for x in (2.3, 5.7): m.caja((s*x-.34, 4.4, -.60), (s*x+.34, 6.6, -.44), 'hierro_guardia', bis=.04); m.caja((s*x-.46, 4.6, -.46), (s*x+.46, 4.9, -.03), 'hierro_guardia', bis=.04); m.caja((s*x-.46, 6.1, -.46), (s*x+.46, 6.4, -.03), 'hierro_guardia', bis=.04)
+        x, g = (-1.2, .05) if s < 0 else (.9, -.09)                                       # un papel pegado en cada una, para que no entre nada
+        V = [(x+u*cos(g)-v*sin(g), 8.2+u*sin(g)+v*cos(g), -.47) for u, v in ((-.42, -1.5), (.42, -1.5), (.42, .72), (-.42, .72))]; m.sumar(V, [(0, 1, 2, 3)], 'papel')
+        for v in (.3, -.2, -.7, -1.1): w = .24 if v != .3 else .32; m.sumar([(x+u*cos(g)-(v+q)*sin(g), 8.2+u*sin(g)+(v+q)*cos(g), -.455) for u, q in ((-w, -.07), (w, -.10), (w, .06), (-w, .09))], [(0, 1, 2, 3)], 'faja_oscura')
+        m.V = [v-np.array([s*7.5, 0, -.74]) for v in m.V]; guardar(m, n)
+    m = Malla(); m.caja((-7.3, -.6, -.19), (7.3, .6, .19), 'tranca', 9., .08); guardar(m, 'tranca')
 def tela(m, x, w, arriba, abajo, sem, z=-.12):
     """bandera colgada contra la pared, con el borde de abajo comido"""
     k = np.random.default_rng(sem); n, h = 9, 8; V, UV = [], []; largo = k.uniform(-.2, 1.5, n)*np.r_[1, np.tile([.2, 1.3], n)[:n-1]]
@@ -231,6 +235,6 @@ def rincon_descanso():
     guardar(m, 'rincon_descanso', [bloque((.02, -.3, .02), (3.7, .25, 3.7)), bloque((.05, .2, .05), (2.35, 2.35, 2.0)), bloque((.1, .2, 2.0), (3.5, 1.6, 3.65))])
 
 
-TODAS = [pared_fondo, pared_frente, pared_izquierda, pared_derecha, cielorraso, rincon_armaduras, rincon_lanzas, rincon_descanso]
+TODAS = [pared_fondo, pared_frente, porton, pared_izquierda, pared_derecha, cielorraso, rincon_armaduras, rincon_lanzas, rincon_descanso]
 for f in TODAS:
     if not PIEZAS or f.__name__ in PIEZAS: f()

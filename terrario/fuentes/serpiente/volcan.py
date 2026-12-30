@@ -76,13 +76,32 @@ def escalera(ex, ez, alto, largo, sem):
 def rincon_izquierda(): macizo('rincon_izquierda', (-MX-2, -29, -MZ-2, -17), escalera(-MX, -MZ, 12.5, 12.5, 4))
 def rincon_derecha(): macizo('rincon_derecha', (29, MX+2, -MZ-2, -15), escalera(MX, -MZ, 14.5, 14.5, 8))
 def rincon_frente(): macizo('rincon_frente', (-MX-2, -32, 19, MZ+2), escalera(-MX, MZ, 5.5, 10., 15))
+SALIDA_X, SALIDA_M, SALIDA_Y = 13*LADO/2, LADO, 6.4       # la salida (columnas_salida.gd): el medio, medio ancho (dos columnas) y alto
+def de_salida(x): return abs(x-SALIDA_X) < SALIDA_M
 def fondo(n, x0, x1, sem):
     """los tubos de organo de atras: una sola fila, pegada a la pared, para dejarle lugar a la rosca. Detras de ella son bajos:
     al enroscarse, el cuello pasa por ahi"""
-    k = np.random.default_rng(sem); macizo(n, (x0, x1, -MZ-.1, -MZ+.1), lambda x, z: 5.5+7.0*abs(sin(x*.115))**1.4+k.uniform(-1.2, 1.2) if abs(x) > 8.8 else 1.6+k.uniform(-.4, .4))
+    k = np.random.default_rng(sem); alto = lambda x, z: 5.5+7.0*abs(sin(x*.115))**1.4+k.uniform(-1.2, 1.2) if abs(x) > 8.8 else 1.6+k.uniform(-.4, .4)
+    altos = {round(x, 2): alto(x, z) for x, z in red(x0, x1, -MZ-.1, -MZ+.1)}; zona = (x0, x1, -MZ-.1, -MZ+.1); macizo(n, zona, lambda x, z: 0 if de_salida(x) else altos[round(x, 2)])
+    if any(de_salida(x) for x in altos): macizo('columnas_salida', zona, lambda x, z: max(altos[round(x, 2)], 8.5) if de_salida(x) else 0)      # las dos que se hunden, mas altas que el tunel
 def fondo_izquierda(): fondo('fondo_izquierda', -29, -10.5, 21)
 def fondo_medio(): fondo('fondo_medio', -10.5, 10.5, 22)
 def fondo_derecha(): fondo('fondo_derecha', 10.5, 29, 23)
+def tunel_salida():
+    """el tubo que dejo la lava, atras de esas dos columnas: va por afuera de la pecera y cuelga de su pared. El medio de la
+    boca en el origen, la pared en z = 0. Sin choque: se lo pone puerta_pared.gd"""
+    m = Malla(); W = SALIDA_M; L = 7.6; k = np.random.default_rng(77)
+    for s in (-1, 1):
+        for i, z in enumerate((-2.0, -4.6, -7.2)): prisma(m, seis(s*(W+1.35), z, 1.75), 0, 7.6)
+    for i, z in enumerate((-1.7, -3.4, -5.1, -6.8)):                                       # el techo: puntas de columnas rotas, mas bajas a los costados
+        for j in range(-2, 3): x = j*1.9+.95*(i % 2); prisma(m, seis(x, z, 1.12), SALIDA_Y-.12*j*j-k.uniform(.0, .55), 8.0)
+    m.caja((-W-.4, .1, -L), (W+.4, .43, .03), 'canto_lava', bis=.04)
+    for s in (-1, 1): m.caja((s*(W-.12), .1, -2.2), (s*(W+1.3), SALIDA_Y+1., -.88), 'basalto', bis=.10)           # las jambas: que no se vea el vidrio de canto
+    for g in range(7):                                                                    # las grietas con brasa, del fondo a la boca
+        x = k.uniform(-W+.5, W-.5); z = -L; P = []
+        while z < -1.2: P.append((x, z)); z += k.uniform(.6, 1.2); x = np.clip(x+k.uniform(-.6, .6), -W+.3, W-.3)
+        for i in range(len(P)-1): (a, b), (c, d) = P[i], P[i+1]; w0, w1 = (.17*(1-j/len(P)) for j in (i, i+1)); m.sumar([(a-w0, .445, b), (a+w0, .445, b), (c+w1, .445, d), (c-w1, .445, d)], [(3, 2, 1, 0)], 'brasa')
+    guardar(m, 'tunel_salida')
 def repisas():
     """columnas quebradas que quedaron colgadas de la pared derecha: tres descansos para la telaraña. Pared en z = 0"""
     for n, y, cual in (('repisa_a', 0, ((-1, 0), (0, .5), (1, -.6))), ('repisa_b', 0, ((-.5, 0), (.5, .7))), ('repisa_c', 0, ((-1, -.5), (0, 0), (1, .5), (2, -.5)))):
@@ -94,7 +113,9 @@ def repisas():
 
 # ---- las paredes: abajo la roca, para atras del choque, y arriba el vidrio
 def pared(n, L, perfil, sem, largos=False, extra=None):
-    m = Malla(); M = L/2; k = np.random.default_rng(sem); cuadro(m, -M, M, 0, ALTO-.5, -.90, 'vidrio')
+    m = Malla(); M = L/2; k = np.random.default_rng(sem); a, b = (SALIDA_X-SALIDA_M, SALIDA_X+SALIDA_M) if n == 'pared_fondo' else (M, M)
+    for x0, x1, y0 in ((-M, a, 0), (a, b, SALIDA_Y), (b, M, 0)):
+        if x1 > x0: cuadro(m, x0, x1, y0, ALTO-.5, -.90, 'vidrio')
     m.caja((-M, ALTO-.6, -1.0), (M, ALTO, 0), 'marco_pecera', bis=.08); m.caja((-M, 0, -1.0), (M, .35, -.02), 'marco_pecera', bis=.06)
     if largos:
         for l in (-1, 1): m.caja((l*M, 0, -1.0), (l*(M+1.), ALTO, -.01), 'marco_pecera', bis=.10)
@@ -102,7 +123,8 @@ def pared(n, L, perfil, sem, largos=False, extra=None):
     while x < M-.01:                                  # medias columnas hundidas: de frente se ven tres caras
         w = min(k.uniform(1.7, 2.7), M-x); w = M-x if M-x-w < .8 else w; h = perfil(x+w/2)+k.uniform(-.9, .9)
         if h > .6:
-            z = -.04-k.uniform(0, .22); P = [(x+.02, -.80), (x+w*.26, z), (x+w*.74, z), (x+w-.02, -.80)]; prisma(m, P, 0, min(h, ALTO-.7), 'basalto_fondo', chanfle=.10)
+            hueco = n == 'pared_fondo' and abs(x+w/2-SALIDA_X) < SALIDA_M+w/2                       # ahi va el tunel: la roca empieza mas arriba
+            z = -.04-k.uniform(0, .22); P = [(x+.02, -.80), (x+w*.26, z), (x+w*.74, z), (x+w-.02, -.80)]; prisma(m, P, SALIDA_Y if hueco else 0, max(min(h, ALTO-.7), 9. if hueco else 0), 'basalto_fondo', chanfle=.10)
         x += w
     if extra: extra(m)
     guardar(m, n)
@@ -252,6 +274,6 @@ def cascotes():
     guardar(m, 'cascotes')
 
 
-TODAS = [rincon_izquierda, rincon_derecha, rincon_frente, fondo_izquierda, fondo_medio, fondo_derecha, repisas, pared_fondo, pared_frente, pared_izquierda, pared_derecha, campanario, rama, rama_chica, muda, lampara, tapa, bebedero, restos, cascotes]
+TODAS = [rincon_izquierda, rincon_derecha, rincon_frente, fondo_izquierda, fondo_medio, fondo_derecha, tunel_salida, repisas, pared_fondo, pared_frente, pared_izquierda, pared_derecha, campanario, rama, rama_chica, muda, lampara, tapa, bebedero, restos, cascotes]
 for f in TODAS:
     if not PIEZAS or f.__name__ in PIEZAS: f()

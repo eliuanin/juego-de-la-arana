@@ -16,12 +16,28 @@ const VIDRIO := preload("res://terrarios/vidrio.gdshader")
 ## Ancho de la puerta de papel. 0 = sin puerta.
 @export var puerta := 0.0
 @export var semilla := 1
+## Si las dos hojas del medio van sueltas ("hojas"), para que puerta_dojo.gd las corra.
+@export var se_abre := false
 
 const RADIO := 0.44
 const ALTO_PUERTA := 8.4
 
 static var _hoja: ArrayMesh
 var _azar := RandomNumberGenerator.new()
+var hojas: Array[Hoja] = []
+
+
+## Una hoja corrediza suelta, con el origen en el piso y en su medio.
+class Hoja extends Habitacion:
+	var pared: ParedBambu
+	var ancho := 3.5
+
+	func _material(nombre: String) -> Material:
+		return pared._material(nombre)
+
+	func _armar() -> void:
+		caja(Vector3(-ancho / 2.0, 0.4, -0.72), Vector3(ancho / 2.0, ALTO_PUERTA, -0.66), "papel")
+		ParedBambu.reja(self, -ancho / 2.0, ancho / 2.0)
 
 
 func _init() -> void:
@@ -50,9 +66,17 @@ func _material(nombre: String) -> Material:
 func _armar() -> void:
 	_azar.seed = semilla
 	var medio := largo / 2.0
-	plano(Vector3(0, alto / 2.0, -0.95), Vector2(largo, alto), Vector3.BACK, "vidrio")
+	if se_abre:  # atrás de la puerta no hay vidrio: se pasa
+		for lado: float in [-1.0, 1.0]:
+			var ancho := medio - puerta / 2.0
+			plano(Vector3(lado * (medio - ancho / 2.0), ALTO_PUERTA / 2.0, -0.95), Vector2(ancho, ALTO_PUERTA), Vector3.BACK, "vidrio")
+		plano(Vector3(0, (alto + ALTO_PUERTA) / 2.0, -0.95), Vector2(largo, alto - ALTO_PUERTA), Vector3.BACK, "vidrio")
+	else:
+		plano(Vector3(0, alto / 2.0, -0.95), Vector2(largo, alto), Vector3.BACK, "vidrio")
 	# detrás de las cañas, negro: entre una y otra no se ve el vidrio
-	plano(Vector3(0, alto_bambu / 2.0 - 0.6, -0.9), Vector2(largo, alto_bambu - 1.2), Vector3.BACK, "hueco")
+	for lado: float in [-1.0, 1.0]:
+		var ancho := medio - puerta / 2.0
+		plano(Vector3(lado * (medio - ancho / 2.0), alto_bambu / 2.0 - 0.6, -0.9), Vector2(ancho, alto_bambu - 1.2), Vector3.BACK, "hueco")
 	caja(Vector3(-medio, 0, -0.9), Vector3(medio, 0.45, 0.0), "madera")
 	caja(Vector3(-medio, alto - 0.8, -0.9), Vector3(medio, alto, -0.3), "madera")
 	for lado: float in [-1.0, 1.0]:  # los postes de las esquinas
@@ -110,17 +134,32 @@ func _puerta() -> void:
 	for lado: float in [-1.0, 1.0]:
 		caja(Vector3(lado * medio - 0.35, 0, -0.9), Vector3(lado * medio + 0.35, ALTO_PUERTA + 0.6, 0.0), "madera")
 	caja(Vector3(-medio - 0.8, ALTO_PUERTA, -0.9), Vector3(medio + 0.8, ALTO_PUERTA + 0.7, 0.0), "madera")
-	caja(Vector3(-medio, 0.4, -0.8), Vector3(medio, ALTO_PUERTA, -0.7), "papel")
-	var hojas := 4
-	for i in hojas:
-		var a := -medio + puerta * i / hojas
-		var b := a + puerta / hojas
-		for x: float in [a + 0.12, b - 0.12]:
-			palo(Vector3(x, 0.4, -0.55), Vector3(x, ALTO_PUERTA, -0.55), 0.26, "madera")
-		caja(Vector3(a, 0.4, -0.65), Vector3(b, 2.0, -0.5), "madera")
-		for k in range(1, 3):
-			var x := lerpf(a, b, k / 3.0)
-			palo(Vector3(x, 2.0, -0.6), Vector3(x, ALTO_PUERTA, -0.6), 0.1, "madera")
-		for k in range(1, 6):
-			var y := lerpf(2.0, ALTO_PUERTA, k / 6.0)
-			palo(Vector3(a, y, -0.6), Vector3(b, y, -0.6), 0.1, "madera")
+	var cuantas := 4
+	var ancho := puerta / cuantas
+	hojas.clear()
+	for i in cuantas:
+		var a := -medio + ancho * i
+		if se_abre and i in [1, 2]:
+			var hoja := Hoja.new()
+			hoja.pared = self
+			hoja.ancho = ancho
+			hoja.position.x = a + ancho / 2.0
+			hoja.set_meta("habitacion", true)
+			add_child(hoja)
+			hojas.append(hoja)
+			continue
+		caja(Vector3(a, 0.4, -0.8), Vector3(a + ancho, ALTO_PUERTA, -0.7), "papel")
+		reja(self, a, a + ancho)
+
+
+## La reja de una hoja, de "a" a "b".
+static func reja(en: Habitacion, a: float, b: float) -> void:
+	for x: float in [a + 0.12, b - 0.12]:
+		en.palo(Vector3(x, 0.4, -0.55), Vector3(x, ALTO_PUERTA, -0.55), 0.26, "madera")
+	en.caja(Vector3(a, 0.4, -0.65), Vector3(b, 2.0, -0.5), "madera")
+	for k in range(1, 3):
+		var x := lerpf(a, b, k / 3.0)
+		en.palo(Vector3(x, 2.0, -0.6), Vector3(x, ALTO_PUERTA, -0.6), 0.1, "madera")
+	for k in range(1, 6):
+		var y := lerpf(2.0, ALTO_PUERTA, k / 6.0)
+		en.palo(Vector3(a, y, -0.6), Vector3(b, y, -0.6), 0.1, "madera")

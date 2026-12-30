@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://terrarios/sapo/velo_torii.gd" id="velo"]
 [ext_resource type="Script" path="res://terrarios/arena.gd" id="1"]
 [ext_resource type="Shader" path="res://estilo/comic.gdshader" id="2"]
 [ext_resource type="Shader" path="res://terrarios/sapo/piso_jardin.gdshader" id="3"]
@@ -400,6 +401,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.8, 24)
 
 [node name="ToriiTecho" parent="Modelo" instance=ExtResource("torii_techo")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 12.15, 24)
+
+[node name="VeloTorii" type="MeshInstance3D" parent="Modelo"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 4.65, 24.1)
+script = ExtResource("velo")
+metadata/fija = true
 
 [node name="PenonIzquierdo" parent="Modelo" instance=ExtResource("penon_i")]
 transform = Transform3D(0.8734, 0, 0.487, 0, 1, 0, -0.487, 0, 0.8734, -20, 0, -16)

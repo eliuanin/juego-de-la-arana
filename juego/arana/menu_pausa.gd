@@ -1,6 +1,6 @@
 class_name MenuPausa
 extends CanvasLayer
-## Pausa: Esc o el botón Menú del mando congelan el juego y muestran Continuar, Opciones, Reiniciar y
+## Pausa: Esc o el botón Menú del mando congelan el juego y muestran Continuar, Opciones, Reiniciar, Volver al terrario (en una pelea) y
 ## Salir, en una hoja de laca con el sello de la araña (el aspecto está en EstiloMenu). Opciones tiene los volúmenes y el modo inmortal, y de ahí
 ## se va a Gráficos (ver Graficos), a Cámara y a Controles (ver Ajustes). En Gráficos y en Cámara la hoja se corre a un costado y no oscurece, así se ve el cambio en el momento.
 ## Con el mando se elige con la cruceta o la palanca y A, y los deslizadores se mueven a los costados;
@@ -28,6 +28,7 @@ const AYUDA_CORTA := "B o Esc: volver"
 
 var _fondo := ColorRect.new()
 var _continuar := Button.new()
+var _irse := Button.new()          # solo en las peleas: dejarla sin terminar
 var _principal := VBoxContainer.new()
 var _opciones := VBoxContainer.new()
 var _boton_opciones := Button.new()
@@ -95,6 +96,7 @@ func _armar_principal() -> void:
 	_boton(_principal, _continuar, "Continuar", cerrar)
 	_boton(_principal, _boton_opciones, "Opciones", _ver_opciones.bind(true))
 	_boton(_principal, Button.new(), "Reiniciar", _reiniciar)
+	_boton(_principal, _irse, "Volver al terrario", _volver_a_casa)
 	if not OS.has_feature("web"):  # en el navegador no hay de dónde salir: se cierra la pestaña
 		_boton(_principal, Button.new(), "Salir", func() -> void: get_tree().quit())
 
@@ -346,6 +348,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 
 
 func abrir() -> void:
+	_irse.visible = get_tree().get_first_node_in_group("pelea") != null
 	_fondo.show()
 	_fondo.modulate.a = 0.0
 	if _aparecer:
@@ -378,6 +381,12 @@ func _reiniciar() -> void:
 	get_tree().paused = false
 	get_tree().call_group("pelea", "al_reiniciar")
 	get_tree().reload_current_scene()
+
+
+func _volver_a_casa() -> void:
+	get_tree().paused = false
+	Circulo.vengo_de = "Cueva"  # sale de su madriguera, como por la salida de cada jefe
+	get_tree().change_scene_to_file("res://terrarios/casa.tscn")
 
 
 ## Suelta el mouse en la pausa y lo vuelve a atrapar al seguir.

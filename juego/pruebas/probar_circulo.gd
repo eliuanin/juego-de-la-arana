@@ -110,8 +110,10 @@ func _probar() -> void:
 		_ver("y usa su tamaño", Terrario.INTERIOR.size == tamanos[jefe])
 		await _esperar(1.0)
 		_ver("en la pelea no sale sola", current_scene.name == "Pelea" + jefe)
-		await _ir(current_scene.get_node("Salida").position, 20.0)
-		await _esperar(1.5)
+		var puerta: SalidaJefe = current_scene.get_node("Salida")
+		puerta.abrir()  # se abre sola al vencerlo: eso lo mira probar_salidas.gd
+		current_scene.get_node("Arana").colocar(puerta.to_global(Vector3(0, 0, puerta.largo + 6.0)))
+		await _por_la_boca("Salida")
 		_ver("y de ahí se vuelve al terrario", current_scene.name == "Casa", current_scene.name)
 		_ver("que recupera su tamaño", Terrario.INTERIOR.size == Vector3(52, 11.2, 34))
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)

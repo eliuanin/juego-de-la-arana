@@ -20,12 +20,16 @@ signal salio
 ## Desde dónde se la mira entrar y salir, y a qué punto.
 @export var mira_entrar: Array[Vector3] = [Vector3(2.8, 3.0, 12.5), Vector3(0, 1.3, 1.0)]
 @export var mira_salir: Array[Vector3] = [Vector3(5.2, 2.7, 12.0), Vector3(0, 1.2, 5.6)]
+## Medio ancho de la boca, y cuánto antes de llegar ya se la toma como que entra.
+@export var ancho := 2.0
+@export var antes := 1.6
+## Si es más ancha que ella, entra por donde venía: hasta cuánto del medio.
+@export var carril := 0.0
+## Con qué nombre se anota de dónde viene. Vacío: el de esta escena.
+@export var viene_como := ""
 ## Lo que choca y le molestaría para pasar al otro lado.
 @export var estorba: Node3D
 
-## Medio ancho de la boca, y cuánto antes de llegar ya se la toma como que entra.
-const ANCHO := 2.0
-const ANTES := 1.6
 ## Los tiempos, en segundos: lo que tantea agachada, lo que tarda en cerrarse la pantalla y en abrirse.
 const TANTEA := 0.5
 const CIERRA := 0.4
@@ -51,6 +55,7 @@ var _controlaba := false
 var _telon := ColorRect.new()
 var _capas := {}
 var _vuelve := false
+var _al_medio := 0.0
 
 
 func _ready() -> void:
@@ -80,7 +85,7 @@ func _physics_process(delta: float) -> void:
 			if _entra(p):
 				_empezar_a_entrar()
 		Paso.ACERCA:
-			var meta := Vector3(0, p.y, largo + 0.4)
+			var meta := Vector3(_al_medio, p.y, largo + 0.4)
 			var va := p.move_toward(meta, SE_ACERCA * delta)
 			_llevar(delta, va, 0.0, 0.0)
 			if va.distance_to(meta) < 0.05 or _t > 0.8:
@@ -95,13 +100,13 @@ func _physics_process(delta: float) -> void:
 				_tierra()
 		Paso.METE:
 			_rapidez = move_toward(_rapidez, SE_METE, ACELERA * delta)
-			p.x = lerpf(p.x, 0.0, 1.0 - exp(-8.0 * delta))
+			p.x = lerpf(p.x, _al_medio, 1.0 - exp(-8.0 * delta))
 			p.z = maxf(p.z - _rapidez * delta, -ADENTRO)
 			_llevar(delta, p, 0.30, 0.0)
 			_telon.modulate.a = clampf((1.2 - p.z) / (_rapidez * CIERRA), 0.0, 1.0)
 			if p.z <= -ADENTRO and _telon.modulate.a >= 1.0:
 				_pasar(Paso.ESPERA)
-				Circulo.vengo_de = get_tree().current_scene.name
+				Circulo.vengo_de = viene_como if viene_como else String(get_tree().current_scene.name)
 				get_tree().change_scene_to_file(destino)
 		Paso.SALE:
 			_telon.modulate.a = 1.0 - smoothstep(0.0, ABRE, _t)
@@ -120,13 +125,14 @@ func _physics_process(delta: float) -> void:
 func _entra(p: Vector3) -> bool:
 	if arana.en_aire or arana.pegada or arana.agarrada or arana.vida.actual <= 0.0:
 		return false
-	if absf(p.x) > ANCHO or absf(p.y) > 1.0 or p.z > largo + ANTES or p.z < 0.0:
+	if absf(p.x) > ancho or absf(p.y) > 1.0 or p.z > largo + antes or p.z < 0.0:
 		return false
 	return (global_basis.inverse() * arana.velocity).z < -1.0
 
 
 func _empezar_a_entrar() -> void:
 	_tomar()
+	_al_medio = clampf(to_local(arana.global_position).x, -carril, carril)
 	_pasar(Paso.ACERCA)
 	var desde := mira_entrar[0]
 	if to_local(camara.global_position).x < 0.0:  # del lado en el que ya está la cámara

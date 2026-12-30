@@ -5,7 +5,7 @@
 [ext_resource type="Script" path="res://arana/camara_arana.gd" id="3"]
 [ext_resource type="PackedScene" path="res://jefes/sapo/sapo.tscn" id="4"]
 [ext_resource type="Script" path="res://terrarios/pelea.gd" id="5"]
-[ext_resource type="Script" path="res://terrarios/circulo.gd" id="circulo"]
+[ext_resource type="Script" path="res://terrarios/salidas/salida_jefe.gd" id="salida"]
 [ext_resource type="Script" path="res://sonido/ambiente.gd" id="ambiente"]
 [ext_resource type="Script" path="res://sonido/musica.gd" id="musica"]
 
@@ -49,12 +49,28 @@ theme_override_colors/font_outline_color = Color(0.106, 0.071, 0.094, 1)
 theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 22
 
-[node name="Salida" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 0, -25)
-script = ExtResource("circulo")
+[node name="Salida" type="Node3D" parent="." node_paths=PackedStringArray("arana", "camara", "pelea", "puerta", "luz")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 24.1)
+script = ExtResource("salida")
+arana = NodePath("../Arana")
+camara = NodePath("../CamaraArana")
+pelea = NodePath("..")
+puerta = NodePath("../Terrario/Modelo/VeloTorii")
+luz = NodePath("Luz")
 destino = "res://terrarios/casa.tscn"
-texto = "Volver"
-color = Color(0.3, 0.9, 1, 1)
+viene_como = "Cueva"
+largo = 2.0
+ancho = 6.2
+carril = 5.0
+mira_abrir = Array[Vector3]([Vector3(7, 4.5, 21), Vector3(0, 4.6, 0)])
+
+[node name="Luz" type="OmniLight3D" parent="Salida"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 3)
+light_color = Color(0.498, 0.878, 0.8, 1)
+light_energy = 0.9
+light_specular = 0.0
+omni_range = 14.0
+omni_attenuation = 0.0
 
 [node name="Ambiente" type="Node" parent="."]
 script = ExtResource("ambiente")

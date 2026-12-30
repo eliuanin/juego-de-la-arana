@@ -1,5 +1,11 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://terrarios/salidas/fondo_luz.gd" id="fondo_luz"]
+[ext_resource type="Script" path="res://terrarios/salidas/pasillo.gd" id="pasillo"]
+[ext_resource type="Script" path="res://terrarios/gekko/porton_guardia.gd" id="porton"]
+[ext_resource type="PackedScene" path="res://terrarios/gekko/puerta_izquierda.glb" id="hoja_i"]
+[ext_resource type="PackedScene" path="res://terrarios/gekko/puerta_derecha.glb" id="hoja_d"]
+[ext_resource type="PackedScene" path="res://terrarios/gekko/tranca.glb" id="tranca"]
 [ext_resource type="Script" path="res://terrarios/gekko/arena_guardia.gd" id="arena"]
 [ext_resource type="Script" path="res://terrarios/mantis/marco_tatami.gd" id="marco"]
 [ext_resource type="Shader" path="res://terrarios/mantis/mesa_tatami.gdshader" id="mesa"]
@@ -88,6 +94,35 @@ size = Vector3(60, 13, 1)
 
 [node name="Vista" parent="Modelo/ParedFrente" instance=ExtResource("pared_frente")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -6.5, -0.5)
+
+[node name="Puerta" type="Node3D" parent="Modelo/ParedFrente/Vista"]
+script = ExtResource("porton")
+medio = 7.9
+alto = 9.0
+largo = 8.6
+
+[node name="HojaI" parent="Modelo/ParedFrente/Vista/Puerta" instance=ExtResource("hoja_i")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 0, -0.74)
+
+[node name="HojaD" parent="Modelo/ParedFrente/Vista/Puerta" instance=ExtResource("hoja_d")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 0, -0.74)
+
+[node name="Tranca" parent="Modelo/ParedFrente/Vista/Puerta" instance=ExtResource("tranca")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.5, -0.245)
+
+[node name="Pasillo" type="Node3D" parent="Modelo/ParedFrente/Vista/Puerta"]
+script = ExtResource("pasillo")
+medio = 7.9
+alto = 9.0
+largo = 8.6
+
+[node name="Fondo" type="MeshInstance3D" parent="Modelo/ParedFrente/Vista/Puerta"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.7, -8.5)
+script = ExtResource("fondo_luz")
+medida = Vector2(15.8, 8.6)
+claro = Color(1, 0.89, 0.722, 1)
+oscuro = Color(0.353, 0.208, 0.314, 1)
+centro = Vector2(0.5, 0.95)
 
 [node name="ParedIzquierda" type="CSGBox3D" parent="Modelo"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -29.5, 6.5, 0)
