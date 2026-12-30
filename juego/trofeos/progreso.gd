@@ -5,12 +5,23 @@ class_name Progreso
 ## Las pruebas (--script) usan otro archivo, para no tocar lo que ganó el jugador.
 static var archivo := "user://progreso_pruebas.cfg" if OS.get_cmdline_args().has("--script") else "user://progreso.cfg"
 
+## En qué orden se pelea con los jefes. Un jefe nuevo va en su lugar de esta lista.
+const ORDEN: Array[String] = ["escorpion", "sapo", "mantis", "gekko", "serpiente", "kuroyama"]
+
 static var _cfg: ConfigFile
 
 
 ## Si ya venció a ese jefe ("escorpion").
 static func vencido(jefe: String) -> bool:
 	return _leer().get_value("vencidos", jefe, false)
+
+
+## A cuál le toca ahora: el primero del orden al que todavía no le ganó. "" si ya les ganó a todos.
+static func toca() -> String:
+	for jefe in ORDEN:
+		if not vencido(jefe):
+			return jefe
+	return ""
 
 
 ## Anota la victoria. Devuelve si es la primera vez.

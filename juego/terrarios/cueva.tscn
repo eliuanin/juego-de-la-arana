@@ -16,6 +16,7 @@
 [ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_serpiente.glb" id="serpiente"]
 [ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_serpiente_rota.glb" id="serpiente_rota"]
 [ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_kuroyama.glb" id="kuroyama"]
+[ext_resource type="PackedScene" path="res://terrarios/cueva/estatua_kuroyama_rota.glb" id="kuroyama_rota"]
 [ext_resource type="PackedScene" path="res://arana/arana.tscn" id="arana"]
 [ext_resource type="Script" path="res://arana/camara_arana.gd" id="camara"]
 [ext_resource type="Script" path="res://terrarios/boca.gd" id="boca"]
@@ -110,6 +111,8 @@ destino = "res://terrarios/pelea_kuroyama.tscn"
 texto = "a Kuroyama"
 color = Color(0.2, 0.42, 1, 1)
 estatua = ExtResource("kuroyama")
+jefe = "kuroyama"
+rota = ExtResource("kuroyama_rota")
 
 [node name="Ambiente" type="WorldEnvironment" parent="Terrario"]
 environment = SubResource("penumbra")

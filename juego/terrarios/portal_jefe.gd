@@ -20,9 +20,12 @@ const LUZ := 2.6
 const LUZ_ALCANCE := 11.0
 ## La estatua de un jefe vencido queda sin brillo en los ojos y con menos luz. Se lo puede desafiar igual.
 const LUZ_VENCIDO := 1.3
+## La del jefe que toca pelear ahora, que además tiene su aura (aura_jefe.gd).
+const LUZ_TOCA := 4.2
 
 var desafio := Desafio.new()
 var figura: Node3D
+var aura: AuraJefe             # solo la del jefe que toca
 
 
 func _ready() -> void:
@@ -36,7 +39,8 @@ func _ready() -> void:
 	add_child(figura)
 	var luz := OmniLight3D.new()
 	luz.light_color = color.lerp(Color.WHITE, 0.25)
-	luz.light_energy = LUZ_VENCIDO if vencido else LUZ
+	var toca := jefe != "" and Progreso.toca() == jefe
+	luz.light_energy = LUZ_VENCIDO if vencido else (LUZ_TOCA if toca else LUZ)
 	luz.omni_range = LUZ_ALCANCE
 	luz.position = Vector3(1.2, 4.0, -1.7)
 	add_child(luz)
@@ -46,6 +50,13 @@ func _ready() -> void:
 	desafio.color = color
 	desafio.figura = figura
 	desafio.luz = luz
+	if toca:
+		aura = AuraJefe.new()
+		aura.name = "Aura"
+		aura.color = color
+		aura.figura = figura
+		add_child(aura)
+		desafio.aura = aura
 	add_child(desafio)
 
 
