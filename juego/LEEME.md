@@ -6,7 +6,9 @@ El de Windows se actualiza solo con cada cambio en la rama principal (`main`). E
 
 Hecho en Godot 4.8. Para jugar: en Godot, **Import**, elegir `project.godot` de esta carpeta y apretar **F5**.
 
-Las láminas de la historia (`intro/`) vienen **apagadas**; se prenden en Opciones, "Láminas de la historia". Prendidas, la intro sale al abrir el juego y la leyenda de cada jefe (`intro/jefes/<nombre en Progreso>1..3.jpg`) la primera vez que se entra a su pelea desde que se abrió el juego. Pasan solas según lo largo de la frase (`TIEMPOS` en `intro/laminas.gd`); no se pueden adelantar ni saltear. Apagar y prender la opción hace que se vuelvan a ver. Las pruebas (`--script`) no las muestran. Prueba: `pruebas/probar_laminas.gd`.
+El juego abre en el menú de inicio (`inicio/`): Jugar, Opciones (las mismas de la pausa) y Salir. Mientras tanto carga el terrario, la cueva y las peleas (todo `terrarios/pelea_*.tscn`) y los sonidos; Jugar se habilita cuando termina. El dibujo es el icono del juego (`interfaz/icono.png`). Prueba: `pruebas/probar_inicio.gd`.
+
+Las láminas de la historia (`intro/`) vienen **apagadas**; se prenden en Opciones, "Láminas de la historia". Prendidas, la intro sale al apretar Jugar y la leyenda de cada jefe (`intro/jefes/<nombre en Progreso>1..3.jpg`) la primera vez que se entra a su pelea desde que se abrió el juego. Pasan solas según lo largo de la frase (`TIEMPOS` en `intro/laminas.gd`); no se pueden adelantar ni saltear. Apagar y prender la opción hace que se vuelvan a ver. Las pruebas (`--script`) no las muestran. Prueba: `pruebas/probar_laminas.gd`.
 
 | Acción | Teclado y mouse | Joystick (Xbox) |
 |---|---|---|

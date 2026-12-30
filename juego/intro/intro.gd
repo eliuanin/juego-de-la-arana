@@ -1,5 +1,5 @@
 extends Laminas
-## La historia del comienzo. Es lo primero que se ve al abrir el juego; después entra al terrario.
+## La historia del comienzo. Sale al apretar Jugar en el menú de inicio, si las láminas están prendidas; después entra al terrario.
 
 const DESPUES := "res://terrarios/casa.tscn"
 
