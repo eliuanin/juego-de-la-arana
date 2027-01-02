@@ -12,6 +12,8 @@ extends Node3D
 ## Cuando ya se le ganó: con qué nombre está en Progreso ("sapo") y su estatua rota, que sale del mismo lugar.
 @export var jefe := ""
 @export var rota: PackedScene
+## Una luz más, que pega solo en la estatua: para las que son chatas y quedan de espaldas al sol de la cueva.
+@export var de_costado := false
 
 ## Cuánto más atrás que el lugar de la araña está el centro del pedestal.
 const ATRAS := 5.6
@@ -22,6 +24,9 @@ const LUZ_ALCANCE := 11.0
 const LUZ_VENCIDO := 1.3
 ## La del jefe que toca pelear ahora, que además tiene su aura (aura_jefe.gd).
 const LUZ_TOCA := 4.2
+## La luz de costado: desde dónde, mirando la estatua de frente, y la capa de dibujo que alumbra.
+const COSTADO := Vector3(-4.5, 9.0, 3.2)
+const CAPA_ESTATUA := 1 << 12
 
 var desafio := Desafio.new()
 var figura: Node3D
@@ -44,6 +49,8 @@ func _ready() -> void:
 	luz.omni_range = LUZ_ALCANCE
 	luz.position = Vector3(1.2, 4.0, -1.7)
 	add_child(luz)
+	if de_costado:
+		_alumbrar(0.5 if vencido else 1.0)
 	desafio.name = "Desafio"
 	desafio.destino = destino
 	desafio.a_quien = texto
@@ -58,6 +65,20 @@ func _ready() -> void:
 		add_child(aura)
 		desafio.aura = aura
 	add_child(desafio)
+
+
+func _alumbrar(fuerza: float) -> void:
+	for malla: MeshInstance3D in figura.find_children("*", "MeshInstance3D", true, false):
+		malla.layers |= CAPA_ESTATUA
+	var luz := OmniLight3D.new()
+	luz.name = "Costado"
+	luz.light_color = Color(1, 0.95, 0.88)
+	luz.light_energy = 0.75 * fuerza
+	luz.light_cull_mask = CAPA_ESTATUA
+	luz.omni_range = 24.0
+	luz.omni_attenuation = 0.05      # la tinta corta la luz de golpe: así llega pareja a toda la figura
+	luz.position = figura.position + COSTADO
+	add_child(luz)
 
 
 ## Los ojos de la estatua brillan del color de su jefe, y se apagan al vencerlo.

@@ -121,6 +121,7 @@ destino = "res://jefes/suigetsu/ver_suigetsu.tscn"
 texto = "a Suigetsu"
 color = Color(0.72, 0.84, 1, 1)
 estatua = ExtResource("suigetsu")
+de_costado = true
 
 [node name="Ambiente" type="WorldEnvironment" parent="Terrario"]
 environment = SubResource("penumbra")
