@@ -1,0 +1,182 @@
+class_name ArenaSuigetsu
+extends ArenaVacia
+## La pecera de Suigetsu: de verdad es una pecera, llena de agua y de noche. El agua está en y = 0 y la araña camina por
+## arriba, como hacen las arañas; el pez tiene HONDO de profundidad para nadar abajo, y entra y sale para atacar.
+## Lo hundido y lo que flota no chocan: el agua está libre de punta a punta. Salen de terrario/fuentes/suigetsu/pecera.py.
+##
+## Con "pez" puesto, su reflejo se ve en los vidrios (reflejo_pecera.gd) y el agua se mueve donde él la toca.
+
+const HONDO := 20.0
+## La luna pintada en la lámina de atrás (x, y) y su radio. El agua la refleja.
+const LUNA := Vector2(9.0, 13.5)
+const LUNA_RADIO := 6.0
+## A esta altura del agua ya no la toca.
+const TOCA := 0.35
+const RAPIDA := 6.0
+## El agua avisa al pez desde esta profundidad del lomo.
+const LOMO := 13.0
+const AVISA := 6.0
+## A cuánto del vidrio de adelante está la ventana del cuarto.
+const VENTANA := 52.0
+const PLANTAS := {"pecera_planta": Color("3f8f74"), "pecera_planta_b": Color("2b6f74"), "pecera_planta_c": Color("6a9f6a")}
+const PIEZAS: Array[String] = ["piedras", "tronco", "torii", "plantas", "flotan"]
+
+var pez: Node3D:
+	set(valor):
+		pez = valor
+		if reflejo:
+			reflejo.seguir(pez)
+var reflejo: ReflejoPecera
+var _agua: ShaderMaterial
+var _antes := Vector3.ZERO
+var _mueve := [0.0, 0.0]
+
+
+func _armar() -> void:
+	super()
+	var medio := Vector2(interior.size.x, interior.size.z) / 2.0
+	var alto := interior.size.y + HONDO
+	($Modelo/Piso as CSGBox3D).layers = 0
+	var vidrio := _pintura("vidrio_pecera")
+	for lado: String in ["Fondo", "Frente", "Izquierda", "Derecha"]:
+		var hoja: MeshInstance3D = $Modelo.get_node("Pared" + lado + "/Vidrio")
+		(hoja.mesh as QuadMesh).size.y = alto
+		(hoja.mesh as QuadMesh).material = vidrio
+		hoja.position.y = -HONDO / 2.0
+	var lamina := _pintura("lamina_luna")
+	lamina.set_shader_parameter("luna", LUNA)
+	lamina.set_shader_parameter("luna_radio", LUNA_RADIO)
+	lamina.set_shader_parameter("esquina", Vector2(medio.x, -medio.y))
+	_hoja($Modelo/ParedFondo, Vector3(0, -HONDO / 2.0, -PARED / 2.0), Vector2((medio.x + PARED) * 2.0, alto), Basis.IDENTITY, lamina)
+	for lado: float in [-1.0, 1.0]:
+		_hoja($Modelo.get_node("ParedDerecha" if lado > 0.0 else "ParedIzquierda"), Vector3(lado * PARED / 2.0, -HONDO / 2.0, 0), Vector2((medio.y + PARED) * 2.0, alto), Basis.looking_at(Vector3.RIGHT * lado), lamina)
+
+	_agua = _pintura("agua_pecera")
+	_agua.set_shader_parameter("luna", Vector3(LUNA.x, LUNA.y, interior.position.z - PARED))
+	_agua.set_shader_parameter("luna_radio", LUNA_RADIO)
+	_plano("Agua", 0.0, medio * 2.0, _agua)
+	_plano("Arena", -HONDO, medio * 2.0, _pintura("fondo_arena"))
+	# con la cámara afuera, el agua también se ve de costado
+	var de_lado: ShaderMaterial = _agua.duplicate()
+	de_lado.set_shader_parameter("costado", true)
+	for lado: Array in [[&"Fondo", Vector3.FORWARD], [&"Frente", Vector3.BACK], [&"Izquierda", Vector3.LEFT], [&"Derecha", Vector3.RIGHT]]:
+		var afuera: Vector3 = lado[1]
+		_hoja($Modelo, afuera * (medio.y if afuera.x == 0.0 else medio.x) + Vector3.DOWN * HONDO / 2.0,
+				Vector2((medio.x if afuera.x == 0.0 else medio.y) * 2.0, HONDO), Basis.looking_at(afuera), de_lado)
+		var hoja := $Modelo.get_child(-1) as MeshInstance3D
+		hoja.name = "Agua" + lado[0]
+		hoja.visible = false
+		hoja.set_meta("fija", true)
+	for pieza in PIEZAS:
+		var cosa: Node3D = load("res://terrarios/suigetsu/%s.glb" % pieza).instantiate()
+		cosa.name = pieza.capitalize()
+		cosa.set_meta("fija", true)
+		$Modelo.add_child(cosa)
+	_burbujas(Vector3(-24.0, -HONDO + 0.5, 8.0))
+	_hoja($Afuera, Vector3(0, 4.0, medio.y + VENTANA), Vector2(150, 90), Basis.looking_at(Vector3.BACK), _pintura("ventana_papel"))
+	($Afuera.get_child(-1) as Node3D).position.y += HONDO
+	# el mueble baja con el fondo de la pecera, y otro marco igual va arriba
+	for cosa: Node3D in $Afuera.get_children():
+		cosa.position.y -= HONDO
+	var arriba := MarcoTatami.new()
+	arriba.name = "Borde"
+	arriba.medio = medio
+	arriba.position.y = interior.size.y + 1.5
+	$Afuera.add_child(arriba)
+
+
+func _ready() -> void:
+	super()
+	for malla: MeshInstance3D in $Modelo/Plantas.find_children("*", "MeshInstance3D", true, false):
+		for i in malla.mesh.get_surface_count():
+			var hoja := _pintura("planta")
+			hoja.set_shader_parameter("color", PLANTAS[malla.mesh.surface_get_material(i).resource_name])
+			malla.set_surface_override_material(i, hoja)
+	for malla: GeometryInstance3D in $Modelo.find_children("*", "GeometryInstance3D", true, false):
+		malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	reflejo = ReflejoPecera.new()
+	reflejo.name = "Reflejo"
+	add_child(reflejo)
+	if pez:
+		reflejo.seguir(pez)
+
+
+func _process(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var mojados := PackedVector4Array()
+	var arana := get_tree().get_first_node_in_group("aranas") as Node3D
+	var p := to_local(arana.global_position) if arana else Vector3.UP * 99.0
+	var meta := clampf(p.distance_to(_antes) / delta / RAPIDA, 0.25, 1.0) if p.y < TOCA else 0.0
+	_antes = p
+	_mueve[0] = lerpf(_mueve[0], meta, 1.0 - exp(-5.0 * delta))
+	mojados.append(Vector4(p.x, p.z, _mueve[0], 1.4))
+	# el pez la mueve al atravesarla, y desde abajo cuando el lomo viene cerca
+	var q := to_local(pez.global_position) if is_instance_valid(pez) else Vector3.DOWN * 99.0
+	var lomo := q.y + LOMO
+	meta = smoothstep(-AVISA, 0.0, lomo) * (1.0 - smoothstep(0.5, 3.0, q.y))
+	_mueve[1] = lerpf(_mueve[1], meta, 1.0 - exp(-5.0 * delta))
+	mojados.append(Vector4(q.x, q.z, _mueve[1], 4.5))
+	mojados.append(Vector4(0, 0, 0, 1))
+	_agua.set_shader_parameter("mojados", mojados)
+
+
+## Además de lo de toda arena: el costado del agua se ve solo desde afuera, que es cuando el vidrio se esconde.
+func despejar_vista(camara: Vector3, activo := true) -> void:
+	super(camara, activo)
+	for lado: String in ["Fondo", "Frente", "Izquierda", "Derecha"]:
+		($Modelo.get_node("Agua" + lado) as Node3D).visible = not ($Modelo.get_node("Pared" + lado) as Node3D).visible
+	($Afuera/Borde as Node3D).visible = ($Modelo/Tapa as Node3D).visible  # mirando desde arriba, cruzaría la pantalla
+
+
+func suelo_en(_punto: Vector3) -> StringName:
+	return &"agua"
+
+
+func _pintura(cual: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://terrarios/suigetsu/%s.gdshader" % cual)
+	return m
+
+
+func _plano(nombre: String, altura: float, medida: Vector2, material: Material) -> void:
+	var plano := PlaneMesh.new()
+	plano.size = medida
+	plano.material = material
+	var hoja := MeshInstance3D.new()
+	hoja.name = nombre
+	hoja.mesh = plano
+	hoja.position.y = altura
+	hoja.set_meta("fija", true)
+	$Modelo.add_child(hoja)
+
+
+## La piedrita de aire: un hilo de burbujas que sube contra un costado.
+func _burbujas(donde: Vector3) -> void:
+	var bola := SphereMesh.new()
+	bola.radius = 0.5
+	bola.height = 1.0
+	bola.radial_segments = 8
+	bola.rings = 4
+	var pintura := StandardMaterial3D.new()
+	pintura.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pintura.albedo_color = Color("a9d3ea")
+	bola.material = pintura
+	var b := CPUParticles3D.new()
+	b.name = "Burbujas"
+	b.mesh = bola
+	b.amount = 26
+	b.lifetime = 2.6
+	b.preprocess = 2.6
+	b.position = donde
+	b.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	b.emission_sphere_radius = 0.5
+	b.direction = Vector3.UP
+	b.spread = 4.0
+	b.gravity = Vector3.ZERO
+	b.initial_velocity_min = 6.6
+	b.initial_velocity_max = 7.3
+	b.scale_amount_min = 0.25
+	b.scale_amount_max = 0.75
+	b.set_meta("fija", true)
+	$Modelo.add_child(b)

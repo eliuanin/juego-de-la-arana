@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://terrarios/arena_vacia.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://terrarios/arena_suigetsu.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://arana/arana.tscn" id="2"]
 [ext_resource type="Script" path="res://arana/camara_arana.gd" id="3"]
 [ext_resource type="PackedScene" path="res://jefes/suigetsu/getsu.glb" id="4"]
@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://jefes/suigetsu/sui.glb" id="7"]
 [ext_resource type="Script" path="res://terrarios/circulo.gd" id="8"]
 [ext_resource type="Script" path="res://sonido/ambiente.gd" id="9"]
+[ext_resource type="Script" path="res://jefes/suigetsu/nado_suigetsu.gd" id="10"]
 
 [node name="VerSuigetsu" type="Node3D"]
 script = ExtResource("5")
@@ -28,6 +29,9 @@ script = ExtResource("6")
 
 [node name="Malla" parent="Sui" instance=ExtResource("7")]
 
+[node name="Nado" type="Node" parent="."]
+script = ExtResource("10")
+
 [node name="CamaraArana" type="Camera3D" parent="." node_paths=PackedStringArray("objetivo", "terrario")]
 fov = 45.0
 near = 0.2
@@ -41,7 +45,7 @@ giro_inicial = 0.0
 altura_inicial = 2.0
 
 [node name="Salida" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0, 21)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 0.06, 17)
 script = ExtResource("8")
 destino = "res://terrarios/casa.tscn"
 texto = "Volver"

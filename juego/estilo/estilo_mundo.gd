@@ -150,6 +150,16 @@ const PINTADOS := {
 	"sumo_cinta": ["", "d8cf9a", 0.0],
 	"sumo_plastico": ["", "4f9a72", 2.0],
 	"sumo_red": ["", "e8e6da", 1.6],
+	# la pecera de Suigetsu
+	"pecera_madera": ["corteza", "9a8494", 2.4],
+	"pecera_hoja": ["", "3f7a5c", 1.8],
+	"pecera_hoja_b": ["", "2f6355", 1.8],
+	"pecera_hoja_canto": ["", "79ab7c", 0.0],
+	"pecera_petalo": ["", "f2eefa", 1.4],
+	"pecera_petalo_b": ["", "d9cdf0", 1.4],
+	"pecera_polen": ["", "e3bd5a", 1.2],
+	"pecera_burbuja": ["", "cfe6f2", 1.0],
+	"pecera_burbuja_b": ["", "a5cbe0", 1.0],
 }
 ## Piedra: caras planas y pintura proyectada.
 const TALLADOS := {
@@ -189,9 +199,14 @@ const TALLADOS := {
 	"basalto_fondo": ["serpiente/basalto", "serpiente/basalto_arriba", "827f86", 1.8],
 	"canto_lava": ["", "", "3b3a42", 1.4],
 	"canto_lava_claro": ["", "", "5f5e68", 1.4],
+	# la pecera de Suigetsu
+	"pecera_piedra": ["sapo/piedra", "sapo/piedra", "8f9ab0", 2.6],
+	"pecera_piedra_b": ["sapo/piedra", "sapo/piedra", "b3b9c8", 2.4],
+	"pecera_canto": ["", "", "7f8aa0", 1.4],
+	"pecera_canto_b": ["", "", "b9bfce", 1.4],
 }
 ## Lo que brilla solo o no recibe luz.
-const PLANOS := {"negro": "06050a", "foco": "fff0b0", "brasa": "ff8a2b", "lumbre": "ffc65c", "pantalla": "9fc7a8", "papel": "d6d3bd", "sumo_jardin": "3a7048"}
+const PLANOS := {"negro": "06050a", "foco": "fff0b0", "brasa": "ff8a2b", "lumbre": "ffc65c", "pantalla": "9fc7a8", "papel": "d6d3bd", "sumo_jardin": "3a7048", "pecera_bolita": "f4f7ff"}
 ## Lo mismo, con dibujo.
 const PLANOS_PINTADOS := {"vidrio_puerta": "gekko/vidrio_puerta", "sumo_paisaje": "kuroyama/paisaje"}
 const CASCADA := preload("res://terrarios/sapo/cascada.gdshader")
@@ -333,6 +348,8 @@ static func _hacer(nombre: String) -> Material:
 		m.set_shader_parameter("suelo", -38.0)
 	elif nombre.begins_with("sumo_"):  # el cero es la arcilla del ring; el piso de la pecera está más abajo
 		m.set_shader_parameter("suelo", ArenaKuroyama.PISO)
+	elif nombre.begins_with("pecera_"):  # el cero es el agua; la arena está en el fondo
+		m.set_shader_parameter("suelo", -ArenaSuigetsu.HONDO)
 	var grosor := 0.0
 	if PINTADOS.has(nombre):
 		var p: Array = PINTADOS[nombre]
