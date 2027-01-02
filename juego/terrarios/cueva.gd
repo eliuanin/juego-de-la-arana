@@ -8,10 +8,10 @@ extends Arena
 ## Como en terrario/fuentes/cueva/cueva.py.
 const RADIO := 22.0
 ## A qué distancia del centro va cada portal.
-const LEJOS := 12.6
+const LEJOS := 13.0
 ## Ángulo entre dos portales vecinos mientras sobra lugar, y el que queda libre para la salida (grados).
 const SEPARA := 45.0
-const LIBRE := 56.0
+const LIBRE := 36.0
 ## Con más jefes que estos, las estatuas se tocan: hay que agrandar la sala.
 const ENTRAN := 11
 

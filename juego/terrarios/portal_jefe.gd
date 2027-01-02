@@ -12,6 +12,8 @@ extends Node3D
 ## Cuando ya se le ganó: con qué nombre está en Progreso ("sapo") y su estatua rota, que sale del mismo lugar.
 @export var jefe := ""
 @export var rota: PackedScene
+## Dónde va su luz. Se cambia si la figura llega tan adelante que la luz le queda encima y la tiñe entera.
+@export var luz_en := Vector3(1.2, 4.0, -1.7)
 ## Una luz más, que pega solo en la estatua: para las que son chatas y quedan de espaldas al sol de la cueva.
 @export var de_costado := false
 
@@ -47,7 +49,7 @@ func _ready() -> void:
 	var toca := jefe != "" and Progreso.toca() == jefe
 	luz.light_energy = LUZ_VENCIDO if vencido else (LUZ_TOCA if toca else LUZ)
 	luz.omni_range = LUZ_ALCANCE
-	luz.position = Vector3(1.2, 4.0, -1.7)
+	luz.position = luz_en
 	add_child(luz)
 	if de_costado:
 		_alumbrar(0.5 if vencido else 1.0)
