@@ -24,6 +24,7 @@ JEFES = {
     'serpiente': (None, 0, ('capucha', 'puntas')),     # lo de la fase 2
     'kuroyama': ('pisoton', .3, ('delantal',)),        # el delantal es solo de la entrada
     'suigetsu': (None, 0, ()),                         # son dos peces: los pone dos_peces
+    'tsuchigumo': ('reposo', .25, ('pelos', 'mascara_negra', 'ojos_negra')),   # fase 1: la katana clavada; sin pelos, que en piedra son puas
 }
 ARCHIVO = {'serpiente': 'kiyohime'}         # si el .glb no se llama como el jefe
 PEDESTAL = {'serpiente': 3.6}               # radio, si no le alcanza el que sale solo
@@ -32,12 +33,14 @@ SUBE_CAMPANA = 1.                           # en la estatua asoma un poco mas qu
 # cuantos triangulos lleva cada malla. Si no esta, se reparten TRIANGULOS por igual: a ella le quedaria el cuerpo en puntas
 REPARTO = {'serpiente': {'cuerpo': 7500, 'cara': 3600, 'boca': 300, 'ojos': 400, 'antifaz': 2200, 'cordon': 300, 'obi': 3200, 'cordon_obi': 500, 'lazo': 2200, 'campana': 3600, 'lumbre': 500}}
 REPARTO['suigetsu'] = {'getsu_aletas': 9000, 'getsu_cuerpo': 2200, 'getsu_agallas': 500, 'getsu_ojos': 800, 'getsu_adorno': 2600, 'sui_aletas': 3800, 'sui_cuerpo': 2200, 'sui_agallas': 500, 'sui_ojos': 800, 'sui_adorno': 1600, 'sui_abanico': 4200, 'agua': 900}
+REPARTO['tsuchigumo'] = {'cuerpo': 15000, 'katana': 2200, 'mascara_blanca': 2000, 'ojos_blanca': 900, 'pintura_mascara': 1100}
+MEDIDAS['tsuchigumo'] = (7.4, 7.8, 8.2, 0)          # es el ultimo: mas grande que los demas
 # lo que brilla ademas de los ojos
-BRILLA = ('ojos', 'papel', 'lumbre', 'getsu_ojos', 'sui_ojos')
+BRILLA = ('ojos', 'papel', 'lumbre', 'getsu_ojos', 'sui_ojos', 'ojos_blanca')
 # lo que va en una piedra mas oscura: de lejos se tiene que ver que lleva ropa
-OSCURA = {'serpiente': ('obi', 'cordon_obi', 'lazo'), 'kuroyama': ('faja', 'soga', 'flecos'), 'suigetsu': ('sui_aletas', 'sui_cuerpo', 'sui_agallas', 'sui_adorno', 'sui_abanico')}
+OSCURA = {'serpiente': ('obi', 'cordon_obi', 'lazo'), 'kuroyama': ('faja', 'soga', 'flecos'), 'tsuchigumo': ('pintura_mascara',), 'suigetsu': ('sui_aletas', 'sui_cuerpo', 'sui_agallas', 'sui_adorno', 'sui_abanico')}
 # y lo que va en una mas clara: el pez blanco contra el negro
-CLARA = {'suigetsu': ('getsu_aletas', 'getsu_cuerpo', 'getsu_agallas', 'getsu_adorno')}
+CLARA = {'suigetsu': ('getsu_aletas', 'getsu_cuerpo', 'getsu_agallas', 'getsu_adorno'), 'tsuchigumo': ('mascara_blanca', 'katana')}
 # la cola del gekko, levantada al costado para que el farol se vea de frente: para donde va cada hueso (ejes de Blender)
 COLA_GEKKO = [(.15, 1, .15), (.55, .7, .7), (.6, .3, 1), (.45, .05, 1), (.35, -.1, 1), (.30, -.3, 1), (.55, -.5, .7), (.8, -.5, .1)]
 MIRA_GEKKO = .32                            # cuanto baja la cabeza en cada uno de los dos huesos del cuello
@@ -49,11 +52,12 @@ ROTURAS = {
     'sapo': [((.42, .58, 0), (.9, .8, -.1), 3.2), ((-.45, .66, .2), (-.9, 1, .2), 2.2)],
     'mantis': [((.34, .60, 0), (1, .35, 0), 2.6), ((-.72, .8, 0), (-.8, .8, 0), 1.2)],
     'gekko': [((.62, .60, -.5), (1, .25, 0), 2.0), ((.35, .50, -.8), (.3, 1, 0), 1.6), ((.52, .36, .45), (.5, -.45, .8), 1.3)],
+    'tsuchigumo': [((.55, .62, .25), (1, .6, .3), 1.7), ((-.7, .55, -.2), (-1, .6, 0), 1.6)],     # la punta de dos patas
     'suigetsu': [((.24, .88, .25), (1, .7, 0), 2.0), ((-.62, .24, 0), (-1, -.3, 0), 2.0)],     # un pedazo del halo y uno del abanico
     'serpiente': [((.20, .86, -.12), (1, .55, -.15), 1.5), ((-.62, .30, .35), (-1, .5, .3), 1.5)],
 }
 # a que altura la cruzan las rajaduras, de 0 a 1. Al escorpion no por el medio: ahi estan los ojos y el sombrero
-GRIETAS = {'escorpion': (.60,), 'suigetsu': (.30, .62)}
+GRIETAS = {'escorpion': (.60,), 'tsuchigumo': (.28, .45), 'suigetsu': (.30, .62)}
 # como en modelo_escorpion.gd: la cola exagerada y donde lleva el sombrero
 COLA = {'cola1': (1.1, 1.2, 1.1), 'cola2': (1.15, 1.3, 1.15), 'cola3': (1.2, 1.4, 1.2), 'cola4': (1.25, 1.5, 1.25), 'cola5': (1.3, 1.6, 1.3), 'aguijon': (1.45, 1.9, 1.45)}
 
@@ -126,6 +130,19 @@ def pose_serpiente(arm):
         bpy.context.view_layer.update(); tanda = [c for h in tanda for c in h.children]
 
 
+def separar_ojos():
+    """en la tsuchigumo la malla de los ojos trae tambien lo pintado en la mascara: eso va aparte, en piedra y sin brillo"""
+    o = bpy.data.objects['ojos_blanca']; im = o.data.materials[0].node_tree.nodes; im = next(n.image for n in im if n.type == 'TEX_IMAGE')
+    w, h = im.size; px = np.array(im.pixels[:], np.float32).reshape(h, w, 4)[..., :3]; uv = o.data.uv_layers[0].data
+    def brasa(p):       # naranja y amarillo de la brasa, o el brillito blanco
+        u, v = uv[p.loop_start].uv; r, g, b = px[min(int((v % 1)*h), h-1), min(int((u % 1)*w), w-1)]; return r > .75 and (g < .75 or b < .75) and not (g > .75 and b > .6) or min(r, g, b) > .97
+    es = [brasa(p) for p in o.data.polygons]; otra = o.copy(); otra.data = o.data.copy(); otra.name = 'pintura_mascara'; bpy.context.scene.collection.objects.link(otra)
+    for q, quedan in ((o, True), (otra, False)):
+        bm = bmesh.new(); bm.from_mesh(q.data); bm.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[f for f, e in zip(bm.faces, es) if e != quedan], context='FACES'); bm.to_mesh(q.data); bm.free()
+    print('  brasa', sum(es), 'caras de', len(es))
+
+
 def dos_peces():
     """Getsu arriba del agua y Sui abajo, cabeza abajo, parado sobre su corona: el agua es un disco de piedra con ondas"""
     partes = []
@@ -153,6 +170,7 @@ def estatua(jefe):
     if jefe == 'escorpion':
         for h, e in COLA.items(): arm.data.bones[h].inherit_scale = 'NONE'; arm.pose.bones[h].scale = e
     manos = pose_gekko(arm) if jefe == 'gekko' else []
+    if jefe == 'tsuchigumo': separar_ojos()
     bpy.context.view_layer.update()
     sueltas = peces if jefe == 'suigetsu' else [(o, o.matrix_world.copy()) for o in bpy.data.objects if o.type == 'MESH' and any(x.type == 'ARMATURE' for x in o.modifiers) and o.name not in sin]
     partes = [(o, t, 'ojos' if o.name in BRILLA else 'estatua_oscura' if o.name in OSCURA.get(jefe, ()) else 'estatua_clara' if o.name in CLARA.get(jefe, ()) else 'estatua') for o, t in sueltas]

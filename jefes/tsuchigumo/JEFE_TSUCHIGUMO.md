@@ -25,3 +25,8 @@ Copiar el `.glb` a `juego/jefes/tsuchigumo/`.
 - `fuentes/movimientos_tsuchigumo.py`: las animaciones.
 
 Prueba: `godot --headless --path juego --script res://jefes/tsuchigumo/pruebas/probar_modelo_tsuchigumo.gd`
+
+## Estatua
+En la sala de los portales (`terrario/fuentes/cueva/estatuas.py juego tsuchigumo`): fase 1, con la katana clavada y sin pelos.
+Su portal lleva a `ver_tsuchigumo.tscn`. La rota se genera con el mismo script, pero no se guarda hasta que haya pelea
+(entonces: sumar `jefe` y `rota` en `cueva.tscn`, y el jefe a `Progreso.ORDEN`).
