@@ -6,7 +6,25 @@ El séptimo en modelarse. Un solo jefe, una sola barra de vida y dos peces, uno 
 
 El agua los separa: uno arriba y el otro abajo, como si fuera su reflejo. No se tocan ni giran en círculo. Cada uno lleva en la frente una gota del color del otro.
 
-Por ahora está solo el modelo. Para mirarlo: su portal de la cueva, o `juego/jefes/suigetsu/ver_suigetsu.tscn` con F6 (1 agallas, 2 una vuelta, 3 el abanico, 4 nadan o flotan, 5 cambian de lado). Falta: la pelea, el terrario, la entrada, la muerte y el premio.
+Están el modelo, la pecera y cómo nada; todavía no pelea. Para mirarlo: su portal de la cueva, o `juego/jefes/suigetsu/ver_suigetsu.tscn` con F6 (1 agallas, 2 una vuelta, 3 el abanico, 4 hundirse, saltar o salir, 5 cambian de lado). Falta: la pelea, la entrada, la muerte y el premio.
+
+## La pecera
+Pedido de DrSaper: que sea una pecera, que pelee en el agua, que entre y salga para atacar, y que su reflejo se vea en las paredes.
+- Mide 68 x 54, con 22 de aire y 20 de agua. El agua está en y = 0 y la araña camina por arriba; nada de lo hundido ni de lo que flota choca. Puede trepar los vidrios y colgarse de la tapa.
+- **El agua avisa**: cuanto más hondo está el pez, más azul se ve, y cuando el lomo llega cerca de la superficie se abren anillos.
+- **El reflejo avisa** (`reflejo_pecera.gd`): con él abajo, su figura va a su lado por el vidrio que tiene más cerca, a la altura de los ojos, y se aclara cuando se acerca. Con él afuera, está a su altura y quieto. En el medio de la pecera no hay reflejo.
+- `nado_suigetsu.gd` lo mueve: `hundirse()`, `saltar(punto)` y `subir()`. Antes de saltar asoma el halo o la corona durante un segundo (`TARDA_AVISAR`). Avisa con `salio_del_agua` y `entro_al_agua`.
+- Atrás y a los costados hay una lámina de tinta con la luna; abajo del agua está pintado el reflejo, con la luna negra. Adelante se ve el cuarto a oscuras, con una ventana de papel.
+- Las piezas: `python3 terrario/fuentes/suigetsu/pecera.py juego/terrarios/suigetsu`. Prueba: `juego/pruebas/probar_arena_suigetsu.gd`.
+
+## Ataques desde el agua (propuesta, falta aprobar)
+DrSaper pidió tener en cuenta a dos jefes de Zelda: Gyorg (*Majora's Mask*), que da vueltas alrededor de la plataforma, la embiste y salta por encima, y Morpha (*Ocarina of Time*), que saca tentáculos de agua que agarran, y se le pega sacando el núcleo de adentro. Todo se desvía menos lo rojo.
+1. **Salto por encima** (Gyorg): da una vuelta abajo, asoma el halo, y salta. Se desvía cuando pasa; si lo desviás, cae mal y queda flotando de costado, abierto.
+2. **Embestida de abajo** (Gyorg): el reflejo desaparece de las paredes, porque está justo abajo tuyo. Se abren anillos en el agua y sube derecho. Se esquiva, o se desvía al salir.
+3. **Aleta**: nada con el lomo afuera, cortando el agua, y pasa dos o tres veces pegando con los velos o el abanico.
+4. **Brazo de agua** (Morpha): desde abajo levanta una columna de agua con su silueta adentro. Pega dos barridos que se desvían; al tercer golpe, si le pegás a la silueta, lo sacás del agua.
+5. **Agarre** (Morpha, ROJO): las agallas se abren en rojo y el brazo agarra. No se desvía: se salta o se esquiva.
+6. **Fase 2**: el blanco ya está vencido, pero en las paredes se sigue viendo su reflejo, del lado contrario a Sui. Mirar el agua dice la verdad.
 
 ## La estatua
 Getsu sobre un disco de agua de piedra y, del otro lado, Sui cabeza abajo, parado sobre su corona; uno en piedra clara y el otro en oscura. La arma `dos_peces`, en `terrario/fuentes/cueva/estatuas.py` (`python3 estatuas.py juego suigetsu`). Ese comando hace también la rota, que no está en el juego: al hacer la pelea, sumarla en `cueva.tscn` con `jefe` y `rota`, y a Suigetsu en `Progreso.ORDEN`; antes conviene correr el corte del halo (`ROTURAS`), que se lleva parte de la cara.

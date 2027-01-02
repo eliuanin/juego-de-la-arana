@@ -1,0 +1,46 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://terrarios/suigetsu/arena_suigetsu.gd" id="arena"]
+[ext_resource type="Shader" path="res://terrarios/vineta.gdshader" id="vineta"]
+
+[sub_resource type="ShaderMaterial" id="vineta"]
+shader = ExtResource("vineta")
+
+[sub_resource type="Environment" id="noche"]
+background_mode = 1
+background_color = Color(0.022, 0.032, 0.075, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.74, 0.82, 1, 1)
+ambient_light_energy = 0.52
+
+[node name="ArenaSuigetsu" type="Node3D"]
+script = ExtResource("arena")
+interior = AABB(-34, 0, -27, 68, 22, 54)
+
+[node name="Modelo" type="Node3D" parent="."]
+
+[node name="Afuera" type="Node3D" parent="."]
+
+[node name="Ambiente" type="WorldEnvironment" parent="."]
+environment = SubResource("noche")
+
+[node name="Sol" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.6644, -0.5972, 0.4494, 0, 0.6013, 0.799, -0.7474, -0.5308, 0.3995, 8.5, 15, 8)
+light_color = Color(0.86, 0.92, 1, 1)
+light_energy = 0.5
+shadow_enabled = true
+shadow_blur = 0.0
+directional_shadow_mode = 0
+directional_shadow_max_distance = 110.0
+
+[node name="Bordes" type="CanvasLayer" parent="."]
+layer = -1
+
+[node name="Vineta" type="ColorRect" parent="Bordes"]
+material = SubResource("vineta")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2

@@ -1,31 +1,38 @@
 extends Node3D
-## Para mirar a los dos peces de Suigetsu, por su portal de la cueva o con F6. Uno flota sobre el agua y el otro, abajo, parece su reflejo.
-## 1: abre las agallas (el aviso rojo). 2: una vuelta con los velos. 3: el abanico de Sui. 4: nada o flota.
-## 5: cambian de lado, como al pasar de fase.
-## No pelea: es solo el modelo.
+## Para mirar a los dos peces de Suigetsu en su pecera, por su portal de la cueva o con F6.
+## Uno flota y el otro, abajo, parece su reflejo. Cada tanto se hunde, da vueltas abajo del agua, salta por encima de la
+## araña y vuelve a salir: es una muestra de cómo va a moverse, todavía no pelea ni hace daño.
+## 1: abre las agallas (el aviso rojo). 2: una vuelta con los velos. 3: el abanico de Sui.
+## 4: pasa enseguida a lo que sigue: se hunde, salta o sale. 5: cambian de lado, como al pasar de fase.
 
-const TECLAS := "1 agallas    2 vuelta    3 abanico    4 nadar    5 cambiar de lado"
-const AGUA := Color(0.030, 0.085, 0.200, 0.42)
-const NOCHE := Color("101a33")
-const LUZ_NOCHE := Color(0.84, 0.88, 0.98)
-const FUERZA_NOCHE := 0.50
-const FUERZA_LUNA := 0.42
+const TECLAS := "1 agallas    2 vuelta    3 abanico    4 hundirse y saltar    5 cambiar de lado"
 ## Cuánto se hunden para cambiar de lado, y en cuánto tiempo.
-const HONDO := 22.0
+const HONDO := 17.0
 const SE_HUNDE := 1.3
 const SUBE := 1.6
+## Cuánto flota y cuánto nada antes de lo que sigue, y cuántos saltos da antes de salir.
+const FLOTA := 8.0
+const NADA := 5.0
+const SALTOS := 2
+## El reflejo de abajo se aplasta contra el agua cuando el de arriba la atraviesa.
+const SE_ROMPE := 0.35
 
 var arriba: ModeloSuigetsu
 var abajo: ModeloSuigetsu
 var _cambiando := false
+var _espera := FLOTA
+var _saltos := 0
 
 @onready var getsu: ModeloSuigetsu = $Getsu
 @onready var sui: ModeloSuigetsu = $Sui
+@onready var arena: ArenaSuigetsu = $Terrario
+@onready var nado: NadoSuigetsu = $Nado
 
 
 func _ready() -> void:
 	_poner(getsu, sui)
-	_de_noche()
+	nado.entro_al_agua.connect(func(_donde: Vector3) -> void: _romper_reflejo())
+	nado.termino.connect(_al_terminar)
 	_mostrar_teclas()
 
 
@@ -41,24 +48,71 @@ func _unhandled_key_input(evento: InputEvent) -> void:
 		KEY_3:
 			sui.hacer("abanico")
 		KEY_4:
-			for pez: ModeloSuigetsu in [getsu, sui]:
-				pez.nadando = not pez.nadando
+			_seguir()
 		KEY_5:
 			cambiar()
 
 
-## El de arriba se hunde, y sube el otro.
-func cambiar() -> void:
+func _physics_process(delta: float) -> void:
+	if _cambiando or not nado.estado in [NadoSuigetsu.Estado.FLOTA, NadoSuigetsu.Estado.NADA]:
+		return
+	_espera -= delta
+	if _espera <= 0.0:
+		_seguir()
+
+
+## Lo que sigue: del agua quieta al fondo, del fondo al salto, y después de unos saltos, otra vez arriba.
+func _seguir() -> void:
 	if _cambiando:
 		return
+	match nado.estado:
+		NadoSuigetsu.Estado.FLOTA:
+			_saltos = 0
+			nado.hundirse()
+		NadoSuigetsu.Estado.NADA:
+			if _saltos < SALTOS:
+				_saltos += 1
+				nado.saltar($Arana.position)
+			else:
+				nado.subir()
+
+
+func _al_terminar(que: NadoSuigetsu.Estado) -> void:
+	_espera = NADA
+	if que == NadoSuigetsu.Estado.SUBE:
+		_espera = FLOTA
+		abajo.visible = true
+		create_tween().tween_property(abajo, "scale:y", -1.0, SE_ROMPE)
+
+
+func _romper_reflejo() -> void:
+	if not abajo.visible:
+		return
+	var t := create_tween()
+	t.tween_property(abajo, "scale:y", -0.02, SE_ROMPE)
+	t.tween_callback(abajo.hide)
+
+
+## El de arriba se hunde, y sube el otro. Solo mientras flota.
+func cambiar() -> void:
+	if _cambiando or nado.estado != NadoSuigetsu.Estado.FLOTA or not is_equal_approx(abajo.scale.y, -1.0):
+		return
 	_cambiando = true
+	nado.pez = null
 	var t := create_tween().set_trans(Tween.TRANS_SINE)
-	for pez: ModeloSuigetsu in [arriba, abajo]:
-		t.parallel().tween_property(pez, "position:y", -HONDO, SE_HUNDE).set_ease(Tween.EASE_IN)
-	t.tween_callback(func() -> void: _poner(abajo, arriba))
+	t.tween_property(arriba, "position:y", -HONDO, SE_HUNDE).set_ease(Tween.EASE_IN)
+	t.parallel().tween_property(abajo, "scale:y", -0.02, SE_HUNDE).set_ease(Tween.EASE_IN)
+	t.tween_callback(func() -> void:
+		_poner(abajo, arriba)
+		nado.pez = null
+		arriba.position.y = -HONDO
+		abajo.scale.y = -0.02)
 	t.tween_property(arriba, "position:y", 0.0, SUBE).set_ease(Tween.EASE_OUT)
-	t.parallel().tween_property(abajo, "position:y", 0.0, SUBE).set_ease(Tween.EASE_OUT)
-	t.tween_callback(func() -> void: _cambiando = false)
+	t.parallel().tween_property(abajo, "scale:y", -1.0, SUBE).set_ease(Tween.EASE_IN)
+	t.tween_callback(func() -> void:
+		nado.empezar(arriba)
+		_espera = FLOTA
+		_cambiando = false)
 
 
 func _los_dos(que: String) -> void:
@@ -69,8 +123,11 @@ func _los_dos(que: String) -> void:
 func _poner(de_arriba: ModeloSuigetsu, de_abajo: ModeloSuigetsu) -> void:
 	arriba = de_arriba
 	abajo = de_abajo
-	arriba.scale = Vector3.ONE
+	arriba.transform = Transform3D.IDENTITY
+	abajo.transform = Transform3D.IDENTITY
 	abajo.scale = Vector3(1, -1, 1)
+	nado.empezar(arriba)
+	arena.pez = arriba
 
 
 ## Abajo, qué hace cada tecla. Es solo para mirar el modelo: en la pelea no va ningún texto.
@@ -89,20 +146,3 @@ func _mostrar_teclas() -> void:
 	capa.name = "Teclas"
 	capa.add_child(letras)
 	add_child(capa)
-
-
-## La pecera vacía, pero de noche y con el piso de agua quieta: se ve lo que hay abajo.
-func _de_noche() -> void:
-	$Terrario/Afuera.visible = false
-	var agua := StandardMaterial3D.new()
-	agua.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	agua.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	agua.albedo_color = AGUA
-	($Terrario/Modelo/Piso as CSGBox3D).material = agua
-	var ambiente: WorldEnvironment = $Terrario/Ambiente
-	ambiente.environment = ambiente.environment.duplicate()
-	ambiente.environment.background_color = NOCHE
-	ambiente.environment.ambient_light_color = LUZ_NOCHE
-	ambiente.environment.ambient_light_energy = FUERZA_NOCHE
-	$Terrario/Sol.light_energy = FUERZA_LUNA
-	$Terrario/Sol.global_rotate(Vector3.UP, PI)  # la luna los alumbra de frente
