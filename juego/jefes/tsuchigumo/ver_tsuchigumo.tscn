@@ -1,0 +1,61 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://terrarios/arena_vacia.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://arana/arana.tscn" id="2"]
+[ext_resource type="Script" path="res://arana/camara_arana.gd" id="3"]
+[ext_resource type="PackedScene" path="res://jefes/tsuchigumo/tsuchigumo.glb" id="4"]
+[ext_resource type="Script" path="res://jefes/tsuchigumo/ver_tsuchigumo.gd" id="5"]
+[ext_resource type="Script" path="res://jefes/tsuchigumo/modelo_tsuchigumo.gd" id="6"]
+[ext_resource type="Script" path="res://terrarios/circulo.gd" id="8"]
+[ext_resource type="Script" path="res://sonido/ambiente.gd" id="9"]
+
+[sub_resource type="SphereShape3D" id="torax"]
+radius = 2.2
+
+[sub_resource type="SphereShape3D" id="panza"]
+radius = 2.8
+
+[node name="VerTsuchigumo" type="Node3D"]
+script = ExtResource("5")
+
+[node name="Terrario" parent="." instance=ExtResource("1")]
+
+[node name="Arana" parent="." instance=ExtResource("2")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 18)
+
+[node name="Tsuchigumo" type="Node3D" parent="."]
+script = ExtResource("6")
+
+[node name="Malla" parent="Tsuchigumo" instance=ExtResource("4")]
+
+[node name="Choque" type="StaticBody3D" parent="Tsuchigumo"]
+
+[node name="Torax" type="CollisionShape3D" parent="Tsuchigumo/Choque"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 0)
+shape = SubResource("torax")
+
+[node name="Panza" type="CollisionShape3D" parent="Tsuchigumo/Choque"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, -4)
+shape = SubResource("panza")
+
+[node name="CamaraArana" type="Camera3D" parent="." node_paths=PackedStringArray("objetivo", "terrario")]
+fov = 45.0
+near = 0.2
+far = 330.0
+script = ExtResource("3")
+distancia = 46.0
+distancia_max = 70.0
+objetivo = NodePath("../Arana")
+terrario = NodePath("../Terrario")
+giro_inicial = 0.0
+altura_inicial = 1.0
+
+[node name="Salida" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 0, 20)
+script = ExtResource("8")
+destino = "res://terrarios/casa.tscn"
+texto = "Volver"
+color = Color(0.3, 0.9, 1, 1)
+
+[node name="Ambiente" type="Node" parent="."]
+script = ExtResource("9")
