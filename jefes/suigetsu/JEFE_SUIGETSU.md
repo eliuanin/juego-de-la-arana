@@ -6,7 +6,10 @@ El séptimo en modelarse. Un solo jefe, una sola barra de vida y dos peces, uno 
 
 El agua los separa: uno arriba y el otro abajo, como si fuera su reflejo. No se tocan ni giran en círculo. Cada uno lleva en la frente una gota del color del otro.
 
-Por ahora está solo el modelo. Para mirarlo: `juego/jefes/suigetsu/ver_suigetsu.tscn` con F6 (1 agallas, 2 una vuelta, 3 el abanico, 4 nadan o flotan, 5 cambian de lado). Falta: la pelea, el terrario, el portal, la estatua, la entrada, la muerte y el premio.
+Por ahora está solo el modelo. Para mirarlo: su portal de la cueva, o `juego/jefes/suigetsu/ver_suigetsu.tscn` con F6 (1 agallas, 2 una vuelta, 3 el abanico, 4 nadan o flotan, 5 cambian de lado). Falta: la pelea, el terrario, la entrada, la muerte y el premio.
+
+## La estatua
+Getsu sobre un disco de agua de piedra y, del otro lado, Sui cabeza abajo, parado sobre su corona; uno en piedra clara y el otro en oscura. La arma `dos_peces`, en `terrario/fuentes/cueva/estatuas.py` (`python3 estatuas.py juego suigetsu`). Ese comando hace también la rota, que no está en el juego: al hacer la pelea, sumarla en `cueva.tscn` con `jefe` y `rota`, y a Suigetsu en `Progreso.ORDEN`; antes conviene correr el corte del halo (`ROTURAS`), que se lleva parte de la cara.
 
 ## Archivos
 - `suigetsu.blend`: los dos, con tinta, luces y agua. Los movimientos están en el editor de acciones (`getsu_...` y `sui_...`).
