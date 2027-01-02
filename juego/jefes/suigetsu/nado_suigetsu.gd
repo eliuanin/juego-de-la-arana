@@ -1,6 +1,6 @@
 class_name NadoSuigetsu
 extends Node
-## Cómo se mueve uno de los peces de Suigetsu por su pecera: flota arriba, se hunde, da vueltas alrededor de la roca, y sale del agua de un
+## Cómo se mueve uno de los peces de Suigetsu por su pecera: flota arriba, se hunde, da vueltas alrededor de la hoja del medio, y sale del agua de un
 ## salto por encima de alguien para volver a entrar del otro lado. No pega: eso va en la pelea.
 ## Entre las hojas de loto hay cuatro claros de agua, uno por lado (CLAROS): solo por ahí sale, entra y flota.
 ##
@@ -18,7 +18,7 @@ const MEDIO := 6.5
 const HONDO := -17.0
 ## Al avisar que va a saltar sube hasta acá: el halo, o la corona, asoma y corta el agua.
 const ASOMA := -11.0
-## La vuelta que da, entre la roca y los vidrios (medio ancho y medio fondo), y a qué rapidez.
+## La vuelta que da, entre la hoja del medio y los vidrios (medio ancho y medio fondo), y a qué rapidez.
 const VUELTA := Vector2(23.0, 17.5)
 ## Los ángulos de los claros sobre esa vuelta, y el del fondo, que es donde flota.
 const CLAROS: Array[float] = [0.0, PI / 2.0, PI, -PI / 2.0]

@@ -54,7 +54,7 @@ func _salta_a(cual: int) -> bool:
 
 
 func _engancha(a: Vector3) -> void:
-	arana.colocar(Vector3(0, 1.2, 6))
+	arana.colocar(Vector3(0, 0.35, 6))
 	for i in 10:
 		await physics_frame
 	var boca := arana.global_transform * TelaranaArana.BOCA
@@ -77,7 +77,7 @@ func _hasta(estado: NadoSuigetsu.Estado, tope := 6.0) -> bool:
 		var p: Vector3 = nado.pez.position
 		if not is_finite(p.x) or not arena.interior.grow(-3.0).has_point(Vector3(p.x, 10.0, p.z)) or p.y < -ArenaSuigetsu.HONDO + 1.0 or p.y > 8.0:
 			afuera.append([NadoSuigetsu.Estado.keys()[nado.estado], p])
-		# el medio del cuerpo no pasa por adentro de la roca, ni sale por donde hay una hoja
+		# el medio del cuerpo no pasa por adentro de la hoja del medio, ni sale por donde hay una hoja
 		var m: Vector3 = nado._medio
 		if m.y < 1.0 and ((Vector2(m.x, m.z)) / ArenaSuigetsu.PLATAFORMAS[0].medio).length() < 1.15 or m.y > -4.0 and m.y < 4.0 and arena.plataforma(Vector3(m.x, 0.5, m.z)) >= 0:
 			afuera.append([NadoSuigetsu.Estado.keys()[nado.estado], p])
@@ -96,10 +96,10 @@ func _probar() -> void:
 	arena = escena.get_node("Terrario")
 	nado = escena.get_node("Nado")
 	escena.set_physics_process(false)  # que no siga solo
-	arana.colocar(Vector3(-9, 1.2, 0))
-	_ver("camina por la roca", await _camina(Vector3(9, 0, 0)) and absf(arana.position.y - 1.2) < 0.1, arana.position)
+	arana.colocar(Vector3(-9, 0.35, 0))
+	_ver("camina por la hoja del medio", await _camina(Vector3(9, 0, 0)) and absf(arana.position.y - 0.35) < 0.1, arana.position)
 	for lado in 4:
-		arana.colocar(Vector3(0, 1.2, 0))
+		arana.colocar(Vector3(0, 0.35, 0))
 		var hojas := [await _salta_a(1 + lado), await _salta_a(5 + lado), await _salta_a(1 + lado), await _salta_a(0)]
 		_ver("salta a las hojas del lado %d y vuelve" % lado, not false in hojas, [hojas, arana.position])
 	for caida: Vector3 in [Vector3(0, 2, 15), Vector3(-22, 2, 1), Vector3(31, 2, -8), Vector3(8, 3, -24)]:
@@ -110,14 +110,14 @@ func _probar() -> void:
 			await physics_frame
 			mojada = mojada or arana.agarrada
 		_ver("cae al agua en %s y vuelve a subir" % caida, mojada and not arana.agarrada and not arana.en_aire and arena.plataforma(arana.position) >= 0, arana.position)
-	arana.colocar(Vector3(0, 1.2, 6))
+	arana.colocar(Vector3(0, 0.35, 6))
 	await physics_frame
 	_ver("la telaraña no se engancha en el agua", root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(0, 3, 12), Vector3(0, -30, 40), TelaranaArana.A_TODO)).is_empty())
 	await _engancha(Vector3(2, 22, 2))
 	_ver("se cuelga de la tapa", arana.pegada and arana.position.y > 18.0, arana.position)
 	await _engancha(Vector3(-34, 12, 4))
 	_ver("trepa el vidrio", arana.pegada and arana.position.x < -31.0, arana.position)
-	arana.colocar(Vector3(6, 1.2, 4))
+	arana.colocar(Vector3(6, 0.35, 4))
 
 	var reflejo := arena.reflejo
 	_ver("flotando, el contrario está abajo del agua y no en los vidrios", reflejo.contrario == null and reflejo.se_ve(0) + reflejo.se_ve(1) < 0.01 and escena.abajo.visible)
