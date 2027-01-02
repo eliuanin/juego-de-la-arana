@@ -1,7 +1,8 @@
 """Lo que hay adentro de la pecera de Suigetsu: piedras, tronco hundido, torii de piedra, plantas y lo que flota.
 Uso: python3 pecera.py juego/terrarios/suigetsu [pieza ...]   (sin piezas, las hace todas)
 Mismas herramientas y ejes (Godot, Y arriba) que ../escorpion/modelos.py. El agua es y = 0 y la arena, y = FONDO: los mismos
-numeros que en arena_suigetsu.gd. Nada choca: lo hundido no pasa de y = -1 y lo que flota es chato, asi la arana camina libre."""
+numeros que en arena_suigetsu.gd. Solo chocan las plataformas (roca y lotos); lo hundido no pasa de y = -1, y el anillo por
+donde nada el pez (nado_suigetsu.gd, VUELTA) queda libre: ahi solo pasan por arriba las hojas chicas."""
 import os, sys
 SALIDA, PIEZAS = sys.argv[1], sys.argv[2:]
 sys.argv[1:] = [SALIDA, SALIDA]
@@ -18,7 +19,7 @@ def piedra(m, c, r, sem, mat):
     t = Malla(); t.campo(f, -r*1.35, r*1.35, r.max()/9, mat, 420); m.sumar(t.V[0]+np.array(c, float), t.F, mat)
 def piedras():
     m = Malla()
-    for i, (x, z, a, b, c, h) in enumerate(((-26, -19, 6.5, 9.5, 5, 3), (-17.5, -22, 4.6, 5.5, 3.6, 1.6), (-30, -9, 3.4, 4.6, 4.2, 1.2), (26, -21, 5.2, 6.5, 4.4, 2), (30.5, -12.5, 2.8, 3.6, 3.4, .8), (-29, 20, 4, 4.2, 4, 1), (28, 20.5, 4.6, 5.4, 4, 1.4), (20.5, 23, 2.6, 2.4, 2.2, .5))):
+    for i, (x, z, a, b, c, h) in enumerate(((-28, -22, 5.5, 8.5, 4.2, 3), (-20.5, -24.5, 3.6, 4.2, 2.4, 1.2), (-31.5, -14, 2.4, 3.6, 3.2, .8), (27.5, -23, 4.6, 6, 3.6, 2), (31.5, -15.5, 2.3, 3.2, 3, .8), (-30.5, 14, 2.8, 3.4, 3, 1), (28, 22, 4.4, 5, 3.6, 1.4), (20.5, 24.5, 2.6, 2.4, 2, .5))):
         piedra(m, (x, FONDO+h, z), (a, b, c), i+3, ('pecera_piedra', 'pecera_piedra_b')[i % 2])
     for i in range(70):                                                     # cantos, cerca de los bordes
         a = k.uniform(0, 2*pi); q = k.uniform(.72, .98); x, z = np.clip([1.25*MX*q*cos(a), 1.25*MZ*q*sin(a)], [-MX+1.5, -MZ+1.5], [MX-1.5, MZ-1.5]); r = k.uniform(.4, 1.2)
@@ -33,9 +34,9 @@ def tronco():
         P = np.array(P, float); t = np.linspace(0, 1, len(P)); T = np.linspace(0, 1, 18); q = np.array([np.interp(T, t, P[:, i]) for i in range(3)]).T
         for _ in range(3): q[1:-1] = (q[:-2]+2*q[1:-1]+q[2:])/4
         q[1:-1] += k.normal(0, .12*r0, (16, 3)); m.tubo(q, lambda i, a: lerp(r0, r1, T[i])*(1+.13*sin(a*3+i*.5+sem)+.07*sin(a*5-i*.9)), 'pecera_madera', lados, (True, True), (.1, 1)); return q
-    a = rama([(31, FONDO, -22), (26, -15, -19), (19, -11.5, -17.5), (11, -12.5, -19), (4, -10, -21)], 2.3, .5, 1, 13)
-    b = rama([a[6], (19, -6.5, -19.5), (13, -3.6, -21.5), (8, -2.6, -23)], 1.2, .28, 2); c = rama([a[3], (26, -9, -22), (28.5, -4, -23.5), (27, -1.8, -24)], 1.3, .3, 3)
-    rama([a[10], (13, -15, -14.5), (8, -18, -12.5), (5, -20.4, -12)], .9, .35, 4); rama([b[9], (11.5, -6.5, -18), (9, -8, -16)], .5, .14, 5, 7); rama([c[8], (30, -7.5, -20), (31, -6.5, -17.5)], .5, .14, 6, 7); rama([a[13], (6.5, -8, -23), (5, -5, -24)], .5, .12, 7, 7)
+    a = rama([(21, FONDO, -24.5), (26, -15.5, -23.5), (30.5, -11, -20), (31.5, -7, -13), (31, -4.5, -7)], 1.9, .4, 1, 13)
+    b = rama([a[8], (29, -6, -23), (25, -3.4, -24.8), (21, -2.4, -25.2)], 1.0, .24, 2); rama([b[9], (24.5, -6.5, -24.6), (22, -8, -24)], .45, .13, 5, 7)
+    rama([a[12], (31.8, -3, -16), (31, -1.6, -19)], .8, .2, 3); rama([a[14], (29.5, -9, -9.5), (30, -11.5, -6)], .55, .14, 4, 7)
     m.guardar(SALIDA+'/tronco')
 
 
@@ -46,7 +47,7 @@ def torii():
     m.caja((-4.9, 6.7, -.32), (4.9, 7.6, .32), q); m.caja((-.55, 7.6, -.3), (.55, 9.5, .3), q)
     n = 15; X1 = np.linspace(-6.2, 6.2, n); V = [(x, 9.5+.9*(abs(x)/6.2)**2.4+y, z) for x in X1 for y, z in ((0, -.55), (.75, -.62), (1.35, -.98), (1.35, .98), (.75, .62), (0, .55))]
     m.sumar(V, [(i*6+j, i*6+(j+1) % 6, i*6+6+(j+1) % 6, i*6+6+j) for i in range(n-1) for j in range(6)]+[tuple(range(6))[::-1], tuple(range(6*n-6, 6*n))], 'pecera_piedra')
-    V = np.concatenate(m.V); c, s = cos(.42), sin(.42); V = V@np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]]); V = V@np.array([[cos(.06), sin(.06), 0], [-sin(.06), cos(.06), 0], [0, 0, 1]])+[-6.5, FONDO-.2, -19.5]
+    V = np.concatenate(m.V); c, s = cos(2.45), sin(2.45); V = V@np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]]); V = V@np.array([[cos(.06), sin(.06), 0], [-sin(.06), cos(.06), 0], [0, 0, 1]])+[-25.5, FONDO-.2, 20.5]
     o = Malla(); i = 0
     for w in m.V: o.V.append(V[i:i+len(w)]); i += len(w)
     o.F, o.UV, o.M, o.mats, o.n = m.F, m.UV, m.M, m.mats, m.n; o.guardar(SALIDA+'/torii')
@@ -86,14 +87,49 @@ def flotan():
                 V = [d*P[0][0]+[0, .1, 0], d*P[1][0]-u*w+[0, P[1][1]+.06, 0], d*P[1][0]+[0, P[1][1]-.04, 0], d*P[1][0]+u*w+[0, P[1][1]+.06, 0], d*P[2][0]+[0, P[2][1], 0]]; V = np.array(V)*r+[x, .15, z]
                 m.sumar(V, [(0, 1, 2), (0, 2, 3), (1, 4, 2), (2, 4, 3)], 'pecera_petalo' if al < .8 else 'pecera_petalo_b')
         bola(m, (x, .15+r*.35, z), (r*.2, r*.24, r*.2), 'pecera_polen', 9, 4)
-    H = ((-29.5, -22.5, 3.6), (-22.8, -24, 2.3), (-31, -15.6, 2.4), (-31.2, 21.8, 2.5), (-25.6, 23.8, 2.9), (30.4, 22.6, 3.1), (31.4, 15.8, 2.2), (23.8, 24.5, 2.0), (30.8, -23.6, 2.7), (-32, 2.5, 1.7), (-14.6, 25, 1.6))
+    H = ((-31.5, -6, 2.0), (-30.6, 1.2, 1.5), (31.8, 8.5, 1.8), (11.5, -25, 1.7), (-10.5, 25, 1.9), (-15, 24.2, 1.3), (12.4, 25.2, 1.5), (-31.6, 9.5, 1.3))
     for i, (x, z, r) in enumerate(H): hoja(x, z, r, .04+.02*(i % 2), k.uniform(0, 6.28), ('pecera_hoja', 'pecera_hoja_b')[i % 2])
-    flor(-27, -19.4, 2.5); flor(27.2, 20.2, 2.1); nx, nz = 29.4, -15.6      # el nido
+    flor(-30.2, -10, 1.9); flor(8.4, 25, 1.7); flor(-16.2, -23.6, 2.1); nx, nz = 30.6, -3.5      # el nido
     for i in range(150):
         a, q = k.uniform(0, 2*pi), abs(k.normal(0, .55)); r = k.uniform(.16, .5)*(1.1-.4*min(q, 1)); bola(m, (np.clip(nx+3.2*q*cos(a), None, MX-.5), .1+max(0, .75-q*.7)*k.uniform(.2, 1.3), nz+3.2*q*sin(a)), r, ('pecera_burbuja', 'pecera_burbuja_b')[i % 3 == 0], 7, 3)
     bola(m, (nx-.2, 1.5, nz+.3), .95, 'pecera_bolita', 18, 10)
     m.guardar(SALIDA+'/flotan')
 
 
-for f in (piedras, tronco, torii, plantas, flotan):
+# ---- donde se pisa. Los mismos lugares y medidas que PLATAFORMAS, en arena_suigetsu.gd
+ROCA = (12., 9.5, 1.2)                                                       # medio ancho, medio fondo, alto
+HOJAS = [(sx*x, sz*z, r, .35) for x, z, r in ((15.2, 11.4, 3.6), (25.5, 19, 6.)) for sx in (-1, 1) for sz in (-1, 1)]
+def roca():
+    """una laja enorme sobre una pila de piedra, con su soga de santuario. El choque es la laja: costados a plomo y lomo chato"""
+    m = Malla(); A, B, Y = ROCA; g, g2, g3 = ruidos(3.2, 5), ruidos(1.1, 8), ruidos(5.5, 9); lomo = 1.6
+    def f(x, y, z):
+        q = np.sqrt((x/A)**2+(z/B)**2); R = np.where(y > -lomo, 1., np.clip(.80-.16*np.sin((y+20)*.16)+.10*capas(y, 4, 2.4)*2, .45, .92)); b = (.045*g(x, y*.3, z)+.018*g2(x, y*.6, z))*np.where(y > Y-.5, .8, 1.4)
+        return np.maximum((q-R-b)*B, y-Y)
+    m.campo(f, (-A-1, FONDO-.5, -B-1), (A+1, Y+.1, B+1), .42, 'pecera_roca', 5200)
+    V = m.V[0]; V[:, 1] = np.where(V[:, 1] > Y-.22, Y, V[:, 1])
+    n = 90; T = np.linspace(0, 2*pi, n+1)
+    for w in (0, pi): m.tubo([((A*1.055+.20*cos(t*22+w))*cos(t), .35+.20*sin(t*22+w), (B*1.065+.20*cos(t*22+w))*sin(t)) for t in T], lambda i, a: .24, 'pecera_soga', 6)
+    for t in np.linspace(0, 2*pi, 13)[:-1]+.2:                                # los papelitos en zigzag
+        c = np.array([A*1.095*cos(t), .25, B*1.11*sin(t)]); u = np.array([-A*sin(t), 0, B*cos(t)]); u /= np.linalg.norm(u); e = np.array([0, -1., 0]); P = []
+        for j in range(3): o = c+u*.34*(j % 2)+e*.36*j; P += [o-u*.30, o+u*.30, o+u*.30+e*.42, o-u*.30+e*.42]
+        m.sumar(P, [(4*j, 4*j+1, 4*j+2, 4*j+3) for j in range(3)], 'pecera_papel')
+    m.guardar(SALIDA+'/roca', [np.array([(A*cos(a), y, B*sin(a)) for a in np.arange(28)*2*pi/28 for y in (-1.6, Y)])])
+def lotos():
+    """ocho hojas gigantes que aguantan a la arana: el plato con el borde levantado, las nervaduras y el tallo hasta la arena"""
+    m = Malla(); C = []
+    for x, z, r, y in HOJAS:
+        n = 40; T = np.arange(n)*2*pi/n; f = k.uniform(0, 6); R = lambda a: r*(1+.018*np.sin(5*a+f)+.01*np.sin(11*a)); anillo = [(.30, 0, 0), (.62, 0, 0), (.93, 0, 0), (.99, .10, 0), (1.01, .55, 0), (1.05, .55, 0), (1.04, -.25, 0), (.92, -.42, 0), (.1, -.5, 0)]
+        V = [(x, y, z)]+[(x+R(a)*q*cos(a), y+h, z+R(a)*q*sin(a)) for q, h, _ in anillo for a in T]; e = lambda i, j: 1+i*n+j % n
+        m.sumar(V, [(0, e(0, j+1), e(0, j)) for j in range(n)]+[(e(i, j), e(i, j+1), e(i+1, j+1), e(i+1, j)) for i in (0, 1) for j in range(n)], 'pecera_loto')
+        m.sumar(V, [(e(i, j), e(i, j+1), e(i+1, j+1), e(i+1, j)) for i in (2, 3) for j in range(n)], 'pecera_loto_claro'); m.sumar(V, [(e(i, j), e(i, j+1), e(i+1, j+1), e(i+1, j)) for i in (4, 5, 6, 7) for j in range(n)], 'pecera_loto_abajo')
+        for a in np.arange(14)*2*pi/14+f:
+            d = np.array([cos(a), 0, sin(a)]); u = np.array([-d[2], 0, d[0]]); w = .035*r**.6; c = np.array([x, y+.012, z]); p = c+d*r*.52; q = [p+(d*cos(s)+u*sin(s))*r*.44 for s in (-.42, .42)]
+            m.sumar([c-u*w*1.5, c+u*w*1.5, p+u*w, p-u*w], [(0, 1, 2, 3)[::-1]], 'pecera_loto_claro')
+            for s, t in zip((-.42, .42), q): v = np.cross([0, 1, 0], (t-p)/np.linalg.norm(t-p)); m.sumar([p-v*w, p+v*w, t+v*w*.3, t-v*w*.3], [(0, 1, 2, 3)], 'pecera_loto_claro')
+        g = np.array([np.sign(x)*1.5, 0, np.sign(z)*1.2]); m.tubo([(x, y-.45, z), np.array([x, -7, z])+g, np.array([x, -14, z])+g*1.6, np.array([x, FONDO-.3, z])+g], lambda i, a: .34 if r > 5 else .24, 'pecera_loto_abajo', 7)
+        C.append(np.array([(x+r*cos(a), h, z+r*sin(a)) for a in np.arange(18)*2*pi/18 for h in (y-.5, y)]))
+    m.guardar(SALIDA+'/lotos', C)
+
+
+for f in (piedras, tronco, torii, plantas, flotan, roca, lotos):
     if not PIEZAS or f.__name__ in PIEZAS: f()

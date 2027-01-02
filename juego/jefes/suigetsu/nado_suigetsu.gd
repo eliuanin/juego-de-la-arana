@@ -1,7 +1,8 @@
 class_name NadoSuigetsu
 extends Node
-## Cómo se mueve uno de los peces de Suigetsu por su pecera: flota arriba, se hunde, da vueltas pegado a los vidrios (ahí se
-## ve su reflejo), y sale del agua de un salto por encima de alguien para volver a entrar del otro lado. No pega: eso va en la pelea.
+## Cómo se mueve uno de los peces de Suigetsu por su pecera: flota arriba, se hunde, da vueltas alrededor de la roca, y sale del agua de un
+## salto por encima de alguien para volver a entrar del otro lado. No pega: eso va en la pelea.
+## Entre las hojas de loto hay cuatro claros de agua, uno por lado (CLAROS): solo por ahí sale, entra y flota.
 ##
 ## Todo se cuenta desde el medio del cuerpo (MEDIO), que es de donde gira.
 
@@ -17,17 +18,21 @@ const MEDIO := 6.5
 const HONDO := -17.0
 ## Al avisar que va a saltar sube hasta acá: el halo, o la corona, asoma y corta el agua.
 const ASOMA := -11.0
-## La vuelta que da, pegada a los vidrios (medio ancho y medio fondo), y a qué rapidez.
-const VUELTA := Vector2(22.5, 16.0)
+## La vuelta que da, entre la roca y los vidrios (medio ancho y medio fondo), y a qué rapidez.
+const VUELTA := Vector2(23.0, 17.5)
+## Los ángulos de los claros sobre esa vuelta, y el del fondo, que es donde flota.
+const CLAROS: Array[float] = [0.0, PI / 2.0, PI, -PI / 2.0]
+const FONDO := -PI / 2.0
 const RAPIDEZ := 19.0
 const TARDA_BAJAR := 1.3
-const TARDA_SUBIR := 1.7
+const TARDA_SUBIR := 1.5
 const TARDA_AVISAR := 1.0
-const TARDA_SALTAR := 1.5
+const TARDA_SALTAR := 1.6
+## Lo que nada, frenando, desde que avisa hasta el claro; y qué parte del salto va derecho para arriba y para abajo.
+const LLEGA := 11.0
+const DERECHO := 0.17
 ## Qué tan alto pasa la raíz en lo más alto del salto.
 const CUMBRE := 5.5
-## Cuánto tarda en acomodarse a la vuelta después de hundirse o de saltar.
-const ACOMODA := 1.4
 const GIRA := 5.0
 const CHAPUZON := Vector2(4.5, 6.5)
 
@@ -35,9 +40,13 @@ var estado := Estado.FLOTA
 var pez: ModeloSuigetsu
 ## El salto pasa por acá arriba.
 var blanco := Vector3.ZERO
+## Lo que va a hacer apenas llegue a un claro: saltar o subir.
+var _pedido := Estado.NADA
+var _claro := 0.0
+var _angulo_desde := 0.0
 var _t := 0.0
 var _angulo := 0.0
-var _medio := Vector3.UP * MEDIO
+var _medio := en_la_vuelta(FONDO) + Vector3.UP * MEDIO
 var _desde := Vector3.ZERO
 var _hasta := Vector3.ZERO
 var _mira := Vector3.BACK
@@ -46,7 +55,8 @@ var _mira := Vector3.BACK
 func empezar(cual: ModeloSuigetsu) -> void:
 	pez = cual
 	estado = Estado.FLOTA
-	_medio = Vector3.UP * MEDIO
+	_pedido = Estado.NADA
+	_medio = en_la_vuelta(FONDO) + Vector3.UP * MEDIO
 	_mira = Vector3.BACK
 	_poner()
 
@@ -57,38 +67,55 @@ func hundirse() -> void:
 		_pasar(Estado.BAJA)
 
 
-## Asoma, apunta y salta por encima de ese punto.
+## En el próximo claro asoma y salta por encima de ese punto.
 func saltar(sobre: Vector3) -> void:
 	if estado == Estado.NADA:
 		blanco = sobre
-		pez.nadando = true
-		_pasar(Estado.AVISA)
+		_pedido = Estado.AVISA
 
 
-## Vuelve al medio y sale a flote.
+## La próxima vez que pase por el fondo, sale a flote.
 func subir() -> void:
 	if estado == Estado.NADA:
-		_pasar(Estado.SUBE)
+		_pedido = Estado.SUBE
+
+
+## Si ya le pidieron algo y todavía no llegó al claro.
+func ocupado() -> bool:
+	return _pedido != Estado.NADA
+
+
+static func en_la_vuelta(angulo: float) -> Vector3:
+	return Vector3(cos(angulo) * VUELTA.x, 0.0, sin(angulo) * VUELTA.y)
+
+
+## Cuánto avanza, en unidades, por cada radián de la vuelta en ese lugar.
+static func _por_radian(angulo: float) -> float:
+	return Vector2(sin(angulo) * VUELTA.x, cos(angulo) * VUELTA.y).length()
 
 
 func _pasar(a: Estado) -> void:
 	estado = a
 	_t = 0.0
 	_desde = _medio
+	_angulo_desde = _angulo
 	match a:
+		Estado.BAJA:
+			_angulo = FONDO
 		Estado.NADA:
-			_angulo = atan2(_medio.z / VUELTA.y, _medio.x / VUELTA.x) if Vector2(_medio.x, _medio.z).length() > 1.0 else PI / 2.0
+			_pedido = Estado.NADA
 			pez.nadando = true
 		Estado.SALTA:
-			var ida := blanco - _medio
-			ida.y = 0.0
-			ida = ida.normalized() if ida.length() > 1.0 else _mira
-			# cae del otro lado, adentro de la vuelta
-			var p := Vector2(_medio.x, _medio.z) / VUELTA
-			var v := Vector2(ida.x, ida.z) / VUELTA
-			var b := p.dot(v)
-			var largo := (-b + sqrt(maxf(b * b - v.length_squared() * (p.length_squared() - 1.0), 0.0))) / v.length_squared()
-			_hasta = _medio + ida * maxf(largo * 0.9, 14.0)
+			# de los otros tres claros, el que queda más derecho pasando por encima del blanco
+			var ida := Vector3(blanco.x - _medio.x, 0, blanco.z - _medio.z).normalized()
+			var mejor := -INF
+			for claro in CLAROS:
+				var lugar := en_la_vuelta(claro)
+				var vuelta := Vector3(lugar.x - blanco.x, 0, lugar.z - blanco.z).normalized()
+				if absf(angle_difference(claro, _angulo)) > 0.3 and ida.dot(vuelta) > mejor:
+					mejor = ida.dot(vuelta)
+					_claro = claro
+			_hasta = en_la_vuelta(_claro)
 		Estado.FLOTA:
 			pez.nadando = false
 
@@ -104,24 +131,37 @@ func _physics_process(delta: float) -> void:
 			_medio.y = lerpf(_desde.y, HONDO + MEDIO, s * s * (3.0 - 2.0 * s))
 			if s >= 1.0:
 				_fin(Estado.NADA)
-		Estado.NADA, Estado.AVISA:
-			_dar_vueltas(delta)
-			if estado == Estado.AVISA:
-				# asoma y se vuelve a hundir, para tomar impulso
-				_medio.y = lerpf(HONDO, ASOMA, sin(PI * clampf(_t / TARDA_AVISAR, 0.0, 1.0))) + MEDIO
-				if _t >= TARDA_AVISAR:
-					_pasar(Estado.SALTA)
+		Estado.NADA:
+			_angulo = wrapf(_angulo + RAPIDEZ * delta / _por_radian(_angulo), -PI, PI)
+			_medio = en_la_vuelta(_angulo) + Vector3.UP * (HONDO + MEDIO)
+			for claro: float in [FONDO] if _pedido == Estado.SUBE else CLAROS:
+				var falta := fposmod(claro - _angulo, TAU)
+				var justo := LLEGA / _por_radian(claro)
+				if ocupado() and falta <= justo and falta > justo * 0.75:
+					_claro = claro
+					_pasar(_pedido)
+					break
+		Estado.AVISA:
+			var s := clampf(_t / TARDA_AVISAR, 0.0, 1.0)
+			_llegar(s)
+			# asoma y se vuelve a hundir, para tomar impulso
+			_medio.y = lerpf(HONDO, ASOMA, sin(PI * s)) + MEDIO
+			if s >= 1.0:
+				_pasar(Estado.SALTA)
 		Estado.SALTA:
 			var s := clampf(_t / TARDA_SALTAR, 0.0, 1.0)
-			_medio = _desde.lerp(_hasta, s)
+			# una curva que a la mitad pasa justo por encima del blanco
+			var h := smoothstep(DERECHO, 1.0 - DERECHO, s)
+			var codo := blanco * 2.0 - (_desde + _hasta) / 2.0
+			_medio = _desde.lerp(codo, h).lerp(codo.lerp(_hasta, h), h)
 			_medio.y = lerpf(HONDO, CUMBRE, 4.0 * s * (1.0 - s)) + MEDIO
 			if s >= 1.0:
+				_angulo = _claro
 				_fin(Estado.NADA)
 		Estado.SUBE:
-			var s := clampf(_t / TARDA_SUBIR, 0.0, 1.0)
-			var v := smoothstep(0.0, 0.6, s)
-			_medio = _desde.lerp(Vector3.ZERO, v)
-			_medio.y = lerpf(HONDO, 0.0, smoothstep(0.35, 1.0, s)) + MEDIO
+			_llegar(clampf(_t / TARDA_AVISAR, 0.0, 1.0))
+			var s := clampf((_t - TARDA_AVISAR) / TARDA_SUBIR, 0.0, 1.0)
+			_medio.y = lerpf(HONDO, 0.0, s * s * (3.0 - 2.0 * s)) + MEDIO
 			if s >= 1.0:
 				_fin(Estado.FLOTA)
 	if (antes.y > 0.0) != (_medio.y > 0.0):
@@ -136,7 +176,7 @@ func _physics_process(delta: float) -> void:
 			meta = Vector3(meta.x, 0.0, meta.z).normalized()
 		else:
 			meta = (meta * Vector3(1, 0.75, 1)).normalized()
-	elif estado == Estado.SUBE and _t < TARDA_SUBIR * 0.35 and paso.length() > 0.001:
+	elif estado == Estado.SUBE and _t < TARDA_AVISAR * 0.6 and paso.length() > 0.001:
 		meta = Vector3(paso.x, 0.0, paso.z).normalized()
 	elif estado == Estado.BAJA:
 		meta = _mira
@@ -150,12 +190,10 @@ func _fin(sigue: Estado) -> void:
 	termino.emit(que)
 
 
-func _dar_vueltas(delta: float) -> void:
-	var lugar := Vector2(cos(_angulo), sin(_angulo)) * VUELTA
-	var lleva := Vector2(-sin(_angulo) * VUELTA.x, cos(_angulo) * VUELTA.y)
-	_angulo += RAPIDEZ * delta / lleva.length()
-	var junta := 1.0 if estado == Estado.AVISA else smoothstep(0.0, ACOMODA, _t)
-	_medio = Vector3(lugar.x, HONDO + MEDIO, lugar.y).lerp(_medio, 1.0 - maxf(junta, 1.0 - exp(-1.5 * delta)))
+## Lo que le falta hasta el claro, frenando de a poco.
+func _llegar(s: float) -> void:
+	_angulo = _angulo_desde + fposmod(_claro - _angulo_desde + 0.5, TAU) * (1.0 - (1.0 - s) * (1.0 - s)) - 0.5 * (1.0 - (1.0 - s) * (1.0 - s))
+	_medio = en_la_vuelta(_angulo) + Vector3.UP * (HONDO + MEDIO)
 
 
 ## Gira de una dirección a la otra sin pasar de ese ángulo, y sin trabarse si son opuestas.

@@ -1,13 +1,14 @@
 class_name ReflejoPecera
 extends Node3D
-## El reflejo del pez en los vidrios. Es una pista de la pelea: con él abajo del agua, el reflejo le va al lado por la
-## pared y se aclara cuanto más cerca está, así que mirando alrededor se sabe por dónde anda y por dónde va a salir.
+## Lo que se ve en los vidrios cuando el pez anda cerca: no es él, es el pez contrario, en el mismo lugar y haciendo lo mismo.
+## Es una pista de la pelea: con él abajo del agua, el otro le va al lado por la pared y se aclara cuanto más cerca está,
+## así que mirando alrededor se sabe por dónde anda y por dónde va a salir.
 ##
-## Lo retratan dos cámaras, una por eje, desde el vidrio que tiene más cerca de cada lado; cada retrato va en una hoja
+## El contrario está parado de verdad encima del pez, pero en una capa que solo ven las cámaras de acá. Lo retratan dos cámaras, una por eje, desde el vidrio que tiene más cerca de cada lado; cada retrato va en una hoja
 ## pegada a ese vidrio. Las paredes lejanas no lo reflejan. Sin pez, o en el medio de la pecera, no dibuja nada.
 
-## Las cámaras ven solo esta capa: la del pez.
-const CAPA := 1 << 10
+## Las cámaras ven solo esta capa: la del contrario. Las demás cámaras ven de la 1 a la 20, y esta es la 21.
+const CAPA := 1 << 20
 const RETRATO := 512
 ## Cuánto entra en el retrato, en unidades del juego: el pez con sus velos.
 const ABARCA := 30.0
@@ -23,6 +24,8 @@ const LUZ := Color(0.80, 0.87, 1.0)
 const SOMBRA := preload("res://terrarios/suigetsu/reflejo.gdshader")
 
 var pez: Node3D
+## El que se ve en el vidrio. Mientras tanto no está en la pecera: nadie más lo ve.
+var contrario: Node3D
 var _camaras: Array[Camera3D] = []
 var _fotos: Array[SubViewport] = []
 var _hojas: Array[MeshInstance3D] = []
@@ -68,16 +71,35 @@ func _ready() -> void:
 		_hojas.append(hoja)
 
 
-## De ahora en más refleja a este.
-func seguir(nuevo: Node3D) -> void:
-	for cual: Node3D in [pez, nuevo]:
-		if is_instance_valid(cual):
-			for malla: VisualInstance3D in cual.find_children("*", "GeometryInstance3D", true, false):
-				malla.layers = malla.layers | CAPA if cual == nuevo else malla.layers & ~CAPA
+## De ahora en más, donde está "nuevo" los vidrios muestran a "otro". Con soltar() el otro vuelve a ser un pez común.
+func seguir(nuevo: Node3D, otro: Node3D) -> void:
+	soltar()
 	pez = nuevo
+	contrario = otro
+	for malla: GeometryInstance3D in otro.find_children("*", "GeometryInstance3D", true, false):
+		malla.layers = CAPA
+		malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	otro.visible = true
+	_ponerse()
+
+
+func soltar() -> void:
+	if is_instance_valid(contrario):
+		for malla: GeometryInstance3D in contrario.find_children("*", "GeometryInstance3D", true, false):
+			malla.layers = 1
+			malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		contrario.visible = false
+	pez = null
+	contrario = null
+
+
+func _ponerse() -> void:
+	contrario.global_transform = pez.global_transform
 
 
 func _process(_delta: float) -> void:
+	if is_instance_valid(pez) and is_instance_valid(contrario):
+		_ponerse()
 	for i in 2:
 		_reflejar(i)
 
