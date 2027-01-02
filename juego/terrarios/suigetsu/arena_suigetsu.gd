@@ -1,8 +1,8 @@
 class_name ArenaSuigetsu
 extends ArenaVacia
 ## La pecera de Suigetsu: de verdad es una pecera, llena de agua y de noche. El agua está en y = 0 y no se pisa: la araña va
-## por las PLATAFORMAS, una roca grande en el medio y ocho hojas de loto gigantes, y salta de una a otra. Si cae, se da un
-## chapuzón y vuelve a subir sola por su hilo. El pez tiene HONDO de profundidad para nadar alrededor de la roca, y sale para atacar.
+## por las PLATAFORMAS, nueve hojas de loto gigantes, la más grande en el medio, y salta de una a otra. Si cae, se da un
+## chapuzón y vuelve a subir sola por su hilo. El pez tiene HONDO de profundidad para nadar alrededor de la del medio, y sale para atacar.
 ## Las piezas salen de terrario/fuentes/suigetsu/pecera.py.
 ##
 ## Con "pez" y "contrario" puestos, en los vidrios se ve al contrario donde tendría que reflejarse el pez (reflejo_pecera.gd).
@@ -16,7 +16,7 @@ const LUNA := Vector2(9.0, 13.5)
 const LUNA_RADIO := 6.0
 ## Dónde se pisa: centro, medio ancho y medio fondo, y alto. Los mismos números que en pecera.py.
 const PLATAFORMAS: Array[Dictionary] = [
-	{"centro": Vector2(0, 0), "medio": Vector2(12.0, 9.5), "alto": 1.2},
+	{"centro": Vector2(0, 0), "medio": Vector2(12.0, 9.8), "alto": 0.35},
 	{"centro": Vector2(-15.2, -11.4), "medio": Vector2(3.6, 3.6), "alto": 0.35},
 	{"centro": Vector2(15.2, -11.4), "medio": Vector2(3.6, 3.6), "alto": 0.35},
 	{"centro": Vector2(-15.2, 11.4), "medio": Vector2(3.6, 3.6), "alto": 0.35},
@@ -44,7 +44,7 @@ const AVISA := 6.0
 ## A cuánto del vidrio de adelante está la ventana del cuarto.
 const VENTANA := 52.0
 const PLANTAS := {"pecera_planta": Color("3f8f74"), "pecera_planta_b": Color("2b6f74"), "pecera_planta_c": Color("6a9f6a")}
-const PIEZAS: Array[String] = ["piedras", "tronco", "torii", "plantas", "flotan", "roca", "lotos"]
+const PIEZAS: Array[String] = ["piedras", "tronco", "torii", "plantas", "flotan", "lotos"]
 
 var pez: Node3D
 var reflejo: ReflejoPecera
@@ -154,9 +154,9 @@ func _process(delta: float) -> void:
 	var arana := get_tree().get_first_node_in_group("aranas") as Arana
 	var p := to_local(arana.global_position) if arana else Vector3.UP * 99.0
 	var hoja := plataforma(p) if arana and not arana.en_aire and not arana.pegada else -1
-	var meta := clampf(p.distance_to(_antes) / delta / RAPIDA, 0.15, 0.8) if hoja > 0 else 0.0
+	var meta := clampf(p.distance_to(_antes) / delta / RAPIDA, 0.15, 0.8) if hoja >= 0 else 0.0
 	_antes = p
-	if hoja > 0:
+	if hoja >= 0:
 		_hoja_mojada = PLATAFORMAS[hoja]
 	_mueve[0] = lerpf(_mueve[0], meta, 1.0 - exp(-5.0 * delta))
 	mojados.append(Vector4(_hoja_mojada.centro.x, _hoja_mojada.centro.y, _mueve[0], _hoja_mojada.medio.x * 0.95))
@@ -251,7 +251,7 @@ func despejar_vista(camara: Vector3, activo := true) -> void:
 
 func suelo_en(punto: Vector3) -> StringName:
 	var cual := plataforma(to_local(punto))
-	return &"agua" if cual < 0 else (&"piedra" if cual == 0 else &"musgo")
+	return &"agua" if cual < 0 else &"musgo"
 
 
 func _pintura(cual: String) -> ShaderMaterial:

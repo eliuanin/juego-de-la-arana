@@ -158,8 +158,6 @@ const PINTADOS := {
 	"pecera_loto": ["", "3c7d5f", 2.4],
 	"pecera_loto_claro": ["", "7fb483", 0.0],
 	"pecera_loto_abajo": ["", "5d3a5e", 2.0],
-	"pecera_soga": ["", "cdb88a", 1.8],
-	"pecera_papel": ["", "f0f1f6", 1.2],
 	"pecera_petalo": ["", "f2eefa", 1.4],
 	"pecera_petalo_b": ["", "d9cdf0", 1.4],
 	"pecera_polen": ["", "e3bd5a", 1.2],
@@ -207,7 +205,6 @@ const TALLADOS := {
 	"canto_lava_claro": ["", "", "5f5e68", 1.4],
 	# la pecera de Suigetsu
 	"pecera_piedra": ["sapo/piedra", "sapo/piedra", "8f9ab0", 2.6],
-	"pecera_roca": ["piedra", "piedra_arriba", "93a8d8", 2.6],
 	"pecera_piedra_b": ["sapo/piedra", "sapo/piedra", "b3b9c8", 2.4],
 	"pecera_canto": ["", "", "7f8aa0", 1.4],
 	"pecera_canto_b": ["", "", "b9bfce", 1.4],

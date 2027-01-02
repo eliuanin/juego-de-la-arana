@@ -11,18 +11,18 @@ Están el modelo, la pecera y cómo nada; todavía no pelea. Para mirarlo: su po
 ## La pecera
 Pedido de DrSaper: que sea una pecera, que pelee en el agua, que entre y salga para atacar, que en las paredes se vea el reflejo del pez contrario, y que la araña camine por plataformas y no por el agua.
 - Mide 68 x 54, con 22 de aire y 20 de agua. El agua está en y = 0. La araña puede trepar los vidrios y colgarse de la tapa.
-- **Plataformas** (`PLATAFORMAS`, en `arena_suigetsu.gd`): una roca en el medio, de 24 x 19, con soga de templo, y ocho hojas de loto gigantes, una chica y una grande hacia cada esquina. Se pasa de una a otra saltando. Lo demás que flota o está hundido no choca.
+- **Plataformas** (`PLATAFORMAS`, en `arena_suigetsu.gd`): nueve hojas de loto gigantes: la del medio, de 24 x 20, y una chica y una grande hacia cada esquina. En el medio no va una piedra redonda: DrSaper la vio igual al ring de Kuroyama. Se pasa de una a otra saltando. Lo demás que flota o está hundido no choca.
 - **Si cae al agua** se hunde, salpica y vuelve colgada de su hilo a la plataforma más cercana. Por ahora no pierde vida. Avisa con `al_agua`. La telaraña no se engancha en el agua.
 - **El agua avisa**: cuanto más hondo está el pez, más azul se ve, y cuando el lomo llega cerca de la superficie se abren anillos.
 - **El reflejo avisa** (`reflejo_pecera.gd`): con él abajo, la figura del **otro** pez va a su lado por el vidrio que tiene más cerca, a la altura de los ojos, y se aclara cuando se acerca. Cuando flota, el contrario está cabeza abajo en el agua y no en los vidrios. En el medio de la pecera no hay reflejo.
-- `nado_suigetsu.gd` lo mueve: `hundirse()`, `saltar(punto)` y `subir()`. Da la vuelta alrededor de la roca, sale solo por los cuatro claros de agua sin hojas (`CLAROS`) y flota atrás de la roca. Antes de saltar asoma el halo o la corona durante un segundo (`TARDA_AVISAR`). Avisa con `salio_del_agua` y `entro_al_agua`.
+- `nado_suigetsu.gd` lo mueve: `hundirse()`, `saltar(punto)` y `subir()`. Da la vuelta alrededor de la hoja del medio, sale solo por los cuatro claros de agua sin hojas (`CLAROS`) y flota atrás de ella. Antes de saltar asoma el halo o la corona durante un segundo (`TARDA_AVISAR`). Avisa con `salio_del_agua` y `entro_al_agua`.
 - Atrás y a los costados hay una lámina de tinta con la luna; abajo del agua está pintado el reflejo, con la luna negra. Adelante se ve el cuarto a oscuras, con una ventana de papel.
 - Las piezas: `python3 terrario/fuentes/suigetsu/pecera.py juego/terrarios/suigetsu`. Prueba: `juego/pruebas/probar_arena_suigetsu.gd`.
 
 ## Ataques desde el agua (propuesta, falta aprobar)
 DrSaper pidió tener en cuenta a dos jefes de Zelda: Gyorg (*Majora's Mask*), que da vueltas alrededor de la plataforma, la embiste y salta por encima, y Morpha (*Ocarina of Time*), que saca tentáculos de agua que agarran, y se le pega sacando el núcleo de adentro. Todo se desvía menos lo rojo.
 1. **Salto por encima** (Gyorg): da una vuelta abajo, asoma el halo, y salta. Se desvía cuando pasa; si lo desviás, cae mal y queda flotando de costado, abierto.
-2. **Embestida de abajo** (Gyorg): el reflejo desaparece de las paredes, porque está justo abajo tuyo. Se abren anillos, la hoja tiembla y sube derecho. Solo en las hojas: la roca es segura contra esto. Se esquiva, o se desvía al salir.
+2. **Embestida de abajo** (Gyorg): el reflejo desaparece de las paredes, porque está justo abajo tuyo. Se abren anillos, la hoja tiembla y sube derecho. Se esquiva, o se desvía al salir.
 3. **Aleta**: nada con el lomo afuera, cortando el agua, y pasa dos o tres veces pegando con los velos o el abanico.
 4. **Brazo de agua** (Morpha): desde abajo levanta una columna de agua con su silueta adentro. Pega dos barridos que se desvían; al tercer golpe, si le pegás a la silueta, lo sacás del agua.
 5. **Agarre** (Morpha, ROJO): las agallas se abren en rojo y el brazo agarra. No se desvía: se salta o se esquiva.

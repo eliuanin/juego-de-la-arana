@@ -1,7 +1,7 @@
 extends Node3D
 ## Para mirar a los dos peces de Suigetsu en su pecera, por su portal de la cueva o con F6.
 ## Uno flota y el otro, abajo, parece su reflejo. Cada tanto se hunde, y entonces en los vidrios se ve al contrario donde anda
-## él; da vueltas alrededor de la roca, salta por encima de la araña y vuelve a salir: es una muestra de cómo va a moverse, todavía no pelea ni hace daño.
+## él; da vueltas alrededor de la hoja del medio, salta por encima de la araña y vuelve a salir: es una muestra de cómo va a moverse, todavía no pelea ni hace daño.
 ## 1: abre las agallas (el aviso rojo). 2: una vuelta con los velos. 3: el abanico de Sui.
 ## 4: pasa enseguida a lo que sigue: se hunde, salta o sale. 5: cambian de lado, como al pasar de fase.
 
