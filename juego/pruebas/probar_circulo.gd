@@ -86,7 +86,7 @@ func _probar() -> void:
 	await _a_la_cueva()
 
 	var portales := current_scene.get_node("Terrario/Portales").get_children()
-	_ver("hay un portal por jefe, con su estatua", portales.size() == 6 and portales.all(func(p: PortalJefe) -> bool: return p.estatua != null))
+	_ver("hay un portal por jefe, con su estatua", portales.size() == 7 and portales.all(func(p: PortalJefe) -> bool: return p.estatua != null))
 	for i in portales.size():
 		for j in i:
 			if portales[i].estatua and portales[j].estatua:
@@ -123,5 +123,17 @@ func _probar() -> void:
 		await _por_la_boca("Salida")
 		_ver("y de ahí se vuelve al terrario", current_scene.name == "Casa", current_scene.name)
 		_ver("que recupera su tamaño", Terrario.INTERIOR.size == Vector3(52, 11.2, 34))
+	# Suigetsu todavía no pelea: su estatua lleva a mirar a los dos peces, y se vuelve por el círculo
+	if fallas == 0:
+		await _a_la_cueva()
+		await _ir((current_scene.get_node("Terrario/Portales/Suigetsu") as Node3D).global_position)
+		_ver("la estatua de Suigetsu se puede desafiar", current_scene.get_node("Terrario/Portales/Suigetsu").desafio.usar())
+		await _esperar(5.0)
+		_ver("y lleva a ver a los dos peces", current_scene.name == "VerSuigetsu", current_scene.name)
+		if current_scene.name == "VerSuigetsu":
+			_ver("la araña queda parada en el agua", absf(current_scene.get_node("Arana").global_position.y) < 0.5, current_scene.get_node("Arana").global_position)
+			await _ir(current_scene.get_node("Salida").global_position)
+			await _esperar(2.5)
+			_ver("y de ahí se vuelve al terrario", current_scene.name == "Casa", current_scene.name)
 	print("LISTO" if fallas == 0 else "%d FALLAS" % fallas)
 	quit(mini(fallas, 1))
