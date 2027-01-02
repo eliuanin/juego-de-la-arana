@@ -15,7 +15,7 @@ ambient_light_energy = 0.52
 
 [node name="ArenaSuigetsu" type="Node3D"]
 script = ExtResource("arena")
-interior = AABB(-34, 0, -27, 68, 22, 54)
+interior = AABB(-34, -20, -27, 68, 42, 54)
 
 [node name="Modelo" type="Node3D" parent="."]
 

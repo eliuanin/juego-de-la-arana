@@ -1,6 +1,7 @@
 extends SceneTree
-## La pecera de Suigetsu: la araña cruza el agua caminando sin hundirse ni trabarse, trepa los vidrios y se cuelga de la tapa;
-## el pez se hunde, da vueltas, salta por encima y sale sin atravesar los vidrios ni el fondo; y su reflejo va por la pared más cercana.
+## La pecera de Suigetsu: la araña va de plataforma en plataforma saltando, y si cae al agua vuelve a subir; trepa los vidrios
+## y se cuelga de la tapa. El pez se hunde, da vueltas, salta por encima y sale sin atravesar las plataformas, los vidrios ni el
+## fondo; y en los vidrios se ve al contrario, nunca a él.
 ## godot --headless --path juego --fixed-fps 120 --script res://pruebas/probar_arena_suigetsu.gd
 
 var fallas := 0
@@ -32,8 +33,28 @@ func _camina(hasta: Vector3) -> bool:
 	return false
 
 
+## Corre hasta el borde y salta para ese lado. Devuelve si cayó en esa plataforma sin mojarse.
+func _salta_a(cual: int) -> bool:
+	var hasta: Vector2 = ArenaSuigetsu.PLATAFORMAS[cual].centro
+	var desde := arena.plataforma(arana.position)
+	for i in 900:
+		await physics_frame
+		if arana.agarrada:
+			return false
+		var falta := hasta - Vector2(arana.position.x, arana.position.z)
+		if arena.plataforma(arana.position) == cual and falta.length() < 1.0 and not arana.en_aire:
+			arana.direccion = Vector2.ZERO
+			return true
+		arana.direccion = falta.normalized()
+		if not arana.en_aire and arena.plataforma(arana.position) == desde:
+			var f: Dictionary = ArenaSuigetsu.PLATAFORMAS[desde]
+			if ((Vector2(arana.position.x, arana.position.z) - f.centro + falta.normalized() * 0.5) / f.medio).length() > 1.0:
+				arana.salto.pedir()
+	return false
+
+
 func _engancha(a: Vector3) -> void:
-	arana.colocar(Vector3(0, 0, 6))
+	arana.colocar(Vector3(0, 1.2, 6))
 	for i in 10:
 		await physics_frame
 	var boca := arana.global_transform * TelaranaArana.BOCA
@@ -56,6 +77,10 @@ func _hasta(estado: NadoSuigetsu.Estado, tope := 6.0) -> bool:
 		var p: Vector3 = nado.pez.position
 		if not is_finite(p.x) or not arena.interior.grow(-3.0).has_point(Vector3(p.x, 10.0, p.z)) or p.y < -ArenaSuigetsu.HONDO + 1.0 or p.y > 8.0:
 			afuera.append([NadoSuigetsu.Estado.keys()[nado.estado], p])
+		# el medio del cuerpo no pasa por adentro de la roca, ni sale por donde hay una hoja
+		var m: Vector3 = nado._medio
+		if m.y < 1.0 and ((Vector2(m.x, m.z)) / ArenaSuigetsu.PLATAFORMAS[0].medio).length() < 1.15 or m.y > -4.0 and m.y < 4.0 and arena.plataforma(Vector3(m.x, 0.5, m.z)) >= 0:
+			afuera.append([NadoSuigetsu.Estado.keys()[nado.estado], p])
 	return false
 
 
@@ -71,23 +96,40 @@ func _probar() -> void:
 	arena = escena.get_node("Terrario")
 	nado = escena.get_node("Nado")
 	escena.set_physics_process(false)  # que no siga solo
-	for cruce: Array in [[Vector3(-31, 0, 0), Vector3(31, 0, 0)], [Vector3(0, 0, 24), Vector3(0, 0, -24)], [Vector3(-30, 0, -23), Vector3(30, 0, 23)]]:
-		arana.colocar(cruce[0])
-		var llega := await _camina(cruce[1])
-		_ver("camina por el agua hasta %s" % cruce[1], llega and absf(arana.position.y) < 0.05, arana.position)
+	arana.colocar(Vector3(-9, 1.2, 0))
+	_ver("camina por la roca", await _camina(Vector3(9, 0, 0)) and absf(arana.position.y - 1.2) < 0.1, arana.position)
+	for lado in 4:
+		arana.colocar(Vector3(0, 1.2, 0))
+		var hojas := [await _salta_a(1 + lado), await _salta_a(5 + lado), await _salta_a(1 + lado), await _salta_a(0)]
+		_ver("salta a las hojas del lado %d y vuelve" % lado, not false in hojas, [hojas, arana.position])
+	for caida: Vector3 in [Vector3(0, 2, 15), Vector3(-22, 2, 1), Vector3(31, 2, -8), Vector3(8, 3, -24)]:
+		arana.colocar(caida)
+		arana.en_aire = true
+		var mojada := false
+		for i in 360:
+			await physics_frame
+			mojada = mojada or arana.agarrada
+		_ver("cae al agua en %s y vuelve a subir" % caida, mojada and not arana.agarrada and not arana.en_aire and arena.plataforma(arana.position) >= 0, arana.position)
+	arana.colocar(Vector3(0, 1.2, 6))
+	await physics_frame
+	_ver("la telaraña no se engancha en el agua", root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(0, 3, 12), Vector3(0, -30, 40), TelaranaArana.A_TODO)).is_empty())
 	await _engancha(Vector3(2, 22, 2))
 	_ver("se cuelga de la tapa", arana.pegada and arana.position.y > 18.0, arana.position)
 	await _engancha(Vector3(-34, 12, 4))
 	_ver("trepa el vidrio", arana.pegada and arana.position.x < -31.0, arana.position)
-	arana.colocar(Vector3(6, 0, 4))
+	arana.colocar(Vector3(6, 1.2, 4))
 
 	var reflejo := arena.reflejo
-	_ver("flotando en el medio no hay reflejo en los vidrios", reflejo.se_ve(0) + reflejo.se_ve(1) < 0.01)
+	_ver("flotando, el contrario está abajo del agua y no en los vidrios", reflejo.contrario == null and reflejo.se_ve(0) + reflejo.se_ve(1) < 0.01 and escena.abajo.visible)
 	for vez in 2:  # primero Getsu, después Sui
 		var quien := String(nado.pez.name)
 		escena._seguir()
 		_ver(quien + " se hunde", await _hasta(NadoSuigetsu.Estado.NADA))
-		_ver(quien + ": el reflejo de abajo se rompe", not escena.abajo.visible)
+		_ver(quien + ": en los vidrios está el contrario", reflejo.pez == nado.pez and reflejo.contrario == escena.abajo and escena.abajo != nado.pez)
+		var capas := []
+		for malla: GeometryInstance3D in escena.abajo.find_children("*", "GeometryInstance3D", true, false) + nado.pez.find_children("*", "GeometryInstance3D", true, false):
+			capas.append(malla.layers == (ReflejoPecera.CAPA if escena.abajo.is_ancestor_of(malla) else 1))
+		_ver(quien + ": al contrario lo ven solo los vidrios, y a él los vidrios no", not false in capas)
 		var visto := [0.0, 0.0]
 		for i in 900:
 			await physics_frame
@@ -109,7 +151,7 @@ func _probar() -> void:
 			for i in 240:
 				await physics_frame
 		escena._seguir()
-		_ver(quien + " vuelve a flote", await _hasta(NadoSuigetsu.Estado.FLOTA) and nado.pez.position.length() < 0.1, nado.pez.position)
+		_ver(quien + " vuelve a flote", await _hasta(NadoSuigetsu.Estado.FLOTA, 12.0) and nado.pez.position.distance_to(NadoSuigetsu.en_la_vuelta(NadoSuigetsu.FONDO)) < 0.1, nado.pez.position)
 		for i in 120:
 			await physics_frame
 		_ver(quien + " mira de frente, con su reflejo abajo", nado.pez.basis.z.z > 0.98 and escena.abajo.visible, nado.pez.basis.z)

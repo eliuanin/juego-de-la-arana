@@ -17,7 +17,7 @@ script = ExtResource("5")
 [node name="Terrario" parent="." instance=ExtResource("1")]
 
 [node name="Arana" parent="." instance=ExtResource("2")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 22)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 1.2, 4)
 
 [node name="Getsu" type="Node3D" parent="."]
 script = ExtResource("6")
@@ -45,7 +45,7 @@ giro_inicial = 0.0
 altura_inicial = 2.0
 
 [node name="Salida" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 0.06, 17)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.5, 0.4, 20)
 script = ExtResource("8")
 destino = "res://terrarios/casa.tscn"
 texto = "Volver"

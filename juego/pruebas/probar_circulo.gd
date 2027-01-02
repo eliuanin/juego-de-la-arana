@@ -131,7 +131,7 @@ func _probar() -> void:
 		await _esperar(5.0)
 		_ver("y lleva a ver a los dos peces", current_scene.name == "VerSuigetsu", current_scene.name)
 		if current_scene.name == "VerSuigetsu":
-			_ver("la araña queda parada en el agua", absf(current_scene.get_node("Arana").global_position.y) < 0.5, current_scene.get_node("Arana").global_position)
+			_ver("la araña queda parada en la roca", absf(current_scene.get_node("Arana").global_position.y - 1.2) < 0.1, current_scene.get_node("Arana").global_position)
 			await _ir(current_scene.get_node("Salida").global_position)
 			await _esperar(2.5)
 			_ver("y de ahí se vuelve al terrario", current_scene.name == "Casa", current_scene.name)

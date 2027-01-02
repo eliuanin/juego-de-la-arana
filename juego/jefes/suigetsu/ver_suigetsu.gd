@@ -1,7 +1,7 @@
 extends Node3D
 ## Para mirar a los dos peces de Suigetsu en su pecera, por su portal de la cueva o con F6.
-## Uno flota y el otro, abajo, parece su reflejo. Cada tanto se hunde, da vueltas abajo del agua, salta por encima de la
-## araña y vuelve a salir: es una muestra de cómo va a moverse, todavía no pelea ni hace daño.
+## Uno flota y el otro, abajo, parece su reflejo. Cada tanto se hunde, y entonces en los vidrios se ve al contrario donde anda
+## él; da vueltas alrededor de la roca, salta por encima de la araña y vuelve a salir: es una muestra de cómo va a moverse, todavía no pelea ni hace daño.
 ## 1: abre las agallas (el aviso rojo). 2: una vuelta con los velos. 3: el abanico de Sui.
 ## 4: pasa enseguida a lo que sigue: se hunde, salta o sale. 5: cambian de lado, como al pasar de fase.
 
@@ -48,13 +48,14 @@ func _unhandled_key_input(evento: InputEvent) -> void:
 		KEY_3:
 			sui.hacer("abanico")
 		KEY_4:
-			_seguir()
+			if not nado.ocupado():
+				_seguir()
 		KEY_5:
 			cambiar()
 
 
 func _physics_process(delta: float) -> void:
-	if _cambiando or not nado.estado in [NadoSuigetsu.Estado.FLOTA, NadoSuigetsu.Estado.NADA]:
+	if _cambiando or nado.ocupado() or not nado.estado in [NadoSuigetsu.Estado.FLOTA, NadoSuigetsu.Estado.NADA]:
 		return
 	_espera -= delta
 	if _espera <= 0.0:
@@ -81,16 +82,27 @@ func _al_terminar(que: NadoSuigetsu.Estado) -> void:
 	_espera = NADA
 	if que == NadoSuigetsu.Estado.SUBE:
 		_espera = FLOTA
-		abajo.visible = true
+		arena.reflejo.soltar()
+		_abajo_del_agua(0.02)
 		create_tween().tween_property(abajo, "scale:y", -1.0, SE_ROMPE)
 
 
 func _romper_reflejo() -> void:
-	if not abajo.visible:
+	if arena.reflejo.contrario:
 		return
 	var t := create_tween()
 	t.tween_property(abajo, "scale:y", -0.02, SE_ROMPE)
-	t.tween_callback(abajo.hide)
+	t.tween_callback(func() -> void:  # del agua pasa a los vidrios
+		abajo.scale = Vector3.ONE
+		abajo.nadando = true
+		arena.reflejo.seguir(arriba, abajo))
+
+
+## El contrario, cabeza abajo justo donde flota el otro. alto: de 0 a 1, cuánto se ve.
+func _abajo_del_agua(alto: float) -> void:
+	abajo.nadando = false
+	abajo.visible = true
+	abajo.transform = Transform3D(Basis.from_scale(Vector3(1, -alto, 1)), NadoSuigetsu.en_la_vuelta(NadoSuigetsu.FONDO))
 
 
 ## El de arriba se hunde, y sube el otro. Solo mientras flota.
@@ -123,9 +135,8 @@ func _los_dos(que: String) -> void:
 func _poner(de_arriba: ModeloSuigetsu, de_abajo: ModeloSuigetsu) -> void:
 	arriba = de_arriba
 	abajo = de_abajo
-	arriba.transform = Transform3D.IDENTITY
-	abajo.transform = Transform3D.IDENTITY
-	abajo.scale = Vector3(1, -1, 1)
+	arriba.scale = Vector3.ONE
+	_abajo_del_agua(1.0)
 	nado.empezar(arriba)
 	arena.pez = arriba
 
